@@ -2,12 +2,10 @@ import { beforeAll, expect, test } from 'vitest';
 import { BufferAttribute, BufferGeometry } from 'three';
 import { PEOPLE } from './people';
 import type { PersonAsset, PersonId } from './people';
-import { isWoman } from './people-covered';
 import { installStandIns, openBodies, realClips } from './people-fixture';
 import { markScalp, SCALP } from './people-scalp';
 
-// The cap and the scarves: every woman is covered.
-const COVERED = (id: PersonId): boolean => id === 'student_m3' || isWoman(id);
+const COVERED = new Set<PersonId>(['student_m3', 'student_f4']);
 const bodies = new Map<PersonId, PersonAsset>();
 beforeAll(async () => {
   const clips = realClips();
@@ -31,7 +29,7 @@ const scalpOf = ({ geometry, ranges }: PersonAsset, level: number) => {
 test('the students have a scalp in the two bodies that are seen from near', () => {
   for (const [id, body] of bodies) {
     // A cap or a scarf leaves no loose hair that could show the skin.
-    if (!id.startsWith('student') || COVERED(id)) continue;
+    if (!id.startsWith('student') || COVERED.has(id)) continue;
     const top = Math.max(...scalpOf(body, 0).map((v) => v[1]));
     for (const level of [0, 1]) {
       const scalp = scalpOf(body, level);

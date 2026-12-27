@@ -95,10 +95,6 @@ test('every recording belongs to a line, and no line is without one', () => {
       texts.map((_, i) => `${slot}-${i}`),
     );
     expect(Object.keys(cues).sort(), id).toEqual(names.sort());
-    // On a slow line the beginning of a match, and of the penalties, comes first.
-    expect(Object.keys(cues).slice(0, 4), id).toEqual(
-      ['welcome', 'welcome+', 'kickoff', 'pen-ready'].map((s) => `${s}-0`),
-    );
     const data = readFileSync(`public/${file}`);
     let at = 0;
     for (const [name, [from, bytes, seconds]] of Object.entries(cues)) {

@@ -45,7 +45,7 @@
 .class-hud :is(button, .class-card) {
   pointer-events: auto;
 }
-.class-hud kbd:not(.cap) {
+.class-hud kbd {
   display: inline-block;
   min-width: 24px;
   padding: 2px 7px;
@@ -184,32 +184,6 @@
     0 1px 2px #060a28;
 }
 
-/* The eye of the silent class: beside the hand with the phone. */
-.class-eye {
-  position: absolute;
-  bottom: 22px;
-  left: 33%;
-  width: 34px;
-  height: 34px;
-  zoom: var(--ui, 1);
-}
-.class-eye svg {
-  display: block;
-  filter: drop-shadow(0 0 2px #04061a) drop-shadow(0 1px 3px #04061a);
-}
-.class-eye__lash {
-  fill: none;
-  stroke: var(--marble);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-}
-.class-eye__white {
-  fill: #e9e4d6;
-}
-.class-eye__iris {
-  fill: #7a5a34;
-}
-
 /* --- voices ---- */
 .class-hud__talk {
   position: absolute;
@@ -234,9 +208,8 @@
   left: 20px;
 }
 .class-hud__talk.is-right {
-  /* Above the keys. */
   right: 20px;
-  bottom: 56%;
+  bottom: 34%;
   justify-items: end;
 }
 .class-hud__talk li {
@@ -317,6 +290,11 @@
   }
 }
 
+/* --- keys ---- */
+/* Three answers need the whole width: the keys stand above them. */
+.class-question ~ .class-hud__keys {
+  bottom: 156px;
+}
 /* Where the chalk will go. */
 .class-hud__aim {
   position: absolute;
@@ -329,6 +307,20 @@
   border-radius: 50%;
   background: radial-gradient(#fff 0 2px, transparent 2.5px);
   box-shadow: 0 0 0 1px #0c113080;
+}
+.class-hud__keys {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #0c1130c8;
+  font-size: 15px;
+  list-style: none;
+  zoom: var(--ui, 1);
 }
 
 /* --- presentation: the moment to speak ---- */
@@ -550,13 +542,9 @@
   font-size: 15px;
   list-style: none;
 }
-.class-card__keys li {
-  display: flex;
-  align-items: center;
-}
-.class-card__keys li > span {
-  flex: none;
-  min-width: 86px;
+.class-card__keys kbd {
+  min-width: 58px;
+  margin-right: 8px;
 }
 .class-card__actions {
   display: flex;

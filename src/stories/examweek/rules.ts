@@ -32,13 +32,9 @@ export class Drowsy {
     this.value = 1;
     return true;
   }
-  /** The eyes are closing: now the head can go up. */
-  get sleepy(): boolean {
-    return this.value >= 0.4;
-  }
   /** Head up! Counts only when the eyes are closing. */
   jerk(): boolean {
-    if (!this.sleepy) return false;
+    if (this.value < 0.4) return false;
     this.value = Math.max(0.08, this.value - 0.6);
     return true;
   }

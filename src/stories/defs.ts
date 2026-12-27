@@ -1,4 +1,3 @@
-import { useAppStore } from '../state/app-store';
 import type {
   GameCard,
   MiniGameContext,
@@ -114,9 +113,7 @@ export const fypdemo = story(
   {
     goal: 'Repair the machine before the judges reach your table.',
     keys: [
-      ['Left click', 'red switch: off first, on at the end'],
-      ['Hold left mouse', 'pull, turn or press a part'],
-      ['Let go', 'in the green'],
+      ['Mouse', 'grab, pull and turn the parts'],
       ['1 2 3', 'answer the judges'],
     ],
     picture: '/games/cards/fypdemo.webp',
@@ -134,12 +131,9 @@ export const examweek = story(
   {
     goal: 'Read at night, run in the morning, write what you remember.',
     keys: [
-      ['Hold click', 'mark the book, write the exam'],
-      ['Space', 'head up, slap, jump, slide'],
-      ['E', 'drink chai'],
-      ['Q', 'sleep when you have read enough'],
-      ['A D', 'run past the others'],
-      ['Click', 'catch flying papers'],
+      ['Mouse', 'mark, grab and write'],
+      ['Space', 'head up, jump, slide'],
+      ['A D', 'run to the side'],
     ],
     picture: '/games/cards/examweek.webp',
   },
@@ -174,10 +168,9 @@ export const radio = story(
   {
     goal: 'Four prank calls, live on air. Answer while they talk, and press the right sound in the pause. Fill the meter.',
     keys: [
-      ['1 2 3', 'Take a call'],
       ['1 2', 'Say this or that'],
-      ['Z … M', 'Sound buttons, in the pause (or click them)'],
-      ['Space', 'Skip the introduction'],
+      ['Z … M', 'Sound buttons (or click them)'],
+      ['Mouse', 'Look and press'],
       ['Red button', 'Do not'],
     ],
     picture: '/games/cards/radio.webp',
@@ -189,32 +182,26 @@ export const farewell = story(
   'Farewell day',
   [{ id: 'walk', label: 'The last day' }],
   () => import('./farewell/story'),
-  () => ({
-    // The friends of the day are of the player's own kind.
-    picture:
-      useAppStore.getState().profile?.avatar.body === 'female'
-        ? '/games/cards/farewell-women.webp'
-        : '/games/cards/farewell.webp',
+  {
+    picture: '/games/cards/farewell.webp',
     goal: 'Colour, eggs and cake with your friends, a shirt to write on, one photo, and the last bus. Hit them before they hit you.',
     keys: [
-      ['Mouse', 'Aim, wipe, wave'],
-      ['Hold click', 'Throw (longer is farther), write'],
-      ['W A S D', 'Walk and dodge, with Shift: run'],
-      ['F', 'Hold it to duck'],
-      ['E', 'Shirt finished, start the photo timer'],
+      ['Hold click', 'Throw: longer is farther'],
+      ['Mouse', 'Aim, write, wipe, wave'],
+      ['W A S D', 'Run and dodge'],
+      ['F', 'Duck'],
       ['Space', 'Jump in the photo'],
     ],
-  }),
+  },
 );
 
 const SOCIETY_CARDS: Record<string, GameCard> = {
   planes: {
     goal: 'Fold a paper plane, throw it, and fly behind it. The longest of three throws wins.',
     keys: [
-      ['Drag', 'Fold: orange ring to the green mark'],
-      ['Mouse', 'Aim'],
-      ['Hold click', 'Throw: let go in the green'],
-      ['A D', 'Turn in the air'],
+      ['Mouse', 'Fold along the line, then aim'],
+      ['Hold click', 'Throw: let go at the right power'],
+      ['A D', 'A little left or right in the air'],
       ['W S', 'Nose down or up'],
     ],
     picture: '/games/cards/societyweek.webp',
@@ -222,7 +209,7 @@ const SOCIETY_CARDS: Record<string, GameCard> = {
   poems: {
     goal: 'Say your verse in time with the duff. If they do not like it, paper flies: get out of its way.',
     keys: [
-      ['Space', 'Say the orange word when the ball lands'],
+      ['Space', 'Say the big word on the beat'],
       ['A D', 'Step aside'],
       ['S', 'Duck'],
     ],
@@ -231,7 +218,7 @@ const SOCIETY_CARDS: Record<string, GameCard> = {
   puddles: {
     goal: 'Blow your paper boat through all the puddles, before the other three.',
     keys: [
-      ['Mouse', 'Your mouth: behind the boat'],
+      ['Mouse', 'Where you blow from'],
       ['Hold click', 'Blow'],
       ['Let go', 'Breathe in'],
     ],

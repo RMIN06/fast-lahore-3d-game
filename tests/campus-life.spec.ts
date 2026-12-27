@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { solve, readPuzzle } from '../src/minigames/parkingpuzzle/rules';
-import { goToPlace, startCard, startNewGame } from './helpers';
+import { goToPlace, startNewGame } from './helpers';
 
 // Carrom, chai rush, the parking puzzle, street cricket and the bike that will
 // not start: each opens from the phone, is played a little with the real keys,
@@ -20,14 +20,17 @@ async function play(page: Page, id: string, mode: string) {
   await button.click();
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
-  // Its keys first; the screen behind the card waits.
+  // Under a start card there is no score yet.
   await expect(
-    page.locator('.start-card__keys').locator('.cap, .cap-mouse').first(),
+    page.getByTestId('minigame-hud').or(page.getByTestId('card-start')).first(),
   ).toBeVisible();
-  await startCard(page);
   // The game itself is downloaded now.
+  // A game with a start card shows that first; the screen behind it waits.
   await expect(
-    page.getByTestId('minigame-hud').filter({ hasNotText: 'One moment' }),
+    page
+      .getByTestId('card-start')
+      .or(page.getByTestId('minigame-hud').filter({ hasNotText: 'One moment' }))
+      .first(),
   ).toBeVisible({ timeout: 30_000 });
 }
 async function leave(page: Page, id: string) {
@@ -148,6 +151,8 @@ test('the three games in the bike yard', async ({ page }) => {
 
   // Bilal's tap: kick, look, open it with the hand, kick again.
   await play(page, 'bikerepair', 'friends');
+  await page.getByTestId('card-start').click();
+  await expect(page.getByTestId('minigame-hud')).toBeVisible();
   await expect.poll(() => part(page, 0)).toBe('work');
   await page.keyboard.press('Space');
   await page.waitForTimeout(2500);
@@ -212,8 +217,12 @@ test('each game starts with E at its own place', async ({ page }) => {
     }
     await expect(focus).toHaveText(`game:${id}`);
     await page.keyboard.press('KeyE');
-    // Start, or the first way to play when there is more than one.
-    await page.locator('.start-card button.primary').click({ timeout: 30_000 });
+    const card = page.getByTestId('card-start');
+    await expect(page.getByTestId('mg-question').or(card).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    // The score comes with the game, not with its card.
+    if (await card.isVisible()) await card.click();
     await expect(page.getByTestId('minigame-hud')).toBeVisible();
     await leave(page, id);
   }

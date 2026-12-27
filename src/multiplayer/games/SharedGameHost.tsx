@@ -1,0 +1,433 @@
+import { useEffect, useMemo } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { Group } from 'three';
+import type { Camera, WebGLRenderer } from 'three';
+import { MINIGAMES } from '../../minigames/registry';
+import { MiniGameRunner } from '../../minigames/runner';
+import type { MiniGameId } from '../../minigames/schema';
+import { nearestSpot } from '../../minigames/spots';
+import type { MiniGameContext } from '../../minigames/types';
+import type { Venue } from '../../minigames/venue';
+import { useAppStore } from '../../state/app-store';
+import { useGuideStore } from '../../state/guide-store';
+import {
+  gameInput,
+  gameSpotsHere,
+  minigameData,
+  physicsRef,
+  sessionRef,
+  useMiniGameStore,
+  venueHere,
+} from '../../state/minigame-store';
+import { usePlayerStore } from '../../state/player-store';
+import { taskData, useTaskStore } from '../../state/task-store';
+import { gamesTables } from '../../systems/fixtures';
+import { rng } from '../../systems/npc';
+import { DEFAULT_AVATAR } from '../../systems/save';
+import { loadedCampus } from '../../world/campus';
+import { interiorLayouts } from '../../world/interiors';
+import type {
+  RoomState,
+  SharedContext,
+  SharedGame,
+  SharedSession,
+} from '../contract';
+import type { Match, Peer } from '../protocol';
+import { useRoomStore, wire } from '../store';
+import { hiddenFriends } from '../scene/hidden';
+import { placeAside } from './aside';
+import { courtOf, isIn } from './court';
+import { SHARED_GAMES, titleOf } from './index';
+import { hideTurn, showTurn } from './order';
+
+// Runs the game that friends play together, like src/game/MiniGameHost.tsx
+// runs the games for one: the same HUD, camera and Esc. It never pauses, the
+// others play on.
+
+/** Before the player is brought to the place once more (ms), and how often. */
+const BRING_MS = 4000;
+const BRINGS = 4;
+/** The host ends the match for all when the others have seen the end, too. */
+const HOST_ENDS_MS = 3000;
+const LEAVE_MS = 10_000;
+/** Friends are drawn again when the news has come that they stepped aside. */
+const ASIDE_MS = 1000;
+
+class Host {
+  readonly root = new Group();
+  private readonly runner = new MiniGameRunner(
+    () => physicsRef.current?.world,
+    this.root,
+    () => physicsRef.current?.furniture?.() ?? 0,
+  );
+  /** The match on this computer; the others it has heard of are over. */
+  private id: number | undefined;
+  private over = false;
+  private finished = 0;
+  /** You are out of the match, and the others play on. */
+  private left = false;
+  private place = 0;
+  private shy: ReturnType<typeof setTimeout> | undefined;
+  private brought = 0;
+  private broughtAt = -Infinity;
+  private queue: [from: string, event: unknown][] = [];
+  private listener: ((from: string, event: unknown) => void) | undefined;
+  private hudTimer = 0;
+  /** Names and looks stay when somebody has left. */
+  private readonly known = new Map<string, Peer>();
+  private seen: { peers?: readonly Peer[]; match?: Match | undefined } = {};
+  private there: ReadonlySet<string> = new Set();
+  /** The match of the own court, of this moment. */
+  private court: Match | undefined;
+
+  constructor(
+    private readonly camera: Camera,
+    private readonly gl: WebGLRenderer,
+  ) {
+    this.root.name = 'shared-game';
+  }
+
+  hear = (from: string, event: unknown) => {
+    const { match } = useRoomStore.getState();
+    if (!match) return;
+    this.take(match);
+    this.look();
+    if (this.over || !this.court || !isIn(this.court, from)) return;
+    if (this.listener) this.listener(from, event);
+    else if (this.queue.length < 500) this.queue.push([from, event]);
+  };
+
+  private take(match: Match) {
+    if (match.id === this.id) return;
+    this.id = match.id;
+    this.over = this.left = false;
+    this.brought = this.finished = 0;
+    this.broughtAt = -Infinity;
+    this.queue = [];
+    this.listener = undefined;
+  }
+
+  private look() {
+    const { peers, match, you } = useRoomStore.getState();
+    if (peers === this.seen.peers && match === this.seen.match) return;
+    this.seen = { peers, match };
+    const here = [you!, ...peers.filter((p) => !p.away).map((p) => p.id)];
+    const court = match && courtOf(match, you!, (id) => here.includes(id));
+    this.court = court;
+    this.there = new Set(here.filter((id) => court && isIn(court, id)));
+  }
+  private present = (): ReadonlySet<string> => {
+    this.look();
+    return this.there;
+  };
+
+  /** Also while this tab is hidden and draws nothing. */
+  watch = ({ match, you }: RoomState) => {
+    if (match && you && match.id === this.id) this.left = !isIn(match, you);
+  };
+
+  private stop(aside = true) {
+    this.listener = undefined;
+    this.queue = [];
+    if (this.runner.session === sessionRef.current)
+      sessionRef.current = undefined;
+    const { session } = this.runner;
+    const hidden = [...hiddenFriends];
+    this.runner.stop();
+    hideTurn();
+    hiddenFriends.clear();
+    if (aside && hidden.length && session && !session.freeMovement)
+      this.stepAside(hidden);
+  }
+
+  /** The game had put everybody on one spot: they would stand in one another. */
+  private stepAside(hidden: string[]) {
+    const { player } = physicsRef.current ?? {};
+    if (!player) return;
+    hidden.forEach((id) => hiddenFriends.add(id));
+    this.shy = setTimeout(this.show, ASIDE_MS);
+    if (useTaskStore.getState().seated) return;
+    usePlayerStore.getState().requestTeleport({
+      position: placeAside(loadedCampus.campus, player.feet(), this.place),
+      yaw: player.yaw(),
+    });
+  }
+  private show = () => {
+    clearTimeout(this.shy);
+    hiddenFriends.clear();
+  };
+
+  /** Out of a match that does not work here. */
+  private giveUp(why: string) {
+    this.over = true;
+    useRoomStore.getState().quitMatch();
+    useTaskStore.getState().notify(why);
+  }
+
+  frame(delta: number) {
+    const room = useRoomStore.getState();
+    const { you } = room;
+    const match =
+      room.match && you && isIn(room.match, you) ? room.match : undefined;
+    const games = useMiniGameStore.getState();
+    const { session } = this.runner;
+    if (session) {
+      if (!games.active) {
+        // Esc: MiniGameHost has taken the game off the screen.
+        const title = this.runner.def!.title;
+        this.stop();
+        this.over = true;
+        if (games.last && !games.last.title)
+          useMiniGameStore.setState({ last: { ...games.last, title } });
+        if (match?.id === this.id) room.quitMatch();
+        return;
+      }
+      if (match?.id !== this.id) {
+        const { id, title } = games.active;
+        this.stop();
+        useMiniGameStore.setState({
+          active: undefined,
+          hud: undefined,
+          last: {
+            id,
+            title,
+            summary: 'The game is over for everybody.',
+            finished: !this.left,
+          },
+        });
+        return;
+      }
+      this.play(delta);
+      return;
+    }
+    if (!match) return;
+    this.take(match);
+    if (!this.over) this.begin(match);
+    else if (this.finished) {
+      const waited = performance.now() - this.finished;
+      // With a second court nobody ends it for the others.
+      const ends = match.host === you && !match.second;
+      if (waited > (ends || match.second ? HOST_ENDS_MS : LEAVE_MS)) {
+        this.finished = 0;
+        if (ends) room.endMatch();
+        else room.quitMatch();
+      }
+    }
+  }
+
+  private begin(match: Match) {
+    const game = SHARED_GAMES.find(
+      (g) =>
+        g.id === match.game &&
+        g.sides === match.sides &&
+        g.modes.includes(match.mode),
+    );
+    if (!game) return this.giveUp('Your game does not know this game yet.');
+    const games = useMiniGameStore.getState();
+    if (games.active || games.request) return games.exit();
+    if (!physicsRef.current || useGuideStore.getState().dark) return;
+    const { venue } = venueHere(game.id);
+    if (venue) return this.start(game, match, venue);
+    const now = performance.now();
+    if (now - this.broughtAt < BRING_MS) return;
+    this.broughtAt = now;
+    this.brought += 1;
+    if (this.brought > BRINGS || !useGuideStore.getState().goNow(game.id))
+      this.giveUp('You could not be brought to the game.');
+  }
+
+  private start(game: SharedGame, match: Match, venue: Venue) {
+    const { R, world, player } = physicsRef.current!;
+    const def = MINIGAMES[game.id];
+    const title = titleOf(game.id);
+    if (this.brought)
+      useTaskStore.getState().notify(`You are there: ${title}.`);
+    const { fixtures } = taskData();
+    const spot = nearestSpot(gameSpotsHere(fixtures), game.id, player.feet());
+    const inside = venue.spaceId;
+    const base = {
+      R,
+      world,
+      camera: this.camera,
+      input: gameInput,
+      player,
+      venue,
+      random: rng(match.seed),
+      data: minigameData(),
+      focus: () => {
+        const f = useTaskStore.getState().focus?.fixture;
+        return f ? { kind: f.kind, code: f.code, label: f.label } : undefined;
+      },
+      shelves: fixtures.flatMap((f) =>
+        f.kind === 'shelf' && f.spaceId === inside && f.code ? [f.code] : [],
+      ),
+      tables: inside
+        ? gamesTables(
+            loadedCampus.campus,
+            interiorLayouts(loadedCampus.campus),
+          ).filter((t) => t.spaceId === inside)
+        : [],
+      renderer: this.gl,
+      ...(spot ? { spot } : {}),
+    };
+    this.show();
+    this.look();
+    const court = this.court!;
+    this.place = [...match.teams, ...(match.second ?? [])]
+      .flat()
+      .findIndex((m) => 'id' in m && m.id === useRoomStore.getState().you);
+    let session;
+    try {
+      session = this.runner.start(
+        { ...def, title, start: (ctx) => game.start(this.shared(ctx, court)) },
+        match.mode,
+        base,
+      );
+    } catch (error) {
+      console.error(error);
+      this.stop();
+      this.root.clear();
+      return this.giveUp('The game could not be started.');
+    }
+    sessionRef.current = session;
+    // Those of the other court play at the same place, unseen from here.
+    for (const p of useRoomStore.getState().peers)
+      if (match.second && isIn(match, p.id)) hiddenFriends.add(p.id);
+    useMiniGameStore.setState({
+      request: undefined,
+      last: undefined,
+      hud: undefined,
+      active: {
+        id: game.id,
+        title,
+        mode: match.mode,
+        freeMovement: session.freeMovement,
+        ownsCamera: session.ownsCamera,
+        pace: session.pace,
+        venue: base.venue,
+        card: false,
+      },
+      card: undefined,
+      menu: false,
+    });
+  }
+
+  private shared(ctx: MiniGameContext, first: Match): SharedContext {
+    const { known, present } = this;
+    const you = useRoomStore.getState().you!;
+    const remember = () => {
+      for (const p of useRoomStore.getState().peers) known.set(p.id, p);
+    };
+    const look = () => this.look();
+    const now = () => this.court;
+    known.clear();
+    remember();
+    let match = first;
+    return {
+      ...ctx,
+      /** With the host and the teams of this moment. */
+      get match() {
+        look();
+        if (now()?.id === first.id) match = now()!;
+        return match;
+      },
+      you,
+      isHost: () => {
+        look();
+        return now()?.host === you;
+      },
+      present,
+      nameOf: (m) => {
+        if (!('id' in m)) return 'Computer player';
+        if (m.id === you) return 'You';
+        if (!known.has(m.id)) remember();
+        return known.get(m.id)?.name ?? 'A friend';
+      },
+      lookOf: (m) => {
+        if (!('id' in m)) return undefined;
+        if (m.id === you)
+          return useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
+        if (!known.has(m.id)) remember();
+        return known.get(m.id)?.look;
+      },
+      send: (event) => wire.sendPlay(event),
+      onEvent: (fn) => {
+        this.listener = fn;
+        const waiting = this.queue;
+        this.queue = [];
+        for (const [from, event] of waiting) fn(from, event);
+      },
+    };
+  }
+
+  private play(delta: number) {
+    const session = this.runner.session!;
+    session.update(Math.min(delta, 0.25));
+    const now = useMiniGameStore.getState().active!;
+    // The code of the game came only now.
+    if (
+      now.ownsCamera !== session.ownsCamera ||
+      now.freeMovement !== session.freeMovement ||
+      now.pace !== session.pace
+    )
+      useMiniGameStore.setState({
+        active: {
+          ...now,
+          freeMovement: session.freeMovement,
+          ownsCamera: session.ownsCamera,
+          pace: session.pace,
+        },
+      });
+    const result = session.result();
+    if (result) {
+      this.stop();
+      this.over = true;
+      this.finished = performance.now();
+      useMiniGameStore.setState({
+        active: undefined,
+        hud: undefined,
+        last: {
+          id: now.id as MiniGameId,
+          title: now.title,
+          // "Play again" offers it to everybody once more.
+          mode: now.mode,
+          summary: result.summary,
+          finished: true,
+          details: result.details ?? [],
+        },
+      });
+      return;
+    }
+    this.hudTimer += delta;
+    // A bar one has to stop must not lag behind.
+    const quick =
+      useMiniGameStore.getState().hud?.charge !== undefined ? 0.03 : 0.1;
+    if (this.hudTimer < quick) return;
+    this.hudTimer = 0;
+    useMiniGameStore.setState({ hud: session.hud() });
+    const { you, pick } = useRoomStore.getState();
+    if (this.court && you)
+      showTurn((session as SharedSession).turnSign?.(), this.court, you, pick);
+  }
+
+  /** The world goes, or the player leaves everything. */
+  dispose() {
+    if (this.runner.session) this.stop(false);
+    else return this.show();
+    useMiniGameStore.setState({ active: undefined, hud: undefined });
+  }
+}
+
+export function SharedGameHost() {
+  const { camera, gl } = useThree();
+  const host = useMemo(() => new Host(camera, gl), [camera, gl]);
+  useEffect(() => {
+    const stops = [wire.onPlay(host.hear), useRoomStore.subscribe(host.watch)];
+    return () => {
+      stops.forEach((stop) => stop());
+      host.dispose();
+    };
+  }, [host]);
+  useFrame((_, delta) => host.frame(delta));
+  return <primitive object={host.root} />;
+}

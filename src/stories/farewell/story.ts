@@ -3,7 +3,13 @@ import type { Mesh, Object3D } from 'three';
 import { yawTo } from '../../minigames/kit';
 import type { Vec3 } from '../../minigames/types';
 import { bearing } from '../../minigames/world/routes';
-import { CHEER, DISMAY, EASY, THROW } from '../../minigames/sports/motion';
+import {
+  CHEER,
+  CROUCH,
+  DISMAY,
+  EASY,
+  THROW,
+} from '../../minigames/sports/motion';
 import {
   ARGUE,
   CALL_FOR_IT,
@@ -26,7 +32,6 @@ import { reward } from '../../state/conduct-store';
 import { npcCurtain } from '../../state/npc-store';
 import { FAIR } from '../../systems/weather';
 import { loadedCampus } from '../../world/campus';
-import { Ducking, duckUnder } from '../kit/duck';
 import { isClear, openPlace } from '../kit/ground';
 import { capture, polaroid } from '../kit/photo';
 import type { Script, Stage, Step } from '../kit/stage';
@@ -51,8 +56,7 @@ import {
   cake,
   eggTray,
   flags,
-  bustOf,
-  garlandWorn,
+  garland,
   lunch,
   marker,
   phone,
@@ -63,7 +67,7 @@ import {
   tripod,
   welcome,
 } from './props';
-import type { Bus, Bust } from './props';
+import type { Bus } from './props';
 import {
   carries,
   eats,
@@ -95,11 +99,7 @@ const DAY = 3,
   AFTERNOON = 15 * 60 + 58,
   LATE = 16 * 60 + 22;
 const ROOM = 7.4;
-const PACE = { walk: 3, sprint: 4.8 },
-  /** Down on bent knees. */
-  LOW = { walk: 1.7, sprint: 2.3 };
-/** So far the camera comes down with somebody who ducks (m). */
-const DIP = 0.42;
+const PACE = { walk: 3, sprint: 4.8 };
 const MAN = 'fx-laughs-man',
   WOMAN = 'fx-laughs-woman';
 
@@ -161,6 +161,7 @@ class Farewell {
   private photo: HTMLCanvasElement | undefined;
   /** Movement of the mouse since it was asked last. */
   private readonly mouse = { x: 0, y: 0 };
+  private garlands: Mesh[] = [];
 
   constructor(
     readonly s: Stage,
@@ -247,7 +248,6 @@ class Farewell {
     >;
   }
 
-  private readonly duck = new Ducking();
   private get high(): number {
     return this.s.ctx.renderer?.domElement.height ?? 720;
   }
@@ -520,28 +520,16 @@ class Farewell {
     s.still = false;
     live.pace = PACE;
     live.shoulder({ glide });
-    // The view goes down with the head.
-    const { camera } = s.ctx,
-      over = s.camera;
-    s.camera = () => {
-      over?.();
-      camera.position.y -= DIP * this.duck.depth;
-    };
     live.goal = goal;
     this.fray.charger.reset(s.ctx.input);
     for (const a of ['interact', 'primary', 'jump', 'tackle'] as const)
       s.ctx.input.consume(a);
   }
   /** Duck while F is held; keeps the player on the lawn. */
-  private body(dt: number): void {
-    const { s, you, at, duck, live } = this;
-    // Whoever throws has to come up for it.
-    const low = s.ctx.input.isHeld('tackle') && !you.athlete.waiting;
-    let danger = this.fray.comesTo(you);
-    for (const m of this.minds.values()) if (m.wind > 0) danger = true;
-    duck.update(dt, low, danger);
-    you.stand(duck.stance);
-    live.pace = low ? LOW : PACE;
+  private body(): void {
+    const { s, you, at } = this;
+    const low = s.ctx.input.isHeld('tackle');
+    you.stand(low ? CROUCH : EASY);
     const f = s.feet;
     const dx = f[0] - at[0],
       dz = f[2] - at[2],
@@ -552,30 +540,6 @@ class Farewell {
         f[1],
         at[2] + (dz / r) * (ROOM - 0.1),
       ]);
-  }
-
-  /** Upright again, for whatever comes next. */
-  private upright(): void {
-    this.duck.update(9, false, false);
-    this.you.stand(EASY);
-  }
-  /** Friends beside the one who is meant duck when something flies past them. */
-  private flinch(): void {
-    const { fray, you, friends, s } = this;
-    const x = fray.goal.x - you.at.x,
-      z = fray.goal.z - you.at.z,
-      long = Math.hypot(x, z) || 1;
-    for (const p of friends) {
-      if (p === fray.meant || p.hidden || p.athlete.busy) continue;
-      const px = p.at.x - you.at.x,
-        pz = p.at.z - you.at.z;
-      const along = (px * x + pz * z) / long,
-        off = (px * z - pz * x) / long;
-      if (along < 0.8 || along > long + 1.6 || Math.abs(off) > 1.5) continue;
-      // The arm on the side it comes past.
-      const side = Math.sin(p.yaw - Math.atan2(-x, -z)) * off > 0 ? 1 : 0;
-      p.play(duckUnder(side, 1.15 + s.random() * 0.3), 1, -0.05 * along);
-    }
   }
 
   /** A: colour. */
@@ -605,9 +569,9 @@ class Farewell {
     this.tally = new Tally();
     this.free('Colour every friend: hold the click, aim, let go.');
     live.keys = [
-      ['Hold click', 'throw: longer, farther'],
+      ['Hold click', 'Throw: longer is farther'],
       ['W A S D', 'Run'],
-      ['Hold F', 'duck'],
+      ['F', 'Duck'],
     ];
     fray.load = 'powder';
     let dye = 0;
@@ -617,12 +581,11 @@ class Farewell {
     this.calm = 3;
     let thrown = fray.thrown;
     const ids = friends.map((f) => f.id);
-    yield* this.until((dt) => {
-      this.body(dt);
+    yield* this.until(() => {
+      this.body();
       const power = fray.aimed();
       if (fray.thrown > thrown) {
         thrown = fray.thrown;
-        this.flinch();
         dye = (dye + 1) % data.colours.length;
         fray.dye = data.colours[dye]!;
         fray.hold(this.you, 'powder', fray.dye);
@@ -642,7 +605,6 @@ class Farewell {
       return full >= friends.length;
     });
     this.mode = undefined;
-    this.upright();
     live.aim = undefined;
     live.over = undefined;
     live.keys = [];
@@ -752,18 +714,17 @@ class Farewell {
     this.mode = 'egg';
     live.keys = [
       ['Hold click', 'Throw an egg'],
-      ['Hold F', 'duck'],
+      ['F', 'Duck'],
       ['W A S D', 'Dodge'],
     ];
     let eggs = 30;
     const begun = fray.thrown;
-    yield* this.until((dt) => {
-      this.body(dt);
+    yield* this.until(() => {
+      this.body();
       const power = fray.aimed();
       const gone = Math.min(30, fray.thrown - begun);
       if (30 - gone !== eggs) {
         eggs = 30 - gone;
-        this.flinch();
         if (this.tray) this.tray.left.count = Math.max(0, eggs);
       }
       live.aim = { power: power ?? 0, on: this.under() !== undefined };
@@ -774,7 +735,6 @@ class Farewell {
       return this.tally.total >= EGGS;
     });
     this.mode = undefined;
-    this.upright();
     fray.rest();
     live.aim = undefined;
     live.keys = [];
@@ -841,7 +801,7 @@ class Farewell {
     live.say(mate.name, data.cake[this.her ? 1 : 0]!, 3.4);
     live.keys = [
       ['W', `Behind ${him}`],
-      ['Hold click', 'raise, let go: smash'],
+      ['Hold click', 'Raise the cake, let go: smash!'],
     ];
     let t = 0,
       part = 0,
@@ -1295,6 +1255,7 @@ class Farewell {
   private crowned: Person | undefined;
   private wrong: Person | undefined;
   private flowers(p: Vector3, hit: Landing['hit']): void {
+    const { shop, s } = this;
     this.drops?.splash(
       p,
       ['#f59b0b', '#ffc21a', '#b3122c'],
@@ -1307,36 +1268,17 @@ class Farewell {
     if (!hit) return;
     if (hit.person === this.winner) {
       this.crowned = hit.person;
-      this.crown(hit.person);
+      if (s.drawn) {
+        const g = garland(shop);
+        hit.person.athlete.wear(
+          g,
+          'neck_01',
+          undefined,
+          new Vector3(0, 0.03, 0),
+        );
+        this.garlands.push(g);
+      }
     } else this.wrong = hit.person;
-  }
-  /** Over the head and down on the shoulders. */
-  private crown(p: Person): void {
-    const { s, shop } = this;
-    if (!s.drawn) return;
-    let bust: Bust | undefined;
-    const { joints, scale: size } = p.athlete.solver;
-    const neck = joints.get('neck_01'),
-      chest = joints.get('spine_03');
-    p.athlete.root.traverse((o) => {
-      if (neck && o.name.startsWith('person:'))
-        bust = bustOf((o as Mesh).geometry, neck.rest, size);
-    });
-    // It lies on the chest: a head that nods does not move it.
-    const at = new Vector3();
-    if (neck && chest) at.subVectors(neck.rest, chest.rest).divideScalar(size);
-    const g = garlandWorn(shop, bust),
-      rests = at.y;
-    p.athlete.wear(g, 'spine_03', undefined, at);
-    let t = 0;
-    const falls = s.each((dt) => {
-      t = Math.min(1, t + dt / 0.3);
-      const up = (1 - t) * (1 - t);
-      at.y = rests + 0.34 * up;
-      // Still open like in the air, then it hangs.
-      g.scale.set(size * (1 + 0.5 * up), size * (1 - 0.7 * up), size);
-      if (t === 1) falls();
-    });
   }
   private *prizes(): Step {
     const { s, live, data, friends, fray, at, shop, you } = this;
@@ -1403,10 +1345,7 @@ class Farewell {
     lookTo({ black: 0 }, 0.4);
     fray.targets = row;
     const winners = { sleep: sleeper, phone: caller, eat: eater };
-    live.keys = [
-      ['Mouse', 'aim'],
-      ['Hold click', 'throw the garland'],
-    ];
+    live.keys = [['Hold click', 'Throw the garland over the head']];
     // First the name of the chapter, then the first prize.
     yield* s.wait(1.9);
     for (const [i, prize] of data.awards.entries()) {
@@ -1452,7 +1391,10 @@ class Farewell {
       live.aim = undefined;
       live.over = undefined;
       if (this.crowned) this.sum.prizes += 1;
-      else this.crown(p);
+      else if (s.drawn) {
+        const g = garland(shop);
+        p.athlete.wear(g, 'neck_01', undefined, new Vector3(0, 0.03, 0));
+      }
       live.goal = '';
       p.play(CHEER);
       for (const q of [...row, host])

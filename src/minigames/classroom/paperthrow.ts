@@ -195,7 +195,7 @@ export class PaperThrow implements Session {
     this.teacher = new TeacherActor(stage, who, ctx.random);
     this.teacher.board.fill(2);
     this.teacher.write(Infinity);
-    this.mind = new Mind(who.habits, ctx.random);
+    this.mind = new Mind(who.habits, ctx.luck?.('teacher') ?? ctx.random);
     this.wall = { x: 0, z: 0, r: 0.24, h: 1.76, id: 'teacher' };
 
     // ---- the class: nobody sits in the way of a throw
@@ -764,16 +764,15 @@ export class PaperThrow implements Session {
     this.inHand.visible = this.thrown > 0.55 && this.sheets > 0;
   }
 
-  /** The way of the ball for a second (a bin far away is as long), in still air: the rest is feeling. */
+  /** The way of the ball, in still air: the rest is feeling. */
   private arc() {
     const on = this.held >= 0;
     this.dots.visible = on;
     if (!on) return;
     const b = this.start(this.dot, wave(this.held));
     for (let i = 0; i < DOTS; i += 1) {
-      for (let j = 0; j < 7; j += 1) fly(b, this.still, 0.0085);
-      // Those far away are what one aims with: they are not the smallest.
-      const s = 0.5 + i * 0.055;
+      for (let j = 0; j < 5; j += 1) fly(b, this.still, 0.0085);
+      const s = 1.15 - i * 0.045;
       m4.makeScale(s, s, s).setPosition(b.x, b.y, b.z);
       this.dots.setMatrixAt(i, m4);
     }
@@ -816,20 +815,6 @@ export class PaperThrow implements Session {
     return this.next?.goal ?? '';
   }
 
-  /** What a hand can do now; under the eyes of the teacher only wait. */
-  private keys(): ClassroomHud['keys'] {
-    if (this.phase !== 'play') return [];
-    const aim = { key: 'Mouse or arrows', label: 'aim' };
-    const down = { key: 'Q', label: 'put the arm down' };
-    if (this.held >= 0)
-      return this.teacher.facing
-        ? [down]
-        : [{ key: 'Let go of Space', label: 'throw' }, aim, down];
-    return this.teacher.facing || this.sheets <= 0
-      ? [aim]
-      : [aim, { key: 'Hold Space', label: 'more power' }];
-  }
-
   hud() {
     const live = this.phase === 'play' || this.phase === 'caught';
     const classroom: ClassroomHud = {
@@ -868,7 +853,15 @@ export class PaperThrow implements Session {
         : [],
       captions: this.stage.talk.shown,
       toast: this.stage.talk.toast,
-      keys: this.keys(),
+      keys:
+        this.phase === 'play'
+          ? this.held >= 0
+            ? [
+                { key: 'let go', label: 'throw' },
+                { key: 'Q', label: 'put it down' },
+              ]
+            : [{ key: 'Space', label: 'hold to throw' }]
+          : [],
       compact: true,
       watched: live && this.held >= 0 ? Math.min(1, this.seen) : 0,
       state: [

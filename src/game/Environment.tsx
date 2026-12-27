@@ -80,7 +80,7 @@ export function Environment() {
   });
   const target = useMemo(() => new Object3D(), []);
   const fog = useMemo(() => new FogExp2('#ccc4b8', 0.004), []);
-  const sky = useMemo(() => makeSky(), []);
+  const sky = useMemo(makeSky, []);
 
   useEffect(() => {
     scene.fog = fog;
@@ -97,8 +97,7 @@ export function Environment() {
   const reflect = useMemo(() => {
     const generator = new PMREMGenerator(gl);
     const room = new Scene();
-    // Single stars are too small for a picture that is only light.
-    room.add(makeSky(false));
+    room.add(makeSky());
     let image: WebGLRenderTarget | undefined;
     return {
       refresh() {
@@ -184,7 +183,6 @@ export function Environment() {
       air.uSunDir.value.set(...l.direction);
       air.uDay.value = l.day;
       air.uStars.value = l.stars;
-      sky.children[0]!.visible = l.stars > 0.01;
       air.uGlow.value.set(...l.sun, l.glow);
       fog.color.setRGB(...l.horizon);
       fog.density = Math.max(l.haze, 1.9 / quality.viewDistance);

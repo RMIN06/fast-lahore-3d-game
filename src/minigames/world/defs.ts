@@ -10,11 +10,11 @@ export const raindash = lazyGame({
   title: 'Rain dash',
   modes: data.rain.map(({ id, label }) => ({ id, label })),
   card: {
-    goal: 'Carry your assignment through the storm, fetch the last page from your friend and hand it in dry.',
+    goal: 'Carry your assignment through the storm and hand it in with a dry page left.',
     keys: [
       ['W A S D', 'walk'],
       ['Shift', 'run (never through deep puddles)'],
-      ['Hold left mouse', 'in a gust: umbrella tight'],
+      ['Mouse', 'hold it down in a gust: umbrella tight'],
       ['E', 'turn the umbrella back, three times'],
       ['Space', 'jump over water'],
     ],

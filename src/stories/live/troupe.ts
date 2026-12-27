@@ -12,7 +12,6 @@ import { fxPlay } from '../../fx/sound';
 import { drawnGroundAt } from '../../world/footing';
 import type { Vec3 } from '../../minigames/types';
 import { Stains } from './stains';
-import { coveredPerson } from '../covered';
 
 // The people of the two outdoor stories: the bodies of the campus moved like
 // the players of the sports, so that they throw, dodge, point and fall into
@@ -107,11 +106,7 @@ export class Person {
     this.id = spec.id;
     this.name = spec.name;
     this.body = spec.body;
-    const person = coveredPerson(spec.body, spec.person);
-    this.athlete = new Athlete(
-      players.figure(person ? { ...spec, person } : spec),
-      EASY,
-    );
+    this.athlete = new Athlete(players.figure(spec), EASY);
     this.athlete.root.name = `npc:live:${spec.id}`;
   }
 

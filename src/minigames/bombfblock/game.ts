@@ -1,14 +1,11 @@
 import * as THREE from 'three';
-import type RAPIER from '@dimforge/rapier3d-compat';
 import './film.css';
 import { fxLoop, fxPlay, fxWant } from '../../fx/sound';
 import type { FxLoop } from '../../fx/sound';
 import { lookTo, shake } from '../../fx/screen';
 import type { PersonId } from '../../realism/people';
 import { audioEngine } from '../../state/audio-store';
-import { useAppStore } from '../../state/app-store';
 import { reward, useConductStore } from '../../state/conduct-store';
-import { usePlayerStore } from '../../state/player-store';
 import { FOV } from '../../state/camera-store';
 import { walkMap } from '../../state/npc-store';
 import { playSound } from '../../systems/audio-events';
@@ -27,7 +24,6 @@ import { Beacon } from '../world/marks';
 import { Somebody } from '../world/people';
 import { ground, walk } from '../world/routes';
 import { into, outOf } from './block';
-import { coverSkin, COVER, CoverUp } from './covers';
 import { Cup } from './cup';
 import { bombData } from './data';
 import {
@@ -43,13 +39,12 @@ import {
 import type { Cue, Shot, View } from './film';
 import { Flock } from './flock';
 import { Guard } from './guard';
-import { DOWN, Hands, Hero, LIT, PLANT, PULL, SLAM, TAKE } from './hero';
+import { DOWN, Hero, LIT, PLANT, SLAM } from './hero';
 import { placesOf } from './places';
-import type { Hide, Places } from './places';
+import type { Places } from './places';
 import { mostHeld, NEED, URDU } from './rules';
-import { SafeLine, TABLE } from './safe';
-import { beepPause, NEAR, pick, Search } from './search';
-import { Thud, ToyBox, ToyKit } from './toy';
+import { SafeLine } from './safe';
+import { ToyBox, ToyKit } from './toy';
 import { BIG, CORNERS, LATE, LONG } from './wreck/fall';
 import { cupPlace, openRuins } from './ruins';
 import { Show } from './wreck/show';
@@ -111,27 +106,6 @@ const NIGHT = 3.4;
 const PATIENCE = 60;
 const COUNT = 10;
 const REACH = 2.6;
-/** The box one walks to stays the same until another is so much nearer (m). */
-const LOYAL = 8;
-/** The hero stands so far in front of the point of the line, at the table (m). */
-const AT_TABLE = TABLE - 0.62;
-/** Turning to the table when the button works (s). */
-const TURN = 0.8;
-/** In the ruins the dust is this old at once, and ages this much faster at first (s). */
-const DUST = { from: 21, faster: 2.2, until: 6 } as const;
-
-/** One box that waits to be found. */
-interface Hidden {
-  readonly hide: Hide;
-  readonly box: ToyBox;
-  readonly cover: CoverUp;
-  readonly search: Search;
-  readonly at: Vec3;
-  beep: number;
-  /** Seconds since its last beep. */
-  since: number;
-  wall?: RAPIER.Collider | undefined;
-}
 
 interface Runner {
   body: Somebody;
@@ -149,17 +123,12 @@ export class BombGame extends WorldGame {
   readonly show: Show;
   private readonly at: Places;
   private readonly kit = new ToyKit();
-  private readonly skin = coverSkin();
-  /** The one the arrow and the hint are about stands first. */
-  private readonly hidden: Hidden[] = [];
-  /** The box that is being picked up. */
-  private taking?:
-    { it: Hidden; t: number; from: Vec3; thud: boolean } | undefined;
-  private readonly hands: Hands;
-  private readonly thud: Thud;
-  private found1 = false;
-  /** Somebody has been told how to search without an arrow. */
-  private told = false;
+  private readonly hidden: {
+    box: ToyBox;
+    where: string;
+    at: Vec3;
+    beep: number;
+  }[] = [];
   private readonly placed: (ToyBox | undefined)[] = [
     undefined,
     undefined,
@@ -193,9 +162,6 @@ export class BombGame extends WorldGame {
   private beepAt = 0;
   /** Way from the box in the countdown to its camera. */
   private near4?: readonly [number, number];
-  /** The view turns to the table: from this yaw, by so much. */
-  private turn?: { from: number; by: number } | undefined;
-  private glow?: THREE.Sprite;
   /** Seconds since the first blast. */
   private bang = -1;
   private shots: Shot[] = [];
@@ -233,20 +199,13 @@ export class BombGame extends WorldGame {
       ctx.renderer?.capabilities.getMaxAnisotropy() ?? 4,
     );
     this.undo.push(() => this.show.dispose(this.sky()));
-    this.undo.push(() => {
-      this.kit.dispose();
-      this.skin.dispose();
-    });
-    this.thud = new Thud(this.root, this.kit);
-    this.hands = new Hands(this.root, this.skin);
-    this.undo.push(() => this.hands.dispose());
+    this.undo.push(() => this.kit.dispose());
     this.hero = new Hero(this.root);
     this.undo.push(() => this.hero.dispose());
     this.undo.push(() => {
       this.guard?.dispose();
       this.crowd.forEach((p) => p.body.dispose());
-      this.hidden.splice(0).forEach((h) => this.clearAway(h));
-      if (this.taking) this.clearAway(this.taking.it);
+      this.hidden.forEach((h) => h.box.dispose());
       this.placed.forEach((b) => b?.dispose());
       this.planting?.box.dispose();
       this.safe?.dispose();
@@ -378,161 +337,59 @@ export class BombGame extends WorldGame {
   // ---- find
 
   private hide() {
-    const { R, world, random } = this.ctx;
-    for (const hide of pick(this.at.hides, NEED - this.have, random)) {
-      const box = new ToyBox(this.root, this.kit),
-        { at, foot, yaw, lift, cover } = hide;
-      // Never quite straight: somebody has thrown it there.
-      box.put(at, yaw + (random() - 0.5) * 0.3);
-      const half = COVER[cover].solid?.(lift);
-      const wall =
-        half &&
-        world.createCollider(
-          R.ColliderDesc.cuboid(...half)
-            .setTranslation(foot[0], foot[1] + half[1], foot[2])
-            .setRotation({
-              x: 0,
-              y: Math.sin(yaw / 2),
-              z: 0,
-              w: Math.cos(yaw / 2),
-            }),
-        );
+    for (const h of this.at.hides) {
+      const box = new ToyBox(this.root, this.kit);
+      box.put(h.at, this.ctx.random() * 6);
       this.hidden.push({
-        hide,
         box,
-        cover: new CoverUp(this.root, this.skin, cover, foot, yaw, lift),
-        search: new Search(),
-        at,
-        beep: random(),
-        since: 9,
-        wall,
+        where: h.where,
+        at: h.at,
+        beep: this.ctx.random(),
       });
     }
     this.near();
-    this.drawAll(true);
-  }
-  /**
-   * Everything of the search is drawn once at the start, wherever one looks, the
-   * hands and the dust deep under the ground: the first find must not stop.
-   */
-  private drawAll(on: boolean) {
-    for (const h of this.hidden)
-      for (const g of [h.box.group, h.cover.group])
-        g.traverse((o) => (o.frustumCulled = !on));
-    this.hands.warm(on);
-    this.thud.warm(on);
-  }
-  private open(h: Hidden) {
-    // At once: nobody gets stuck between a cover and a wall.
-    if (h.wall?.isValid()) this.ctx.world.removeCollider(h.wall, true);
-    h.wall = undefined;
-  }
-  private clearAway(h: Hidden) {
-    this.open(h);
-    h.cover.dispose();
-    h.box.dispose();
   }
   /** Nearest first: that one gets the arrow and the hint. */
   private near() {
     const f = this.ctx.player.feet();
-    const now = this.hidden[0];
-    const d = (h: Hidden) =>
-      Math.hypot(h.at[0] - f[0], h.at[2] - f[2]) - (h === now ? LOYAL : 0);
-    this.hidden.sort((a, b) => d(a) - d(b));
-    // Nobody has to guess how it works: the arrow shows the first one itself.
-    if (!this.found1) this.hidden.forEach((h, i) => (h.search.led = i === 0));
+    const d = (p: Vec3) => Math.hypot(p[0] - f[0], p[2] - f[2]);
+    this.hidden.sort((a, b) => d(a.at) - d(b.at));
   }
   private find(dt: number) {
-    if (this.s > 0.3 && this.s - dt <= 0.3) this.drawAll(false);
-    this.thud.update(dt);
-    if (this.taking) this.take(dt);
-    let close: Hidden | undefined;
+    let close: (typeof this.hidden)[number] | undefined;
     for (const h of this.hidden) {
       const d = this.away(h.at);
-      h.search.update(dt, d);
       h.beep -= dt;
-      h.since += dt;
       if (h.beep < 0) {
-        h.beep = beepPause(d);
-        h.since = 0;
+        h.beep = 1.5;
         if (d < 45)
           fxPlay('fx-bomb-beep', {
             at: [h.at[0], h.at[1] + 0.3, h.at[2]],
             gain: 0.8,
           });
       }
-      h.box.light(h.since < 0.22 ? 1 : 0.1, 0.62 + Math.min(0.9, d * 0.025));
-      h.box.tick(this.t);
+      h.box.light(h.beep > 1.28 ? 1 : 0.12, 1.1 + Math.min(3, d * 0.05));
       if (d < REACH && (!close || d < this.away(close.at))) close = h;
     }
     if (this.s % 2 < dt) this.near();
-    const first = this.hidden[0];
-    if (first?.search.alone && !this.told) {
-      this.told = true;
-      this.tell('It beeps. Look behind and under things.', FRIEND, 6);
-    }
-    if (close && !this.taking && this.pressed()) {
+    if (close && this.pressed()) {
       this.hidden.splice(this.hidden.indexOf(close), 1);
-      this.found1 = true;
-      this.near();
-      this.open(close);
-      this.taking = {
-        it: close,
-        t: 0,
-        from: this.ctx.player.feet(),
-        thud: false,
-      };
-      this.hands.begin(close.at);
-      fxPlay('fx-bomb-click', { at: close.at, rate: 0.7 });
+      close.box.dispose();
+      this.have += 1;
+      reward({ bombs: 1, text: `Box ${this.have} of ${NEED}` });
+      fxPlay('fx-bomb-set', { gain: 0.9, rate: 1.15 });
+      fxPlay('fx-bomb-beep', { delay: 0.18, rate: 1.2 });
+      this.say(`${this.have} of ${NEED}`, 'good', 1.6);
+      if (this.have === 1)
+        this.tell(
+          'One! I dropped the others on the way here. Sorry, yaar.',
+          FRIEND,
+        );
+      if (this.have >= NEED) {
+        this.hidden.splice(0).forEach((h) => h.box.dispose());
+        this.go('plant');
+      } else this.near();
     }
-  }
-  /** The cover makes way, two hands lift the box, and it goes into the bag. */
-  private take(dt: number) {
-    const now = this.taking!,
-      { it } = now;
-    now.t += dt;
-    const { t } = now;
-    it.cover.open(Math.min(1, t / TAKE.open) ** 0.8);
-    if (!now.thud && t > TAKE.open * 0.8) {
-      now.thud = true;
-      this.thud.at(...it.hide.foot);
-      fxPlay('fx-bomb-set', { at: it.at, gain: 0.5, rate: 1.4 });
-    }
-    // Its lamp blinks twice: found.
-    const blink = (t - 0.5) / 0.2;
-    it.box.light(blink > 0 && blink % 1 < 0.55 ? 1 : 0.1, 0.5);
-    it.box.tick(this.t);
-    this.hands.take(t, it.box, this.eyes());
-    // Whoever walks on is not held back.
-    const walks = this.away(now.from) > 0.25;
-    if (t < TAKE.soon || (t < TAKE.end && !walks)) return;
-    this.taking = undefined;
-    this.hands.end();
-    this.clearAway(it);
-    this.bag();
-  }
-  private readonly chest = new THREE.PerspectiveCamera();
-  /** The own eyes, also when one sees oneself from behind. */
-  private eyes(): THREE.Camera {
-    if (usePlayerStore.getState().mode !== 'third') return this.ctx.camera;
-    const { player } = this.ctx,
-      [x, y, z] = player.feet();
-    this.chest.position.set(x, y + 1.6, z);
-    this.chest.rotation.set(0, player.yaw(), 0);
-    return this.chest;
-  }
-  private bag() {
-    this.have += 1;
-    reward({ bombs: 1, text: `Box ${this.have} of ${NEED}` });
-    fxPlay('fx-bomb-set', { gain: 0.9, rate: 1.15 });
-    fxPlay('fx-bomb-beep', { delay: 0.18, rate: 1.2 });
-    this.say(`${this.have} of ${NEED}`, 'good', 1.6);
-    if (this.have === 1)
-      this.tell(
-        'One! I dropped the others on the way here. Sorry, yaar.',
-        FRIEND,
-      );
-    if (this.have >= NEED) this.go('plant');
   }
 
   // ---- plant
@@ -546,11 +403,6 @@ export class BombGame extends WorldGame {
       bombData.guard,
       0.5,
     );
-    this.guard.onCough = () => {
-      const { at } = this.guard!;
-      playSound('cough-low', { at: [at[0], at[1] + 1.5, at[2]] });
-      this.tell('Khh-hm! … Who is there?', GUARD, 2.4);
-    };
   }
   private next(): number {
     let best = -1;
@@ -566,7 +418,6 @@ export class BombGame extends WorldGame {
       guard = this.guard!;
     guard.update(dt, player.feet());
     this.blink(dt);
-    this.thud.update(dt);
     this.rings.forEach((r, i) => {
       r.group.visible = !this.placed[i] && !this.planting;
       if (r.group.visible) r.update(dt);
@@ -597,32 +448,19 @@ export class BombGame extends WorldGame {
         [c.at[0] + fx * 0.35, c.at[1] + 0.62 - 0.2 * k, c.at[2] + fz * 0.35],
         52,
       );
-      // Flat for a moment when it lands, and when the straps are pulled.
-      const bump = (at: number, long: number) =>
-        p.t < at ? 0 : Math.max(0, 1 - (p.t - at) / long);
-      p.box.squeeze(bump(DOWN, 0.16) + bump(PULL, 0.22));
-      p.box.tick(this.t);
-      if (p.t >= DOWN)
-        p.box.light(
-          p.t >= LIT ? 1 : p.t % 0.24 < 0.13 ? 0.8 : 0.15,
-          p.t >= LIT ? 0.9 : 0.5,
-          p.t >= LIT ? 1 : 0,
-        );
-      const cueAt = [DOWN, PULL, LIT, LIT + 0.16];
-      while (p.heard < 4 && p.t >= cueAt[p.heard]!) {
+      const cueAt = [DOWN, LIT, LIT + 0.16];
+      while (p.heard < 3 && p.t >= cueAt[p.heard]!) {
         const at = p.box.at;
-        if (p.heard === 0) {
-          fxPlay('fx-bomb-set', { at });
-          this.thud.at(...at);
+        if (p.heard === 0) fxPlay('fx-bomb-set', { at });
+        if (p.heard === 1) fxPlay('fx-bomb-click', { at });
+        if (p.heard === 2) {
+          fxPlay('fx-bomb-beep', { at, gain: 1.3 });
+          p.box.light(1, 0.9);
         }
-        if (p.heard === 1) fxPlay('fx-bomb-click', { at, rate: 0.75 });
-        if (p.heard === 2) fxPlay('fx-bomb-click', { at });
-        if (p.heard === 3) fxPlay('fx-bomb-beep', { at, gain: 1.3 });
         p.heard += 1;
       }
       if (p.t >= PLANT) {
         this.placed[p.corner] = p.box;
-        p.box.squeeze(0);
         p.box.put([p.box.at[0], c.at[1], p.box.at[2]], c.yaw);
         this.up();
         this.have -= 1;
@@ -632,8 +470,6 @@ export class BombGame extends WorldGame {
           'good',
           1.8,
         );
-        // Two boxes stand: now he begins to wonder.
-        if (n === 2) this.guard!.suspect(Math.floor(this.ctx.random() * 3));
         if (n >= NEED) {
           this.go('dark');
           lookTo({ black: 1 }, 0.9);
@@ -688,10 +524,7 @@ export class BombGame extends WorldGame {
         if (b && this.away(b.at) < 22)
           fxPlay('fx-bomb-beep', { at: b.at, gain: 0.5, by: `box${b.at[0]}` });
     }
-    for (const b of this.placed) {
-      b?.light(on ? 1 : 0.08, 0.9);
-      b?.tick(this.t);
-    }
+    for (const b of this.placed) b?.light(on ? 1 : 0.08, 0.9);
   }
   private found() {
     this.caught += 1;
@@ -701,8 +534,6 @@ export class BombGame extends WorldGame {
       this.up();
     }
     this.guard!.chase();
-    if (this.caught === 2)
-      this.guard!.change({ ...bombData.guard, ...bombData.guard.easy });
     playSound('whistle-long', { strength: 0.8 });
     this.tell('Oye! Kaun hai? Put the chairs back!', GUARD, 4);
     this.say('He has seen you', 'bad', 1.6);
@@ -720,11 +551,9 @@ export class BombGame extends WorldGame {
       this.chasing = 0;
       lookTo({ black: 0 }, 0.6);
       this.tell(
-        this.caught === 2
-          ? 'Back at the car park, with your boxes. He is tired now and walks slower.'
-          : 'He walked you to the car park. The boxes are still in your bag.',
+        'He walked you to the car park. The boxes are still in your bag.',
         undefined,
-        6,
+        5,
       );
     }
   }
@@ -828,10 +657,6 @@ export class BombGame extends WorldGame {
     });
     return best;
   }
-  private atTable() {
-    const { line, toBlock } = this.at;
-    this.hero.stand(lineView(line, toBlock, 0, 0, AT_TABLE), toBlock);
-  }
   private warmUp() {
     const { show } = this,
       n = this.warm;
@@ -842,7 +667,7 @@ export class BombGame extends WorldGame {
     this.flock!.set(1);
     this.crowd.forEach((p) => (p.body.rig.group.visible = true));
     this.hero.show(true);
-    this.atTable();
+    this.hero.stand(this.at.line, this.at.toBlock);
     if (n < 8) viewAt(this.shots, t, LONG, this.view1);
     else kiteView(this.at.block, n / 16, this.view1);
     this.aim(this.view1);
@@ -911,11 +736,6 @@ export class BombGame extends WorldGame {
     this.loops.siren?.stop(1.6);
     delete this.loops.siren;
     this.tell('You carried the boxes. You press it.', FRIEND, 6);
-    // The table comes into view by itself, except for those who want a calm picture.
-    const { button } = this.safe!,
-      by = -this.toward([button.x, button.y, button.z]);
-    if (Math.abs(by) > 0.25 && useAppStore.getState().settings.shake !== false)
-      this.turn = { from: this.ctx.player.yaw(), by };
   }
 
   // ---- the button
@@ -924,26 +744,14 @@ export class BombGame extends WorldGame {
     this.run(dt);
     this.blink(dt);
     this.safe!.update(dt, this.t, true);
-    if (this.turn) {
-      const k = Math.min(1, this.s / TURN);
-      this.ctx.player.setYaw(
-        this.turn.from + this.turn.by * k * k * (3 - 2 * k),
-      );
-      if (k >= 1) this.turn = undefined;
-    }
-    if (this.away(this.table()) > REACH || !this.pressed()) return;
-    this.turn = undefined;
+    if (this.away(this.at.line) > REACH || !this.pressed()) return;
     this.go('count');
     this.film(true);
     this.lines = [];
     this.hero.show(true);
-    this.atTable();
+    this.hero.stand(this.at.line, this.at.toBlock);
     this.hero.do('press');
     this.count = COUNT + 1;
-  }
-  private table(): Vec3 {
-    const { button } = this.safe!;
-    return [button.x, button.y, button.z];
   }
   private counting(dt: number) {
     const before = this.s - dt;
@@ -998,7 +806,7 @@ export class BombGame extends WorldGame {
     const { line, toBlock, block, corners } = this.at,
       { button } = this.safe!;
     if (left > 8.6) {
-      const e = lineView(line, toBlock, -2.2, 1.5, 0.95 + AT_TABLE);
+      const e = lineView(line, toBlock, -2.2, 1.5, 0.95);
       return this.look(e, [button.x, button.y + 0.3, button.z], 44);
     }
     if (left > 6.2) {
@@ -1204,8 +1012,8 @@ export class BombGame extends WorldGame {
     this.show.set(t, this.ctx.camera, this.sky(), 0);
     if (live.hold !== undefined) return;
     if (t < REPLAY.to && !(this.s > 0.6 && this.pressed())) return;
-    // Everything lies still when one walks in, and most of the dust has gone.
-    this.bang = Math.max(LONG, DUST.from);
+    // Everything lies still when one walks in: no second fall of the last pillar.
+    this.bang = LONG;
     lookTo({ black: 1 }, 0.4);
     this.go('ruins');
   }
@@ -1217,27 +1025,22 @@ export class BombGame extends WorldGame {
     if (!this.walkable) {
       if (this.s < 0.5) return;
       this.walkable = true;
-      this.enter();
+      this.open();
       return;
     }
-    this.bang += dt * (this.s < DUST.until ? DUST.faster : 1);
+    this.bang += dt;
     this.run(dt);
     this.noise(1, 0.5);
     this.show.set(
       this.bang,
       this.ctx.camera,
       this.sky(),
-      0.02 + 0.14 * Math.exp(-this.s / 2),
+      0.16 * Math.exp(-this.s / 40),
     );
     const cup = this.cup!;
     cup.update(this.t);
-    this.glow!.scale.setScalar(1.5 + 0.18 * Math.sin(this.t * 2.6));
-    if (this.s > 2 && this.s - dt <= 2)
-      this.tell(
-        'Something still steams in there. Find the cup in the rubble.',
-        FRIEND,
-        8,
-      );
+    if (this.s > 3 && this.s - dt <= 3)
+      this.tell('Something is still standing in there. It steams.', FRIEND, 7);
     if (this.away(cup.at) < REACH && this.pressed()) {
       playSound('piece-lift', { strength: 0.8 });
       this.finish({
@@ -1254,7 +1057,7 @@ export class BombGame extends WorldGame {
     }
   }
   /** The walls no longer stop anybody; the heap carries the player. */
-  private enter() {
+  private open() {
     const { ctx } = this,
       { block } = this.at,
       heap = this.show.heap!;
@@ -1265,11 +1068,6 @@ export class BombGame extends WorldGame {
       this.place(this.at.back, this.at.middle);
     });
     this.cup = new Cup(this.root, cupPlace(block, heap));
-    const glow = (this.glow = new THREE.Sprite(this.kit.warm));
-    glow.userData.shared = true;
-    glow.position.set(...this.cup.at);
-    glow.position.y += 0.5;
-    this.root.add(glow);
     this.film(false);
     this.place(this.at.back, this.cup.at);
     lookTo({ black: 0 }, 0.9);
@@ -1314,10 +1112,7 @@ export class BombGame extends WorldGame {
     const e = live.eye;
     if (e) this.look(e.slice(0, 3), e.slice(3, 6), e[6] ?? 60);
   }
-  /**
-   * Who holds the camera and the legs: the player or the film. Every step goes
-   * through here once a frame; cars, once they come, open and close here too.
-   */
+  /** Who holds the camera and the legs: the player or the film. */
   private free() {
     this.ownsCamera = this.own || live.eye !== undefined;
     this.freeMovement =
@@ -1329,7 +1124,7 @@ export class BombGame extends WorldGame {
   /** For films and tests: straight to a step, with everything it needs. */
   jump(to: 'plant' | 'dark') {
     this.have = NEED;
-    this.hidden.splice(0).forEach((h) => this.clearAway(h));
+    this.hidden.splice(0).forEach((h) => h.box.dispose());
     if (this.step === 'find') this.go('plant');
     if (to === 'plant') return;
     this.at.corners.forEach((c, i) => {
@@ -1352,10 +1147,9 @@ export class BombGame extends WorldGame {
     switch (this.step) {
       case 'find': {
         const h = this.hidden[0];
-        if (!h) return 'Got it';
-        return h.search.alone
-          ? `One box is ${h.hide.where}. Listen, look behind and under things`
-          : `Find ${NEED - this.have} more: one box is ${h.hide.where}`;
+        return h
+          ? `Find ${NEED - this.have} more: one box is ${h.where}`
+          : 'Find the boxes';
       }
       case 'plant': {
         if (this.chasing) return 'Caught!';
@@ -1371,12 +1165,10 @@ export class BombGame extends WorldGame {
       case 'out':
         return this.inside > 0
           ? `Run to the safe line. Still inside F Block: ${this.inside}`
-          : this.away(this.at.line) < 4
-            ? 'F Block is empty. Wait until everybody is here'
-            : 'F Block is empty. Go behind the safe line';
+          : 'F Block is empty. Go behind the safe line';
       case 'button':
-        return this.away(this.table()) > REACH
-          ? 'Go to the table with the red button'
+        return this.away(this.at.line) > REACH
+          ? 'Go to the red button'
           : 'Press the red button: E';
       case 'count':
       case 'show':
@@ -1384,24 +1176,17 @@ export class BombGame extends WorldGame {
       case 'again':
         return 'E: go on';
       case 'ruins':
-        return this.cup && this.away(this.cup.at) < REACH
-          ? 'Take the cup: E'
-          : 'Find the cup in the rubble';
+        return 'Walk into the ruins and find what survived';
     }
   }
   private target(): Vec3 | undefined {
     if (this.own) return undefined;
-    if (this.step === 'find') {
-      const h = this.hidden[0];
-      if (!h || this.taking || h.search.pointer === 'none') return undefined;
-      return h.search.pointer === 'area' ? h.hide.area : h.at;
-    }
+    if (this.step === 'find') return this.hidden[0]?.at;
     if (this.step === 'plant') {
       const n = this.next();
       return n < 0 ? undefined : this.at.corners[n]!.at;
     }
-    if (this.step === 'out') return this.at.line;
-    if (this.step === 'button') return this.table();
+    if (this.step === 'out' || this.step === 'button') return this.at.line;
     return this.step === 'ruins' ? this.cup?.at : undefined;
   }
   protected score() {
@@ -1419,27 +1204,15 @@ export class BombGame extends WorldGame {
       return this.inside ? 'people still inside' : 'nobody inside';
     return this.step === 'ruins' ? 'points' : '';
   }
-  /** The key that helps now stands first, and only where it works. */
   protected help() {
-    if (this.step === 'again') return 'E: go on';
-    if (this.own) return '';
-    const walk = 'WASD: walk · Shift: run';
-    if (this.step === 'find')
-      return this.hidden.some((h) => this.away(h.at) < REACH)
-        ? `E: pick the box up · ${walk}`
-        : walk;
-    const to = this.target();
-    if (!to || this.away(to) > REACH) return walk;
-    if (this.step === 'plant')
-      return this.chasing ? '' : `Hold E: put the box down · ${walk}`;
-    if (this.step === 'button') return `E: press the red button · ${walk}`;
-    if (this.step === 'ruins') return `E: take the cup · ${walk}`;
-    return walk;
+    if (this.step === 'find') return 'E picks a box up · Shift runs';
+    if (this.step === 'plant') return 'Hold E: put the box down · Shift runs';
+    if (this.step === 'ruins') return 'E takes it';
+    return 'Shift runs';
   }
   protected extra(): Omit<WorldHud, 'brief' | 'flash'> {
     const to = this.target(),
-      sure = this.guard?.sure ?? 0,
-      h = this.step === 'find' ? this.hidden[0] : undefined;
+      sure = this.guard?.sure ?? 0;
     return {
       ...(to
         ? {
@@ -1447,19 +1220,6 @@ export class BombGame extends WorldGame {
               angle: this.toward(to),
               text: `${Math.round(this.away(to))} m`,
             },
-          }
-        : {}),
-      // The same for the eyes: it jumps with every beep, faster and faster.
-      ...(h && !this.taking && this.away(h.at) < NEAR
-        ? {
-            meters: [
-              {
-                label: 'It beeps',
-                value: Math.max(0, 1 - h.since / 0.45),
-                tone: 'plain' as const,
-                note: 'faster = nearer',
-              },
-            ],
           }
         : {}),
       ...(this.step === 'plant'

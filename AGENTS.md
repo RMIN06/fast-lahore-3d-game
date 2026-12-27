@@ -55,7 +55,7 @@ The two teams never work on the same topic, the same branch or the same files at
 - Your own player: read `usePlayerStore` in `src/state/player-store.ts`. Position of the feet, direction and animation come about ten times a second.
 - Other players: draw them with `CharacterRig` from `src/world/character-mesh.ts`, the same class that draws the students on the campus (`src/game/Npcs.tsx`) and the class in `src/minigames/classroom/stage.ts`. Use it, do not change it.
 - **Playing alone must always work exactly as today:** without a server, without internet after loading, and when the server is down. Multiplayer is off until the player turns it on.
-- Send only what the others must see. No accounts, no e-mail addresses, no real names or roll numbers.
+- Send only what the others must see. No accounts, no e-mail addresses, no roll numbers. The name in a room is what the player types there, original or invented.
 - Ask before you add free text or voice chat, a paid service or a new library. Note such decisions in `docs/DECISIONS.md`.
 
 ## 5. Hard rules of the game

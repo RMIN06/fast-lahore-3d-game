@@ -27,19 +27,18 @@ SAND = "Fantozzi-Sand{L1,L2,L3,R1,R2,R3}"
 LEATHER = "step_lth{1,2,33,4}"
 SOCK = "step_cloth{1,2,3,4}"
 
-# surface: layers of (files, share, high-pass Hz, low-pass Hz, longest take in s,
-# and for soft ground the seconds in which the foot sinks in).
+# surface: layers of (files, share, high-pass Hz, low-pass Hz, longest take in s).
 # The first layer gives the number of takes; the others go round.
 RECIPES = {
-    # Blades that bend under a sole: no crunch, and it begins softly.
-    "grass": [(SAND, 1, 180, 2000, 0.34, 0.03), (SOCK, 0.6, 140, 1500, 0.2, 0.015)],
+    # Blades: the soft rustle only, the sharpest crackle taken off.
+    "grass": [(SAND, 1, 200, 3400, 0.32)],
     # Brick: a shoe on stone with a little sand on it.
-    "paving": [(STONE, 1, 150, 3200, 0.26, 0.004), (LEATHER, 0.6, 150, 2300, 0.18)],
+    "paving": [(STONE, 1, 150, 4600, 0.26), (LEATHER, 0.5, 150, 2500, 0.16)],
     # Smooth indoor floor: mostly the soft sole, only the touch of the stone.
     "tile": [(STONE, 0.55, 300, 5000, 0.12), (LEATHER, 1, 150, 4000, 0.2)],
     "stairs": [(STONE, 0.8, 220, 4600, 0.16), (LEATHER, 1, 140, 3200, 0.22)],
     "carpet": [(SOCK, 1, 140, 2400, 0.2)],
-    "asphalt": [(STONE, 1, 170, 2700, 0.2), (SAND, 0.25, 300, 2400, 0.2, 0.01)],
+    "asphalt": [(STONE, 1, 170, 3600, 0.2), (SAND, 0.35, 400, 4000, 0.2)],
     "clay": [(SAND, 0.8, 200, 2400, 0.22), (LEATHER, 0.8, 140, 1600, 0.2)],
 }
 
@@ -66,7 +65,7 @@ def envelope(x: np.ndarray, seconds: float) -> np.ndarray:
     return np.sqrt(np.convolve(x * x, np.ones(n) / n, "same"))
 
 
-def take(x: np.ndarray, high: float, low: float, longest: float, rise: float = 0.002) -> np.ndarray:
+def take(x: np.ndarray, high: float, low: float, longest: float) -> np.ndarray:
     x = signal.sosfilt(signal.butter(2, high, "high", fs=RATE, output="sos"), x)
     x = signal.sosfilt(signal.butter(2, low, "low", fs=RATE, output="sos"), x)
     # From just before the foot touches until the sound has died away.
@@ -75,8 +74,7 @@ def take(x: np.ndarray, high: float, low: float, longest: float, rise: float = 0
     x = x[start : start + int(longest * RATE)]
     fade = min(len(x), int(longest * 0.45 * RATE))
     x[-fade:] *= np.cos(np.linspace(0, np.pi / 2, fade)) ** 2
-    head = int(rise * RATE)
-    x[:head] *= np.sin(np.linspace(0, np.pi / 2, head)) ** 2
+    x[: int(0.002 * RATE)] *= np.linspace(0, 1, int(0.002 * RATE))
     return x / envelope(x, 0.05).max()
 
 
@@ -98,10 +96,10 @@ def main() -> None:
         for i in range(count):
             cell = np.zeros(int(CELL * RATE))
             at = int(0.06 * RATE)
-            for k, (pattern, share, *how) in enumerate(layers):
+            for k, (pattern, share, high, low, longest) in enumerate(layers):
                 names = expand(pattern)
                 name = names[(i + k * (i // len(names))) % len(names)]
-                x = take(read(files[name]), *how)
+                x = take(read(files[name]), high, low, longest)
                 cell[at : at + len(x)] += share * x
             cells.append(levelled(cell))
         takes.append([surface, count])

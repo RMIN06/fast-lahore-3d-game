@@ -2,13 +2,10 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { chooseMove } from '../src/minigames/chess/engine';
 import {
-  hasCard,
   hasPause,
   isRally,
-  leaveByMenu,
   leaveCricket,
   startBasketball,
-  startCard,
   startCricket,
   startFutsal,
   startNewGame,
@@ -44,14 +41,8 @@ async function setup(page: Page) {
     const remove = EventTarget.prototype.removeEventListener;
     const seen = new WeakMap<object, Set<string>>();
     // A picture's own "load" and "error" (React adds them) go with the picture.
-    // On the body React listens once and for good, when the first sign with keys
-    // or tutorial is drawn there; the game itself adds nothing to it.
     EventTarget.prototype.addEventListener = function (type, fn, opts) {
-      if (
-        fn &&
-        !(this instanceof HTMLImageElement) &&
-        !(this instanceof HTMLBodyElement)
-      ) {
+      if (fn && !(this instanceof HTMLImageElement)) {
         const set = seen.get(fn) ?? new Set<string>();
         const key = `${type}`;
         if (!set.has(key)) {
@@ -104,7 +95,6 @@ async function play(page: Page, id: string, mode: string) {
   await expect(phone).toBeHidden();
   await expect(page.getByTestId('mg-id')).toHaveText(`${id}:${mode}`);
   if (id === 'basketball') await startBasketball(page);
-  if (hasCard(id)) await startCard(page);
   await expect(page.getByTestId('minigame-hud')).toBeVisible();
   if (id === 'cricket') await startCricket(page);
   if (id === 'futsal') await startFutsal(page);
@@ -315,8 +305,7 @@ test('Esc always exits, from every game and mode, leaving nothing behind', async
     await goTo(page, VENUES[id]!);
     const before = await play(page, id, mode);
     await page.waitForTimeout(1500);
-    if (hasCard(id)) await leaveByMenu(page);
-    else await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
     if (hasPause(id)) await leaveCricket(page);
     await expectClean(page, id, 'exited', before);
     // Esc left the game only: no pause menu opened.

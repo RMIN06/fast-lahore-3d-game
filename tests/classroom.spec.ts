@@ -118,12 +118,10 @@ async function play(page: Page, id: string, mode: string) {
 async function begin(page: Page) {
   await expect(page.getByTestId('start-card')).toBeVisible();
   // In this low window the button is below the edge: the key, like a player.
-  // A press while the card is still coming down is lost: then once more.
-  await expect(async () => {
-    if (await page.getByTestId('start-card').isVisible())
-      await page.keyboard.press('KeyE');
-    await expect(page.getByTestId('start-card')).toBeHidden({ timeout: 3000 });
-  }).toPass({ timeout: 20_000 });
+  await page.keyboard.press('KeyE');
+  await expect(page.getByTestId('start-card')).toBeHidden({
+    timeout: 20_000,
+  });
   // Nobody reads the card here, so the first pictures are still being made.
   await expect
     .poll(async () => (await state(page))[0], { timeout: 30_000 })
@@ -221,52 +219,28 @@ test('sit down, choose a game with a number, Esc leaves every one cleanly', asyn
   expect(errors).toEqual([]);
 });
 
-test("don't get caught: twice is the end of the class, and the way to the office", async ({
+test("don't get caught: three times is the end of the class", async ({
   page,
 }) => {
   test.setTimeout(300_000);
   const errors = await setup(page);
   await goTo(page, `space:${ROOM}`);
   const before = await play(page, 'sneakphone', 'achanak');
-  // A small eye is the only sign, and it says nothing in words.
-  const eye = page.getByTestId('mg-meter-suspicion');
-  await expect(eye).toHaveAttribute('data-step', '0');
-  await expect(eye).toHaveText('');
-  // The phone is never hidden: seen once, then sent to the office.
+  // The phone is never hidden: warned twice, then sent out.
   await page.keyboard.down('Space');
-  const seen = new Set<string>(),
-    goals = new Set<string>();
+  const seen = new Set<string>();
   await over(
     page,
-    async ([phase, , , , , , caught, , scene]) => {
+    async ([phase, , , , , , caught]) => {
       seen.add(`${phase}${caught}`);
-      if (scene) seen.add(scene);
-      if (phase === 'class')
-        goals.add((await page.getByTestId('goal-line').textContent()) ?? '');
     },
     'sneakphone',
   );
   await page.keyboard.up('Space');
   expect([...seen]).toEqual(
-    expect.arrayContaining([
-      'class0',
-      'caught1',
-      'class1',
-      'caught2',
-      'third',
-      'office',
-    ]),
+    expect.arrayContaining(['class0', 'caught1', 'caught2', 'caught3']),
   );
-  expect(seen.has('caught3')).toBe(false);
-  // Whatever the teacher did, the line said the same (a call has its own).
-  expect([...goals].filter((g) => !g.includes('Press E'))).toEqual([
-    'Save the courses: hold Space. Listen.',
-  ]);
-  await expect(page.getByTestId('confidence')).toHaveAttribute(
-    'data-notices',
-    '1',
-  );
-  await expect(page.getByTestId('mg-result')).toContainText('DC office');
+  await expect(page.getByTestId('mg-result')).toContainText('Sent out');
   await expect(page.getByTestId('mg-leaks')).toHaveText(
     'bodies 0 colliders 0 objects 0',
   );

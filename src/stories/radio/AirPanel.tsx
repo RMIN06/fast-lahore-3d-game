@@ -1,26 +1,17 @@
-import { useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
-import type { MiniGameId } from '../../minigames/schema';
 import type { AirHud } from '../../minigames/types';
 import { useMiniGameStore } from '../../state/minigame-store';
-import { themeOf, themeStyle } from '../../ui/game-themes';
-import { Keycaps } from '../../ui/Keycaps';
-import { watchKeys } from '../../ui/keys-press';
 import './air.css';
 
 /** The words of the campus radio over the studio: who speaks, what to say. */
 export default function AirPanel({
-  id,
   title,
   air,
 }: {
-  id: MiniGameId;
   title: string;
   air: AirHud;
 }) {
   const { line, answers, calls, flash, cue } = air;
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => watchKeys(root.current!), []);
   const choose = useMiniGameStore((s) => s.choose);
   const pick = (i: number) => (e: { currentTarget: HTMLElement }) => {
     e.currentTarget.blur();
@@ -28,9 +19,7 @@ export default function AirPanel({
   };
   return (
     <div
-      ref={root}
       className="air"
-      style={themeStyle(themeOf(id))}
       data-testid="minigame-hud"
       data-story={title}
       data-state={air.state}
@@ -96,7 +85,7 @@ export default function AirPanel({
       )}
       {cue && (
         <p className="air__cue" data-testid="air-cue">
-          <Keycaps name={cue.key} /> {cue.word}
+          <kbd>{cue.key}</kbd> {cue.word}
         </p>
       )}
     </div>

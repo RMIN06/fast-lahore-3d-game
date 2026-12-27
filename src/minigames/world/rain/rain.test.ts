@@ -16,7 +16,6 @@ import {
   closing,
   drench,
   FALL_S,
-  folding,
   gain,
   gustOf,
   LOST_AT,
@@ -26,7 +25,6 @@ import {
   PAGES,
   points,
   rate,
-  RECOVER_S,
   shelter,
   stepDash,
   stepStorm,
@@ -35,7 +33,7 @@ import {
   TURNS,
 } from './rules';
 import type { Dash, DashEvent, StormEvent, Surroundings } from './rules';
-import { clothAt, ribBack } from './umbrella';
+import { clothAt } from './umbrella';
 import { insideBuilding, lanesBeside, reachOf } from './van';
 import type { Lane } from './van';
 
@@ -61,7 +59,6 @@ const wayOf = (r: (typeof worldGames.rain)[number]): Vec3[] =>
 
 const calm: Surroundings = {
   cover: 0,
-  roofed: 0,
   rain: 0.6,
   speed: 0,
   turning: 0,
@@ -168,15 +165,7 @@ describe('umbrella', () => {
   });
   test('the cloth: a dome, a bowl when inside out, a stick when shut', () => {
     const p = { x: 0, y: 0, z: 0 };
-    const c = {
-      strain: 0,
-      over: 0,
-      back: 0,
-      shut: 0,
-      gust: 0,
-      wind: 0,
-      time: 0,
-    };
+    const c = { strain: 0, over: 0, shut: 0, gust: 0, wind: 0, time: 0 };
     clothAt(0, 0, c, p);
     const tip = p.y;
     clothAt(1, 0.4, c, p);
@@ -190,174 +179,6 @@ describe('umbrella', () => {
     const windward = p.y;
     clothAt(1, 0, { ...c, strain: 1 }, p);
     expect(windward).toBeGreaterThan(p.y + 0.1);
-  });
-  test('under a roof one rib after the other goes back, without a tear', () => {
-    const p = { x: 0, y: 0, z: 0 };
-    const high = (back: number, a: number) => {
-      clothAt(
-        1,
-        a,
-        { strain: 0, over: 1, back, shut: 0, gust: 0, wind: 0, time: 0 },
-        p,
-      );
-      return p.y;
-    };
-    const rib = (i: number) => (i / 8) * Math.PI * 2;
-    expect(high(0.5, rib(1))).toBeLessThan(high(0.5, rib(6)) - 0.3);
-    for (let i = 0; i < 8; i += 1) {
-      let before = high(0, rib(i));
-      for (let back = 0.05; back < 1.01; back += 0.05) {
-        const now = high(Math.min(1, back), rib(i));
-        expect(now).toBeLessThan(before + 1e-6);
-        before = now;
-      }
-      expect(before).toBeLessThan(0.65);
-      expect(ribBack(0, i)).toBe(0);
-      expect(ribBack(1, i)).toBe(1);
-      // The cloth hangs together on both sides of each rib, all the time.
-      for (const back of [0.2, 0.5, 0.9])
-        expect(
-          Math.abs(
-            high(back, rib(i) + 0.004) -
-              high(back, (rib(i) - 0.004 + Math.PI * 2) % (Math.PI * 2)),
-          ),
-        ).toBeLessThan(0.02);
-    }
-  });
-});
-
-describe('a roof brings the umbrella back', () => {
-  const ROOF = { cover: 1, roofed: 1 },
-    TREE = { cover: 1, roofed: 0 };
-  /** Inside out, in the open. */
-  const turned = () => {
-    const d = newDash();
-    run(d, 4, { gust: 1 });
-    expect(d.over).toBe(true);
-    return d;
-  };
-  const step = (d: Dash, frames: number, dt: number, s = {}) => {
-    const out: DashEvent[] = [];
-    for (let i = 0; i < frames; i += 1)
-      out.push(...stepDash(d, dt, { ...calm, ...s }));
-    return out;
-  };
-  test('after 1.2 seconds, standing, running, in a gust; not sooner', () => {
-    for (const s of [{}, { speed: 4.8 }, { gust: 1 }]) {
-      const d = turned();
-      expect(step(d, 22, 0.05, { ...ROOF, ...s })).toEqual(['folds']);
-      expect(d.over).toBe(true);
-      expect(step(d, 2, 0.05, { ...ROOF, ...s })).toEqual(['back']);
-      expect([d.over, d.strain, d.toTurn]).toEqual([false, 0, 0]);
-      expect(d.turned).toBe(1);
-      // Only once for each time it turned over.
-      expect(run(d, 9, { ...ROOF, ...s })).toEqual([]);
-    }
-  });
-  test('a break starts the count again', () => {
-    const d = turned();
-    run(d, 0.8, ROOF);
-    run(d, 0.2);
-    run(d, 0.8, ROOF);
-    expect(d.over).toBe(true);
-    run(d, 0.45, ROOF);
-    expect(d.over).toBe(false);
-  });
-  test('a tree never does it, and nobody who lies on the ground gets it', () => {
-    const d = turned();
-    expect(run(d, 60, TREE)).toEqual([]);
-    expect(d.over).toBe(true);
-    d.down = 5;
-    run(d, 4.9, ROOF);
-    expect([d.over, d.drying]).toEqual([true, 0]);
-    run(d, 1.4, ROOF);
-    expect(d.over).toBe(false);
-  });
-  test('E still works and is quicker; both together count once', () => {
-    const d = turned();
-    turnBack(d);
-    turnBack(d);
-    step(d, 23, 0.05, ROOF);
-    expect([d.over, d.toTurn]).toEqual([true, 1]);
-    // The frame of the roof comes first, then the third press.
-    expect(step(d, 1, 0.05, ROOF)).toEqual(['back']);
-    expect(turnBack(d)).toBe(false);
-    const e = turned();
-    step(e, 23, 0.05, ROOF);
-    turnBack(e);
-    turnBack(e);
-    expect(turnBack(e)).toBe(true);
-    expect(run(e, 3, ROOF)).toEqual([]);
-  });
-  test('the next time it turns over the count begins at nothing', () => {
-    const d = turned();
-    run(d, 0.8, ROOF);
-    for (let i = 0; i < TURNS; i += 1) turnBack(d);
-    run(d, 6, { gust: 1 });
-    expect([d.over, d.turned, d.drying]).toEqual([true, 2, 0]);
-    run(d, 1, ROOF);
-    expect(d.over).toBe(true);
-  });
-  test('the edge of a roof: in at 0.85, out only under 0.7', () => {
-    const d = turned();
-    for (let i = 0; i < 24; i += 1)
-      step(d, 1, 0.05, { cover: 1, roofed: i % 2 ? 0.8 : 0.9 });
-    expect(d.over).toBe(false);
-    const e = turned();
-    run(e, 9, { cover: 1, roofed: 0.8 });
-    expect(e.over).toBe(true);
-  });
-  test('the same with 30 and with 144 pictures a second', () => {
-    const after = [30, 60, 144].map((fps) => {
-      const d = turned();
-      let n = 0;
-      while (d.over && n < 999) {
-        stepDash(d, 1 / fps, { ...calm, ...ROOF });
-        n += 1;
-      }
-      expect(Math.abs(n - RECOVER_S * fps)).toBeLessThanOrEqual(1);
-      return n / fps;
-    });
-    expect(Math.max(...after) - Math.min(...after)).toBeLessThan(1 / 30);
-  });
-  test('the meter runs from red to green meanwhile', () => {
-    const d = turned();
-    expect(folding(d)).toBe(0);
-    let before = 0;
-    while (d.over) {
-      const now = folding(d);
-      expect(now).toBeGreaterThanOrEqual(before);
-      before = now;
-      step(d, 1, 1 / 60, ROOF);
-    }
-    expect(before).toBeGreaterThan(0.95);
-    expect(folding(d)).toBe(0);
-  });
-  test('a bent one straightens faster under a roof', () => {
-    const left = (s: Partial<Surroundings>) => {
-      const d = { ...newDash(), strain: 0.9 };
-      step(d, 10, 0.05, s);
-      return d.strain;
-    };
-    expect(left(ROOF)).toBeCloseTo(0.2);
-    expect(left(TREE)).toBeCloseTo(0.675);
-    expect(left({})).toBeCloseTo(0.675);
-  });
-  test('on the doorstep the wind takes hold slowly for a moment', () => {
-    const until = (d: Dash) => {
-      let t = 0;
-      while (!d.over && t < 9) {
-        stepDash(d, 0.01, { ...calm, gust: 1 });
-        t += 0.01;
-      }
-      return t;
-    };
-    const plain = until(newDash()),
-      out = newDash();
-    run(out, 2, ROOF);
-    // Half speed for 1.5 s: it lasts 0.75 s longer, if it needs that long.
-    expect(until(out) - plain).toBeCloseTo(0.75, 1);
-    expect(out.grace).toBe(0);
   });
 });
 
@@ -499,13 +320,7 @@ describe('the storm', () => {
   });
 
   /** Plays a whole round: `careful` holds tight, shelters and walks round water. */
-  function play(
-    metres: number,
-    seed: number,
-    careful: boolean,
-    /** Roofs on the way of the careless one, and whether they repair. */
-    roofs: 'none' | 'only dry' | 'repair' = 'none',
-  ) {
+  function play(metres: number, seed: number, careful: boolean) {
     const d = newDash(),
       s = newStorm(),
       random = rng(seed),
@@ -521,15 +336,12 @@ describe('the storm', () => {
       const gust = gustOf(s);
       // A roof every 25 m, reached a little late.
       const roof = careful && s.burst > 0 && gone % 25 < 2;
-      // The careless one runs through one now and then without stopping.
-      const passes = roofs !== 'none' && gone % 40 > 33;
       const tight =
         careful && !d.over && (gust > 0 || (gustSoon > 0 && gustSoon < 1));
       const wading = !careful && random() < 0.003; // a deep puddle every 50 m
       const speed = d.down > 0 || roof ? 0 : tight ? 1.7 : careful ? 4.2 : 4.8;
       stepDash(d, dt, {
-        cover: roof || passes ? 1 : 0,
-        roofed: roof || (passes && roofs === 'repair') ? 1 : 0,
+        cover: roof ? 1 : 0,
         rain: s.rain,
         speed,
         turning: 0,
@@ -573,17 +385,6 @@ describe('the storm', () => {
     );
     expect(mean).toBeLessThan(4);
     expect(ends.filter((e) => e.there).length).toBeGreaterThan(40);
-  });
-  test('roofs only help: nobody arrives with less than without them', () => {
-    const all = worldGames.rain.map((r) => wayLength(wayOf(r)));
-    const mean = (roofs: 'only dry' | 'repair') =>
-      Array.from(
-        { length: 60 },
-        (_, i) => play(all[i % 3]!, i + 1, false, roofs).pages,
-      ).reduce((n, p) => n + p, 0) / 60;
-    const [without, withThem] = [mean('only dry'), mean('repair')];
-    console.info('careless: pages without and with roofs', without, withThem);
-    expect(withThem).toBeGreaterThanOrEqual(without);
   });
   test('nobody waits for ever: standing still ends the round too', () => {
     const d = newDash(),

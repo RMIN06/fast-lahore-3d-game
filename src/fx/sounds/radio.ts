@@ -20,7 +20,6 @@ import {
   white,
 } from '../../world/audio-dsp';
 import type { Buf, Mode, Rng } from '../../world/audio-dsp';
-import { company, laugh, laugher } from '../laugh-voice';
 import type { Recipes } from '../recipe';
 
 // The sound buttons of the campus radio, its telephone and its lamp. All
@@ -80,8 +79,47 @@ function puff(
   mix(out, x, seconds(sr, p.t), p.gain, p.wrap);
 }
 
+/** Somebody laughs: ha, ha, ha, falling and running out of breath. */
+function laugh(
+  out: Buf,
+  sr: number,
+  r: Rng,
+  at: number,
+  woman: boolean,
+  gain: number,
+  many = 5 + Math.floor(r() * 5),
+) {
+  const base = woman ? range(r, 270, 400) : range(r, 135, 215);
+  const vowel = pick(r, woman ? [HA, HE, HI] : [HA, HA, HO, HE]);
+  let t = at;
+  const every = range(r, 0.15, 0.22);
+  for (let i = 0; i < many; i += 1) {
+    const k = i / many;
+    const f = base * (1.35 - 0.45 * k) * range(r, 0.94, 1.06);
+    puff(out, sr, r, {
+      t,
+      long: every * range(r, 0.55, 0.72),
+      from: f * 1.08,
+      to: f * 0.9,
+      vowel,
+      gain: gain * (1 - 0.55 * k) * range(r, 0.8, 1),
+      rough: 0.55,
+    });
+    t += every * range(r, 0.92, 1.1) * (1 + k * 0.25);
+  }
+}
+
 function crowd(sr: number, r: Rng): Buf {
-  const [out] = company(sr, r, { many: 17, long: 3, late: 0.9 }) as [Buf];
+  const out = buf(seconds(sr, 3));
+  for (let i = 0; i < 17; i += 1)
+    laugh(
+      out,
+      sr,
+      r,
+      range(r, 0.02, i < 8 ? 0.35 : 1),
+      r() < 0.45,
+      range(r, 0.4, 1),
+    );
   const air = band(white(out.length, r), sr, 1200, 0.6);
   shape(air, (i) => {
     const t = i / sr;
@@ -247,7 +285,7 @@ function clapping(sr: number, r: Rng): Buf {
 function cricket(sr: number, r: Rng): Buf {
   const n = seconds(sr, 2.3);
   const out = buf(n);
-  const f = 3100 * range(r, 0.96, 1.04);
+  const f = 4300 * range(r, 0.96, 1.04);
   for (let c = 0; c < 4; c += 1)
     for (let p = 0; p < 4; p += 1) {
       const from = seconds(sr, 0.05 + c * 0.56 + p * 0.047),
@@ -258,7 +296,7 @@ function cricket(sr: number, r: Rng): Buf {
         out[from + i] =
           e *
           (0.4 + 0.2 * p) *
-          (Math.sin(TAU * f * t) + 0.2 * Math.sin(TAU * f * 1.07 * t));
+          (Math.sin(TAU * f * t) + 0.25 * Math.sin(TAU * f * 1.98 * t));
       }
     }
   return out;
@@ -365,20 +403,15 @@ export default {
   horn: { lufs: -18, takes: 3, out: 0.02, make: horn },
   thunder: { lufs: -18, takes: 3, half: true, out: 0.3, make: thunder },
   applause: { lufs: -21, takes: 3, out: 0.2, make: clapping },
-  cricket: { lufs: -36, takes: 3, out: 0.02, make: cricket },
+  cricket: { lufs: -24, takes: 3, out: 0.02, make: cricket },
   /** Somebody behind the glass, or on the lawn. */
   giggle: {
     lufs: -25,
     takes: 5,
     out: 0.05,
     make: (sr, r, take) => {
-      const long = range(r, 1.1, 1.45);
       const out = buf(seconds(sr, 1.5));
-      laugh(out, sr, r, {
-        long,
-        kind: take % 2 ? 'chuckle' : 'giggle',
-        who: laugher(r, take % 5 < 3),
-      });
+      laugh(out, sr, r, 0.01, take % 5 < 3, 1, 5);
       return out;
     },
   },
@@ -486,14 +519,14 @@ export default {
     },
   },
   low: {
-    lufs: -27.5,
+    lufs: -24,
     takes: 1,
     loop: true,
     half: true,
     make: (sr, r) => babble(sr, r, 128),
   },
   high: {
-    lufs: -27.5,
+    lufs: -24,
     takes: 1,
     loop: true,
     half: true,

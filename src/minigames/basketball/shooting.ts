@@ -19,6 +19,7 @@ import type {
 import type { Athlete } from '../sports/athlete';
 import { Arrival } from '../sports/athlete';
 import { basketballCourt, hoopSpots } from '../sports/courts';
+import { DuelScreen } from '../sports/duel';
 import { BALLS, Flight, STEP, solveLaunch } from '../sports/flight';
 import { Path, carry } from '../sports/keeping';
 import { CATCH, CHEST_PASS, EASY, PICK_UP, SHOT_READY } from '../sports/motion';
@@ -32,9 +33,8 @@ import {
 } from '../sports/motion-basketball';
 import { Pause } from '../sports/pause';
 import { Stage, clamp } from '../sports/stage';
-import type { Tone } from '../sports/tv';
+import type { Key, Tone } from '../sports/tv';
 import { Hoop, inside } from './hoop';
-import { AIM, NONE, POWER } from './keys';
 import { Man } from './man';
 import type { Moment } from './moments';
 import { Racks } from './racks';
@@ -49,8 +49,6 @@ import {
   tickShooting,
 } from './rules';
 import type { ShootingState } from './rules';
-import { HoopScreen } from './screen';
-import { AIM_FIRST } from './timing';
 
 // Shooting alone: free throws, or 60 seconds round five racks on the arc. Aim
 // with the mouse, hold the left mouse for power, let go to shoot. At the
@@ -77,8 +75,6 @@ const HAND = { ahead: 0.415, right: 0.156, up: 2.04 },
 const LEAVE = 0.24;
 /** A shot let go this long before the ball is in your hands still counts (s). */
 const KEEP = 0.35;
-/** So much longer in the air, until it clears the ring. */
-const HIGHER = [1.03, 1.07, 1.12, 1.18, 1.26];
 /** Height of your eyes (m). */
 const EYES = 1.62;
 /** Seconds from an empty to a full bar. */
@@ -123,7 +119,7 @@ export class Shooting implements Session {
   private readonly friend: Athlete;
   private readonly path: Path;
   private readonly racks: Racks | undefined;
-  private readonly screen = new HoopScreen('basketball');
+  private readonly screen = new DuelScreen('basketball');
   private readonly pause: Pause;
   private readonly arrival = new Arrival();
   private readonly mark: Mesh;
@@ -132,8 +128,6 @@ export class Shooting implements Session {
   private readonly charger = new Charger(FULL);
   /** The shot being made: power and view of the moment you let go. */
   private fired: Shot | undefined;
-  /** It was let go in the green. */
-  private green = false;
   /** Seconds until it leaves the hands. */
   private leave = 0;
   /** Seconds at this place, for the camera. */
@@ -467,7 +461,6 @@ export class Shooting implements Session {
     this.leaves(b.f, this.fired!);
     this.off.sub(q.set(b.f.x, b.f.y, b.f.z));
     this.steady(b.f);
-    if (this.green) this.sure(b.f);
     this.launched.set(b.f.vx, b.f.vy, b.f.vz);
     b.place = 'shot';
     this.fired = undefined;
@@ -501,24 +494,10 @@ export class Shooting implements Session {
     f.vx += ex * k;
     f.vz += ez * k;
   }
-  /**
-   * What was let go in the green goes in. From far away the ball comes down so
-   * flat that it hits the front of the ring: then it flies a little higher.
-   */
-  private sure(f: Flight) {
-    if (this.hoop.tries(f) !== 'out') return;
-    const { vx, vy, vz } = f;
-    const time = this.lands(f, 1 / 120);
-    const spin: Vec3 = [f.wx, f.wy, f.wz];
-    for (const more of HIGHER) {
-      solveLaunch(f, this.hoop.rim, time * more, v, spin);
-      f.launch(...v, ...spin);
-      if (this.hoop.tries(f) !== 'out') return;
-    }
-    f.launch(vx, vy, vz, ...spin);
-  }
   /** The part of the bar that is good for the way you look now. */
-  private zones(yaw = this.ctx.player.yaw(), pitch = this.ctx.player.pitch()) {
+  private zones() {
+    const yaw = this.ctx.player.yaw(),
+      pitch = this.ctx.player.pitch();
     const key = yaw * 131 + pitch * 1777 + this.spot;
     if (Math.abs(key - this.zoneFor) < 0.05) return;
     this.zoneFor = key;
@@ -642,7 +621,8 @@ export class Shooting implements Session {
       if (!down) {
         you.rate = 1;
         you.t = Math.max(you.t, shot.seconds - (shot.fade?.[1] ?? 0.25));
-      } else you.rate = you.t < low ? 1.15 : 0;
+      }
+      else you.rate = you.t < low ? 1.15 : 0;
       if (down && you.t > low) you.t = low;
     }
     if (h.pose === 'dribble') {
@@ -776,7 +756,6 @@ export class Shooting implements Session {
     const plays = this.phase === 'play';
     this.here += dt;
     this.toldFor -= dt;
-    this.screen.tick(dt);
     if (plays) {
       const running = !state.over;
       tickShooting(state, dt);
@@ -827,10 +806,6 @@ export class Shooting implements Session {
     const shot = this.charger.fire(ctx.input, Boolean(mine) && near, KEEP);
     if (!shot) return;
     this.fired = shot;
-    this.zones(shot.yaw, shot.pitch);
-    const [from, to] = this.zone.green;
-    this.green = shot.power >= from && shot.power <= to;
-    this.screen.letGo(shot.power, this.zone);
     // An early one starts when the ball is there.
     this.leave = LEAVE - Math.min(shot.ago, dt);
     const m = mode === 'freethrows' ? SET_SHOT : JUMPER;
@@ -965,8 +940,8 @@ export class Shooting implements Session {
       screen.duel(undefined);
       screen.keys(NONE);
       screen.big('');
-      screen.forget();
-      screen.shot(undefined, 0);
+      screen.word('');
+      screen.bar(undefined);
       return;
     }
     const free = s.mode === 'freethrows';
@@ -1005,14 +980,27 @@ export class Shooting implements Session {
         `${told.sort} is-court`.trim(),
       );
     else screen.big('');
-    const shows = this.ball('you') && !s.over && !this.fired;
+    const value = this.fired?.power ?? this.charger.value;
+    const shows = this.ball('you') && !s.over;
     if (shows) this.zones();
-    const { green } = this.zone;
-    screen.shot(
-      shows ? this.zone : undefined,
-      this.charger.value,
-      shows && green[1] <= green[0] ? AIM_FIRST : '',
+    const { green, fair } = this.zone;
+    screen.bar(
+      shows
+        ? {
+            green: green[1] > green[0] ? green : NOTHING,
+            fair: fair[1] > fair[0] ? fair : NOTHING,
+            needle: value,
+          }
+        : undefined,
     );
+    screen.word(
+      value > 0 && !this.fired
+        ? 'Let go in the green'
+        : shows && green[1] <= green[0]
+          ? 'Look at the ring'
+          : '',
+    );
+    screen.keys(shows && value === 0 ? KEYS : NONE);
   }
 
   escape() {
@@ -1046,7 +1034,6 @@ export class Shooting implements Session {
           ? `Shot ${Math.min(s.attempts + 1, s.shots)} of ${s.shots}`
           : `${Math.ceil(s.clock)} s left`) +
         (this.message ? ` · ${this.message}` : ''),
-      keys: this.charger.value > 0 ? POWER : AIM,
       help: 'Mouse aims · hold left mouse for power, let go in the green · Esc pause',
       ...(this.charger.value > 0 ? { charge: this.charger.value } : {}),
     };
@@ -1083,3 +1070,9 @@ export class Shooting implements Session {
 }
 
 const probe = new Flight(BALLS.basketball);
+const NOTHING = [0, 0] as const;
+const NONE: readonly Key[] = [];
+const KEYS: readonly Key[] = [
+  { key: 'Mouse', text: 'aim' },
+  { key: 'left', text: 'hold: power' },
+];

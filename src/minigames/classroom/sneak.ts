@@ -1,10 +1,8 @@
-import { useAppStore } from '../../state/app-store';
-import { dcNotice, reward, useConductStore } from '../../state/conduct-store';
+import { dcNotice, reward } from '../../state/conduct-store';
 import { clearFx, heartbeat, lookTo, mayScare } from '../../fx/screen';
 import type { Athlete } from '../sports/athlete';
 import type { MiniGameContext, MiniGameResult, Session } from '../types';
 import { COURSES, Registration } from './courses';
-import { Office, office, plainOffice } from './dc-scene';
 import { Fright } from './fright';
 import type { ClassroomHud } from './hud';
 import { LIVES, Mind, newWatch, sight, tickWatch } from './mind';
@@ -14,20 +12,17 @@ import { PhoneProp } from './phone';
 import { playerStance } from './poses';
 import { fillSeats } from './room';
 import type { Classroom, Seat } from './room';
-import { STILL } from './fright-poses';
 import { first, plain, second, third } from './scare';
 import type { Victim } from './scare';
-import { Director, wait } from './script';
-import type { Scene } from './script';
+import { Director } from './script';
 import { ClassStage, clamp, ease, onStage } from './stage';
 import { TeacherActor } from './teacher';
 import { TEACHERS } from './teachers';
-import type { Habits, Teacher, Tell } from './teachers';
+import type { Habits, Teacher } from './teachers';
 
 // "Don't get caught": a silent class, one lamp over the board, and a page on
 // the phone that closes with the bell. Hold to work, let go to hide. What
-// happens to somebody who is seen is told in scare.ts. The screen never tells
-// when the teacher turns: one hears it. Every look has a sound before it.
+// happens to somebody who is seen is told in scare.ts.
 
 export const CLASS_SECONDS = 108;
 /** The strictest teacher leaves less time to work, so the class is longer. */
@@ -38,12 +33,6 @@ const RING = 3;
 /** The lesson after the last course is safe: one long look, then the bell. */
 const LAST_LOOK = 3.4;
 
-/** The way to the office can be left after so long (s). */
-const OFFICE_WAIT = 1.5;
-/** Last words of both first scenes. */
-const NEXT_TIME = 'Next time you go to the office.';
-
-type Told = 'first' | 'second' | 'third' | 'office';
 type Phase = 'wait' | 'class' | 'caught' | 'safe' | 'bell';
 
 /** The same people as in the other games, but nobody laughs in this class. */
@@ -86,67 +75,6 @@ export const harder = (h: Habits, caught: number): Habits => {
   };
 };
 
-type Range = readonly [from: number, to: number];
-/** The shortest sign of the hard teachers: hiding takes 0.26 s (s). */
-export const SHORT_SIGN: Range = [0.45, 0.62];
-/** Walking speed, new for each walk (m/s). */
-const PACE: Range = [0.7, 1.6],
-  CALM_PACE: Range = [0.8, 1.1];
-/** The two hard teachers see this much better than in the other games. */
-const SHARPER = 1.1;
-const within = ([a, b]: Range, random: () => number) => a + (b - a) * random();
-
-/**
- * The plan of the teacher, with a sign before everything that can end a class:
- * no look, half turn or walk begins without one.
- */
-export class Heard {
-  private told = false;
-  private next_: Step | undefined;
-
-  constructor(
-    private readonly mind: Mind,
-    private readonly sign: Range,
-    private readonly random: () => number,
-  ) {}
-
-  next(progress: number): Step {
-    const step = this.next_ ?? this.mind.next(progress);
-    this.next_ = undefined;
-    if (step.do === 'write' || step.do === 'tell' || this.told) {
-      this.told = step.do === 'tell';
-      return step;
-    }
-    this.told = true;
-    this.next_ = step;
-    return {
-      do: 'tell',
-      tell: 'pause',
-      seconds: within(this.sign, this.random),
-      honest: true,
-    };
-  }
-  /** Somebody was heard: a look, at once after its sign. */
-  alarm() {
-    this.next_ = undefined;
-    this.told = false;
-    this.mind.alarm();
-  }
-}
-
-/** Nothing can be heard: the sounds stand on the screen as words. */
-const deaf = () => {
-  const { volume, audio } = useAppStore.getState().settings;
-  return volume * (audio?.effects ?? 1) < 0.02;
-};
-/** Names the sound, not the danger. */
-const SOUND_OF: Record<Tell, string> = {
-  cough: '*khh-khh*',
-  pause: '(the marker stops)',
-  watch: '(the marker stops)',
-  cap: '(the marker clicks)',
-};
-
 /** A chair next to a way between the rows, with the board well in view. */
 export function aisleSeat(room: Classroom): {
   seat: Seat;
@@ -174,32 +102,15 @@ export class SneakGame implements Session {
   readonly ownsCamera = true;
   private readonly stage: ClassStage;
   private readonly fright: Fright;
-  private readonly office: Office;
   private readonly director = new Director();
-  /** Strange moments in the middle of the lesson, each of them once. */
-  private readonly odd = new Director();
-  private readonly oddAt: { wall: number; dark: number; behind: boolean };
-  /** The phone has been out for so long (s). */
-  private outFor = 0;
   private readonly you: Athlete;
   private readonly hand = playerStance();
   private readonly phone: PhoneProp;
   private readonly seat: Seat;
-  private readonly side: number;
   private readonly teacher: TeacherActor;
   private readonly victim: Victim;
   readonly page = new Registration();
-  private mind: Heard;
-  /** The first teacher: always warned by the class, and never for nothing. */
-  private readonly calm: boolean;
-  /** The class stiffens at this turn. */
-  private warned = false;
-  /** The class stiffens for nothing in so many seconds. */
-  private falseIn = Infinity;
-  /** This walk: speed (m/s), and when and how long it stops on the way (s). */
-  private readonly stride = { pace: 1, stopAt: Infinity, stop: 0 };
-  /** The notice of the office has been written. */
-  private noticed = false;
+  private mind: Mind;
   private habits: Habits;
   private watch = newWatch();
   private step: Step | undefined;
@@ -209,9 +120,6 @@ export class SneakGame implements Session {
   private readonly length: number;
   private left: number;
   private caught = 0;
-  /** Behind the start card (s). */
-  private onCard = 0;
-  private scene: Told = 'first';
   /** The course that the last catch has cost. */
   private lost: string | undefined;
   private seen = 0;
@@ -239,7 +147,6 @@ export class SneakGame implements Session {
     this.fright = new Fright(stage);
     const { seat, aisle, side } = aisleSeat(room);
     this.seat = seat;
-    this.side = side;
     const id =
       mode === 'day'
         ? stage.avatar.body === 'female'
@@ -248,24 +155,16 @@ export class SneakGame implements Session {
         : mode;
     const base = TEACHERS.find((t) => t.id === id) ?? TEACHERS[0]!;
     const own = STRICT[base.id]!;
-    // Who plays the first time in "My class" gets the habits of the easy one.
-    const first =
-      mode === 'day' &&
-      !useConductStore.getState().progress.missions.includes('sneakphone');
-    const calm = (this.calm = first || base.id === 'khansi');
-    const habits: Habits = calm
-      ? { ...TEACHERS[0]!.habits, walk: STRICT.khansi!.walk }
-      : { ...base.habits, walk: own.walk, eyes: base.habits.eyes * SHARPER };
     const who: Teacher = {
       ...base,
       name: own.name,
       talk: own.talk,
       look: own.look,
-      habits,
+      habits: { ...base.habits, walk: own.walk },
     };
     this.length = this.left = id === 'radar' ? LONG_CLASS : CLASS_SECONDS;
     this.habits = who.habits;
-    this.mind = this.plan();
+    this.mind = new Mind(this.habits, ctx.luck?.('teacher') ?? ctx.random);
     this.you = stage.athlete(
       'you',
       'male',
@@ -278,7 +177,6 @@ export class SneakGame implements Session {
     this.you.holdThing(this.phone.root);
 
     this.teacher = new TeacherActor(stage, who, ctx.random);
-    this.strides();
     this.teacher.board.fill(1);
     this.teacher.write(Infinity);
     this.teacher.onStep = () => {
@@ -294,11 +192,6 @@ export class SneakGame implements Session {
     ownDesk(stage, seat);
     stage.limit.yaw = 2.5;
     this.callAt = 24 + ctx.random() * 22;
-    this.oddAt = {
-      wall: this.length * within([0.28, 0.5], ctx.random),
-      dark: this.length * within([0.58, 0.8], ctx.random),
-      behind: true,
-    };
     this.victim = {
       fright: this.fright,
       teacher: this.teacher,
@@ -313,9 +206,9 @@ export class SneakGame implements Session {
       body: (there) => {
         this.bodyThere = there;
       },
+      notice: () => dcNotice('Used the phone in class three times'),
       lit: () => this.lit(0.4),
     };
-    this.office = new Office(stage);
     this.lit(0);
   }
 
@@ -331,48 +224,6 @@ export class SneakGame implements Session {
     gloom.lamp.power = 0.62;
   }
 
-  private plan() {
-    const { random } = this.ctx;
-    return new Heard(
-      new Mind(this.habits, random),
-      this.calm ? this.habits.lead : SHORT_SIGN,
-      random,
-    );
-  }
-
-  /** Every walk between the rows has its own speed, and may stop on the way. */
-  private strides() {
-    const { teacher, stride } = this;
-    const { body } = teacher;
-    const go = body.go.bind(body);
-    body.go = (dt, x, z, top, grip) => {
-      if (teacher.doing !== 'walk') return go(dt, x, z, top, grip);
-      const stands =
-        teacher.t > stride.stopAt && teacher.t < stride.stopAt + stride.stop;
-      return go(dt, x, z, stands ? 0 : stride.pace, grip);
-    };
-  }
-
-  /** The last time: the hand, then the office. A key goes past the second part. */
-  private *sentOut(): Scene {
-    const { fright, victim, scare } = this;
-    if (scare) yield* third(victim);
-    else yield* plain(victim, 'Again. Out.', true);
-    this.scene = 'office';
-    this.t = 0;
-    yield* scare
-      ? office(fright, this.office)
-      : plainOffice(fright, this.office);
-    scenes.add('office');
-  }
-
-  /** Once, however the scene ends. */
-  private notice() {
-    if (this.noticed) return;
-    this.noticed = true;
-    dcNotice('Used the phone in class twice');
-  }
-
   private go(phase: Phase) {
     this.phase = phase;
     this.t = 0;
@@ -384,7 +235,6 @@ export class SneakGame implements Session {
   private wasCaught() {
     const { stage, victim, director } = this;
     this.caught += 1;
-    this.odd.cut();
     this.lost = this.page.done ? COURSES[this.page.done - 1] : undefined;
     this.page.lose();
     this.watch.wanted = false;
@@ -392,23 +242,18 @@ export class SneakGame implements Session {
     stage.talk.clear();
     this.go('caught');
     const last = this.caught >= LIVES;
-    // One of two at random, but never the one of the last time.
-    this.scene = last
-      ? 'third'
-      : before
-        ? before === 'first'
-          ? 'second'
-          : 'first'
-        : this.ctx.random() < 0.5
-          ? 'first'
-          : 'second';
-    if (!last) before = this.scene;
-    const scene = last
-      ? this.sentOut()
-      : !this.scare
-        ? plain(victim, `Give me that. ${NEXT_TIME}`, false)
-        : this.scene === 'first'
-          ? first(victim)
+    const scene = !this.scare
+      ? plain(
+          victim,
+          ['Give me that. Once.', 'Again. No third time.', 'Enough. Out.'][
+            Math.min(this.caught, 3) - 1
+          ]!,
+          last,
+        )
+      : this.caught === 1
+        ? first(victim)
+        : last
+          ? third(victim)
           : second(victim);
     this.phoneThere = true;
     director.play(scene, () => this.after(last));
@@ -418,41 +263,24 @@ export class SneakGame implements Session {
     const { stage, fright } = this;
     this.phoneThere = undefined;
     this.bodyThere = true;
-    // In the light the desk stays in the picture until the result comes.
-    const stays = last && !this.scare;
-    if (!stays) fright.shot.on = false;
+    fright.shot.on = false;
     if (last) {
-      if (!stays) this.office.show(false);
-      for (const lamp of fright.gloom.lamps) lamp.power = 0;
-      fright.gloom.shine(0, 0, 0, 0, 0, 1, 0);
-      if (this.scare) lookTo({ black: 1 }, 0);
-      this.notice();
-      // The letter falls; when it was the last one, WASTED comes over it.
-      const { wasted } = useConductStore.getState();
-      this.director.play(wait(wasted ? 3 : 1.5), () => {
-        this.outcome = this.sum('Sent to the DC office');
-      });
+      if (this.scare) lookTo({ black: 1 }, 0.3);
+      this.outcome = this.sum('Sent out of the class');
       return;
     }
     this.lit(0.4);
     if (this.lost) stage.talk.cheer(`${this.lost} is gone`, false, 2.4);
     for (const m of stage.mates) m.turn = 0;
     this.habits = harder(this.teacher.who.habits, this.caught);
-    this.mind = this.plan();
-    this.falseIn = Infinity;
+    this.mind = new Mind(
+      this.habits,
+      this.ctx.luck?.('teacher') ?? this.ctx.random,
+    );
     this.watch = newWatch();
     this.step = { do: 'write', seconds: 4 };
     this.talkAt = 6;
     this.go('class');
-  }
-
-  /** Seen to the end in this visit: it can be skipped at once. */
-  private get knows() {
-    if (this.noticed) return false;
-    if (this.caught < LIVES) return scenes.has(this.scene);
-    return (
-      scenes.has('office') || (this.scene === 'office' && this.t > OFFICE_WAIT)
-    );
   }
 
   /** For tests and for players who know the scene. */
@@ -472,7 +300,6 @@ export class SneakGame implements Session {
 
   /** Behind the start card the lesson goes on; no time is lost. */
   whileCard(dt: number) {
-    this.office.warm(() => this.stage.warmOnCard((this.onCard += dt)));
     if (this.phase !== 'wait') {
       this.camera(dt);
       return;
@@ -501,16 +328,11 @@ export class SneakGame implements Session {
   private frame(dt: number) {
     const { stage, teacher, seat, fright, director } = this;
     if (this.phase === 'caught') {
-      const pressed =
-        this.caught < LIVES
-          ? stage.space()
-          : this.ctx.input.consume('interact');
       director.update(dt);
-      const known = this.knows;
-      // Space may still be held from the lesson; E is always a new press.
-      const late = this.caught >= LIVES || this.t > 1;
-      if (this.phase === 'caught' && known && pressed && late) this.skip();
-      if (this.phase !== 'caught') scenes.add(this.scene);
+      const known = this.caught < LIVES && scenes.has(this.caught);
+      if (this.phase === 'caught' && known && this.t > 1 && stage.space())
+        this.skip();
+      if (this.phase !== 'caught') scenes.add(this.caught);
     } else {
       teacher.update(dt, seat.x, seat.z);
       const writes = teacher.doing === 'write';
@@ -549,23 +371,12 @@ export class SneakGame implements Session {
       stage.sound('phone-tap', undefined, 0, 0, 0.5);
       stage.talk.cheer(`${COURSES[page.done - 1]!} saved`);
       if (page.complete) {
-        this.odd.cut();
-        this.lit(0.3);
         this.go('safe');
         return;
       }
     }
     // ---- the teacher
-    this.outFor = watch.phone > 0.5 ? this.outFor + dt : 0;
-    if (this.odd.busy) this.odd.update(dt);
-    else {
-      if (!this.step || teacher.done) this.decide(1 - this.left / this.length);
-      this.strange();
-    }
-    if ((this.falseIn -= dt) <= 0) {
-      this.falseIn = Infinity;
-      this.stiff();
-    }
+    if (!this.step || teacher.done) this.decide(1 - this.left / this.length);
     if (teacher.doing === 'write') {
       this.talkAt -= dt;
       if (this.talkAt <= 0) {
@@ -579,14 +390,16 @@ export class SneakGame implements Session {
       this.wasCaught();
       return;
     }
-    this.fear(dt);
+    this.fear(dt, far);
     this.rings(dt);
   }
 
-  /** Breath and heart: how much has been noticed, never how near anybody is. */
-  private fear(dt: number) {
-    const { watch, fright } = this;
-    const afraid = watch.suspicion;
+  /** Breath and heart: how near the danger is. */
+  private fear(dt: number, far: number) {
+    const { watch, teacher, fright } = this;
+    const close =
+      teacher.doing === 'walk' ? clamp(1 - (far - 0.8) / 4, 0, 1) : 0;
+    const afraid = Math.max(watch.suspicion, close * 0.8);
     heartbeat(afraid > 0.18 ? 62 + 66 * afraid : 0, 0.3 + 0.6 * afraid);
     if (this.scare)
       lookTo({ edges: 0.25 + 0.35 * watch.phone + 0.2 * afraid }, 0.3);
@@ -603,54 +416,23 @@ export class SneakGame implements Session {
   private decide(progress: number) {
     const { teacher, stage, ctx, habits } = this;
     const step = (this.step = this.mind.next(progress));
-    this.falseIn = Infinity;
-    if (step.do === 'write') {
-      teacher.write(step.seconds);
-      if (!this.calm && step.seconds > 2.4 && ctx.random() < 1 / 6)
-        this.falseIn = step.seconds * (0.3 + 0.3 * ctx.random());
-    } else if (step.do === 'tell') {
-      this.tell(step.tell, step.seconds);
-      // Only every second turn is seen in the backs of the others.
-      this.warned = step.honest && (this.calm || ctx.random() < 0.5);
-      if (this.warned) this.stiff();
+    if (step.do === 'write') teacher.write(step.seconds);
+    else if (step.do === 'tell') {
+      teacher.tell(step.tell, step.seconds);
+      if (step.honest) this.stiff();
     } else if (step.do === 'half') teacher.half(habits.turn);
-    else if (step.do === 'walk') this.walk();
-    else {
-      if (this.warned) this.stiff();
+    else if (step.do === 'walk') {
+      this.stiff();
+      teacher.walk(this.seat.x, this.seat.z, 2.2 + ctx.random() * 2.2);
+    } else {
+      this.stiff();
       teacher.look(step.seconds, habits.turn, step.quick);
       if (ctx.random() < 0.4)
         stage.talk.say(teacher.who.name, this.pick(teacher.who.look));
     }
   }
 
-  /** The marker stops, a shoe turns; the first teacher coughs. */
-  private tell(tell: Tell, seconds: number) {
-    const { teacher, stage } = this;
-    const quiet = deaf();
-    teacher.tell(tell, seconds);
-    if (tell !== 'cough')
-      stage.sound('step-tile', teacher.x, 0.05, teacher.z, 0.9);
-    // The words of the actor itself are for the other games.
-    stage.talk.hush();
-    if (quiet) this.word(SOUND_OF[tell]);
-  }
-  private word(text: string) {
-    this.stage.talk.say('', text, 'top', 'sound', 1.5);
-  }
-
-  private walk() {
-    const { teacher, stride, seat, ctx } = this;
-    const { random } = ctx;
-    if (this.warned) this.stiff();
-    stride.pace = within(this.calm ? CALM_PACE : PACE, random);
-    const stops = random() < 0.5;
-    stride.stopAt = stops ? within([1.5, 5], random) : Infinity;
-    stride.stop = within([1, 3], random);
-    teacher.walk(seat.x, seat.z, within([1.6, 3], random));
-    if (deaf()) this.word('(steps)');
-  }
-
-  /** The people around stop writing and look straight ahead: perhaps a warning. */
+  /** The people around stop writing and look straight ahead: a warning. */
   private stiff() {
     const { stage, seat } = this;
     for (const m of stage.mates) {
@@ -661,78 +443,11 @@ export class SneakGame implements Session {
     this.fright.play('cloth', { gain: 0.8 }, seat.x + 0.7, 1, seat.z - 0.2);
   }
 
-  /** Begins a strange moment when its time has come; never in the first half second of the phone. */
-  private strange() {
-    const { teacher, watch, seat, oddAt } = this;
-    const { body } = teacher;
-    if (
-      oddAt.behind &&
-      teacher.doing === 'walk' &&
-      teacher.z > seat.z + 0.6 &&
-      Math.hypot(body.vx, body.vz) < 0.05
-    ) {
-      // The steps have stopped, and somebody breathes behind the chair.
-      oddAt.behind = false;
-      this.fright.play('near', { vital: true }, teacher.x, 1.4, teacher.z);
-    }
-    if (!this.scare || teacher.doing !== 'write' || teacher.t < 0.8) return;
-    if (this.ring >= 0 || (watch.phone > 0.02 && this.outFor < 0.5)) return;
-    const played = this.length - this.left;
-    if (played > oddAt.wall) {
-      oddAt.wall = Infinity;
-      this.odd.play(this.atTheWall());
-    } else if (played > oddAt.dark) {
-      oddAt.dark = Infinity;
-      this.odd.play(this.noLight());
-    }
-  }
-
-  /** The light flickers, and the teacher is no longer at the board. */
-  private *atTheWall(): Scene {
-    const { teacher, stage, seat, side, fright } = this;
-    const { width } = stage.room;
-    const x = -side * (width / 2 - 0.55),
-      z = 1.9;
-    // Marker, shoe and lamp are heard for 0.86 s before anybody looks.
-    this.tell('pause', 9);
-    fright.gloom.flicker(2);
-    yield* wait(0.86);
-    teacher.body.place(x, 0, z, Math.atan2(x - seat.x, z - seat.z));
-    teacher.stay(x, z, seat.x, seat.z);
-    teacher.body.stand(STILL);
-    yield* wait(2.4);
-    fright.gloom.flicker(1);
-    yield* wait(0.1);
-    teacher.home(3);
-    this.step = { do: 'write', seconds: 3 };
-  }
-
-  /** The projector and the lamp go off; only the marker is heard. */
-  private *noLight(): Scene {
-    const { fright, teacher } = this;
-    fright.play('die', { gain: 0.8 });
-    fright.gloom.to(0.025, 0.02, 0);
-    fright.gloom.lamp.power = 0;
-    fright.air(0.4, 1);
-    teacher.write(9);
-    yield* wait(1.2);
-    fright.play('flicker');
-    fright.air(1, 0);
-    this.lit(0.15);
-    teacher.write(2.5);
-    this.step = { do: 'write', seconds: 2.5 };
-  }
-
   /** Somebody from home calls, at the worst moment. */
   private rings(dt: number) {
     const { stage, ctx, teacher } = this;
     const played = this.length - this.left;
-    if (
-      !this.called &&
-      !this.odd.busy &&
-      played > this.callAt &&
-      teacher.doing === 'write'
-    ) {
+    if (!this.called && played > this.callAt && teacher.doing === 'write') {
       this.called = true;
       this.ring = 0;
       this.caller = CALLERS[Math.floor(ctx.random() * CALLERS.length)]!;
@@ -777,7 +492,6 @@ export class SneakGame implements Session {
   }
   private bell() {
     const { stage, fright, teacher, watch } = this;
-    this.odd.cut();
     watch.wanted = false;
     this.ring = -1;
     heartbeat(0);
@@ -898,33 +612,16 @@ export class SneakGame implements Session {
   // --------------------------------------------------------------------- hud
 
   private goal(): string {
-    const { phase } = this;
-    if (phase === 'caught')
-      return this.caught < LIVES ? 'Do not move' : 'To the DC office';
+    const { phase, teacher, page, watch } = this;
+    if (phase === 'caught') return 'Do not move';
     if (phase === 'safe') return 'All saved. Keep still until the bell';
     if (phase === 'bell') return 'The bell. It is over';
     if (this.ring >= 0) return 'Press E, or the whole class hears it';
-    // The same words whatever the teacher does: only the ears know more.
-    return 'Save the courses: hold Space. Listen.';
-  }
-
-  /** What a hand can do. Never a word about what the teacher does. */
-  private keys(): ClassroomHud['keys'] {
-    const { phase } = this;
-    const look = { key: 'Mouse', label: 'look around' };
-    if (phase === 'safe') return [look];
-    if (phase === 'caught')
-      return this.knows
-        ? [{ key: this.caught < LIVES ? 'Space' : 'E', label: 'skip' }]
-        : [];
-    if (phase !== 'class') return [];
-    if (this.ring >= 0)
-      return [{ key: 'E', label: `silence ${this.caller}'s call` }];
-    return [
-      { key: 'Hold Space', label: 'save a course' },
-      { key: 'Let go of Space', label: 'hide the phone' },
-      look,
-    ];
+    if (teacher.doing === 'walk')
+      return watch.wanted ? 'Steps! Let go' : 'Steps. Keep the phone hidden';
+    if (teacher.facing || teacher.doing === 'look' || teacher.doing === 'half')
+      return watch.wanted ? 'Let go! Now!' : 'Wait until the teacher writes';
+    return `Hold Space to save your courses: ${page.done} of ${COURSES.length}`;
   }
 
   hud() {
@@ -938,7 +635,7 @@ export class SneakGame implements Session {
               value: `${this.page.done} of ${COURSES.length}`,
             },
             {
-              label: 'Seen',
+              label: 'Warnings',
               value: '●'.repeat(this.caught) + '○'.repeat(LIVES - this.caught),
               hot: this.caught === LIVES - 1,
             },
@@ -951,12 +648,33 @@ export class SneakGame implements Session {
             label: 'until the bell',
           }
         : undefined,
-      meters: [],
-      eye: live ? watch.suspicion : undefined,
+      meters: live
+        ? [
+            {
+              id: 'suspicion',
+              label: 'Noticed',
+              value: watch.suspicion,
+              tone: 'danger',
+            },
+          ]
+        : [],
       captions: stage.talk.shown,
       toast: stage.talk.toast,
-      keys: this.keys(),
+      keys:
+        phase === 'class'
+          ? this.ring >= 0
+            ? [{ key: 'E', label: `silence ${this.caller}'s call` }]
+            : [
+                {
+                  key: 'Space',
+                  label: watch.wanted ? 'let go to hide' : 'hold: phone out',
+                },
+              ]
+          : phase === 'caught' && this.caught < LIVES && scenes.has(this.caught)
+            ? [{ key: 'Space', label: 'skip' }]
+            : [],
       compact: true,
+      watched: live && watch.phone > 0.15 ? Math.min(1, this.seen) : 0,
       state: [
         phase,
         teacher.who.id,
@@ -966,7 +684,6 @@ export class SneakGame implements Session {
         this.seen.toFixed(2),
         this.caught,
         this.page.done,
-        phase === 'caught' ? this.scene : '',
       ].join('|'),
     };
     return {
@@ -983,16 +700,12 @@ export class SneakGame implements Session {
   }
 
   dispose() {
-    // Who leaves in the middle of the last scene gets the letter as well.
-    if (this.caught >= LIVES) this.notice();
     this.stage.dispose();
   }
 }
 
-/** Scenes this player has seen to the end; from then on a key skips them. */
-const scenes = new Set<Told>();
-/** The scene of the last first time. */
-let before: Told | undefined;
+/** Scenes this player has seen to the end; from then on Space skips them. */
+const scenes = new Set<number>();
 
 export const startSneak = (ctx: MiniGameContext, mode: string): Session =>
   onStage(() => new SneakGame(ctx, mode));

@@ -9,7 +9,6 @@ import {
   release,
 } from './bowling';
 import type { Delivery, Forecast, Pitch } from './bowling';
-import { rate, reachOf } from './fields';
 import type { BallKind, Batter, Bowler } from './people';
 import type { Ground, Play } from './play';
 import { NEAR, SURE } from './play';
@@ -61,7 +60,7 @@ export const LEVELS: Record<
     scatter: 0.65,
     time: 0.95,
     eyes: 0.7,
-    window: 0.9,
+    window: 1.05,
     want: 0.12,
   },
 };
@@ -79,12 +78,80 @@ export interface State {
   balls: number;
   wicketsLeft: number;
 }
+const rate = (s: State) =>
+  s.needed === undefined ? undefined : s.needed / Math.max(1, s.balls);
 
 // ------------------------------------------------------------------- field
 
-// Where they stand: fields.ts.
-export { chooseField, moveField, placeField, reachOf } from './fields';
-export type { FieldName, Spot } from './fields';
+export type FieldName = 'attack' | 'normal' | 'defend';
+/** Place of a fielder: degrees as seen by the batter, metres from the bat. */
+export type Spot = readonly [degrees: number, metres: number];
+
+/** Where a field stands on this ground; nobody stands outside. */
+export function placeField(
+  g: Ground,
+  spots: readonly Spot[],
+): [number, number][] {
+  return spots.map(([deg, m]) => {
+    const dx = -Math.cos(deg * DEG),
+      dz = -Math.sin(deg * DEG);
+    const d = Math.min(m, reachOf(g, deg * DEG) - 1.4);
+    return [g.crease + dx * d, dz * d];
+  });
+}
+/** Metres from the bat to the boundary in a direction. */
+export function reachOf(g: Ground, angle: number): number {
+  const dx = -Math.cos(angle),
+    dz = -Math.sin(angle);
+  let best = Infinity;
+  g.edge.forEach((p, i) => {
+    const q = g.edge[(i + 1) % g.edge.length]!;
+    const ex = q[0] - p[0],
+      ez = q[1] - p[1];
+    const den = dx * ez - dz * ex;
+    if (Math.abs(den) < 1e-9) return;
+    const px = p[0] - g.crease,
+      pz = p[1];
+    const t = (px * ez - pz * ex) / den,
+      s = (px * dz - pz * dx) / den;
+    if (t > 0 && s >= 0 && s <= 1) best = Math.min(best, t);
+  });
+  return best;
+}
+
+export function chooseField(s: State): FieldName {
+  const r = rate(s);
+  if (r === undefined) return s.balls <= 4 ? 'defend' : 'normal';
+  return r > 1.7 ? 'defend' : r < 0.8 && s.balls > 4 ? 'attack' : 'normal';
+}
+
+/**
+ * The captain has seen where the last boundaries went: the nearest man moves
+ * there and leaves a gap somewhere else. `hits` in degrees, newest last.
+ */
+export function moveField(
+  spots: readonly Spot[],
+  hits: readonly { deg: number; high: boolean }[],
+): Spot[] {
+  const list = [...spots];
+  const moved = new Set<number>();
+  for (const h of hits.slice(-2).reverse()) {
+    let who = -1,
+      near = Infinity;
+    list.forEach(([deg, m], i) => {
+      if (m < 18 || moved.has(i)) return;
+      const d = Math.abs(deg - h.deg) + (h.high && m < 36 ? 20 : 0);
+      if (d < near) {
+        near = d;
+        who = i;
+      }
+    });
+    if (who < 0) continue;
+    moved.add(who);
+    list[who] = [h.deg, h.high ? Math.max(50, list[who]![1]) : list[who]![1]];
+  }
+  return list;
+}
 
 // ----------------------------------------------------------------- bowling
 
@@ -169,8 +236,6 @@ export interface Shot {
   at: number;
   aim: number;
   how: How;
-  /** Down the pitch, or a big sweep. */
-  special?: boolean;
 }
 
 /**
@@ -256,7 +321,7 @@ export function chooseShot(
     score = -Infinity;
   for (let deg = -150; deg <= 150; deg += 6) {
     const angle = deg * DEG;
-    const fit = fitOf(shotFor(angle, 'ground', f), f.length, f.line);
+    const fit = fitOf(shotFor(angle, 'ground', f.length), f.length, f.line);
     const far = reachOf(g, angle) > NEAR;
     let low = 40,
       high = 40;
@@ -295,14 +360,12 @@ export function chooseShot(
       how = 'loft';
     }
   }
-  const fit = fitOf(shotFor(aim, how, f), f.length, f.line);
+  const fit = fitOf(shotFor(aim, how, f.length), f.length, f.line);
   if (how === 'ground' && danger) {
     if (fit === 'wrong' && random() > want) how = 'block';
     else if (before < 0.1 && random() > 0.35 + want) how = 'block';
   }
-  aim += bell(random, 0.05);
-  // Slow and to be hit high: he goes down the pitch, or down on his knee.
-  return { at, aim, how, special: how === 'loft' && f.slow };
+  return { at, aim: aim + bell(random, 0.05), how };
 }
 
 /**

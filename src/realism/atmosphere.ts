@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { LATTICE, LATTICE_DATA } from '../fx/water-shape';
 import { installShadowReads } from './shadow-reads';
-import { BAND_GLSL, makeStars } from './stars';
 import { MIRROR_GLSL, WET_GLSL, WET_PARS_GLSL } from './wet';
 
 /** The random numbers of `nHash` at whole points, so a shader reads one texel instead of hashing four corners. */
@@ -56,19 +55,10 @@ export const air = {
   /** A torch in the hand: x, y, z, strength (0 off), and where it points with the cosine of its edge. */
   uTorch: { value: new THREE.Vector4(0, -1000, 0, 0) },
   uTorchDir: { value: new THREE.Vector4(0, 0, -1, 0.9) },
-  /**
-   * What the torch sees: a depth picture from its place, and how dark its shadows are (0: none). Below 0:
-   * no shadows, and this share of the light comes from all around, as from lamps on every side.
-   */
+  /** What the torch sees: a depth picture from its place, and how dark its shadows are (0: none). */
   uTorchMap: { value: null as THREE.Texture | null },
   uTorchAt: { value: new THREE.Matrix4() },
   uTorchShade: { value: 0 },
-  /**
-   * Floodlights over a sports ground at night: its middle (x, z), radius, strength (0: off). For effects
-   * beside the big shaders only: in those the light is a torch high above the ground (cricket/night.ts),
-   * so that no other shader has to grow for it.
-   */
-  uFlood: { value: new THREE.Vector4(0, 0, 0, 0) },
   /** Parts of the campus with their own fuse box: x, z, power 0..1, in use. */
   uPower: {
     value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1, 0)),
@@ -152,7 +142,7 @@ export const TORCH_GLSL = /* glsl */ `
           torchCone *= 1.0 - uTorchShade * (1.0 - torchSeen * 0.2);
         }
       }
-      vec3 torchLight = vec3(0.92, 0.97, 1.0) * uTorch.w * torchCone * max(mix(dot(lampN, torchL) * 0.9 + 0.1, 1.0, max(-uTorchShade, 0.0)), 0.0) / (1.0 + torchD2 * 0.028);
+      vec3 torchLight = vec3(0.92, 0.97, 1.0) * uTorch.w * torchCone * max(dot(lampN, torchL) * 0.9 + 0.1, 0.0) / (1.0 + torchD2 * 0.028);
 `;
 
 let installed = false;
@@ -229,23 +219,8 @@ ${HAZE_GLSL}  gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeColor, clamp(hazeAmou
 #endif`;
 }
 
-/** Shapes of the clouds; `cloudCover` says how much of the sky they hide in a direction, and how thick they are there. */
-const CLOUD_GLSL = /* glsl */ `
-// Round heaps: folded noise makes bulges with creases between them, smooth noise the large shapes.
-const mat2 TURN = mat2(0.8, 0.6, -0.6, 0.8);
-float heap(vec2 p){ return abs(2.0 * nValue(p) - 1.0); }
-float cloudShape(vec2 p){ return 0.6 * nValue(p * 0.75) + 0.3 * nValue(TURN * p * 1.6 + 17.1); }
-vec2 cloudCover(vec3 d){
-  vec2 p = d.xz / (d.y + 0.1) * 1.25 + uCloud.xy;
-  float near = smoothstep(0.03, 0.3, d.y);
-  float bulge = 0.2 * heap(TURN * p * 3.1 + 3.0) + near * (0.11 * heap(p * 6.7 + 9.0) + 0.05) + (1.0 - near) * 0.09;
-  float thick = cloudShape(p) + bulge - mix(0.88, 0.3, min(uCloud.z, 1.0)) + max(uCloud.z - 1.0, 0.0);
-  float cover = smoothstep(0.0, 0.09, thick) * smoothstep(0.02, 0.14, d.y);
-  return vec2(max(cover, clamp((uCloud.z - 1.0) / 0.3, 0.0, 1.0)), thick);
-}`;
-
-/** Sky dome: blue air, heap clouds lit by the sun, the glow after sunset, the moon, and the stars as its child. Coloured by `air`. */
-export function makeSky(withStars = true): THREE.Mesh {
+/** Sky dome: blue air, heap clouds lit by the sun, the glow after sunset, stars and moon. Coloured by `air`. */
+export function makeSky(): THREE.Mesh {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -255,8 +230,10 @@ export function makeSky(withStars = true): THREE.Mesh {
 varying vec3 vDir;
 uniform vec3 uSunDir, uSunColor, uHorizon, uMiddle, uZenith; uniform float uDay, uStars; uniform vec4 uCloud, uGlow, uWeather;
 ${FAST_NOISE_GLSL}
-${CLOUD_GLSL}
-${BAND_GLSL}
+// Round heaps: folded noise makes bulges with creases between them, smooth noise the large shapes.
+const mat2 TURN = mat2(0.8, 0.6, -0.6, 0.8);
+float heap(vec2 p){ return abs(2.0 * nValue(p) - 1.0); }
+float cloudShape(vec2 p){ return 0.6 * nValue(p * 0.75) + 0.3 * nValue(TURN * p * 1.6 + 17.1); }
 void main(){
   vec3 d = normalize(vDir);
   float h = max(d.y, 0.0);
@@ -269,8 +246,10 @@ void main(){
   float band = exp(-h * mix(9.0, 3.5, pow(toGlow, 6.0))) * pow(toGlow, 5.0) * uGlow.w;
   col = mix(col, vec3(1.0, 0.5, 0.19) * (0.3 + 0.75 * uDay), band * 0.7);
   if (uStars > 0.01) {
-    // The stars themselves are points of their own (stars.ts); this is the light of all that are too faint.
-    col += bandLight(d) * uStars * smoothstep(0.03, 0.35, d.y);
+    vec2 st = vec2(atan(d.z, d.x) * 90.0, asin(clamp(d.y, -1.0, 1.0)) * 120.0);
+    float seed = nHash(floor(st));
+    float spark = smoothstep(0.32, 0.0, length(fract(st) - 0.5 - (vec2(nHash(floor(st) + 7.0), seed * 9.0 - floor(seed * 9.0)) - 0.5) * 0.5));
+    col += vec3(0.8, 0.88, 1.0) * spark * step(0.972, seed) * (0.25 + 1.2 * nHash(floor(st) + 3.0)) * uStars * smoothstep(0.03, 0.25, d.y);
   }
   // The moon is a disc; the sun a small core in a glare without an edge. Both behind the clouds.
   float closed = clamp((uCloud.z - 1.0) / 0.3, 0.0, 1.0);
@@ -314,6 +293,5 @@ void main(){
   sky.frustumCulled = false;
   // Last of the solid things: its clouds are only computed where the sky really shows.
   sky.renderOrder = 10;
-  if (withStars) sky.add(makeStars(air, FAST_NOISE_GLSL, CLOUD_GLSL));
   return sky;
 }

@@ -1,11 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties, MouseEvent } from 'react';
 import type { ClassroomHud, Card } from '../minigames/classroom/hud';
-import type { MiniGameId } from '../minigames/schema';
 import { useMiniGameStore } from '../state/minigame-store';
-import { Keycaps } from './Keycaps';
-import { KeysBar } from './KeysBar';
-import type { KeyLine } from './keys-parse';
 import './class-hud.css';
 
 // Screen of the classroom games: a report card, chalk-dust captions and one
@@ -14,24 +10,16 @@ import './class-hud.css';
 const share = (v: number) =>
   ({ '--share': Math.min(1, Math.max(0, v)).toFixed(3) }) as CSSProperties;
 
-const NO_KEYS: readonly KeyLine[] = [];
-
 export default function ClassHud({
-  id,
   title,
   score,
   status,
   hud,
-  keys,
-  help,
 }: {
-  id: MiniGameId;
   title: string;
   score: string;
   status: string;
   hud: ClassroomHud;
-  keys: readonly KeyLine[] | undefined;
-  help: string;
 }) {
   const choose = useMiniGameStore((s) => s.choose);
   const { clock, card, question, beat, toast } = hud;
@@ -98,8 +86,6 @@ export default function ClassHud({
           ))}
         </div>
       )}
-
-      {hud.eye !== undefined && <Eye open={hud.eye} />}
 
       {(['top', 'left', 'right'] as const).map((side) => (
         <ul key={side} className={`class-hud__talk is-${side}`} role="status">
@@ -177,63 +163,18 @@ export default function ClassHud({
 
       {hud.aim && <i className="class-hud__aim" aria-hidden />}
 
-      <KeysBar
-        id={id}
-        keys={
-          card
-            ? NO_KEYS
-            : (keys ?? hud.keys.map((k): KeyLine => [k.key, k.label]))
-        }
-        help={help}
-      />
+      {hud.keys.length > 0 && (
+        <ul className="class-hud__keys">
+          {hud.keys.map((k) => (
+            <li key={k.key + k.label}>
+              <kbd>{k.key}</kbd> {k.label}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {card && <ReportCard card={card} />}
     </section>
-  );
-}
-
-/** Half the height of the open lids, for each of its steps. */
-const LIDS = [0, 2.6, 5, 7.6, 10.4] as const;
-/** Shut: nobody has seen anything. No word, no number: it says how much, never when. */
-function Eye({ open }: { open: number }) {
-  const step = open < 0.03 ? 0 : Math.min(4, Math.ceil(open * 4));
-  const h = LIDS[step]!;
-  const lid = (way: 1 | -1) => `Q17 ${17 + way * h * 1.9} 31 17`;
-  return (
-    <div
-      className="class-eye"
-      role="meter"
-      aria-label="Noticed"
-      aria-valuenow={Math.round(open * 100)}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      data-testid="mg-meter-suspicion"
-      data-step={step}
-    >
-      <svg viewBox="0 0 34 34" aria-hidden>
-        {step === 0 ? (
-          <path
-            className="class-eye__lash"
-            d="M4 15Q17 24 30 15M9 19l-2 4M17 20.500v4M25 19l2 4"
-          />
-        ) : (
-          <>
-            <clipPath id="class-eye">
-              <path d={`M3 17${lid(-1)}Q17 ${17 + h * 1.9} 3 17Z`} />
-            </clipPath>
-            <g clipPath="url(#class-eye)">
-              <path className="class-eye__white" d="M0 0h34v34H0z" />
-              <circle className="class-eye__iris" cx="17" cy="17" r="7" />
-              <circle cx="17" cy="17" r="3.200" />
-            </g>
-            <path
-              className="class-eye__lash"
-              d={`M3 17${lid(-1)}M3 17${lid(1)}`}
-            />
-          </>
-        )}
-      </svg>
-    </div>
   );
 }
 
@@ -321,10 +262,7 @@ function ReportCard({ card }: { card: Card }) {
         <ul className="class-card__keys">
           {card.keys.map((k) => (
             <li key={k.key}>
-              <span>
-                <Keycaps name={k.key} />
-              </span>
-              {k.label}
+              <kbd>{k.key}</kbd> {k.label}
             </li>
           ))}
         </ul>

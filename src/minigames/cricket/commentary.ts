@@ -2,7 +2,7 @@ import type { ShotName, Stroke } from './batting';
 import { canSay, LINES, needText } from './commentary-lines';
 import type { Slot } from './commentary-lines';
 import { Commentator } from '../sports/commentary';
-import type { Choice, Mouth, Tongue } from '../sports/commentary';
+import type { Choice, Mouth } from '../sports/commentary';
 
 // What the commentators say about cricket: the runs that are needed, and which
 // words fit a shot. Who speaks and when: sports/commentary.ts.
@@ -10,46 +10,14 @@ import type { Choice, Mouth, Tongue } from '../sports/commentary';
 export { CHOICES } from '../sports/commentary';
 export type { Choice, Mouth } from '../sports/commentary';
 
-/** Lines that praise the lamps: only for a ground where they are on. */
-const LAMPS = /\b(flood)?lights\b/i;
-const aboutLamps = (tongue: Tongue, id: string) => {
-  const cut = id.lastIndexOf('-');
-  const lines: readonly string[] | undefined =
-    LINES[tongue][id.slice(0, cut) as Slot];
-  return LAMPS.test(lines?.[Number(id.slice(cut + 1))] ?? '');
-};
-
 export class Commentary extends Commentator<Slot> {
-  /** The floodlights are on. */
-  lamps = true;
-
   constructor(
     choice: Choice,
     mouth: Mouth,
     random?: () => number,
     remember?: boolean,
   ) {
-    super(
-      LINES,
-      choice,
-      {
-        say: (tongue, ids) => mouth.say(tongue, ids),
-        hush: () => mouth.hush(),
-        // A line that does not fit the light never fits into the time either.
-        length: (tongue, id) =>
-          !this.lamps && aboutLamps(tongue, id)
-            ? Infinity
-            : mouth.length?.(tongue, id),
-      },
-      random,
-      remember,
-    );
-  }
-  override say(
-    slots: Slot | readonly Slot[],
-    how: { now?: boolean; fresh?: number; within?: number } = {},
-  ) {
-    return super.say(slots, { ...how, within: how.within ?? 1e6 });
+    super(LINES, choice, mouth, random, remember);
   }
   /** "7 needed from 5 balls." */
   need(runs: number, balls: number) {
@@ -67,11 +35,7 @@ export class Commentary extends Commentator<Slot> {
 export const shotSlot = (shot: ShotName, up: number): Slot => {
   if (shot === 'block') return 'block';
   if (up > 0.3) return 'high';
-  if (shot === 'cut' || shot === 'late cut' || shot === 'upper cut')
-    return 'cut';
-  if (shot === 'flick') return 'glance';
-  if (shot === 'slog sweep') return 'sweep';
-  if (shot === 'hook') return 'pull';
+  if (shot === 'cut' || shot === 'late cut') return 'cut';
   if (shot === 'pull' || shot === 'sweep' || shot === 'glance') return shot;
   return 'drive';
 };

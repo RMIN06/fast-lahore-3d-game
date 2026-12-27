@@ -24,7 +24,6 @@ import {
   white,
 } from '../../world/audio-dsp';
 import type { Buf, Mode, Rng } from '../../world/audio-dsp';
-import { laugh, laugher } from '../laugh-voice';
 import type { Recipes } from '../recipe';
 
 // A power cut on the campus: crickets, humming lamps, switch boxes, a generator
@@ -63,7 +62,8 @@ const CARD: readonly Mode[] = [
 ];
 
 type Vowel = readonly [number, number, number];
-const HE: Vowel = [540, 1780, 2600],
+const HA: Vowel = [760, 1220, 2550],
+  HE: Vowel = [540, 1780, 2600],
   AH: Vowel = [700, 1120, 2500],
   EE: Vowel = [330, 2150, 2900],
   OO: Vowel = [340, 740, 2300];
@@ -123,12 +123,29 @@ function voice(
   mix(out, x, s.t * sr, s.gain);
 }
 
-/** "Hahaha!" of one person outside at night. */
-function hahaha(sr: number, r: Rng, woman: boolean): Buf {
-  const long = range(r, 1.7, 2.3);
-  const out = buf(seconds(sr, long + 0.1));
-  laugh(out, sr, r, { long, kind: 'open', who: laugher(r, woman) });
-  return blur(out, sr, 0.5, 0.1, 0.4);
+/** "Hahaha!" of one person. */
+function laugh(sr: number, r: Rng, base: number): Buf {
+  const out = buf(seconds(sr, 2.1)),
+    times = Math.round(range(r, 6, 9)),
+    vowel = r() < 0.65 ? HA : HE,
+    top = range(r, 1.25, 1.55);
+  let t = 0.01;
+  for (let i = 0; i < times; i += 1) {
+    const k = i / times,
+      p = base * (top - k * 0.42) * range(r, 0.95, 1.05),
+      long = range(r, 0.105, 0.145) * (i === times - 1 ? 1.9 : 1);
+    voice(out, sr, r, {
+      t,
+      long,
+      pitch: [p * 1.08, p * 0.8],
+      vowel,
+      gain: (1 - k * 0.6) * range(r, 0.85, 1),
+      air: 0.35 + k * 0.5,
+      puff: 0.026,
+    });
+    t += long + range(r, 0.035, 0.065) + k * 0.03;
+  }
+  return blur(low(high(out, sr, 150), sr, 6500), sr, 0.5, 0.12, 0.4);
 }
 /** "BHAOO!", right behind the ear. */
 function boo(sr: number, r: Rng, base: number): Buf {
@@ -188,28 +205,25 @@ function fire(
 export default {
   /** Crickets in the hedges and air between the trees. */
   crickets: {
-    lufs: -42,
+    lufs: -37,
     takes: 1,
     loop: true,
     make: (sr, r) => {
       const n = seconds(sr, 9.6),
         out = buf(n);
       for (let c = 0; c < 5; c += 1) {
-        const f = range(r, 2600, 3600),
+        const f = range(r, 3900, 5100),
           every = range(r, 0.52, 0.9),
           g = range(r, 0.25, 1);
         const times = Math.round(9.6 / every);
         for (let k = 0; k < times; k += 1) {
-          // Four chirps, then a rest: each insect on its own time.
-          if ((k + c * 2) % 7 > 3 || r() < 0.1) continue;
+          if (r() < 0.12) continue;
           for (let p = 0; p < 3; p += 1) {
             const m = seconds(sr, 0.024),
               x = buf(m);
             for (let i = 0; i < m; i += 1)
               x[i] =
-                (Math.sin((TAU * f * i) / sr) +
-                  0.2 * Math.sin((TAU * f * 1.07 * i) / sr)) *
-                Math.sin((Math.PI * i) / m) ** 2;
+                Math.sin((TAU * f * i) / sr) * Math.sin((Math.PI * i) / m) ** 2;
             mix(
               out,
               x,
@@ -378,7 +392,7 @@ export default {
   },
   /** Wrong cable: a fat spark that says no. */
   zap: {
-    lufs: -20.5,
+    lufs: -20,
     takes: 4,
     make: (sr, r) => {
       const out = buf(seconds(sr, 0.5));
@@ -548,13 +562,13 @@ export default {
     lufs: -21,
     takes: 5,
     out: 0.08,
-    make: (sr, r) => hahaha(sr, r, false),
+    make: (sr, r) => laugh(sr, r, range(r, 118, 160)),
   },
   'laugh-woman': {
     lufs: -21,
     takes: 5,
     out: 0.08,
-    make: (sr, r) => hahaha(sr, r, true),
+    make: (sr, r) => laugh(sr, r, range(r, 215, 280)),
   },
   /** Your own breath when something jumps out. */
   'gasp-man': {

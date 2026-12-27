@@ -8,36 +8,22 @@ import type * as Voice from './commentary-voice';
 // does not come. The sheet here is made up; the real files: futsal/commentary.test.ts.
 
 const asked: string[] = [];
-/** Files that were given up. */
-const stopped: string[] = [];
-/** So many bytes of every file are here. */
-let here = 100;
+let broken = false;
 /** Every sound that was started: the bytes of its line. */
 const heard: number[] = [];
 
-// How a file arrives, is cut and goes on: voice-stream.test.ts.
-vi.mock('./voice-stream', () => ({
-  VoiceStream: class {
-    readonly data = new Uint8Array(100);
-    private on = false;
-    constructor(private readonly file: string) {}
-    has(end: number) {
-      return here >= end;
-    }
-    start() {
-      if (!this.on) asked.push(this.file);
-      this.on = true;
-    }
-    stop() {
-      if (this.on) stopped.push(this.file);
-      this.on = false;
-    }
+vi.mock('./packed', () => ({
+  loadFile: (file: string) => {
+    asked.push(file);
+    return broken
+      ? Promise.reject(new Error('no line'))
+      : Promise.resolve(new ArrayBuffer(100));
   },
 }));
 vi.mock('./commentary-sheet.json', () => {
   const pack = (id: string, bytes: number) => ({
     file: `audio/commentary-${id}.bin`,
-    cues: { 'goal-0': [0, bytes, 2], 'goal-1': [50, bytes, 3] },
+    cues: { 'goal-0': [0, bytes, 2] },
   });
   return {
     default: {
@@ -82,8 +68,8 @@ vi.mock('../state/audio-store', () => ({
 let voice: typeof Voice;
 const soon = () => new Promise((done) => setTimeout(done));
 beforeEach(async () => {
-  asked.length = stopped.length = heard.length = 0;
-  here = 100;
+  asked.length = heard.length = 0;
+  broken = false;
   vi.resetModules();
   voice = await import('./commentary-voice');
 });
@@ -111,73 +97,50 @@ test('what was chosen at one game waits there while another does not have it', (
   expect(savedStyle(['standard', 'funky'])).toBe('funky');
 });
 
-const file = (id: string) => `audio/commentary-${id}.bin`;
-
 test('every style and language plays its own file, and only that is fetched', async () => {
   const v = new voice.CommentaryVoice('futsal', 'standard');
-  v.want(['ur']);
-  expect(asked).toEqual([file('futsal-standard-ur')]);
+  await v.load('ur');
+  expect(asked).toEqual(['audio/commentary-futsal-standard-ur.bin']);
   expect(v.say('ur', ['goal-0'])).toBeGreaterThan(2);
   await soon();
   expect(heard).toEqual([2]);
+  // The other voices have not arrived: words only, never the wrong man.
   v.style = 'funky';
-  v.want(['ur']);
+  expect(v.say('ur', ['goal-0'])).toBeUndefined();
+  await soon();
+  expect(heard).toEqual([2]);
   expect(v.say('ur', ['goal-0'])).toBeGreaterThan(2);
   await soon();
   expect(heard).toEqual([2, 4]);
-  expect(asked).toEqual([file('futsal-standard-ur'), file('futsal-funky-ur')]);
-});
-
-test('what is not chosen any more is given up, and goes on when it is chosen again', () => {
-  const v = new voice.CommentaryVoice('futsal', 'funky');
-  v.want(['ur', 'en']);
-  v.want(['en']);
-  expect(stopped).toEqual([file('futsal-funky-ur')]);
-  v.want([]);
-  expect(stopped).toHaveLength(2);
-  v.want(['en']);
-  expect(asked).toEqual(
-    ['futsal-funky-ur', 'futsal-funky-en', 'futsal-funky-en'].map(file),
-  );
-  // Another game: its voices, and nothing of the last one.
-  new voice.CommentaryVoice('cricket', 'funky').want(['ur']);
-  expect(stopped).toHaveLength(3);
-  expect(asked.at(-1)).toBe(file('cricket-funky-ur'));
-});
-
-test('a line is spoken as soon as it has arrived; until then there are its words', async () => {
-  here = 10;
-  const v = new voice.CommentaryVoice('futsal', 'standard');
-  v.want(['en']);
-  expect(v.length('en', 'goal-0')).toBe(2);
-  expect(v.length('en', 'goal-1')).toBeUndefined();
-  expect(v.say('en', ['goal-1'])).toBeUndefined();
-  expect(v.say('en', ['goal-0'])).toBeGreaterThan(2);
-  here = 51;
-  expect(v.say('en', ['goal-1'])).toBeGreaterThan(3);
-  await soon();
-  expect(heard).toEqual([1, 1]);
 });
 
 test('a line still being unpacked is dropped when everybody is silenced', async () => {
   const v = new voice.CommentaryVoice('futsal', 'standard');
-  v.want(['en']);
+  await v.load('en');
   v.say('en', ['goal-0']);
   v.hush();
   await soon();
   expect(heard).toEqual([]);
 });
 
-test('penalties after a draw have the voices of the match at once', () => {
-  const match = new voice.CommentaryVoice('futsal', 'standard');
-  match.want(['en']);
+test('voices that did not arrive are asked for again at the next line', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  broken = true;
+  const v = new voice.CommentaryVoice('futsal', 'standard');
+  await v.load('en');
+  expect(warn).toHaveBeenCalledOnce();
+  broken = false;
+  expect(v.say('en', ['goal-0'])).toBeUndefined();
+  await soon();
+  expect(asked).toHaveLength(2);
+  expect(v.say('en', ['goal-0'])).toBeGreaterThan(2);
+  warn.mockRestore();
+});
+
+test('penalties after a draw have the voices of the match at once', async () => {
+  await new voice.CommentaryVoice('futsal', 'standard').load('en');
   const penalties = new voice.CommentaryVoice('futsal', 'standard');
   expect(penalties.length('en', 'goal-0')).toBe(2);
-  penalties.want(['en']);
+  await penalties.load('en');
   expect(asked).toHaveLength(1);
-  // The match is put away while they are being shot: that takes nothing from them.
-  match.leave();
-  expect(stopped).toEqual([]);
-  penalties.leave();
-  expect(stopped).toHaveLength(1);
 });

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { Inspector, Mannequin, MOMENTS, VIEWS } from '../dev/people/cloth';
-import { onMat, PEOPLE } from './people';
+import { onMat, PEOPLE, VEILED } from './people';
 import type { PersonAsset, PersonId } from './people';
 import type { ClipSet } from './people-clips';
 import {
@@ -9,8 +9,7 @@ import {
   personFile,
   realClips,
 } from './people-fixture';
-import { isWoman } from './people-covered';
-import { parseSocks, withoutShoes } from './people-socks';
+import { parseSocks, parseVeils, withoutShoes } from './people-socks';
 
 // Nothing worn or grown underneath may come through the clothes: every person in
 // every kind of movement, in all positions of the prayer and with raised arms,
@@ -74,12 +73,13 @@ describe('clothes stay on', () => {
     150_000,
   );
 
-  test.each(IDS.filter(isWoman))('%s praying in socks', (id) => {
+  test.each([...VEILED])('%s with a dupatta over the head to pray', (id) => {
     const { names } = clips.skeleton;
     const body = open(id);
     const covered = withoutShoes(
       body,
       parseSocks(personFile('socks'), names).get(id)!,
+      parseVeils(personFile('veils'), names).get(id),
     );
     const who = new Mannequin(id, { ...body, ...covered }, clips);
     const inspector = new Inspector(who, 0);

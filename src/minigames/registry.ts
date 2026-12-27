@@ -2,7 +2,6 @@ import { badminton } from './badminton/game';
 import { basketball } from './basketball/game';
 import { card as bikeCard } from './bikerepair/card';
 import { bookhunt } from './bookhunt/game';
-import { CARDS } from './cards';
 import { chess } from './chess/game';
 import {
   attendance,
@@ -37,12 +36,12 @@ import type { MiniGameDef } from './types';
 
 /** Every mini-game module (GAMEPLAY_SPEC §7), by id. */
 export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
-  futsal: { ...futsal, card: CARDS.futsal },
-  cricket: { ...cricket, card: CARDS.cricket },
-  basketball: { ...basketball, card: CARDS.basketball },
-  badminton: { ...badminton, card: CARDS.badminton },
-  tabletennis: { ...tabletennis, card: CARDS.tabletennis },
-  bookhunt: { ...bookhunt, card: CARDS.bookhunt },
+  futsal,
+  cricket,
+  basketball,
+  badminton,
+  tabletennis,
+  bookhunt,
   labdebug,
   quiz,
   sneakphone,
@@ -55,11 +54,12 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
   radio,
   farewell,
   societyweek,
-  chess: askFirst({ ...chess, card: CARDS.chess }),
+  chess: askFirst(chess, 'Against the computer. You choose the colour next.'),
   carrom: lazyGame({
     id: 'carrom',
     title: 'Carrom',
-    card: CARDS.carrom,
+    about:
+      'Flick the striker and pocket all coins of your colour. The red queen must be won and covered before your last coin.',
     modes: [
       { id: 'easy', label: 'Easy' },
       { id: 'medium', label: 'Medium' },
@@ -71,7 +71,8 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
   chairush: lazyGame({
     id: 'chairush',
     title: 'Chai rush',
-    card: CARDS.chairush,
+    about:
+      'You stand behind the counter at lunch time. Make tea, samosas and parathas, serve before people lose patience, and give exact change.',
     modes: [
       { id: 'week', label: 'A week at the counter' },
       { id: 'friday', label: 'Friday rush' },
@@ -82,7 +83,8 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
   parkingpuzzle: lazyGame({
     id: 'parkingpuzzle',
     title: 'Free your motorbike',
-    card: CARDS.parkingpuzzle,
+    about:
+      'Everybody parked after you. Bikes and carts roll only forwards and backwards: clear the way so that the red bike gets out on the right.',
     modes: [
       { id: 'first', label: 'From the first yard' },
       { id: 'middle', label: 'Full yards' },
@@ -93,7 +95,8 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
   streetcricket: lazyGame({
     id: 'streetcricket',
     title: 'Street cricket',
-    card: CARDS.streetcricket,
+    about:
+      'Tape ball, house rules, nobody runs. Bounce the ball to the walls for runs; on the full it is out, and so is one hand after one bounce.',
     modes: [{ id: 'three', label: 'Three quick rounds' }],
     load: () => import('./streetcricket/game').then((m) => m.streetcricket),
   }),
@@ -118,7 +121,8 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
   armwrestling: lazyGame({
     id: 'armwrestling',
     title: 'Arm wrestling',
-    card: CARDS.armwrestling,
+    about:
+      'Best of three. A ring closes round the hands: click when it meets them to push. When the other one pushes, hold the right button.',
     modes: [
       { id: 'easy', label: 'Easy opponent' },
       { id: 'medium', label: 'Medium opponent' },

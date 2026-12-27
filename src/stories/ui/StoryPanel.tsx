@@ -1,59 +1,24 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
-import type { MiniGameId } from '../../minigames/schema';
 import type { StoryHud } from '../../minigames/types';
 import { useMiniGameStore } from '../../state/minigame-store';
-import { KeysBar } from '../../ui/KeysBar';
-import { parseHelp } from '../../ui/keys-parse';
-import type { KeyLine } from '../../ui/keys-parse';
 import './story.css';
 
 const AirPanel = lazy(() => import('../radio/AirPanel'));
 const LivePanel = lazy(() => import('./LivePanel'));
 
 /** Goal, conversation, notebook and scene cards of a story. */
-/** What works now, and the way out. While somebody talks or a card is shown: nothing. */
-function StoryKeys({
-  id,
-  now,
-  help,
-  quiet = false,
-}: {
-  id: MiniGameId;
-  now: readonly KeyLine[];
-  help: string;
-  quiet?: boolean;
-}) {
-  const out = parseHelp(help).find(([key]) => key === 'Esc');
-  const words = [...now.map((k) => k.join(': ')), help].join(' · ');
-  return (
-    <div className="gone" data-testid="story-prompts">
-      <KeysBar
-        id={id}
-        keys={quiet ? [] : [...now, out ?? ['Esc', 'menu']]}
-        help={words}
-      />
-    </div>
-  );
-}
-
 export default function StoryPanel({
-  id,
   title,
   story,
-  keys,
-  help,
 }: {
-  id: MiniGameId;
   title: string;
   story: StoryHud;
-  keys: readonly KeyLine[] | undefined;
-  help: string;
 }) {
   const { talk, veil, toast, way, prompts, meters, notes, table } = story;
   if (story.air)
     return (
       <Suspense fallback={null}>
-        <AirPanel id={id} title={title} air={story.air} />
+        <AirPanel title={title} air={story.air} />
       </Suspense>
     );
   if (story.live)
@@ -67,7 +32,6 @@ export default function StoryPanel({
         <Suspense>
           <LivePanel live={story.live} />
         </Suspense>
-        <StoryKeys id={id} now={keys ?? story.live.keys ?? []} help={help} />
       </div>
     );
   return (
@@ -129,17 +93,20 @@ export default function StoryPanel({
             </ul>
           </div>
         )}
-        <p className="gone" data-testid="mg-status">
+        <p className="story__help" data-testid="mg-status">
           Esc leaves the story
         </p>
       </aside>
       {table && <Notebook table={table} />}
-      <StoryKeys
-        id={id}
-        now={keys ?? prompts}
-        help={help}
-        quiet={Boolean(talk ?? veil)}
-      />
+      {prompts.length > 0 && (
+        <p className="story__prompts" data-testid="story-prompts">
+          {prompts.map(([key, does]) => (
+            <span key={key + does}>
+              <kbd>{key}</kbd> {does}
+            </span>
+          ))}
+        </p>
+      )}
       {toast && (
         <p className="story__toast" role="status" key={toast.id}>
           {toast.text}

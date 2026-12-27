@@ -44,14 +44,8 @@ export class Gloom {
   private goal = 1;
   private goalPeople = 1;
   private rate = 3;
-  /** Warm lamps that hang in the room; a lesson needs only the first. */
-  readonly lamps = Array.from({ length: 4 }, () => ({
-    x: 0,
-    y: 2.6,
-    z: 0,
-    power: 0,
-  }));
-  readonly lamp = this.lamps[0]!;
+  /** A warm lamp that hangs in the room. */
+  readonly lamp = { x: 0, y: 2.6, z: 0, power: 0 };
   readonly beam: Beam = {
     x: 0,
     y: 1,
@@ -185,10 +179,7 @@ export class Gloom {
   private put() {
     if (this.changed) return;
     this.changed = true;
-    const { kept, scene, stage, beam } = this;
-    let lit = false;
-    for (let i = 0; i < this.lamps.length; i += 1)
-      if (this.lamps[i]!.power > 0) lit = true;
+    const { kept, scene, stage, beam, lamp } = this;
     const { uPanel, uDayL, uSunL, uEmit, uOutside } = roomUniforms;
     const room = this.room * (this.dark ? 0.12 : 1),
       people = this.people * (this.dark ? 0.12 : 1);
@@ -215,7 +206,7 @@ export class Gloom {
     uEmit.value *= room;
     uOutside.value *= room * room;
     kept.day = air.uDay.value;
-    if (this.people > 0.97 && !lit && !beam.power) return;
+    if (this.people > 0.97 && !lamp.power && !beam.power) return;
     this.moved = true;
     // Lamps and beams are only worked out when it is dark outside.
     air.uDay.value = 0;
@@ -224,13 +215,9 @@ export class Gloom {
       lamps[i]!.toArray(kept.lamps[i]!);
       lamps[i]!.w = 0;
     }
-    // The shader stops at the first empty place.
-    for (let i = 0, n = 0; i < this.lamps.length; i += 1) {
-      const { x, y, z, power } = this.lamps[i]!;
-      if (power <= 0) continue;
-      const p = stage.world(x, y, z);
-      lamps[n]!.set(p[0], p[1], p[2], power * (this.dark ? 0.15 : 1));
-      n += 1;
+    if (lamp.power > 0) {
+      const p = stage.world(lamp.x, lamp.y, lamp.z);
+      lamps[0]!.set(p[0], p[1], p[2], lamp.power * (this.dark ? 0.15 : 1));
     }
     const { uTorch, uTorchDir } = air;
     uTorch.value.toArray(kept.torch);

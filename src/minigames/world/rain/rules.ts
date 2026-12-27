@@ -34,22 +34,6 @@ const CALM = 0.42;
 /** Presses of E that turn the umbrella back. */
 export const TURNS = 3;
 
-/**
- * Under a real roof the umbrella turns back by itself after this time without a
- * break (s); its ribs begin to move a little later than one steps in.
- */
-export const RECOVER_S = 1.2,
-  RIBS_FROM = 0.3;
-/** Share of roof over the head at which one is under it, and at which one is out again. */
-const IN = 0.85,
-  OUT = 0.7;
-/** A bent one straightens this fast (1/s): outside, and under a roof. */
-const EASES = 0.45,
-  EASES_DRY = 1.4;
-/** After a roof the wind gets hold of it only slowly for this long (s). */
-export const GRACE_S = 1.5;
-const GRACE = 0.5;
-
 /** Nobody slips slower than this (m/s), and not again for a while (s). */
 const FAST = 4,
   SLIP_AGAIN = 7,
@@ -79,12 +63,6 @@ export interface Dash {
   toTurn: number;
   /** How often it turned over. */
   turned: number;
-  /** Under a roof or in a building; a tree is none. */
-  sheltered: boolean;
-  /** Seconds the turned one has been under a roof without a break. */
-  drying: number;
-  /** Seconds left in which the wind bends it only slowly. */
-  grace: number;
   /** Seconds left on the ground. */
   down: number;
   slips: number;
@@ -104,9 +82,6 @@ export const newDash = (): Dash => ({
   over: false,
   toTurn: 0,
   turned: 0,
-  sheltered: false,
-  drying: 0,
-  grace: 0,
   down: 0,
   slips: 0,
   sinceSlip: 9,
@@ -116,8 +91,6 @@ export const newDash = (): Dash => ({
 export interface Surroundings {
   /** 0 open sky .. 1 dry. */
   cover: number;
-  /** The same without the trees: only roofs and buildings bring the umbrella back. */
-  roofed: number;
   /** 0..1 */
   rain: number;
   /** m/s over the ground. */
@@ -134,16 +107,7 @@ export interface Surroundings {
   tight: boolean;
 }
 export type DashEvent =
-  | 'splash'
-  | 'page'
-  | 'soaked'
-  | 'over'
-  | 'slip'
-  | 'up'
-  | 'creak'
-  /** The ribs begin to fold back under a roof, and it is whole again. */
-  | 'folds'
-  | 'back';
+  'splash' | 'page' | 'soaked' | 'over' | 'slip' | 'up' | 'creak';
 
 /** Share of the rain that the umbrella keeps off now. */
 export const shelter = (
@@ -168,17 +132,6 @@ function count(d: Dash, events: DashEvent[]) {
   }
 }
 
-function whole(d: Dash, strain: number) {
-  d.over = false;
-  d.toTurn = d.drying = 0;
-  d.strain = strain;
-}
-/** How far the roof has brought it back: 0 not yet .. 1 whole. */
-export const folding = (d: Pick<Dash, 'over' | 'drying'>): number =>
-  d.over
-    ? Math.max(0, Math.min(1, (d.drying - RIBS_FROM) / (RECOVER_S - RIBS_FROM)))
-    : 0;
-
 /** One frame. Returns what happened, for sounds and words. */
 export function stepDash(
   d: Dash,
@@ -190,37 +143,20 @@ export function stepDash(
   d.sinceSlip += dt;
   const events: DashEvent[] = [];
 
-  // Two limits: at the edge of a roof one is not in and out all the time.
-  const under = s.roofed >= (d.sheltered ? OUT : IN);
-  if (d.sheltered && !under) d.grace = GRACE_S;
-  else d.grace = Math.max(0, d.grace - dt);
-  d.sheltered = under;
-
   // The umbrella. Under a roof hardly any wind reaches it.
   const wind = s.gust * (1 - 0.8 * s.cover);
   if (!d.over) {
     const before = d.strain;
     if (d.down > 0 || s.tight) d.strain -= 1.1 * dt;
-    else if (wind > CALM)
-      d.strain += (wind - CALM + 0.12) * 1.05 * (d.grace > 0 ? GRACE : 1) * dt;
-    else d.strain -= (under ? EASES_DRY : EASES) * dt;
+    else if (wind > CALM) d.strain += (wind - CALM + 0.12) * 1.05 * dt;
+    else d.strain -= 0.45 * dt;
     d.strain = Math.max(0, Math.min(1, d.strain));
     if (before < 0.55 && d.strain >= 0.55) events.push('creak');
     if (d.strain >= 1) {
       d.over = true;
       d.toTurn = TURNS;
-      d.drying = 0;
       d.turned += 1;
       events.push('over');
-    }
-  } else if (!under || d.down > 0) d.drying = 0;
-  else {
-    const before = d.drying;
-    d.drying += dt;
-    if (before < RIBS_FROM && d.drying >= RIBS_FROM) events.push('folds');
-    if (d.drying > RECOVER_S - 1e-6) {
-      whole(d, 0);
-      events.push('back');
     }
   }
 
@@ -267,7 +203,8 @@ export function turnBack(d: Dash): boolean {
   if (!d.over || d.down > 0) return false;
   d.toTurn -= 1;
   if (d.toTurn > 0) return false;
-  whole(d, 0.25);
+  d.over = false;
+  d.strain = 0.25;
   return true;
 }
 

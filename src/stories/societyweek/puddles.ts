@@ -1052,14 +1052,6 @@ export class Puddles implements Club {
       ? 'After the rain'
       : `${left.toFixed(0)} m to the string · ${this.time.toFixed(0)} s`;
   }
-  keys(): ReturnType<Club['keys']> {
-    if (this.view !== 'race' || this.boats[0]!.sunk > 0) return [];
-    return [
-      ['Mouse', 'mouth behind the boat'],
-      ['Hold click', 'blow'],
-      ['Let go', 'breathe in'],
-    ];
-  }
   world(): WorldHud {
     const you = this.boats[0]!;
     return {

@@ -31,8 +31,6 @@ export interface ClassroomHud {
   chips: { label: string; value: string; hot?: boolean | undefined }[];
   clock?: { left: number; total: number; label: string } | undefined;
   meters: Meter[];
-  /** A small eye at the lower edge, 0 shut … 1 wide open: how much was noticed. */
-  eye?: number | undefined;
   captions: Caption[];
   card?: Card | undefined;
   question?:
@@ -92,11 +90,6 @@ export class Talk {
     if (at >= 0) this.shown.splice(at, 1);
     this.shown.push({ id: this.next++, who, text, side, tone, left: seconds });
     if (this.shown.length > LONGEST) this.shown.shift();
-  }
-  /** Takes the sounds away that stand there as words. */
-  hush() {
-    for (let i = this.shown.length - 1; i >= 0; i -= 1)
-      if (this.shown[i]!.tone === 'sound') this.shown.splice(i, 1);
   }
   cheer(text: string, good = true, seconds = 1.1) {
     this.toast = { id: this.next++, text, good, left: seconds };

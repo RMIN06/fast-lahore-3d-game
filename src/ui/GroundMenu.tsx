@@ -1,10 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { cardOf } from '../minigames/cards';
-import { MINIGAMES } from '../minigames/registry';
 import type { MiniGameHud, SetupHud } from '../minigames/types';
 import { useMiniGameStore } from '../state/minigame-store';
-import { TutorialButton } from '../tutorials/TutorialButton';
-import { Keys } from './StartCard';
 import './ground-menu.css';
 
 // The menus of a match (cricket, futsal and the other sports). Before it: one screen with everything that
@@ -14,21 +10,6 @@ import './ground-menu.css';
 export default function GroundMenu({ hud }: { hud: MiniGameHud }) {
   if (hud.setup) return <Setup setup={hud.setup} help={hud.help} />;
   return hud.question ? <Asked hud={hud} /> : null;
-}
-
-/** What the keys do in this game, beside the menu; and its film. */
-function Controls() {
-  const id = useMiniGameStore((s) => s.active?.id);
-  const mode = useMiniGameStore((s) => s.active?.mode);
-  const card = id && cardOf(MINIGAMES[id], mode ?? '');
-  if (!card) return null;
-  return (
-    <aside className="ground__keys" data-testid="ground-keys">
-      <h3>How you play</h3>
-      <Keys keys={card.keys} />
-      <TutorialButton id={id} />
-    </aside>
-  );
 }
 
 function Setup({ setup, help }: { setup: SetupHud; help: string }) {
@@ -105,7 +86,6 @@ function Setup({ setup, help }: { setup: SetupHud; help: string }) {
         </button>
         <p className="ground__help">{help}</p>
       </div>
-      <Controls />
       <aside className="ground__foes">
         <h3>{setup.foes.title}</h3>
         <ul>
@@ -150,7 +130,6 @@ function Asked({ hud }: { hud: MiniGameHud }) {
         </ol>
         {hud.help && <p className="ground__help">{hud.help}</p>}
       </div>
-      {!low && <Controls />}
     </section>
   );
 }

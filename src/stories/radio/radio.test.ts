@@ -102,7 +102,7 @@ describe('the twelve calls', () => {
         expect(Math.abs(s.mouth.length - s.long * 12)).toBeLessThan(3);
       }
     }
-    expect(bytes).toBeLessThan(1_800_000);
+    expect(bytes).toBeLessThan(1_500_000);
   });
 
   test('three who wait: one of each tongue, nobody heard before', () => {

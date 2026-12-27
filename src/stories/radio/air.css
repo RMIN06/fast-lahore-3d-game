@@ -41,7 +41,7 @@
   border-color: #ffcf56;
   background: #1b2352;
 }
-.air kbd:not(.cap) {
+.air kbd {
   flex: none;
   min-width: 28px;
   padding: 3px 7px;
@@ -159,21 +159,15 @@
   position: absolute;
   right: 26px;
   bottom: 30%;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 20px 10px 16px;
-  border: 2px solid var(--trim);
-  border-radius: 18px;
-  background: linear-gradient(#ffffff2e, #0000 45%), #b93a16;
-  box-shadow: 0 10px 24px #00000080;
+  padding: 12px 20px;
+  border-radius: 16px;
+  background: #e4572e;
   color: #fff;
   font: 700 34px/1.1 var(--sign);
   animation: air-pulse 0.3s infinite alternate;
 }
-.air .air__cue .cap {
-  --size: 52px;
-  font-size: 30px;
+.air__cue kbd {
+  font-size: 32px;
 }
 @keyframes air-pop {
   from {

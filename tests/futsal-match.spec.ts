@@ -2,13 +2,10 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { startFutsal, startNewGame } from './helpers';
 
-// A whole futsal match in the real game, seen from the side: a robot with the
-// keys only runs, shoots and passes, the ball goes out and comes back, and the
-// final whistle ends it.
+// A whole futsal match in the real game: a robot at the keyboard runs, shoots
+// and passes, the ball goes out and comes back, and the final whistle ends it.
 
 const SHOTS = process.env.SHOTS_DIR ?? 'test-results';
-// On a laptop that others use: each half ends soon after the kick-off.
-const SHORT = process.env.FUTSAL_SHORT === '1';
 const text = async (page: Page, id: string) =>
   (await page.getByTestId(id).textContent()) ?? '';
 
@@ -20,7 +17,6 @@ const robot = async (page: Page) =>
     const store = await from('/src/state/minigame-store.ts');
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the running game, looked at from outside
     const { gameInput: input, physicsRef, sessionRef } = store as any;
-    const look = { yaw: 0, pitch: 0 };
     const held = new Set<string>();
     const key = (code: string, down: boolean) => {
       if (down === held.has(code)) return;
@@ -32,6 +28,7 @@ const robot = async (page: Page) =>
         input.up(code, performance.now(), look);
       }
     };
+    const look = { yaw: 0, pitch: 0 };
     let shootAt = 0,
       last = 0;
     const tap = (code: string, now: number) => {
@@ -40,49 +37,41 @@ const robot = async (page: Page) =>
       key(code, true);
       setTimeout(() => key(code, false), 60);
     };
-    const phases = new Set<string>();
-    Object.assign(window, { futsalPhases: phases });
     const frame = (now: number) => {
       const s = sessionRef.current;
       if (!s) return;
       requestAnimationFrame(frame);
-      if (s.match)
-        phases.add(
-          `${s.match.phase}-${s.match.restart?.kind ?? ''}-${s.match.half}`,
-        );
       if (!s.match || s.inner || !physicsRef.current) return;
-      const { ball, match, stage, owner, you } = s;
-      // As on the screen: right is towards the goal you attack.
-      const seen = (o: { x: number; z: number }) => [
-        stage.a(o.x, o.z) * match.ends,
-        -stage.b(o.x, o.z) * match.ends,
-      ];
-      const [mx, my] = seen(you.who.at) as [number, number];
-      let [x, y] = seen(ball) as [number, number];
-      const mine = owner === you;
-      const theirs = owner?.team === 1;
+      const me = s.you.who.at,
+        { ball, match, stage } = s;
       const r = match.restart;
-      if (r && r.team === 0) {
-        x = mx + 1;
-        y = my;
-        if (r.ready) tap('KeyJ', now);
+      let x = ball.x,
+        z = ball.z;
+      const mine = s.feet === s.you;
+      const goal = stage.p(match.ends * s.pitch.half, 0, 0);
+      if (r && r.team === 0 && r.kind !== 'clearance') {
+        const spot = stage.p(r.a, r.b * 1.06, 0);
+        x = spot.x;
+        z = spot.z;
+        if (r.ready && Math.hypot(x - me.x, z - me.z) < 1.4) tap('Mouse2', now);
       } else if (mine) {
-        x = s.pitch.half;
-        y = 0;
-        if (x - mx < 9 && !shootAt) {
-          shootAt = now + 520;
-          key('KeyK', true);
+        x = goal.x;
+        z = goal.z;
+        const far = Math.hypot(x - me.x, z - me.z);
+        if (far < 10 && !shootAt) {
+          shootAt = now + 420;
+          key('Mouse0', true);
         }
-      }
-      if (!r) key('KeyJ', theirs);
+      } else if (Math.hypot(ball.x - me.x, ball.z - me.z) < 1.25)
+        tap('KeyF', now);
       if (shootAt && now > shootAt) {
         shootAt = 0;
-        key('KeyK', false);
+        key('Mouse0', false);
       }
-      key('KeyD', x - mx > 0.4);
-      key('KeyA', x - mx < -0.4);
-      key('KeyW', y - my > 0.5);
-      key('KeyS', y - my < -0.5);
+      const d = Math.hypot(x - me.x, z - me.z);
+      if (d > 0.3) look.yaw = Math.atan2(-(x - me.x), -(z - me.z));
+      physicsRef.current.player.setYaw(look.yaw);
+      key('KeyW', d > 0.5);
     };
     requestAnimationFrame(frame);
   });
@@ -123,16 +112,14 @@ test('a whole quick match with kick-in, corner and final whistle', async ({
   let cornered = false;
   while (Date.now() - began < 600_000) {
     if (await page.getByTestId('mg-result').isVisible()) break;
-    // The screen may go between two looks: do not wait for it for ever.
-    const state = await screen
-      .getAttribute('data-state', { timeout: 1500 })
-      .catch(() => '');
+    const state = await screen.getAttribute('data-state').catch(() => '');
     if (!state) {
       // Penalties after a draw: one shot after the other, dive to one side.
       await page.keyboard.down('KeyD');
-      await page.keyboard.down('KeyK');
+      await page.mouse.move(700, 300);
+      await page.mouse.down();
       await page.waitForTimeout(500);
-      await page.keyboard.up('KeyK');
+      await page.mouse.up();
       await page.keyboard.up('KeyD');
       await page.waitForTimeout(300);
       continue;
@@ -147,12 +134,7 @@ test('a whole quick match with kick-in, corner and final whistle', async ({
         path: `${SHOTS}/futsal-${what}-${String(n).padStart(3, '0')}.png`,
       });
     // Chance does not give a corner in every short match: ask for one.
-    if (
-      !cornered &&
-      half === '1' &&
-      phase === 'play' &&
-      Number(clock) < (SHORT ? 55 : 28)
-    ) {
+    if (!cornered && half === '1' && phase === 'play' && Number(clock) < 28) {
       cornered = true;
       await page.evaluate(async () => {
         const path = '/src/state/minigame-store.ts';
@@ -166,13 +148,6 @@ test('a whole quick match with kick-in, corner and final whistle', async ({
         );
       });
     }
-    if (SHORT && cornered && n === 12 && phase === 'play')
-      await page.evaluate(async () => {
-        const path = '/src/state/minigame-store.ts';
-        const { sessionRef } = await import(/* @vite-ignore */ path);
-        const { match } = sessionRef.current;
-        match.clock = Math.min(match.clock, 6);
-      });
     await page.waitForTimeout(150);
   }
   fps.sort((a, b) => a - b);
@@ -181,12 +156,7 @@ test('a whole quick match with kick-in, corner and final whistle', async ({
     description: `${[...seen.keys()].join(' ')}; frames per second: middle ${fps[fps.length >> 1]}, lowest ${fps[2]}`,
   });
   console.log(test.info().annotations.at(-1)!.description);
-  // Noted in every frame: a look from here can take longer than the half-time.
-  const kinds = await page.evaluate(() =>
-    [...(window as unknown as { futsalPhases: Set<string> }).futsalPhases].join(
-      ' ',
-    ),
-  );
+  const kinds = [...seen.keys()].join(' ');
   expect(kinds).toContain('kickoff');
   expect(kinds).toContain('restart-corner');
   expect(kinds).toContain('halftime');

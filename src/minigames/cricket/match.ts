@@ -13,8 +13,6 @@ export interface BallResult {
   /** Boundary, when that is where the runs came from. */
   boundary?: 4 | 6 | undefined;
   out?: OutBy | undefined;
-  /** Caught by the keeper. */
-  by?: 'keeper' | undefined;
   /** Run out: was it the partner? */
   partner?: boolean | undefined;
   extra?: Extra | undefined;

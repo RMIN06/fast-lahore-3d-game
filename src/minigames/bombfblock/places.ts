@@ -3,9 +3,8 @@ import type { Campus } from '../../types/campus';
 import { outdoorBaseAt } from '../../world/interiors';
 import type { Vec3 } from '../types';
 import { placeAt } from '../world/data';
-import { ground, pointAlong, walk, walkVia, wayLength } from '../world/routes';
+import { ground, walk, walkVia } from '../world/routes';
 import { blockOf, outOf } from './block';
-import type { CoverKind } from './covers';
 import { bombData } from './data';
 import type { Block } from './wreck/show';
 
@@ -14,17 +13,7 @@ import type { Block } from './wreck/show';
 export interface Hide {
   id: string;
   where: string;
-  /** The box itself; `lift` is in it already. */
   at: Vec3;
-  /** Ground under the box, and the direction from which one comes (yaw of its front). */
-  foot: Vec3;
-  yaw: number;
-  /** Where one stands to take it. */
-  stand: Vec3;
-  /** Somewhere near: the arrow leads here and no farther. */
-  area: Vec3;
-  cover: CoverKind;
-  lift: number;
 }
 export interface Corner {
   name: string;
@@ -60,57 +49,6 @@ const onGround = (query: NavMeshQuery, at: Vec3, reach = 8): Vec3 =>
     outdoorBaseAt(at[0], at[2]),
     at[2],
   ];
-
-/** How far the arrow may lead beside the box (m). */
-export const ASIDE = 6;
-
-function hideOf(
-  campus: Campus,
-  query: NavMeshQuery,
-  start: Vec3,
-  h: (typeof bombData.hides)[number],
-  n: number,
-): Hide {
-  const foot = onGround(query, placeAt(campus, h.at), 10),
-    way = walk(query, start, foot) ?? [start, foot],
-    // From a few steps before one looks at the front of the cover.
-    from = pointAlong(way, wayLength(way) - 4).at;
-  const dx = from[0] - foot[0],
-    dz = from[2] - foot[2],
-    d = Math.hypot(dx, dz) || 1,
-    lift = h.lift ?? 0;
-  const stand =
-    ground(
-      query,
-      [foot[0] + (dx / d) * 1.2, foot[1], foot[2] + (dz / d) * 1.2],
-      1,
-    ) ?? foot;
-  // Another side for every place, but the same one every time.
-  let area = stand;
-  for (let i = 0; i < 9; i += 1) {
-    const a = n * 2.4 + i * 0.7,
-      p = ground(
-        query,
-        [foot[0] + Math.sin(a) * 4.8, foot[1], foot[2] + Math.cos(a) * 4.8],
-        1,
-      );
-    const there = p && walk(query, p, stand);
-    if (!there || wayLength(there) > 9) continue;
-    area = p;
-    break;
-  }
-  return {
-    id: h.id,
-    where: h.where,
-    at: [foot[0], foot[1] + lift, foot[2]],
-    foot,
-    yaw: Math.atan2(dx, dz),
-    stand,
-    area,
-    cover: h.cover,
-    lift,
-  };
-}
 
 export function placesOf(campus: Campus, query: NavMeshQuery): Places {
   const block = blockOf(campus, bombData.block),
@@ -163,11 +101,14 @@ export function placesOf(campus: Campus, query: NavMeshQuery): Places {
     p ? [[p[0], outdoorBaseAt(p[0], p[1]), p[1]]] : [],
   );
   const outs = doors.filter((d) => walk(query, d, line));
-  const start = onGround(query, placeAt(campus, bombData.start));
   return {
     block,
-    start,
-    hides: bombData.hides.map((h, n) => hideOf(campus, query, start, h, n)),
+    start: onGround(query, placeAt(campus, bombData.start)),
+    hides: bombData.hides.map((h) => ({
+      id: h.id,
+      where: h.where,
+      at: onGround(query, placeAt(campus, h.at), 10),
+    })),
     corners,
     round,
     line,

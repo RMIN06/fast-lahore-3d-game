@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SphereGeometry, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { yawTo } from '../../minigames/kit';
 import { badTexts, testContext } from '../kit/testing';
-import { useAppStore } from '../../state/app-store';
-import { DEFAULT_AVATAR } from '../../systems/save';
-import { farewell } from '../defs';
-import { PropShop } from '../live/shop';
 import { farewellData } from './data';
-import { bustOf, garland, garlandRing, garlandWorn } from './props';
 import {
   EGGS,
   flown,
@@ -117,48 +112,6 @@ describe('farewell day', () => {
 
   it('goes to its end when somebody only looks on', () => {
     expect(day(false).result.summary).toBeTruthy();
-  });
-});
-
-describe('the garland', () => {
-  it('is as big as a real one, in the hand, in the air and round a neck', () => {
-    const shop = new PropShop();
-    const size = (g: ReturnType<typeof garland>) => {
-      g.geometry.computeBoundingBox();
-      return g.geometry.boundingBox!.getSize(new Vector3());
-    };
-    const hand = size(garland(shop));
-    expect(hand.x).toBeGreaterThan(0.4);
-    expect(hand.y).toBeGreaterThan(0.75);
-    const ring = size(garlandRing(shop));
-    expect(Math.min(ring.x, ring.z)).toBeGreaterThan(0.55);
-    // In front of a round body, not in it.
-    const body = new SphereGeometry(0.2, 40, 60).scale(1, 3, 1);
-    const neck = new Vector3(0, 0.4, 0);
-    const worn = garlandWorn(shop, bustOf(body, neck, 1));
-    expect(size(worn).y).toBeGreaterThan(0.6);
-    expect(worn.geometry.boundingBox!.min.z).toBeLessThan(-0.2);
-    shop.dispose();
-  });
-});
-
-describe('the start card', () => {
-  it('shows friends of the kind of the player', () => {
-    const before = useAppStore.getState().profile;
-    const picture = (body: 'male' | 'female') => {
-      useAppStore.setState({
-        profile: {
-          rollNumber: '23L-1234',
-          departmentId: 'cs',
-          avatar: { ...DEFAULT_AVATAR, body },
-        },
-      });
-      const { card } = farewell;
-      return (typeof card === 'function' ? card('walk') : card)?.picture;
-    };
-    expect(picture('female')).toBe('/games/cards/farewell-women.webp');
-    expect(picture('male')).toBe('/games/cards/farewell.webp');
-    useAppStore.setState({ profile: before });
   });
 });
 

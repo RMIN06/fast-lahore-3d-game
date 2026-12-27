@@ -4,7 +4,8 @@ import './live.css';
 
 /** Signs of a story played by hand: aim, subtitles, counters, one big word. */
 export default function LivePanel({ live }: { live: LiveHud }) {
-  const { aim, over, caption, chips, meter, way, big, photo, title } = live;
+  const { aim, over, caption, chips, meter, way, keys, big, photo, title } =
+    live;
   return (
     <div className="live">
       {live.glass && <Picture canvas={live.glass} className="live__glass" />}
@@ -82,6 +83,15 @@ export default function LivePanel({ live }: { live: LiveHud }) {
           data-testid="live-caption"
         >
           <strong>{caption.who}</strong> {caption.text}
+        </p>
+      )}
+      {keys && keys.length > 0 && (
+        <p className="live__keys" data-testid="story-prompts">
+          {keys.map(([key, does]) => (
+            <span key={key + does}>
+              <kbd>{key}</kbd> {does}
+            </span>
+          ))}
         </p>
       )}
     </div>

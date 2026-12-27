@@ -9,8 +9,8 @@ import { ease } from './stage';
 import type { TeacherActor } from './teacher';
 import { STERN } from './poses';
 
-// What happens when the phone is seen. The first time one of two scenes, the
-// second time a short one before the DC office; each ends with the same hand. With the horror scenes switched off the same story
+// What happens when the phone is seen. Three times, three scenes; each one
+// ends with the same hand. With the horror scenes switched off the same story
 // is told in full light and in four seconds.
 
 export interface Victim {
@@ -25,6 +25,8 @@ export interface Victim {
   say(text: string, seconds?: number): void;
   /** The own body, for looks over the shoulder. */
   body(there: boolean): void;
+  /** The notice of the third time. */
+  notice(): void;
   /** The class is lit like in a lesson again. */
   lit(): void;
 }
@@ -267,10 +269,10 @@ export function* first(v: Victim): Scene {
   fright.play('near', { vital: true, gain: 1.1 }, bx, 1.2, bz);
   yield* over(1.5, NOTHING);
   yield* face(v, 'Give me that.', 1.5);
-  yield* light(v, 'Next time you go to the office.');
+  yield* light(v, 'Once. I say it once.');
 }
 
-/** Or: the light comes and goes, and each time it is nearer. */
+/** Second time: the light comes and goes, and each time it is nearer. */
 export function* second(v: Victim): Scene {
   const { fright, teacher, seat, aisle } = v;
   const { shot, gloom, stage } = fright;
@@ -325,25 +327,81 @@ export function* second(v: Victim): Scene {
   gloom.shine(0, 0, 0, 0, 0, 1, 0);
   fright.play('near', { vital: true, gain: 1.2 }, bx, 1.2, bz);
   yield* wait(1.7);
-  yield* face(v, 'Give me that.', 1.3);
-  yield* light(v, 'Next time you go to the office.');
+  yield* face(v, 'Again.', 1.3);
+  yield* light(v, 'There is no third warning.');
 }
 
-/** The last time: no warning, a hand, one word. Then the DC office (dc-scene.ts). */
+/** Third time: no warning, and no way back into the class. */
 export function* third(v: Victim): Scene {
-  const { fright } = v;
+  const { fright, teacher } = v;
+  const { door, shot, stage } = fright;
+  const stern = (dt: number) => {
+    fright.hold(teacher, dt, shot.x, shot.y, shot.z);
+    lightFace(fright, teacher, shot.x, shot.z, 1.1);
+  };
   yield* seen(v, 0.45);
   yield* out(v, 0);
   heartbeat(66, 1);
   const [bx, bz] = beside(v);
-  yield* wait(1.2);
+  yield* wait(1.5);
   fright.play('near', { vital: true, gain: 1.3 }, bx, 1.2, bz);
-  yield* wait(1.7);
-  yield* face(v, 'Out.', 1.1);
+  yield* wait(2.1);
+  yield* face(v, 'Enough.', 1.2);
+  // Up, and out: heard, not seen.
   heartbeat(120, 1);
   yield* wait(0.25);
   fright.play('chair', { vital: true });
-  yield* wait(0.75);
+  yield* wait(0.8);
+  for (let i = 0; i < 5; i += 1) {
+    fright.step(door.x, door.z - 3 + i * 0.6, 1.2);
+    yield* wait(0.42);
+  }
+  // The corridor. The door, and who stands in it.
+  door.open = 1;
+  v.body(false);
+  teacher.body.root.visible = true;
+  teacher.body.place(door.x, 0, door.z - 0.35, Math.PI);
+  teacher.body.stand(STILL);
+  fright.take({
+    x: door.x + 0.25,
+    y: 1.45,
+    z: door.z + 1.95,
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+    fov: 50,
+  });
+  v.lit();
+  fright.gloom.to(0.2, 0.13, 0);
+  fright.cloak.on(teacher);
+  stage.stare(door.x, 1.5, door.z + 2, 30);
+  const aim = fright.toward(door.x, 1.42, door.z - 0.3);
+  shot.yaw = aim.yaw;
+  shot.pitch = aim.pitch;
+  yield* over(0.25, (_k, dt) => stern(dt));
+  lookTo({ black: 0, edges: 0.7 }, 0.2);
+  fright.air(0.2, 0.3);
+  fright.play('breath', { rate: 1.15 });
+  yield* over(1.5, (k, dt) => {
+    stern(dt);
+    shot.z = door.z + 1.95 + 0.12 * k;
+  });
+  v.say('Out. The DC office will write to you.', 2.6);
+  heartbeat(90, 0.7);
+  yield* over(1.5, (_k, dt) => stern(dt));
+  yield* over(0.3, (k) => {
+    door.open = 1 - k;
+  });
+  fright.gloom.shine(0, 0, 0, 0, 0, 1, 0);
+  teacher.body.root.visible = false;
+  door.open = 0;
+  fright.play('slam', { vital: true }, door.x, 1.2, door.z);
+  shake(0.05, 0.6);
+  fright.air(0, 0.15);
+  heartbeat(0);
+  yield* wait(1.2);
+  v.notice();
+  yield* wait(3);
 }
 
 /** The eyes have met: the whole class stops, a pencil falls. */
@@ -411,5 +469,6 @@ export function* plain(v: Victim, words: string, last: boolean): Scene {
     watch(dt);
   });
   shot.on = false;
-  if (!last) teacher.home(4.5);
+  if (last) v.notice();
+  else teacher.home(4.5);
 }

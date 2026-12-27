@@ -50,7 +50,6 @@ import { Cabinet, LEVER } from './box';
 import type { Job } from './box';
 import { Cord, Lever, starsOf } from './jobs';
 import type { Did } from './jobs';
-import { nightKeys } from './keys';
 import { BHAO, CHUCKLE, FRIGHT, LAUGH, LIGHTS, UNDER_CHIN } from './moves';
 import { Bin, Dynamo, makeBoard, makeMop, NightCat } from './things';
 import { torchModel, TorchLight } from './torch';
@@ -342,20 +341,13 @@ class AfterDark extends WorldGame {
       if (e.code === 'KeyS' || e.code === 'ArrowDown') this.step(-1);
     });
   }
-  /** A cable that is in and a clamp that is taken want no hand any more. */
-  private wants(i: number) {
-    const c = this.open?.cables;
-    if (!c) return true;
-    return c.hand === undefined ? c.in[i] === undefined : !c.used(i);
-  }
   /** The keyboard moves the hand from one thing to the next, left to right. */
   private step(by: number) {
     const spots = this.open?.targets() ?? [];
+    if (!spots.length) return;
     const order = spots
       .map((p, i) => ({ i, x: -p.x + (p.y < 0.8 ? 5 : 0) }))
-      .filter(({ i }) => this.wants(i))
       .sort((a, b) => a.x - b.x);
-    if (!order.length) return;
     const at = order.findIndex((o) => o.i === this.picked);
     const next =
       order[
@@ -1266,7 +1258,10 @@ class AfterDark extends WorldGame {
       far = 0.115;
     spots.forEach((p, i) => {
       const d = Math.hypot(-p.x - this.pointer.x, p.y - this.pointer.y);
-      if (d < far && this.wants(i)) [best, far] = [i, d];
+      const taken = box.cables?.hand !== undefined && box.cables.used(i);
+      const empty =
+        box.cables?.hand === undefined && box.cables?.in[i] !== undefined;
+      if (d < far && !taken && !empty) [best, far] = [i, d];
     });
     this.picked = best;
     const spot = spots[best];
@@ -1695,23 +1690,7 @@ class AfterDark extends WorldGame {
   // ------------------------------------------------------------------- words
 
   override hud(): MiniGameHud {
-    return { ...super.hud(), goal: this.goal, keys: this.keys() };
-  }
-  private keys() {
-    const { open, lever, cord } = this;
-    return nightKeys({
-      hands: this.hands,
-      cinema: this.cinema,
-      near: this.near,
-      cables: open?.cables,
-      fuses: open?.fuses,
-      picked: this.picked,
-      pulls:
-        this.hands === 'lever'
-          ? !!lever && !lever.home
-          : this.todo === 'cord' && !cord?.runs,
-      out: (cord?.p ?? 0) >= 1,
-    });
+    return { ...super.hud(), goal: this.goal };
   }
   protected score() {
     return `${this.done} of ${this.boxes.length} boxes`;

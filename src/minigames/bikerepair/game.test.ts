@@ -39,13 +39,9 @@ describe('bike repair session', () => {
   it('a click looks, holding works, letting go early changes nothing', () => {
     const ctx = bareContext();
     const s = new RepairSession(ctx, 'friends');
-    const keys = () => s.hud().keys!.map((k) => k.join(' '));
-    expect(keys()[0]).toBe('Space kick start');
     s.press('tap');
     run(s, 1);
     expect(s.view).toBe('tap');
-    expect(keys()).toContain('Hold click or E open the fuel tap');
-    expect(keys()).toContain('S step back');
     expect(s.bike.tapOpen).toBe(false);
     expect(JSON.stringify(s.hud().world!.captions)).toMatch(/across the pipe/);
     s.hold(true);
@@ -57,8 +53,6 @@ describe('bike repair session', () => {
     work(s, 'tap');
     expect(s.bike.tapOpen).toBe(true);
     expect(s.work).toBe(1);
-    expect(keys()[0]).toBe('Space kick start');
-    expect(keys().length).toBeLessThanOrEqual(6);
     s.dispose();
     expect(ctx.scene.children).toHaveLength(0);
   });

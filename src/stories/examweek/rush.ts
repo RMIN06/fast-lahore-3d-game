@@ -4,8 +4,6 @@ import outdoor from '../../../data/details/outdoor.json';
 import { lookTo, shake, slowMotion } from '../../fx/screen';
 import { fxLoop, fxPlay } from '../../fx/sound';
 import type { FxLoop } from '../../fx/sound';
-import { audioEngine } from '../../state/audio-store';
-import type { PlayOptions } from '../../world/audio-engine';
 import type { Athlete } from '../../minigames/sports/athlete';
 import { DISMAY, EASY } from '../../minigames/sports/motion';
 import type { Vec3 } from '../../minigames/types';
@@ -22,6 +20,7 @@ import {
   BONK,
   CARRIES,
   DOORMAN,
+  DUCK,
   READING,
   SIT_DOWN,
   SLIDE,
@@ -40,13 +39,11 @@ import {
 import { Kit, schoolBag, shutBook } from '../scene/things';
 import { CharacterRig } from '../../world/character-mesh';
 import { npcLook } from '../../world/npc-meshes';
-import { duckUnder, RUN_LOW } from '../kit/duck';
 import type { ExamDay, Piece } from './data';
 import { doorOpen } from './rules';
 import type { Scene, World } from './scene';
 import { blocksOf, pillarOf, round, Track } from './track';
 import type { Block, Place, Pot } from './track';
-import { coveredLook } from '../covered';
 
 // 7:56 in the morning. Everybody runs. The way is the way people really walk
 // from the library to the room; what happens on it comes from the data.
@@ -61,8 +58,6 @@ const STAND = 2.9;
 /** The two who fall need a longer way to be seen: metres before, seconds until. */
 const COLLIDE = 13.5;
 const HIT = 2;
-/** So near the door a slide gets one in (m). */
-const SLIDES = 5.4;
 /** So many sit in the hall where the door opens. */
 const SEATED = 8;
 /** Papers one must catch for a look at somebody's notes. */
@@ -481,19 +476,14 @@ export class RushScene implements Scene {
   key(code: string): boolean {
     if (code !== 'Space') return false;
     const to = this.door.s - this.s;
-    if (to < SLIDES && to > 0.7 && this.slide < 0) {
+    if (to < 5.4 && to > 0.7 && this.slide < 0) {
       // Nobody slides through a door that is shut.
       if (this.ends >= 0 || this.late) return true;
       this.slide = 0;
       this.you.play(SLIDE);
       fxPlay('fx-exam-slide');
       slowMotion(0.4, 1.1);
-    } else if (
-      this.jump < 0 &&
-      this.trip <= 0 &&
-      this.slide < 0 &&
-      to > SLIDES
-    ) {
+    } else if (this.jump < 0 && this.trip <= 0 && this.slide < 0 && to > 5.4) {
       this.jump = 0;
       this.step(1.2);
     }
@@ -1036,9 +1026,6 @@ export class RushScene implements Scene {
     }
     if (before < HIT + 0.55 && this.at >= HIT + 0.55)
       fxPlay('fx-exam-thud', { at: [mx, my, mz] });
-    // They sit in their papers, and the friends around them cannot help it.
-    if (before < HIT + 1.5 && this.at >= HIT + 1.5)
-      this.laughs('fx-laugh-four', { at: [mx, my + 1.5, mz] });
     if (this.at > HIT + 0.6 && !this.isOver) {
       this.goal = `Click the papers out of the air! ${Math.min(this.caught, CATCH)} of ${CATCH}`;
       if (before < HIT + 3.75 && this.at >= HIT + 3.75)
@@ -1060,11 +1047,6 @@ export class RushScene implements Scene {
         this.end();
       }
     }
-  }
-
-  /** Friends laugh, but never where people pray. */
-  private laughs(name: string, o: PlayOptions) {
-    if (!audioEngine.quiet()) fxPlay(name, o);
   }
 
   private reader(dt: number, before: number) {
@@ -1157,8 +1139,6 @@ export class RushScene implements Scene {
     if (this.s > this.on!.s + 2.5) this.end();
   }
   private woken = false;
-  /** Has run under the paper rain. */
-  private bent = false;
 
   private erupt(dt: number) {
     const m = this.machine!;
@@ -1185,23 +1165,11 @@ export class RushScene implements Scene {
       fxPlay('fx-exam-eruption', { at: [x, y + 1, z], gain: 1.2 });
       shake(0.05, 0.6);
       slowMotion(0.5, 1.6);
-      // One after the other, each with the arm that is nearer.
-      this.cast.forEach((who, i) =>
-        who.play(duckUnder(i % 2 ? 0 : 1, 3.1 + i * 0.2), -0.07 * i),
-      );
+      this.cast.forEach((who) => who.play(DUCK));
       const [who] = this.cast;
       if (who)
         this.w.set.say('Queue', 'I pressed 2 copies, not 200!', who, 'shout');
     }
-    // Under the paper rain one runs with a bent back.
-    const ahead = this.on!.s - this.s;
-    if (this.at > START && this.at < STOP + 1 && !this.bent && ahead < 4) {
-      this.bent = true;
-      if (ahead > -2 && !this.you.busy && this.jump < 0) this.you.play(RUN_LOW);
-    }
-    // Two hundred copies in the air: those in the queue laugh.
-    if (this.at >= START + 1.6 && this.at - dt < START + 1.6)
-      this.laughs('fx-laugh-one', { at: [x, y + 1.5, z] });
     if (this.at > START && this.at < STOP) {
       this.spit += dt * 34;
       const n = Math.floor(this.spit);
@@ -1230,9 +1198,9 @@ export class RushScene implements Scene {
         this.goal =
           this.slide >= 0
             ? 'Into the hall!'
-            : to < SLIDES
+            : to < 5.4
               ? 'SPACE! Slide!'
-              : 'The door is closing! Space right in front of it';
+              : 'The door is closing! Space: slide';
       this.guard.look.copy(this.you.at).setY(this.you.at.y + 1.4);
       if (!this.called) {
         this.called = true;
@@ -1322,16 +1290,14 @@ export class RushScene implements Scene {
       .sort((a, b) => far(a.position) - far(b.position))
       .slice(0, SEATED);
     for (const [i, seat] of seats.entries()) {
-      const { body, look } = coveredLook(
-        npcLook({
-          id: `hall:${this.day.day}:${i}`,
-          archetype: 'student',
-          body: i % 3 === 1 ? 'female' : 'male',
-          spawn: [0, 0, 0],
-          spawnAt: 0,
-          activities: [],
-        }),
-      );
+      const { body, look } = npcLook({
+        id: `hall:${this.day.day}:${i}`,
+        archetype: 'student',
+        body: i % 3 === 1 ? 'female' : 'male',
+        spawn: [0, 0, 0],
+        spawnAt: 0,
+        activities: [],
+      });
       const rig = new CharacterRig(body, look);
       rig.minLevel = 1;
       rig.castShadow = false;
@@ -1432,19 +1398,12 @@ export class RushScene implements Scene {
         aim.lerp(this.tmp.copy(this.machine.position).setY(y + 1.7), 0.4);
       }
     }
-    // The view goes down with the head, and comes up slowly.
-    const down = you.motion === RUN_LOW && you.t < RUN_LOW.seconds - 0.6;
-    this.low += ((down ? 1 : 0) - this.low) * Math.min(1, dt * (down ? 9 : 4));
-    eye.y -= 0.34 * this.low;
-    aim.y -= 0.2 * this.low;
     set.roll = -this.side * 0.012;
     set.film(dt, eye, aim, fov, rate);
     set.bring(here.x, here.y + 0.02, here.z);
     this.kitLook(pace);
   }
   private back = BEHIND;
-  /** How far the runner has ducked, 0..1. */
-  private low = 0;
   private follow(back: number, y: number) {
     const { p, eye } = this;
     this.track.at(this.s - back, p);
@@ -1499,18 +1458,13 @@ export class RushScene implements Scene {
   }
   get keys() {
     if (this.on?.kind === 'collide')
-      return [{ key: 'Click', label: 'catch a paper' }];
-    if (this.late || this.ends >= 0) return [];
-    const to = this.door.s - this.s;
-    // Only while it works: before that Space jumps.
-    if (to < SLIDES)
-      return to > 0.7 && this.slide < 0
-        ? [{ key: 'Space', label: 'slide!' }]
-        : [];
-    const aside = { key: 'A D', label: 'run to the side' };
-    return this.on?.kind === 'copier'
-      ? [{ key: 'Click', label: 'catch a paper' }, aside]
-      : [aside, { key: 'Space', label: 'jump over bags' }];
+      return [{ key: 'Click', label: 'Catch a paper' }];
+    if (this.late) return [];
+    if (this.door.s - this.s < 24) return [{ key: 'Space', label: 'Slide' }];
+    return [
+      { key: 'A D', label: 'Past people' },
+      { key: 'Space', label: 'Jump' },
+    ];
   }
   /** Tests and films: the runners one can see, and the two who fall. */
   get people(): { crowd: Athlete[]; cast: readonly Athlete[] } {

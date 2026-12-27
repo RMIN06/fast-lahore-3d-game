@@ -29,8 +29,6 @@ describe('arm wrestling at the table', () => {
     expect(npcCurtain.current?.([venue.center[0], 0, venue.center[1]])).toBe(
       true,
     );
-    // The same two keys all the time; the rings say which one.
-    expect(session.hud().keys).toHaveLength(2);
     let pushes = 0;
     for (let i = 0; i < 60 * 240 && session.phase !== 'ask'; i += 1) {
       const { beat } = session.round;
@@ -44,7 +42,6 @@ describe('arm wrestling at the table', () => {
     expect(session.wins).toEqual([2, expect.any(Number)]);
     expect(pushes).toBeGreaterThan(4);
     expect(session.hud().question?.options).toHaveLength(3);
-    expect(session.hud().keys).toEqual([]);
     input.down('Digit2');
     session.update(1 / 60);
     input.up('Digit2');

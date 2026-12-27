@@ -163,7 +163,9 @@ export class Presentation implements Session {
     fxWant('class', 'heart');
     const stage = (this.stage = new ClassStage(ctx));
     const { room } = stage;
-    this.topic = Math.floor(ctx.random() * TOPICS.length);
+    this.topic = Math.floor(
+      (ctx.luck?.('topic') ?? ctx.random)() * TOPICS.length,
+    );
     this.slides = new Slides(stage, TOPICS);
     const { lectern } = room;
     this.eye.set(lectern.x, STANDING, lectern.z - 0.5);
@@ -1153,37 +1155,6 @@ export class Presentation implements Session {
     }
   }
 
-  /** The keys that do something now. */
-  private get keys(): ClassroomHud['keys'] {
-    const { phase, nerves, t } = this;
-    switch (phase) {
-      case 'called':
-      case 'walk':
-        return phase === 'walk' || t > 1
-          ? [{ key: 'W', label: 'hold: walk to the front' }]
-          : [];
-      case 'front':
-        return t > 1.5 ? [{ key: 'Space', label: 'hold: breathe in' }] : [];
-      case 'choose':
-      case 'question':
-        return [
-          { key: '1 2 3', label: 'say a sentence' },
-          ...(nerves.fear > 0.36
-            ? [{ key: 'Space', label: 'hold: breathe, and read' }]
-            : []),
-        ];
-      case 'sleeper':
-        return [
-          { key: 'Mouse', label: 'look at him' },
-          { key: 'Click', label: 'throw chalk' },
-          { key: 'C', label: 'clap once' },
-          { key: 'E', label: this.called ? 'call him louder' : 'call him' },
-        ];
-      default:
-        return [];
-    }
-  }
-
   hud() {
     const { phase, nerves, stage, breath } = this;
     const asking = phase === 'choose' || phase === 'question';
@@ -1226,7 +1197,18 @@ export class Presentation implements Session {
             fog: fogOf(nerves.fear, fx.heart.pulse, Math.min(1, breath)),
           }
         : undefined,
-      keys: this.keys,
+      keys:
+        phase === 'walk'
+          ? [{ key: 'W', label: 'hold: walk' }]
+          : phase === 'sleeper'
+            ? [
+                { key: 'Click', label: 'look at him, throw chalk' },
+                { key: 'C', label: 'clap' },
+                { key: 'E', label: 'call him' },
+              ]
+            : asking && nerves.fear > 0.36
+              ? [{ key: 'Space', label: 'hold: breathe, and read' }]
+              : [],
       state: [
         phase,
         this.slide,

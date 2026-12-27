@@ -1,4 +1,4 @@
-import { fetchAhead } from '../ahead';
+import { fetchAhead, patient } from '../ahead';
 import type { MiniGameContext, MiniGameDef, Session } from '../types';
 
 // The classroom games arrive when one is started, so they cost nothing at the
@@ -18,7 +18,7 @@ export class LazySession implements Session {
     readonly freeMovement: boolean,
     readonly ownsCamera: boolean,
   ) {
-    load()
+    patient(load)
       .then((start) => {
         if (!this.gone) this.real = start(ctx, mode);
       })

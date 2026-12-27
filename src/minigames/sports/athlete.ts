@@ -42,7 +42,7 @@ export interface Motion {
   fade?: [number, number];
   /** What meets the ball: a point on the held thing, a foot or the hands. */
   meet?: {
-    with: 'prop' | 'footR' | 'footL' | 'hands' | 'handR' | 'handL';
+    with: 'prop' | 'footR' | 'footL' | 'hands' | 'handR';
     along?: number;
   };
   tracks: Tracks;
@@ -644,8 +644,6 @@ export class Athlete {
       return row(tr.footL, this.base.feet[0])
         .multiplyScalar(k)
         .add(way.set(0, 0.09, -0.16));
-    if (meet?.with === 'handL')
-      return row(tr.handL, this.base.hands[0]).multiplyScalar(k);
     row(tr.handR, this.base.hands[1]).multiplyScalar(k);
     if (meet?.with === 'hands') {
       const l = tr.handL;
@@ -731,7 +729,6 @@ export class Athlete {
             .multiplyScalar(g / k);
           if (m.meet.with === 'footR') p.feet[1].add(tmp);
           else if (m.meet.with === 'footL') p.feet[0].add(tmp);
-          else if (m.meet.with === 'handL') p.hands[0].add(tmp);
           else {
             p.hands[1].add(tmp);
             if (m.meet.with === 'hands' || p.both > 0.5) p.hands[0].add(tmp);

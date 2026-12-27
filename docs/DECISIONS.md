@@ -424,6 +424,19 @@
 - **Prayer mats are 1.28 m long, like a real one for these bodies**, and every mat, also under the tree, is placed by a point 0.3 m from its foot end. Heels, knees, palms and forehead are on it; only the fingertips of the men reach 6 cm past it. Rows stay 1.34 m apart.
 - **From inside a block only its walls and roof are hidden** (`src/realism/shell.ts`). Porches, arcades, winding stairs and wings without rooms stay in the view through its doors; before, they jumped up when one stepped out.
 
+## Playing with friends — 2026-12-25
+
+- **Rooms run on Cloudflare, the game stays on Vercel** (`docs/MULTIPLAYER.md`). A Worker with Durable Objects keeps open lines for little money: many rooms share one object, messages from players count one twentieth, messages to players nothing. Vercel's functions are not made for lines that stay open.
+- **Private rooms only, for 5 or 8, by code or link.** No list of rooms and no strangers, no typed chat. Names are free: original or invented, as the player likes. The roll number is never offered as a name and never sent.
+- **Positions are taken ten times a second and sent four times a second**, and not at all while somebody stands still. The others are shown about 0.4 s behind, which nobody sees while walking and which hides uneven lines.
+- **The voice goes over the same line as everything else**, as Opus packets of the browser (WebCodecs). A voice service would add a second account, a secret key and a bill by the gigabyte; direct connections would show the players' internet addresses to each other. Hold Z to talk, or always open; the microphone is off until it is turned on. `vercel.json` allows the microphone for the game's own page.
+- **One computer decides, the others follow.** In cricket the batter's computer decides his ball, in futsal the host's computer runs the match. The room server knows only teams and turns of messages, so a new game needs no change on it. This trusts friends: a changed game could cheat in a private room.
+- **The mini-games are not copied.** Friends play the sessions of `src/minigames/` through a host of their own (`src/multiplayer/games/SharedGameHost.tsx`). The few doors in cricket, futsal and the sports stage do nothing in a game for one.
+- **Cricket for two teams** is the cricket match of M17 with two overs and three wickets for each side. One friend bats and one of the other team bowls; the legal balls are shared evenly, in order, and a wicket costs the team one but does not end a turn. Every computer works out the same ball from the same clicks (`Play`), and the result of the batter's computer counts. After a time limit the computer bowls or bats, so nobody waits for somebody who is gone.
+- **Badminton and table tennis:** one friend of each team plays, and after every point the next ones come on. The stroke is decided where it is made, hit or miss where the ball arrives. The flight of the ball hides the delay of the line.
+- **The other games are played side by side** with the same luck and one table of scores that is gone after the game: quiz, lab puzzle, book hunt, basketball and street cricket. Chess, carrom, arm wrestling, the stories and the games of the campus stay games for one for now.
+- **Nothing is added to `package.json`.** The tool that runs the room server is called by its version with `npx`.
+
 ## M17 exact clicks — 2026-12-25
 
 - **A click counts at its own moment, not at the next picture.** `InputState` keeps the event's time stamp and the view; `frame()` puts both on the clock of the game. `take(action, keep)` gives `ago`, `yaw` and `pitch`, `released(action, keep)` also `held`. A game that goes from t to t + dt judges the press at t + dt - ago. `consume` and `isHeld` work as before.
@@ -674,17 +687,12 @@
 - **Blocks A to E** keep their shape: piers, bands, windows and portals were compared with the photos and fit.
 - **Two voice sets for futsal and cricket:** Funky and Standard, chosen in the commentary menu; Funky stays the default. Standard is VoxCPM2 (Apache-2.0), both men invented. Every line was recorded on GitHub machines and compared with its text by speech recognition; lines with long pauses were recorded again and stray sounds behind the last word cut. The credits say that the voices are computer voices.
 
-## M23 commentary on a slow line — 2026-12-27
+## Multiplayer on the version of 26 December — 2026-12-26
 
-- **Only the chosen voices are fetched** (`src/world/voice-stream.ts`), from the moment the setup screen opens, beside the queue of the campus files. Another choice, or leaving the game, gives up what is still on its way.
-- **A line is spoken as soon as it has arrived.** The files begin with what a match begins with, then one line for every moment, then the second ones (`python -I scripts/build-commentary.py order`); the sound of every line is unchanged.
-- **A cut or silent connection goes on by itself where it stopped;** until then the words stand on the screen. A page that stood still for a while is not taken for a silent connection.
-
-## M23 cricket: appeals and reviews — 2026-12-27
-
-- **The umpire can be wrong,** seldom and only in close cases. Whoever loses the decision may ask once an innings (twice in ten overs); a review is kept when the decision changes or it is the umpire's call. The pictures show only the ball as it was played.
-- **A ball is counted once, after the last word.** While the umpire or a player thinks, nothing is added.
-- **A click always goes on:** from the result to the next ball without the replay, from the review to its last word. The bowler is there within two and a half seconds.
-- **The right moment stands at the bat** as a ring that closes; the bar is large only on the easy level.
-- **W and S are the feet until the ball is hit, then they run.** Holding a key over the hit does not send anybody off.
-- Cricket, light and field: the light is a row of the start screen, by day a night match too. Lines about floodlights are only spoken when these are on. Your own field stands from the first ball when you bowl; key 9 offers it as well.
+- **Team sports with friends keep the match code they were tested with** (`src/multiplayer/match/`: cricket, futsal, basketball, badminton, table tennis), on the common parts in `src/minigames/sports/`. The rebuilt matches of `src/minigames/` are for one player so far; their 1v1, referee, replay and commentary do not come to friends yet. This replaces "the mini-games are not copied" for these five; all other games are still the sessions of `src/minigames/`.
+- **Voice:** pieces of sound are laid one behind the other and never on top of each other. A late line makes the wait longer (0.18 to 0.6 s) and only silence is left out to catch up. Measured online with two windows on one laptop and 25 s of speech: before, 738 of 1,223 pieces lay on others; afterwards none, with two short holes and 0.33 s of wait.
+- **Friends begin at the same moment**, so they see no start card. The aim and the keys stand on the card of the offer and on a card in the first 14 seconds.
+- **The leader makes the teams** and starts (AR's wish, 27 December). Nothing starts by itself any more, except after three minutes.
+- **Five friends in a game for four:** the fifth plays against the computer on a second court at the same time. The leader decides who.
+- **Badminton and table tennis:** all four stand on the court. In badminton each has a half, in table tennis partners hit in turns, as in the real rules.
+- **Fielding in cricket** is a small version: a friend walks to his place before the ball, his man runs by himself, and one click makes the hands sure and the throw quick. Free running after the ball would need the ball to be decided on more than one computer.

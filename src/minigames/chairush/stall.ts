@@ -1,31 +1,42 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { look, paintLook } from '../sports/look';
+import { paintLook } from '../sports/look';
 import { fuse, lathe, piece, rod, rot, tube } from '../sports/props';
 import { brew, shades } from './brew';
 import type { Brew, Stands } from './brew';
 import { CASH, SHELF, TIME } from './rules';
-import type { Cash, Food, Pan, Tea } from './rules';
-import { AT, LEDGE, SHELF_TOP, TOP } from './signs';
-import {
-  breadOf,
-  COAL,
-  DOUGH,
-  ENAMEL,
-  GOLD,
-  GROWN,
-  MILK,
-  SAUCER,
-  SPOT,
-  TEA_COLOR,
-  teaColor,
-} from './steps';
+import type { Cash, Food, Pan } from './rules';
 
 // The tea counter seen from behind: burners, pans, oil, griddle, jars, the
 // shelf, the money. It stands where one piece of the cafe's food counter
 // stands, in that piece's frame: x to the right, y up from the floor, z towards
 // the person who works here; customers are at −z. Own work.
+
+export const TOP = 0.9;
+export const AT = {
+  oil: [-0.74, -0.01],
+  griddle: [-0.3, -0.01],
+  pans: [
+    [0.14, -0.01],
+    [0.52, -0.01],
+  ],
+  ice: [0.98, -0.03],
+  milk: [0.02, 0.28],
+  leaves: [0.27, 0.28],
+  sugar: [0.48, 0.28],
+  cash: [
+    [0.76, 0.28],
+    [0.9, 0.28],
+    [1.04, 0.28],
+    [1.18, 0.28],
+  ],
+  bin: [-0.92, 0.3],
+  shelf: (i: number) => [-0.8 + i * 0.235, -0.3] as const,
+} as const;
+export const SHELF_TOP = TOP + 0.075;
+/** The ledge on the customers' side: here stands what they were given. */
+export const LEDGE = { y: TOP + 0.115, z: -0.5, deep: 0.2 } as const;
 
 const STEEL = 0xb9bec2,
   DARK = 0x24272a;
@@ -51,62 +62,63 @@ const turned = (
   around = 28,
 ) => piece(lathe(rows, around), color, rough, metal, at);
 
-/** An empty glass on a small saucer; the saucer tells the teas apart. */
-const emptyGlass = (tea: Tea) => [
-  turned(
-    [
-      [0.0001, 0],
-      [0.026, 0],
-      [0.046, 0.008],
-      [0.05, 0.012],
-      [0.045, 0.0125],
-      [0.0001, 0.006],
-    ],
-    SAUCER[tea],
-    [0, 0, 0],
-    0.25,
-  ),
-  turned(
-    [
-      [0.0265, 0.064],
-      [0.0285, 0.083],
-      [0.0278, 0.083],
-      [0.0258, 0.066],
-    ],
-    0xdfe9ea,
-    [0, 0, 0],
-    0.08,
-  ),
-];
-/** The tea itself; it stands on 0, so that it can rise in the glass. */
-const teaIn = (tea: Tea) => [
-  turned(
-    [
-      [0.0001, 0],
-      [0.021, 0],
-      [0.0225, 0.013],
-      [0.0265, 0.059],
-      [0.0001, 0.059],
-    ],
-    TEA_COLOR[tea],
-    [0, 0, 0],
-    0.12,
-  ),
-  // Light froth at the edge.
-  piece(
-    new THREE.TorusGeometry(0.0235, 0.0022, 6, 24),
-    0xe6c49a,
-    0.7,
-    0,
-    [0, 0.059, 0],
-    rot(Math.PI / 2),
-  ),
-];
-const FOOT = 0.007;
-const teaGlass = (tea: Tea) => [
-  ...emptyGlass(tea),
-  ...teaIn(tea).map((g) => g.translate(0, FOOT, 0)),
-];
+export const TEA_COLOR: Record<'chai' | 'karak' | 'pheeki', number> = {
+  chai: 0xb87842,
+  karak: 0x8a4a1f,
+  pheeki: 0xd0a272,
+};
+
+/** Glass of tea on a small saucer; the saucer tells the teas apart. */
+function teaGlass(tea: keyof typeof TEA_COLOR) {
+  const rim = { chai: 0xf2efe6, karak: 0xb5301f, pheeki: 0x3f8f5a }[tea];
+  return [
+    turned(
+      [
+        [0.0001, 0],
+        [0.026, 0],
+        [0.046, 0.008],
+        [0.05, 0.012],
+        [0.045, 0.0125],
+        [0.0001, 0.006],
+      ],
+      rim,
+      [0, 0, 0],
+      0.25,
+    ),
+    turned(
+      [
+        [0.0001, 0.007],
+        [0.021, 0.007],
+        [0.0225, 0.02],
+        [0.0265, 0.066],
+        [0.0001, 0.066],
+      ],
+      TEA_COLOR[tea],
+      [0, 0, 0],
+      0.12,
+    ),
+    turned(
+      [
+        [0.0265, 0.064],
+        [0.0285, 0.083],
+        [0.0278, 0.083],
+        [0.0258, 0.066],
+      ],
+      0xdfe9ea,
+      [0, 0, 0],
+      0.08,
+    ),
+    // Light froth at the edge.
+    piece(
+      new THREE.TorusGeometry(0.0235, 0.0022, 6, 24),
+      0xe6c49a,
+      0.7,
+      0,
+      [0, 0.066, 0],
+      rot(Math.PI / 2),
+    ),
+  ];
+}
 function samosaParts(color: number, at: XYZ = [0, 0, 0], turn = 0) {
   // A plump pyramid with a pinched seam.
   const g = new THREE.ConeGeometry(0.046, 0.062, 3, 5).toNonIndexed();
@@ -155,102 +167,42 @@ const plate = (at: XYZ, r = 0.075) =>
     at,
     0.22,
   );
-/** Baked bread for the shelf: golden, layers in a spiral, brown spots. */
-function parathaParts(at: XYZ, r: number, burnt = false) {
+/** Flat bread with brown spots; drawn pale, the material tints it. */
+function parathaParts(at: XYZ, r: number) {
   const parts = [
     turned(
       [
         [0.0001, 0],
-        [r * 0.95, 0],
-        [r, 0.005],
-        [r * 0.95, 0.0105],
-        [0.0001, 0.011],
+        [r * 0.97, 0],
+        [r, 0.004],
+        [r * 0.96, 0.008],
+        [0.0001, 0.0085],
       ],
-      burnt ? COAL : GOLD,
+      0xe3b872,
       at,
-      0.5,
+      0.6,
       0,
       30,
     ),
   ];
-  if (burnt) return parts;
-  const turns = 2.6,
-    n = 44;
-  const spiral = Array.from({ length: n }, (_, i) => {
-    const t = i / (n - 1),
-      a = t * turns * Math.PI * 2;
-    return [
-      at[0] + Math.cos(a) * r * 0.9 * t,
-      at[1] + 0.0105,
-      at[2] + Math.sin(a) * r * 0.9 * t,
-    ] as const;
-  });
-  parts.push(piece(tube(spiral, r * 0.034, false, 90, 5), 0xc08038, 0.5));
-  for (let i = 0; i < 9; i += 1) {
+  for (let i = 0; i < 17; i += 1) {
     const a = i * 2.39996,
-      d = r * 0.84 * Math.sqrt((i + 0.6) / 9),
-      s = r * (0.06 + 0.06 * ((i * 0.37) % 1)),
-      blot = new THREE.CircleGeometry(s, 10);
-    // Long along the layers: no slices on top of a bread.
-    blot.scale(2.1, 0.8, 1);
-    blot.rotateZ(Math.PI / 2 - a);
-    parts.push(
-      piece(
-        blot,
-        SPOT,
-        0.6,
-        0,
-        [at[0] + Math.cos(a) * d, at[1] + 0.0132, at[2] + Math.sin(a) * d],
-        rot(-Math.PI / 2),
-      ),
-    );
+      d = r * 0.88 * Math.sqrt((i + 0.5) / 17),
+      s = 0.007 + 0.006 * ((i * 0.37) % 1);
+    for (const y of [0.0087, -0.0003])
+      parts.push(
+        piece(
+          new THREE.CircleGeometry(s, 9),
+          0x8a4a1c,
+          0.7,
+          0,
+          [at[0] + Math.cos(a) * d, at[1] + y, at[2] + Math.sin(a) * d],
+          rot(y > 0 ? -Math.PI / 2 : Math.PI / 2),
+        ),
+      );
   }
   return parts;
 }
-
-/** The bread on the griddle: each face has its own colour, from dough to coal. */
-function breadLook() {
-  const faces = { value: new THREE.Vector2() };
-  const m = look(
-    'chai-bread',
-    { roughness: 0.6 },
-    {
-      head: 'uniform vec2 uFaces;',
-      map: `
-      float up = step(0.0, vO.y), done = mix(uFaces.y, uFaces.x, up);
-      float far = length(vO.xz) / 0.13, turn = atan(vO.z, vO.x) / 6.28318;
-      vec3 dough = vec3(${lin(DOUGH)}), gold = vec3(${lin(GOLD)}), brown = vec3(${lin(SPOT)}), coal = vec3(${lin(COAL)});
-      // Rolled up and pressed flat: the layers run round in a spiral.
-      float layer = abs(fract(far * 4.6 - turn * (up * 2.0 - 1.0)) - 0.5) * 2.0;
-      float ridge = smoothstep(0.35, 0.95, layer);
-      float baked = smoothstep(0.0, 1.0, done);
-      vec3 c = mix(dough, gold, baked);
-      c *= 1.0 - (0.1 + 0.2 * baked) * (1.0 - ridge);
-      c = mix(c, mix(dough, gold, baked * 0.55), 0.35 * ridge);
-      float blot = nFbm(vO.xz * 34.0 + up * 9.0) + 0.12 * ridge;
-      float spots = smoothstep(0.0, 0.07, blot - mix(0.98, 0.46, clamp(done * 0.85, 0.0, 1.0)));
-      c = mix(c, brown, spots * smoothstep(0.12, 0.5, done) * 0.92);
-      float burnt = clamp(done - 1.0, 0.0, 1.0);
-      c = mix(c, coal, smoothstep(0.0, 0.25, burnt * 1.25 - 0.55 * (1.0 - far) - 0.5 * (1.0 - spots) + burnt * burnt * 0.45) * smoothstep(0.02, 0.4, burnt));
-      // Even coal has edges: ash and a little brown on the layers.
-      c += burnt * ridge * vec3(0.075, 0.04, 0.022);
-      diffuseColor.rgb = c;
-      rough = mix(0.85, 0.42, baked);
-      high = 0.0012 * ridge;`,
-    },
-  );
-  const before = m.onBeforeCompile;
-  m.onBeforeCompile = (s, r) => {
-    before.call(m, s, r);
-    s.uniforms.uFaces = faces;
-  };
-  return { material: m, faces: faces.value };
-}
-const lin = (hex: number) =>
-  new THREE.Color(hex)
-    .toArray()
-    .map((v) => v.toFixed(4))
-    .join(', ');
 const BOTTLES = [0xb3201b, 0xd9741a, 0x2f8a3a, 0x3a2016];
 const bottle = (at: XYZ, color: number, cap = 0xd8d8d2) => [
   turned(
@@ -305,7 +257,7 @@ function foodParts(food: Food): THREE.BufferGeometry[] {
       ...samosaParts(0xc98232, [0, 0.005, 0], 0.4),
     ];
   if (food === 'paratha')
-    return [plate([0, 0, 0], 0.095), ...parathaParts([0, 0.006, 0], 0.084)];
+    return [plate([0, 0, 0], 0.095), ...parathaParts([0, 0.007, 0], 0.082)];
   if (food === 'drink') return bottle([0, 0, 0], BOTTLES[0]!);
   return teaGlass(food);
 }
@@ -414,44 +366,44 @@ function kitchen(): THREE.BufferGeometry[] {
         0.85,
       ),
     );
-  // Napkins at both ends, salt and pepper between the places.
-  for (const x of [-1.42, 1.42])
+  // Napkins, salt and pepper for the customers.
+  for (const x of [-0.56, 0.64]) {
     parts.push(
       box(0.09, 0.05, 0.075, 0xb9bec2, [x, LEDGE.y + 0.025, -0.52], 0.25, 0.85),
       box(0.075, 0.022, 0.06, 0xf7f5ef, [x, LEDGE.y + 0.056, -0.52], 0.9),
     );
-  for (const [x, c] of [
-    [-0.56, 0xf5f3ec],
-    [0.04, 0x4a3a2c],
-    [0.64, 0xf5f3ec],
-  ] as const)
-    parts.push(
-      turned(
-        [
-          [0.0001, 0],
-          [0.013, 0],
-          [0.0115, 0.034],
-          [0.0001, 0.034],
-        ],
-        c,
-        [x, LEDGE.y, -0.57],
-        0.5,
-        0,
-        14,
-      ),
-      turned(
-        [
-          [0.0125, 0.033],
-          [0.0125, 0.042],
-          [0.0001, 0.046],
-        ],
-        0xd2d6d8,
-        [x, LEDGE.y, -0.57],
-        0.25,
-        0.85,
-        14,
-      ),
-    );
+    for (const [d, c] of [
+      [0.07, 0xf5f3ec],
+      [0.105, 0x4a3a2c],
+    ] as const)
+      parts.push(
+        turned(
+          [
+            [0.0001, 0],
+            [0.013, 0],
+            [0.0115, 0.034],
+            [0.0001, 0.034],
+          ],
+          c,
+          [x + d, LEDGE.y, -0.52],
+          0.5,
+          0,
+          14,
+        ),
+        turned(
+          [
+            [0.0125, 0.033],
+            [0.0125, 0.042],
+            [0.0001, 0.046],
+          ],
+          0xd2d6d8,
+          [x + d, LEDGE.y, -0.52],
+          0.25,
+          0.85,
+          14,
+        ),
+      );
+  }
   // A wooden board with flour under the dough.
   parts.push(
     box(
@@ -486,6 +438,49 @@ function kitchen(): THREE.BufferGeometry[] {
       ),
     );
   }
+  // A skimmer leans in the oil, a flat turner lies on the griddle.
+  const [ox, oz] = AT.oil,
+    [gx, gz] = AT.griddle;
+  parts.push(
+    piece(
+      new THREE.CylinderGeometry(0.045, 0.04, 0.005, 26),
+      0xc9cdd0,
+      0.3,
+      0.85,
+      [ox + 0.03, TOP + 0.094, oz - 0.095],
+      rot(-0.35, 0, 0),
+    ),
+    piece(
+      rod(
+        [ox + 0.04, TOP + 0.108, oz - 0.135],
+        [ox + 0.115, TOP + 0.31, oz - 0.3],
+        0.0055,
+      ),
+      0xc9cdd0,
+      0.3,
+      0.85,
+    ),
+    box(
+      0.06,
+      0.003,
+      0.075,
+      0xc9cdd0,
+      [gx + 0.135, TOP + 0.068, gz - 0.075],
+      0.3,
+      0.85,
+      0.001,
+      rot(0.06, 0.9, 0),
+    ),
+    piece(
+      rod(
+        [gx + 0.16, TOP + 0.07, gz - 0.055],
+        [gx + 0.275, TOP + 0.095, gz + 0.05],
+        0.006,
+      ),
+      0x6b4024,
+      0.6,
+    ),
+  );
   // Chutneys, biscuits, rusks, and mint in a glass of water.
   parts.push(
     ...jarOf(-1.06, -0.29, 0xc58a45),
@@ -633,7 +628,7 @@ function kitchen(): THREE.BufferGeometry[] {
 /** Everything that stands on the steel has its shade. */
 const STANDS: readonly Stands[] = [
   [-0.11, -0.01, 0.83, 0.2, 0.38],
-  [AT.tray[0], AT.tray[1], 0.115, 0.1],
+  [-0.66, 0.28, 0.165, 0.1],
   [-0.28, 0.283, 0.185, 0.115],
   [AT.milk[0], AT.milk[1], 0.062, 0.062, 0.6],
   [AT.leaves[0], AT.leaves[1], 0.058, 0.058, 0.6],
@@ -703,16 +698,18 @@ function moneyTexture(value: Cash, coin: boolean) {
   return t;
 }
 
-const RAW = new THREE.Color(0xf6e3bd),
-  FRIED = new THREE.Color(0xc98232),
-  BLACK = new THREE.Color(COAL);
+const mixColor = new THREE.Color(),
+  RAW = new THREE.Color(0xf6e3bd),
+  GOLD = new THREE.Color(0xc98232),
+  COAL = new THREE.Color(0x1d1512),
+  MILK = new THREE.Color(0xf4efe4);
 /** Pale, golden, then dark. */
 const cooked = (t: number, ready: number, burnt: number, out: THREE.Color) => {
-  if (t < ready) return out.copy(RAW).lerp(FRIED, (t / ready) ** 1.4);
+  if (t < ready) return out.copy(RAW).lerp(GOLD, (t / ready) ** 1.4);
   return out
-    .copy(FRIED)
+    .copy(GOLD)
     .lerp(
-      BLACK,
+      COAL,
       Math.min(1, Math.max(0, (t - ready * 1.15) / (burnt - ready * 1.15))) **
         1.5,
     );
@@ -725,200 +722,7 @@ interface PanView {
   leaves: THREE.Mesh;
   sugar: THREE.Mesh;
   flame: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  foam: THREE.Mesh;
-  /** The milk rises while it runs in: 0 … 1. */
-  milk: number;
-  /** And so does the foam over the edge. */
-  spilt: number;
 }
-/** What a hand can hold besides food from the shelf. */
-export type Loose =
-  | 'rawPair'
-  | 'pair'
-  | 'burntPair'
-  | 'bread'
-  | 'burntBread'
-  | 'leaves'
-  | 'sugar';
-export type Tool = 'jug' | 'skimmer' | 'turner';
-/** Where the tools lie when nobody uses them. */
-export const HOME: Record<Tool, readonly [number, number, number]> = {
-  jug: [AT.milk[0], TOP, AT.milk[1]],
-  skimmer: [AT.oil[0] + 0.03, TOP + 0.094, AT.oil[1] - 0.095],
-  turner: [AT.griddle[0] + 0.135, TOP + 0.068, AT.griddle[1] - 0.075],
-};
-/** Where a hand holds them, seen from there. */
-export const GRIP: Record<Tool, readonly [number, number, number]> = {
-  jug: [0.09, 0.1, 0],
-  skimmer: [0.06, 0.12, 0.13],
-  turner: [0.09, 0.015, 0.09],
-};
-const looseParts: Record<Loose, () => THREE.BufferGeometry[]> = {
-  rawPair: () => pairOf(0xf6e3bd),
-  pair: () => pairOf(0xc98232),
-  burntPair: () => pairOf(COAL),
-  bread: () => parathaParts([0, 0, 0], 0.13),
-  burntBread: () => parathaParts([0, 0, 0], 0.13, true),
-  leaves: () => spoon(0x2a160c),
-  sugar: () => spoon(0xffffff),
-};
-const pairOf = (color: number) => [
-  ...samosaParts(color, [-0.045, 0, 0], 0.4),
-  ...samosaParts(color, [0.045, 0, 0.01], 1.3),
-];
-/** A big spoon with a heap on it; it is held at the far end. */
-const spoon = (heap: number) => {
-  const bowl = new THREE.SphereGeometry(0.03, 18, 10, 0, Math.PI * 2, 1.5, 1.6);
-  bowl.scale(1, 0.5, 1.25);
-  const top = new THREE.SphereGeometry(0.027, 18, 10, 0, Math.PI * 2, 0, 1.6);
-  top.scale(1, 0.75, 1.25);
-  return [
-    piece(bowl, 0xdadddf, 0.25, 0.9),
-    piece(top, heap, 0.85),
-    piece(rod([0, 0.002, 0.034], [0, 0.05, 0.16], 0.005), 0xdadddf, 0.25, 0.9),
-  ];
-};
-/** Foam that has climbed over the edge of a pot and runs down. */
-function foamParts() {
-  const parts: THREE.BufferGeometry[] = [];
-  const ink = (i: number) => [0x8f5d31, 0x7d4d27, 0xa8764a][i % 3]!;
-  const thick = new THREE.TorusGeometry(0.101, 0.014, 9, 40);
-  parts.push(piece(thick, 0x85552c, 0.5, 0, [0, 0.105, 0], rot(Math.PI / 2)));
-  for (let i = 0; i < 46; i += 1) {
-    const a = i * 2.39996,
-      r = 0.093 + 0.017 * ((i * 0.618) % 1),
-      b = new THREE.SphereGeometry(0.008 + 0.007 * ((i * 0.37) % 1), 8, 6);
-    b.scale(1, 0.7, 1);
-    parts.push(
-      piece(b, ink(i), 0.45, 0, [Math.cos(a) * r, 0.114, Math.sin(a) * r]),
-    );
-  }
-  // It runs down outside, each drop a different way.
-  for (const [k, a] of [0.25, 0.75, 1.15, 2.05, 2.5, 3, 4.2].entries()) {
-    const c = Math.cos(a),
-      s = Math.sin(a),
-      low = [0.074, 0.05, 0.082, 0.03, 0.072, 0.06, 0.04][k]!;
-    parts.push(
-      piece(
-        tube(
-          [
-            [c * 0.104, 0.112, s * 0.104],
-            [c * 0.114, 0.103, s * 0.114],
-            [c * 0.112, (low + 0.1) / 2, s * 0.112],
-            [c * 0.111, low, s * 0.111],
-          ],
-          0.0085,
-          false,
-          12,
-          7,
-        ),
-        ink(k),
-        0.4,
-      ),
-    );
-    const end = new THREE.SphereGeometry(0.011, 10, 7);
-    end.scale(1, 1.3, 1);
-    parts.push(piece(end, ink(k), 0.4, 0, [c * 0.111, low, s * 0.111]));
-  }
-  return parts;
-}
-function toolParts(tool: Tool): THREE.BufferGeometry[] {
-  const steel = [0xc9cdd0, 0.3, 0.85] as const;
-  if (tool === 'skimmer')
-    return [
-      piece(
-        new THREE.CylinderGeometry(0.06, 0.054, 0.005, 26),
-        ...steel,
-        [0, 0, 0],
-        rot(-0.1, 0, 0),
-      ),
-      piece(rod([0.02, 0.012, 0.05], [0.07, 0.15, 0.16], 0.0055), ...steel),
-    ];
-  if (tool === 'turner')
-    return [
-      box(
-        0.085,
-        0.003,
-        0.1,
-        steel[0],
-        [0, 0, 0],
-        0.3,
-        0.85,
-        0.001,
-        rot(0, 0.8, 0),
-      ),
-      piece(
-        rod([0.025, 0.002, 0.025], [0.14, 0.03, 0.14], 0.007),
-        0x6b4024,
-        0.6,
-      ),
-    ];
-  // A glass jug: one sees that there is milk in it.
-  return [
-    turned(
-      [
-        [0.0001, 0.004],
-        [0.05, 0.004],
-        [0.057, 0.014],
-        [0.055, 0.1],
-        [0.049, 0.128],
-        [0.0001, 0.13],
-      ],
-      MILK,
-      [0, 0, 0],
-      0.22,
-    ),
-    turned(
-      [
-        [0.049, 0.126],
-        [0.052, 0.165],
-        [0.05, 0.166],
-        [0.047, 0.128],
-      ],
-      0xcfe0e4,
-      [0, 0, 0],
-      0.06,
-    ),
-    turned(
-      [
-        [0.0001, 0],
-        [0.054, 0],
-        [0.0575, 0.006],
-        [0.056, 0.012],
-      ],
-      0xcfe0e4,
-      [0, 0, 0],
-      0.06,
-    ),
-    turned(
-      [
-        [0.0566, 0.05],
-        [0.0563, 0.078],
-        [0.055, 0.078],
-      ],
-      0x2b62b4,
-      [0, 0, 0],
-      0.35,
-    ),
-    piece(
-      tube(
-        [
-          [0.046, 0.15, 0],
-          [0.09, 0.14, 0],
-          [0.09, 0.06, 0],
-          [0.055, 0.035, 0],
-        ],
-        0.0075,
-        false,
-        14,
-        8,
-      ),
-      0xcfe0e4,
-      0.08,
-    ),
-  ];
-}
-const FACES = { top: 0, under: 0 };
 
 export class Stall {
   readonly root = new THREE.Group();
@@ -928,29 +732,13 @@ export class Stall {
   readonly shelf: THREE.Mesh[] = [];
   readonly pans: PanView[] = [];
   readonly money: THREE.Mesh[] = [];
-  /** What a customer pays with. */
-  note!: THREE.Mesh;
   private readonly samosas: THREE.Mesh<
     THREE.BufferGeometry,
     THREE.MeshStandardMaterial
   >[] = [];
-  private readonly bread: THREE.Mesh;
-  private readonly faces: THREE.Vector2;
-  /** Green round the griddle while it is right to turn or to take. */
-  private readonly now: THREE.Mesh;
-  /** Things that are carried; the game moves them. */
-  readonly hold: THREE.Mesh[] = [];
-  readonly tools: Record<Tool, THREE.Mesh>;
-  readonly loose: Record<Loose, THREE.BufferGeometry>;
-  /** Milk or tea on its way down. */
-  private readonly stream: THREE.Mesh<
+  private readonly bread: THREE.Mesh<
     THREE.BufferGeometry,
     THREE.MeshStandardMaterial
-  >;
-  private readonly fills: { glass: THREE.Mesh; tea: THREE.Mesh }[] = [];
-  private readonly glasses: Record<
-    Tea,
-    { glass: THREE.BufferGeometry; tea: THREE.BufferGeometry }
   >;
   private readonly oil: THREE.Mesh<
     THREE.BufferGeometry,
@@ -959,8 +747,8 @@ export class Stall {
   private readonly fat: Brew;
   private readonly time = { value: 0 };
   private readonly burners: PanView['flame'][] = [];
+  private flip = 1;
   private clock = 0;
-  private dt = 0;
 
   constructor() {
     this.root.name = 'tea-counter';
@@ -982,55 +770,10 @@ export class Stall {
       const m = new THREE.Mesh(this.foods.chai, this.paint);
       const [x, z] = AT.shelf(i);
       m.position.set(x, SHELF_TOP, z);
-      m.scale.setScalar(GROWN.chai);
       m.visible = false;
       this.shelf.push(m);
       this.root.add(m);
     }
-    const made = (parts: THREE.BufferGeometry[]) => {
-      const g = fuse(parts);
-      this.own.add(g);
-      return g;
-    };
-    const plain = (g: THREE.BufferGeometry, seen = false): THREE.Mesh => {
-      const m = new THREE.Mesh(g, this.paint);
-      m.visible = seen;
-      this.root.add(m);
-      return m;
-    };
-    this.glasses = Object.fromEntries(
-      (['chai', 'karak', 'pheeki'] as const).map((t) => [
-        t,
-        { glass: made(emptyGlass(t)), tea: made(teaIn(t)) },
-      ]),
-    ) as typeof this.glasses;
-    this.loose = Object.fromEntries(
-      (Object.keys(looseParts) as Loose[]).map((k) => [
-        k,
-        made(looseParts[k]()),
-      ]),
-    ) as typeof this.loose;
-    this.tools = Object.fromEntries(
-      (Object.keys(HOME) as Tool[]).map((k) => {
-        const m = plain(made(toolParts(k)), true);
-        m.position.set(...HOME[k]);
-        return [k, m];
-      }),
-    ) as typeof this.tools;
-    for (let i = 0; i < 3; i += 1) this.hold.push(plain(this.loose.pair));
-    for (let i = 0; i < 2; i += 1) {
-      const { glass, tea } = this.glasses.chai;
-      const f = { glass: plain(glass), tea: plain(tea) };
-      f.glass.scale.setScalar(GROWN.chai);
-      this.fills.push(f);
-    }
-    this.stream = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0055, 0.0085, 1, 12).translate(0, -0.5, 0),
-      new THREE.MeshStandardMaterial({ roughness: 0.15 }),
-    );
-    this.stream.visible = false;
-    this.own.add(this.stream.geometry).add(this.stream.material);
-    this.root.add(this.stream);
     const flame = flameGeometry();
     this.own.add(flame);
     const fire = (x: number, z: number) => {
@@ -1054,9 +797,8 @@ export class Stall {
     // Tea pans.
     const potGeometry = fuse(this.pot()),
       surface = new THREE.CircleGeometry(0.098, 36).rotateX(-Math.PI / 2),
-      crumbs = fuse(this.crumbs(0x2a130a, 80, 0.0046)),
-      grains = fuse(this.crumbs(0xffffff, 60, 0.0026)),
-      foam = made(foamParts());
+      crumbs = fuse(this.crumbs(0x4a2412, 70, 0.0032)),
+      grains = fuse(this.crumbs(0xffffff, 60, 0.0026));
     [potGeometry, surface, crumbs, grains].forEach((g) => this.own.add(g));
     for (const [x, z] of AT.pans) {
       const root = new THREE.Group();
@@ -1065,16 +807,8 @@ export class Stall {
       const liquid = new THREE.Mesh(surface, tea.material);
       this.own.add(liquid.material);
       const leaves = new THREE.Mesh(crumbs, this.paint),
-        sugar = new THREE.Mesh(grains, this.paint),
-        over = new THREE.Mesh(foam, this.paint);
-      over.visible = false;
-      root.add(
-        new THREE.Mesh(potGeometry, this.paint),
-        liquid,
-        leaves,
-        sugar,
-        over,
-      );
+        sugar = new THREE.Mesh(grains, this.paint);
+      root.add(new THREE.Mesh(potGeometry, this.paint), liquid, leaves, sugar);
       this.root.add(root);
       this.pans.push({
         root,
@@ -1083,9 +817,6 @@ export class Stall {
         leaves,
         sugar,
         flame: fire(x, z),
-        foam: over,
-        milk: 0,
-        spilt: 0,
       });
     }
     // Hot oil with two samosas, and the griddle with one paratha.
@@ -1108,41 +839,12 @@ export class Stall {
       this.samosas.push(m as (typeof this.samosas)[number]);
       this.root.add(m);
     }
-    // Thick dough with a soft edge, a little uneven.
-    const p = lathe(
-      [
-        [0.0001, -0.008],
-        [0.119, -0.008],
-        [0.127, -0.005],
-        [0.13, 0],
-        [0.127, 0.005],
-        [0.119, 0.008],
-        [0.0001, 0.008],
-      ],
-      48,
-    );
-    const at = p.getAttribute('position');
-    for (let i = 0; i < at.count; i += 1) {
-      const a = Math.atan2(at.getZ(i), at.getX(i)),
-        k = 1 + 0.018 * Math.sin(a * 3 + 1) + 0.012 * Math.sin(a * 5);
-      at.setX(i, at.getX(i) * k);
-      at.setZ(i, at.getZ(i) * k);
-    }
+    const p = fuse(parathaParts([0, -0.004, 0], 0.13));
     this.own.add(p);
-    const { material, faces } = breadLook();
-    this.faces = faces;
-    this.bread = new THREE.Mesh(p, material);
-    this.own.add(material);
+    this.bread = new THREE.Mesh(p, paintLook());
+    this.own.add(this.bread.material);
     this.bread.visible = false;
     this.root.add(this.bread);
-    this.now = new THREE.Mesh(
-      new THREE.RingGeometry(0.168, 0.186, 48).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x39d463, fog: false }),
-    );
-    this.now.position.set(AT.griddle[0], TOP + 0.067, AT.griddle[1]);
-    this.now.visible = false;
-    this.own.add(this.now.geometry).add(this.now.material as THREE.Material);
-    this.root.add(this.now);
     this.burners.push(
       fire(AT.oil[0], AT.oil[1]),
       fire(AT.griddle[0], AT.griddle[1]),
@@ -1169,25 +871,14 @@ export class Stall {
           [0.106, 0.1],
           [0.111, 0.106],
           [0.108, 0.108],
+          [0.1025, 0.102],
+          [0.099, 0.01],
+          [0.0001, 0.006],
         ],
         0xc3c7c9,
         [0, 0, 0],
         0.28,
         0.85,
-        40,
-      ),
-      // Dark enamel inside: milk and tea stand out against it.
-      turned(
-        [
-          [0.108, 0.108],
-          [0.1025, 0.102],
-          [0.099, 0.01],
-          [0.0001, 0.006],
-        ],
-        ENAMEL,
-        [0, 0, 0],
-        0.5,
-        0,
         40,
       ),
       // Handle towards the cook.
@@ -1392,10 +1083,10 @@ export class Stall {
           [0.148, 0.009],
           [0.0001, 0.006],
         ],
-        0x0d0e10,
+        0x1d1f21,
         [gx, TOP + 0.046, gz],
-        0.24,
-        0.35,
+        0.42,
+        0.55,
         44,
       ),
     );
@@ -1405,15 +1096,15 @@ export class Stall {
       box(w, 0.02, 0.008, 0xc6cacc, [x, TOP + 0.015, 0.363], 0.3, 0.85, 0.002),
       box(w, 0.02, 0.008, 0xc6cacc, [x, TOP + 0.015, 0.197], 0.3, 0.85, 0.002),
     ];
-    parts.push(...tray(AT.tray[0], 0.2));
-    for (let i = 0; i < 4; i += 1)
+    parts.push(...tray(-0.66, 0.3));
+    for (let i = 0; i < 6; i += 1)
       parts.push(
         ...samosaParts(
           0xeed8ae,
           [
-            AT.tray[0] - 0.047 + (i % 2) * 0.094,
+            -0.755 + (i % 3) * 0.095,
             TOP + 0.012,
-            0.243 + Math.floor(i / 2) * 0.08,
+            0.243 + Math.floor(i / 3) * 0.08,
           ],
           i * 1.3,
         ),
@@ -1451,7 +1142,52 @@ export class Stall {
         .applyMatrix4(rot(Math.PI / 2, 0.15, 0))
         .translate(-0.175, TOP + 0.0355, 0.28),
     );
-    // Jar of leaves, jar of sugar with spoons.
+    // Milk jug, jar of leaves, jar of sugar with spoons.
+    const [mx, mz] = AT.milk;
+    parts.push(
+      turned(
+        [
+          [0.0001, 0],
+          [0.052, 0],
+          [0.058, 0.01],
+          [0.055, 0.1],
+          [0.043, 0.135],
+          [0.05, 0.168],
+          [0.047, 0.168],
+          [0.04, 0.135],
+          [0.0001, 0.13],
+        ],
+        0xd2d6d8,
+        [mx, TOP, mz],
+        0.24,
+        0.85,
+      ),
+      piece(
+        new THREE.CircleGeometry(0.041, 26),
+        0xf7f3e8,
+        0.3,
+        0,
+        [mx, TOP + 0.14, mz],
+        rot(-Math.PI / 2),
+      ),
+      piece(
+        tube(
+          [
+            [mx + 0.046, TOP + 0.15, mz],
+            [mx + 0.09, TOP + 0.14, mz],
+            [mx + 0.09, TOP + 0.06, mz],
+            [mx + 0.055, TOP + 0.035, mz],
+          ],
+          0.0065,
+          false,
+          14,
+          8,
+        ),
+        0xd2d6d8,
+        0.24,
+        0.85,
+      ),
+    );
     const jar = (
       [x, z]: readonly [number, number],
       inside: number,
@@ -1587,17 +1323,9 @@ export class Stall {
           [0.047, 0.006],
           [0.0001, 0.006],
         ],
-        0x3a4046,
+        0x9a2f2a,
         [bx, TOP, bz],
         0.5,
-      ),
-      piece(
-        new THREE.TorusGeometry(0.067, 0.0075, 10, 36),
-        0xe02a1c,
-        0.4,
-        0,
-        [bx, TOP + 0.124, bz],
-        rot(Math.PI / 2),
       ),
       box(
         0.2,
@@ -1709,83 +1437,40 @@ export class Stall {
       this.root.add(fly);
     });
     this.root.add(this.mesh(sides));
-    this.note = new THREE.Mesh(
-      this.money[3]!.geometry,
-      this.money[3]!.material,
-    );
-    this.note.visible = false;
-    this.root.add(this.note);
   }
 
-  /** What stands on the shelf; what a hand still carries there is `late`. */
-  setShelf(items: readonly (Food | undefined)[], late?: readonly boolean[]) {
-    for (let i = 0; i < SHELF; i += 1) {
-      const f = items[i],
-        m = this.shelf[i]!;
-      m.visible = Boolean(f) && !late?.[i];
-      if (!f || m.geometry === this.foods[f]) continue;
-      m.geometry = this.foods[f];
-      m.scale.setScalar(GROWN[f]);
-    }
-  }
-  /** A glass on the shelf that is being filled, `level` 0 … 1; no place: none. */
-  fill(k: 0 | 1, place: number | undefined, tea: Tea, level: number) {
-    const f = this.fills[k]!;
-    f.glass.visible = place !== undefined;
-    f.tea.visible = f.glass.visible && level > 0.02;
-    if (place === undefined) return;
-    const g = this.glasses[tea];
-    f.glass.geometry = g.glass;
-    f.tea.geometry = g.tea;
-    f.glass.position.copy(this.shelf[place]!.position);
-    f.tea.position.copy(f.glass.position);
-    f.tea.position.y += FOOT * GROWN[tea];
-    f.tea.scale.set(GROWN[tea], GROWN[tea] * Math.max(0.02, level), GROWN[tea]);
-  }
-  /** Something runs from (x, y, z) down to `low`; `thick` 0: nothing. */
-  pour(x: number, y: number, z: number, low: number, color: number, thick = 1) {
-    const { stream } = this;
-    stream.visible = thick > 0;
-    if (thick <= 0) return;
-    stream.position.set(x, y, z);
-    stream.scale.set(thick, Math.max(0.001, y - low), thick);
-    stream.material.color.setHex(color);
-    stream.material.emissive.setHex(color).multiplyScalar(0.18);
-  }
-  /** A pan in the hand: where its foot is and how far it leans; back on the fire without. */
-  lift(i: number, at?: THREE.Vector3, lean = 0) {
-    const { root } = this.pans[i]!;
-    if (at) root.position.copy(at);
-    else root.position.set(AT.pans[i]![0], TOP + 0.046, AT.pans[i]![1]);
-    root.rotation.z = lean;
-  }
-  put(tool: Tool) {
-    const m = this.tools[tool];
-    m.position.set(...HOME[tool]);
-    m.rotation.set(0, 0, 0);
+  /** What stands on the shelf. */
+  setShelf(items: readonly (Food | undefined)[]) {
+    items.forEach((f, i) => {
+      const m = this.shelf[i]!;
+      m.visible = Boolean(f);
+      if (f && m.geometry !== this.foods[f]) m.geometry = this.foods[f];
+    });
   }
 
-  setPan(i: number, p: Pan, tea: Tea | undefined) {
+  setPan(i: number, p: Pan, tea: keyof typeof TEA_COLOR | undefined) {
     const v = this.pans[i]!;
-    v.milk = p.milk ? Math.min(1, v.milk + this.dt / 0.5) : 0;
-    const full = p.lit ? p.cups / 2 : v.milk;
-    v.liquid.visible = p.milk && full > 0.02;
+    const full = p.lit ? p.cups / 2 : 1;
+    v.liquid.visible = p.milk;
     v.flame.visible = p.lit;
     const ready = Math.min(1, p.heat / TIME.boil);
     const over = p.heat >= TIME.over;
     const rise =
-      p.lit && ready >= 1 ? 0.024 * Math.min(1, (p.heat - TIME.boil) / 9) : 0;
-    const wave = p.lit
-      ? 0.002 * ready * Math.sin(this.clock * 17 + i)
-      : 0.0006 * Math.sin(this.clock * 3 + i);
-    const y = 0.012 + 0.052 * full + rise + wave;
+      p.lit && ready >= 1 ? 0.012 * Math.min(1, (p.heat - TIME.boil) / 6) : 0;
+    const wave = p.lit ? 0.002 * ready * Math.sin(this.clock * 17 + i) : 0;
+    const y = 0.028 + 0.036 * full + rise + wave;
     v.liquid.position.y = y;
     v.brew.boil.value = p.lit ? Math.max(0, ready * 1.35 - 0.35) : 0;
-    v.brew.leaf.value = p.lit ? p.leaves * (1 - ready) : p.leaves;
-    const { color, emissive } = v.liquid.material;
-    color.setHex(teaColor(p, tea));
-    // White stays white in the evening, too.
-    emissive.copy(color).multiplyScalar(0.16);
+    v.liquid.material.color
+      .copy(MILK)
+      .lerp(
+        mixColor.set(
+          over
+            ? 0x3a1d0c
+            : TEA_COLOR[tea ?? (p.leaves > 1 ? 'karak' : 'pheeki')],
+        ),
+        p.leaves ? ready : 0,
+      );
     v.leaves.visible = p.leaves > 0 && (!p.lit || ready < 0.98);
     v.leaves.position.y = p.milk ? y + 0.001 : 0.008;
     v.leaves.scale.setScalar(p.leaves > 1 ? 1.06 : 0.72);
@@ -1793,11 +1478,6 @@ export class Stall {
     v.sugar.visible = p.sugar && (!p.lit || ready < 0.25);
     v.sugar.position.y = p.milk ? y + 0.0014 : 0.008;
     v.sugar.scale.set(0.5, 1, 0.5);
-    v.spilt = over ? Math.min(1, v.spilt + this.dt / 0.8) : 0;
-    v.foam.visible = over;
-    const s = 0.6 + 0.4 * v.spilt;
-    v.foam.scale.set(0.9 + 0.1 * v.spilt, s, 0.9 + 0.1 * v.spilt);
-    v.foam.position.y = 0.106 * (1 - s);
   }
 
   setOil(oil: { n: number; t: number } | undefined) {
@@ -1815,39 +1495,30 @@ export class Stall {
     });
   }
 
-  /**
-   * @param flip 0 first side down … 1 turned over; between them it is in the air.
-   * @param way 0 still on the board with the flour … 1 on the griddle.
-   */
-  setGriddle(
-    g: { side: 0 | 1; t: number } | undefined,
-    flip: number,
-    way: number,
-  ) {
+  setGriddle(g: { side: 0 | 1; t: number } | undefined, dt: number) {
     const m = this.bread;
     m.visible = Boolean(g);
-    this.now.visible = Boolean(
-      g && g.t >= TIME.side && g.t < TIME.sideBurnt && flip === g.side,
+    if (!g) {
+      this.flip = 0;
+      return;
+    }
+    // Turned over in the air.
+    this.flip += (g.side - this.flip) * Math.min(1, dt * 9);
+    const up = Math.sin(Math.PI * this.flip);
+    m.position.set(AT.griddle[0], TOP + 0.062 + 0.13 * up, AT.griddle[1]);
+    m.rotation.x = Math.PI * this.flip;
+    const t = g.side ? TIME.side + g.t * 0.5 : g.t * 0.75;
+    cooked(
+      g.t >= TIME.sideBurnt ? 99 : t,
+      TIME.side * 1.2,
+      TIME.sideBurnt * 1.3,
+      m.material.color,
     );
-    if (!g) return;
-    const up = 0.19 * Math.sin(Math.PI * flip) + 0.12 * Math.sin(Math.PI * way);
-    m.position.set(
-      AT.griddle[0] + (AT.dough[0] - AT.griddle[0]) * (1 - way),
-      TOP + 0.063 + up,
-      AT.griddle[1] + (AT.dough[1] - AT.griddle[1]) * (1 - way),
-    );
-    m.rotation.x = Math.PI * flip;
-    breadOf(g, FACES);
-    // The face that lay on the fire first is the lower one of the mesh.
-    if (g.side) this.faces.set(FACES.under, FACES.top);
-    else this.faces.set(FACES.top, FACES.under);
-    const thick = 1.25 - 0.4 * Math.min(1, (FACES.top + FACES.under) / 2);
-    m.scale.set(0.9 + 0.1 * way, thick, 0.9 + 0.1 * way);
+    m.material.color.lerp(RAW, 0.25);
   }
 
   update(dt: number) {
     this.clock += dt;
-    this.dt = dt;
     this.time.value = this.clock;
     for (const f of [...this.burners, ...this.pans.map((p) => p.flame)]) {
       if (!f.visible) continue;

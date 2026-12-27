@@ -6,7 +6,7 @@ import type { SoundId } from '../../systems/audio-events';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import { Pointing } from '../free/pointing';
 import type { Shot } from '../free/pointing';
-import { hideBody, Tag } from '../free/tag';
+import { drawKey, hideBody, Tag } from '../free/tag';
 import { places } from '../sports/stands';
 import { Watchers } from '../sports/watchers';
 import { Players, playersHere } from '../sports/players';
@@ -20,16 +20,10 @@ import type {
 } from '../types';
 import { OPPONENTS, Round, ROUNDS_TO_WIN } from './rules';
 import type { Hit, OpponentId } from './rules';
-import { aside, Glasses, lively } from './around';
-import { drawSign, keyOf, read, SIGN, WIDE_AT_720 } from './sign';
-import { after, bounce, END, falling, glances, pace } from './strain';
-import type { Situation } from './strain';
 import { handsAt, turnOf, Wrestler } from './wrestlers';
-import './armwrestling.css';
 
 // Arm wrestling at the table beside the gym. The rules are in rules.ts, the
-// two bodies in wrestlers.ts and strain.ts, the sign over the hands in sign.ts;
-// here are the rings, the camera and the words.
+// two bodies in wrestlers.ts; here are the rings, the camera and the words.
 // Men wrestle with men and women with women. Nothing is ever at stake.
 
 const ORDER: readonly OpponentId[] = ['easy', 'medium', 'strong'];
@@ -40,18 +34,12 @@ const NAMES = {
 } as const;
 const SHIRTS = { easy: '#4d7fa8', medium: '#7a5b3a', strong: '#3c4a3f' };
 
-/** From the right: your face from the side, the other one's from the front. */
 const VIEW = {
-  look: new THREE.Vector3(-0.02, 1.17, -0.02),
-  from: new THREE.Vector3(0.62, 0.34, 0.8).normalize(),
-  far: 1.72,
-  near: 1.36,
+  // Over the right shoulder: the heads are to the left of the line to the hands.
+  at: new THREE.Vector3(0.5, 1.7, 1.12),
+  look: new THREE.Vector3(0, 1.1, -0.14),
   fov: 52,
 };
-/** The most the picture leans to the losing side (rad). */
-const TILT = 0.07;
-/** Where the sign hangs: over the hands, between the two heads. */
-const SIGN_AT = new THREE.Vector3(-0.17, 1.385, 0);
 const RING = 0.17,
   WIDE = 0.42;
 const WORDS: Record<Hit, string> = {
@@ -60,38 +48,14 @@ const WORDS: Record<Hit, string> = {
   early: 'Too early.',
   late: 'Too late.',
 };
-/** Under the big word on the sign. */
-const HOW = { PUSH: 'left click · Space', HOLD: 'right button · F' } as const;
-/** Colours on the dark sign: yours, and theirs. */
-const MINE = '#ff9d8a',
-  THEIRS = { easy: '#8cc4ee', medium: '#d9ae7c', strong: '#a9c4ae' };
 const WHITE = new THREE.Color('#ffffff'),
   GREEN = new THREE.Color('#7dff9b'),
   AMBER = new THREE.Color('#ffb347'),
   RED = new THREE.Color('#ff5a4a');
 
-/** Two keys for the whole match: which one is wanted stands over the hands. */
-const KEYS = [
-  ['Left click / Space', 'push on green'],
-  ['Hold right mouse / F', 'block the push'],
-] as const;
-
 /** Longest wait for a body that is still being downloaded (s). */
 const PATIENCE = 20;
-const HANDS = 'Hands together';
-/** The sign says who won for so long (s). */
-const SAID = 1.15;
-/** Fingers begin to close (s). */
-const CLOSE = 0.45;
-
-const quiet = (): Situation => ({
-  act: 'rest',
-  lean: 0,
-  push: 0,
-  guard: 0,
-  tired: 0,
-  close: false,
-});
+const HANDS = 'Hands together. Elbows stay on the pads.';
 
 type Phase = 'ready' | 'play' | 'down' | 'ask' | 'done';
 
@@ -106,16 +70,17 @@ export class ArmSession implements Session {
   /** Matches won and played against each opponent. */
   readonly record = { won: 0, played: 0 };
   private best = -1;
-  private readonly root = new THREE.Group();
+  /** Protected parts are for friends who play together. */
+  protected readonly root = new THREE.Group();
   private readonly marks = new THREE.Group();
-  private readonly players = new Players();
-  private readonly you: Wrestler;
-  private other: Wrestler;
+  protected readonly players = new Players();
+  protected you: Wrestler;
+  protected other: Wrestler;
   private readonly body: 'male' | 'female';
   private readonly pointing: Pointing;
   private readonly undoBody: () => void;
   private readonly undoCrowd: () => void;
-  private readonly crowd: Watchers;
+  protected readonly crowd: Watchers;
   private readonly ringShape = new THREE.RingGeometry(0.93, 1, 72);
   private readonly target: THREE.Mesh<
     THREE.RingGeometry,
@@ -125,8 +90,7 @@ export class ArmSession implements Session {
     THREE.RingGeometry,
     THREE.MeshBasicMaterial
   >;
-  private readonly sign = new Tag(SIGN.w, SIGN.h, 0.7, 32);
-  private readonly glasses: Glasses;
+  private readonly key = new Tag(300, 64, 0.42, 32);
   private readonly shot: Shot = {
     at: new THREE.Vector3(),
     look: new THREE.Vector3(),
@@ -134,27 +98,15 @@ export class ArmSession implements Session {
   };
   private readonly hands = new THREE.Vector3();
   private readonly seen = new THREE.Vector3();
-  /** Where each of the two looks. */
-  private readonly looks = [new THREE.Vector3(), new THREE.Vector3()] as const;
-  private readonly mine: Situation = quiet();
-  private readonly theirs: Situation = quiet();
+  private readonly eyes = new THREE.Vector3();
   private readonly back = new THREE.Quaternion();
   private readonly held = { mouse: false, key: false };
   private lean = 0;
-  private t = 0;
+  protected t = 0;
   private time = 0;
   private stamp = 0;
   private flash = 0;
-  /** A push of yours that goes on, and one of theirs after a miss: 1 … 0. */
-  private shove = 0;
-  private answer = 0;
-  /** Turn of the hands when the round ended (rad). */
-  private ended = 0;
-  private slammed = false;
-  /** Shake of the picture (m), and how close the lens is, 0..1. */
-  private kick = 0;
-  private close = 0;
-  private message = '';
+  protected message = '';
   private wasAttacked = false;
   private beat: unknown;
 
@@ -182,15 +134,12 @@ export class ArmSession implements Session {
     this.body = avatar.body;
     this.crowd = new Watchers(
       ctx.scene,
-      aside(
-        places('armwrestling', {
-          ...venue,
-          center: [at[0], at[2]],
-          y: at[1],
-          edge: [],
-        }),
-        this.root,
-      ),
+      places('armwrestling', {
+        ...venue,
+        center: [at[0], at[2]],
+        y: at[1],
+        edge: [],
+      }),
       'arm-table',
       { shadows: 6, close: true, body: avatar.body },
     );
@@ -220,9 +169,7 @@ export class ArmSession implements Session {
     };
     this.target = mesh(30);
     this.ring = mesh(31);
-    this.root.add(this.marks, this.sign.sprite);
-    this.sign.sprite.position.copy(SIGN_AT);
-    this.glasses = new Glasses(this.root);
+    this.root.add(this.marks, this.key.sprite);
 
     this.pointing = new Pointing(ctx, {
       press: () => this.push(),
@@ -253,7 +200,7 @@ export class ArmSession implements Session {
     };
   }
 
-  private get name() {
+  protected get name(): string {
     return NAMES[this.body][this.opponent];
   }
   private invite() {
@@ -272,18 +219,16 @@ export class ArmSession implements Session {
   // ----------------------------------------------------------------- playing
 
   /** Hands together for the next round. */
-  private next() {
+  protected next() {
     this.round = new Round(OPPONENTS[this.opponent], this.ctx.random);
     this.phase = 'ready';
     this.t = 0;
-    this.lean = this.shove = this.answer = 0;
-    this.slammed = false;
     this.message = HANDS;
   }
   /** Another match, perhaps against somebody else. */
   private challenge(id: OpponentId) {
     if (id !== this.opponent) {
-      this.root.remove(this.other.root);
+      this.root.remove(this.other.athlete.root);
       this.opponent = id;
       this.other = this.invite();
     }
@@ -301,14 +246,11 @@ export class ArmSession implements Session {
     if (!hit) return;
     this.tell(hit);
   }
-  private tell(hit: Hit) {
+  protected tell(hit: Hit) {
     this.round.last = undefined;
     this.message = WORDS[hit];
     this.flash = 1;
     const well = hit === 'perfect' || hit === 'good';
-    if (well) this.shove = 1;
-    else this.answer = 1;
-    if (hit === 'perfect') this.kick = 0.008;
     this.sound(well ? 'ball-catch' : 'ui-error', hit === 'perfect' ? 0.9 : 0.5);
   }
   private keyDown(code: string, again: boolean) {
@@ -328,7 +270,7 @@ export class ArmSession implements Session {
     );
   }
 
-  private sound(id: SoundId, strength: number) {
+  protected sound(id: SoundId, strength: number) {
     const { x, y, z } = this.root.position;
     playSound(id, { at: [x, y + 1, z], strength });
   }
@@ -339,8 +281,6 @@ export class ArmSession implements Session {
     this.time += dt;
     this.t += dt;
     this.flash = Math.max(0, this.flash - dt * 2.5);
-    this.shove = Math.max(0, this.shove - dt * 1.9);
-    this.answer = Math.max(0, this.answer - dt * 2.5);
     const chosen = ([1, 2, 3] as const).find((n) =>
       input.consume(`choice${n}`),
     );
@@ -356,15 +296,19 @@ export class ArmSession implements Session {
       this.message = 'Go!';
       this.sound('go-start', 0.7);
     } else if (this.phase === 'play') this.play(dt);
-    else if (this.phase === 'down' && this.t > END.next) {
-      if (Math.max(...this.wins) >= ROUNDS_TO_WIN) this.phase = 'ask';
-      else this.next();
-    } else if (this.phase === 'ask' && chosen) this.choose(chosen);
+    else if (this.phase === 'down' && this.t > 2) this.after();
+    else if (this.phase === 'ask' && chosen) this.choose(chosen);
     this.draw(dt);
     this.film(dt);
   }
 
-  private play(dt: number) {
+  /** The round is over and has been seen. */
+  protected after() {
+    if (Math.max(...this.wins) >= ROUNDS_TO_WIN) this.phase = 'ask';
+    else this.next();
+  }
+
+  protected play(dt: number) {
     const { round } = this;
     round.update(dt, this.holding);
     if (round.last) this.tell(round.last);
@@ -373,39 +317,25 @@ export class ArmSession implements Session {
       if (round.beat.kind === 'hold') {
         this.message = `${this.name} is about to push: hold!`;
         this.sound('go-tick', 0.6);
-      } else if (round.beat.kind === 'push' || this.message.endsWith('hold!'))
-        this.message = '';
+      } else if (round.beat.kind === 'push') this.message = '';
     }
     if (round.attacked && !this.wasAttacked) this.sound('swing', 0.5);
     this.wasAttacked = round.attacked;
     if (!round.winner) return;
     const won = round.winner > 0;
     this.wins[won ? 0 : 1] += 1;
-    this.ended = this.turn;
+    this.crowd.react(won ? 0 : 1, true);
     this.phase = 'down';
     this.t = 0;
     this.message = won ? 'Down! Your round.' : `Down. ${this.name}’s round.`;
+    this.sound('desk-slap', 0.8);
     if (Math.max(...this.wins) < ROUNDS_TO_WIN) return;
     this.record.played += 1;
     if (won) {
       this.record.won += 1;
       this.best = Math.max(this.best, ORDER.indexOf(this.opponent));
     }
-  }
-  /** The hand is on the table. */
-  private slam() {
-    const won = this.round.lean > 0;
-    this.slammed = true;
-    this.kick = 0.022;
-    this.sound('desk-slap', 0.9);
-    this.sound('cup', 0.8);
-    this.crowd.react(won ? 0 : 1, true);
-    if (Math.max(...this.wins) >= ROUNDS_TO_WIN)
-      playSound(won ? 'well-done' : 'too-bad', { strength: 0.6 });
-  }
-  /** How far the hands are over to the left now (rad), without the trembling. */
-  private get turn() {
-    return turnOf(Math.min(0.999, Math.max(-0.999, this.lean)));
+    playSound(won ? 'well-done' : 'too-bad', { strength: 0.6 });
   }
 
   private get others(): OpponentId {
@@ -419,112 +349,48 @@ export class ArmSession implements Session {
 
   // ------------------------------------------------------------- every frame
 
-  private draw(real: number) {
-    const { round, phase, hands, mine, theirs, looks } = this;
-    const over = phase === 'down' || phase === 'ask' || phase === 'done';
-    if (phase === 'down' && !this.slammed && this.t >= END.slam) this.slam();
-    // Only the picture runs slowly, and only when the round is decided.
-    const dt =
-      phase === 'down' && !this.pointing.still ? real * pace(this.t) : real;
-    if (!over) this.lean += (round.lean - this.lean) * (1 - Math.exp(-dt * 9));
-    const won = round.lean > 0,
-      last = Math.max(...this.wins) >= ROUNDS_TO_WIN;
-    const busy =
-      phase !== 'play' ? 0 : round.attacked ? 1 : 0.35 + 0.65 * this.shove;
+  private draw(dt: number) {
+    const { round, phase, hands } = this;
+    const want = phase === 'ask' ? 0 : round.lean;
+    const k = dt ? 1 - Math.exp(-dt * (phase === 'down' ? 16 : 9)) : 1;
+    this.lean += (want - this.lean) * k;
+    const busy = phase === 'play' ? (round.attacked ? 1 : 0.45) : 0;
     const shake =
-      busy * 0.01 * (Math.sin(this.time * 41) + 0.6 * Math.sin(this.time * 67));
-    const turn = over
-      ? this.ended + (turnOf(won ? 1 : -1) - this.ended) * falling(this.t)
-      : this.turn + shake;
+      busy *
+      0.012 *
+      (Math.sin(this.time * 41) + 0.6 * Math.sin(this.time * 67));
+    const turn =
+      (phase === 'down'
+        ? turnOf(Math.sign(round.lean)) * Math.abs(this.lean)
+        : turnOf(Math.min(0.999, Math.max(-0.999, this.lean)))) + shake;
     handsAt(turn, hands);
-
-    const waits = this.message.endsWith('is coming…');
-    const act = waits ? 'rest' : 'grip';
-    mine.act = over ? after(this.t, won, last) : act;
-    theirs.act = over ? after(this.t, !won, last) : act;
-    mine.close = theirs.close = phase !== 'ready' || this.t > CLOSE;
-    mine.lean = over ? (won ? 1 : -1) : this.lean;
-    theirs.lean = -mine.lean;
-    const falls = phase === 'down' && this.t < END.slam;
-    mine.push = falls && won ? 1 : this.shove;
-    theirs.push =
-      falls && !won ? 1 : round.attacked && !over ? 1 : 0.7 * this.answer;
-    mine.guard =
-      falls && !won ? 1 : phase === 'play' && this.holding ? 1 : 0.3 * busy;
-    theirs.guard = falls && won ? 1 : Math.max(this.shove, 0.3 * busy);
-    mine.tired = 1 - round.strength;
-    // The rules know no strength of the other one: only that rounds make tired.
-    theirs.tired = Math.min(0.6, round.time / 50);
-
-    // Eyes: on the hands, and into the other one's eyes just before a push.
-    const meet =
-      mine.act === 'shake' ||
-      phase === 'ready' ||
-      (phase === 'play' && glances(round.beat.kind, round.beat.t));
-    for (const [look, who, other] of [
-      [looks[0], mine, this.other],
-      [looks[1], theirs, this.you],
-    ] as const) {
-      if (meet) other.eyes(look);
-      else if (who.act === 'cheer') look.set(0.4, 1.75, who === mine ? -2 : 2);
-      else if (who.act === 'rub') look.set(0, 0.85, who === mine ? 0.2 : -0.2);
-      else if (who.act === 'rest') other.eyes(look);
-      else {
-        // On the hands, with the chin up: the face can be seen.
-        look.copy(hands);
-        look.y = Math.max(1.04, look.y) + 0.12;
-      }
-    }
-    this.you.update(dt, turn, mine, looks[0]);
-    this.other.update(dt, turn, theirs, looks[1]);
-    this.glasses.hop(phase === 'down' ? bounce(this.t) : 0);
-
+    this.eyes.set(0.17, 1.27, -0.55);
+    this.you.update(dt, turn, this.holding ? 1 : busy, hands);
+    this.eyes.set(-0.17, 1.3, 0.6);
+    this.other.update(
+      dt,
+      turn,
+      busy,
+      round.attacked || phase === 'ask' ? this.eyes : hands,
+    );
     this.crowd.update(
       dt,
       this.seen.copy(hands).applyMatrix4(this.root.matrixWorld),
     );
-    const near = over
-      ? this.t < END.free
-        ? 1
-        : 0
-      : Math.max(0, Math.abs(this.lean) * 1.3 - 0.3);
-    this.close += (near - this.close) * (1 - Math.exp(-real * 4));
-    lively(this.crowd, this.close, this.time);
     this.rings();
-    this.write();
-  }
-
-  /** The sign over the hands. */
-  private write() {
-    const { sign, phase, round } = this;
-    const { sprite } = sign;
-    // It makes room for the arms of the winner.
-    sprite.visible =
-      phase === 'ready' ||
-      phase === 'play' ||
-      (phase === 'down' && this.t < SAID);
-    if (!sprite.visible) return;
-    const now = read(round, phase === 'play', this.holding);
-    const line =
-      now.word && !now.hit
-        ? HOW[now.word]
-        : now.hit
-          ? WORDS[now.hit]
-          : this.message;
-    const { name } = this;
-    sign.draw(keyOf(now, line, name), (c) =>
-      drawSign(c, now, line, name, [MINE, THEIRS[this.opponent]]),
-    );
   }
 
   private rings() {
-    const { round, target, ring, marks, phase } = this;
+    const { round, target, ring, marks, key, phase } = this;
     const { beat, opponent: o } = round;
     const on = phase === 'play' && beat.kind !== 'rest';
     marks.visible = on;
+    key.sprite.visible = on;
     marks.position.copy(this.hands);
     // Rings look at the camera.
     marks.quaternion.copy(this.back).multiply(this.pointing.camera.quaternion);
+    key.sprite.position.copy(this.hands);
+    key.sprite.position.y += 0.33;
     if (!on) return;
     target.scale.setScalar(RING * (1 + 0.18 * this.flash));
     if (beat.kind === 'push') {
@@ -544,6 +410,7 @@ export class ArmSession implements Session {
       ring.scale.setScalar(
         Math.max(0.05, RING + WIDE * (1 - beat.t / beat.at)),
       );
+      key.draw('push', (c) => drawKey(c, 300, 64, 'Left click', 'push', false));
       return;
     }
     // The opponent pushes: a full ring that gets smaller while it lasts.
@@ -555,30 +422,16 @@ export class ArmSession implements Session {
     ring.scale.setScalar(
       RING * (1.15 + 0.6 * left) + (now ? 0 : 0.015 * Math.sin(this.time * 18)),
     );
+    const lit = this.holding;
+    key.draw(lit ? 'holds' : 'hold', (c) =>
+      drawKey(c, 300, 64, 'Right button', 'hold', lit),
+    );
   }
 
   private film(dt: number) {
-    const { shot, pointing, sign } = this;
-    const { camera, still } = pointing;
-    const away = VIEW.far + (VIEW.near - VIEW.far) * this.close;
-    shot.look.copy(VIEW.look);
-    shot.at.copy(VIEW.look).addScaledVector(VIEW.from, away);
-    shot.look.applyMatrix4(this.root.matrixWorld);
-    shot.at.applyMatrix4(this.root.matrixWorld);
-    pointing.film(dt, shot, 5, 0.72);
-    this.kick *= Math.exp(-7 * dt);
-    if (!still) {
-      camera.rotateZ(-TILT * Math.max(-1, Math.min(1, this.lean)));
-      camera.position.x += this.kick * Math.sin(this.time * 71);
-      camera.position.y += this.kick * Math.sin(this.time * 83 + 1);
-    }
-    camera.updateMatrixWorld();
-    // The sign has the same size on the screen from every distance.
-    this.seen.copy(SIGN_AT).applyMatrix4(this.root.matrixWorld);
-    const deep = -this.seen.applyMatrix4(camera.matrixWorldInverse).z;
-    sign.size(
-      (WIDE_AT_720 / 720) * 2 * deep * Math.tan((camera.fov * Math.PI) / 360),
-    );
+    this.shot.at.copy(VIEW.at).applyMatrix4(this.root.matrixWorld);
+    this.shot.look.copy(VIEW.look).applyMatrix4(this.root.matrixWorld);
+    this.pointing.film(dt, this.shot, 4, 0.55);
   }
 
   // ----------------------------------------------------------------- reading
@@ -588,11 +441,9 @@ export class ArmSession implements Session {
     const won = a > b,
       next = NAMES[this.body][this.others];
     return {
-      score: `You ${a} : ${b} ${this.name}`,
+      score: `You ${a} – ${b} ${this.name}`,
       status: this.message || 'Click when the ring meets the hands.',
       help: 'Left click (Space) pushes when the ring closes round the hands. Right button (F) holds while the other one pushes; let go in between, holding makes tired. Esc leaves.',
-      // The question at the end has numbers of its own.
-      keys: this.phase === 'ask' || this.phase === 'done' ? [] : KEYS,
       ...(this.phase === 'ask'
         ? {
             question: {
@@ -612,9 +463,24 @@ export class ArmSession implements Session {
   }
   private panel(): BoardHud {
     const { round } = this;
+    const percent = Math.round(round.strength * 100);
     return {
-      // Names and strength stand on the sign over the hands.
-      players: [],
+      players: [
+        {
+          name: 'You',
+          note: `strength ${percent} %`,
+          color: '#8c2f2f',
+          active: round.beat.kind === 'push',
+        },
+        {
+          name: this.name,
+          note: { easy: 'easy', medium: 'medium', strong: 'strong' }[
+            this.opponent
+          ],
+          color: SHIRTS[this.opponent],
+          active: round.beat.kind === 'hold',
+        },
+      ],
       actions: [],
       say: this.message,
       state: [
@@ -643,8 +509,7 @@ export class ArmSession implements Session {
     this.undoCrowd();
     this.undoBody();
     this.players.dispose();
-    this.sign.dispose();
-    this.glasses.dispose();
+    this.key.dispose();
     this.ringShape.dispose();
     this.target.material.dispose();
     this.ring.material.dispose();

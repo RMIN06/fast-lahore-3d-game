@@ -1045,17 +1045,6 @@ export class Poems implements Club {
       ? 'The hall is full'
       : `Poem ${Math.min(this.poem + 1, poems.length)} of ${poems.length}`;
   }
-  keys(): ReturnType<Club['keys']> {
-    if (this.view !== 'stage') return [];
-    // Paper is in the air, or an arm is already up.
-    if (this.balls.length || this.later.length)
-      return [
-        ['A D', 'step aside'],
-        // A shoe comes low.
-        ...(this.balls.some((b) => b.low) ? [] : ([['S', 'duck']] as const)),
-      ];
-    return [['Space', 'say the orange word']];
-  }
   world(): WorldHud {
     const { mood, line } = this;
     return {

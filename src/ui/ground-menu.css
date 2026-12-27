@@ -185,45 +185,6 @@
   line-height: 1.3;
 }
 
-/* ---- the keys, on a board beside the menu */
-.ground__keys {
-  --cap: var(--chalk);
-  --side: #8b97b8;
-  --letter: var(--ink);
-  position: absolute;
-  /* Under the confidence meter. */
-  top: 68px;
-  right: 34px;
-  box-sizing: border-box;
-  width: min(460px, calc(100% - 770px));
-  padding: 18px 22px 14px;
-  border-left: 6px solid var(--lamp);
-  background: #070c1ad1;
-  animation: ground-keys 0.36s 0.12s ease-out backwards;
-}
-@keyframes ground-keys {
-  from {
-    opacity: 0;
-    transform: translateX(30px);
-  }
-}
-.ground__keys h3 {
-  margin: 0 0 13px;
-  font: 700 26px/1 var(--sign, sans-serif);
-}
-.ground__keys .start-card__keys {
-  align-items: center;
-  gap: 9px 15px;
-  margin: 0;
-}
-.ground__keys dd {
-  color: inherit;
-  font-size: 16px;
-}
-.ground__keys .tutorial-button {
-  margin-top: 13px;
-}
-
 /* ---- pause and toss: a list */
 .ground__list {
   display: grid;
@@ -325,41 +286,11 @@
   .ground__foes {
     padding-left: 625px;
   }
-  .ground__keys {
-    right: 22px;
-    width: min(440px, calc(100% - 660px));
-  }
   .ground h2 {
     font-size: 62px;
   }
 }
 @media (max-height: 720px) {
-  .ground__keys {
-    top: 58px;
-    padding: 12px 18px 9px;
-  }
-  .ground__keys h3 {
-    margin-bottom: 8px;
-    font-size: 22px;
-  }
-  .ground__keys .start-card__keys {
-    gap: 5px 13px;
-  }
-  .ground__keys dd {
-    font-size: 15px;
-  }
-  .ground__keys .cap {
-    --size: 27px;
-  }
-  .ground__keys .cap-cross .cap {
-    --size: 21px;
-  }
-  .ground__keys .cap-mouse {
-    height: 31px;
-  }
-  .ground__keys .tutorial-button {
-    margin-top: 8px;
-  }
   .ground h2 {
     font-size: 46px;
   }
@@ -400,16 +331,9 @@
   .ground__foes {
     display: none;
   }
-  .ground__keys {
-    top: 58px;
-    right: 12px;
-    width: calc(100% - 515px);
-    padding: 12px 14px 10px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ground__side,
-  .ground__keys {
+  .ground__side {
     animation: none;
   }
 }

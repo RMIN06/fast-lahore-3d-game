@@ -15,8 +15,6 @@ export const PAUSE = 1;
 const MOUTH = 12;
 /** A recording later than this is not waited for: the murmur speaks (s). */
 export const WAITS = 2;
-/** So loud that the limiter of the desk leaves the voice alone. */
-export const GAIN = 0.9;
 
 const spokenFor = (text: string) =>
   text.length / PACE + (text.match(/\.\.\./g)?.length ?? 0) * DOTS;
@@ -116,7 +114,7 @@ export class Caller {
     this.waits = WAITS;
     void fxVoice(file, {
       phone: true,
-      gain: GAIN,
+      gain: 1.25,
       from: spoken.from + t,
       long: Math.max(0.05, spoken.long - t),
     }).then((v) => {

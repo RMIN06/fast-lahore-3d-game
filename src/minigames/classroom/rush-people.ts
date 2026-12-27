@@ -21,9 +21,6 @@ const ACTS: Record<Crowd['who'], readonly ActName[]> = {
   reader: [],
 };
 
-/** Farther away a shadow is a few pixels, and costs a whole body (m). */
-const SHADE = 16;
-
 export class Passer {
   readonly rig: CharacterRig;
   readonly at: Vec3 = [0, 0, 0];
@@ -166,8 +163,6 @@ export class Passer {
     this.turn *= Math.exp(-dt * 4);
     let want = this.wanted();
     const near = Math.hypot(you[0]! - this.at[0], you[2]! - this.at[2]);
-    // Every frame: a body that is still being downloaded forgets it.
-    this.rig.castShadow = near < SHADE;
     if (stunned && this.hit > 0.5)
       // They look after whoever that was.
       want = Math.atan2(-(you[0]! - this.at[0]), -(you[2]! - this.at[2]));
@@ -229,6 +224,7 @@ export class Passers {
         // Shoulders only meet among men or among women.
         const p = new Passer(parent, `passer:${body}:${i}`, body);
         p.rig.minLevel = i < 5 ? 0 : 1;
+        p.rig.castShadow = i < 6;
         this.all.push(p);
       }
   }

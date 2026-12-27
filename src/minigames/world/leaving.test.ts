@@ -5,7 +5,6 @@ import { importNavMesh, init } from 'recast-navigation';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import campusJson from '../../../data/campus.json';
 import { useConductStore } from '../../state/conduct-store';
-import { useMiniGameStore } from '../../state/minigame-store';
 import { walkMap } from '../../state/npc-store';
 import { initRapier } from '../../systems/physics';
 import type { Rapier } from '../../systems/physics';
@@ -16,7 +15,6 @@ import { bareContext } from '../board/testing';
 import { BombGame } from '../bombfblock/game';
 import { BIG } from '../bombfblock/wreck/fall';
 import type { MiniGameContext, Session, Vec3 } from '../types';
-import * as fog from './fog/game';
 import * as night from './night/game';
 import * as rain from './rain/game';
 
@@ -104,19 +102,6 @@ describe('leaving before the end', () => {
     expect(ctx.player.feet()).toEqual(HOME);
     expect(ctx.player.yaw()).toBe(YAW);
   });
-});
-
-test('Esc: out at once while one reads, the menu in the play', () => {
-  const ctx = walker();
-  const game = fog.start(ctx);
-  expect(game.escape()).toBe(false);
-  ctx.input.down('KeyE');
-  game.update(0.1);
-  ctx.input.up('KeyE');
-  expect(game.escape()).toBe(true);
-  expect(useMiniGameStore.getState().menu).toBe(true);
-  useMiniGameStore.getState().closeMenu();
-  game.dispose();
 });
 
 describe('Bomb F Block: the four bombs', () => {

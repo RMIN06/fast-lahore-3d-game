@@ -27,7 +27,6 @@ import { usePlayerStore } from '../../state/player-store';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import { StorySession } from './stage';
 import type { Script, Stage } from './stage';
-import { coveredPerson } from '../covered';
 
 // For stories that are one filmed scene with a start card (campus radio,
 // society week): the card's camera, things merged into a few draws, the
@@ -215,11 +214,7 @@ export class Bodies {
     shirt: string,
     stance: Stance,
   ): Athlete {
-    const person = coveredPerson(body);
-    const a = new Athlete(
-      this.players.figure({ id, body, shirt, ...(person ? { person } : {}) }),
-      stance,
-    );
+    const a = new Athlete(this.players.figure({ id, body, shirt }), stance);
     this.all.push(a);
     this.parent.add(a.root);
     return a;
@@ -228,11 +223,9 @@ export class Bodies {
   /** The player; without a head when seen from their own eyes. */
   you(stance: Stance): Athlete {
     const avatar = avatarOf();
-    const person = coveredPerson(avatar.body);
     const a = new Athlete(
       this.players.figure({
         id: 'you',
-        ...(person ? { person } : {}),
         body: avatar.body,
         shirt: avatar.outfitColor,
         avatar,

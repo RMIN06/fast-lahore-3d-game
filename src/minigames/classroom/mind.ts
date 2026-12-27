@@ -160,8 +160,7 @@ export const nerve = (secondsOut: number) =>
   Math.min(NERVE_TOP, 1 + Math.floor(secondsOut / NERVE_STEP));
 /** Share of the points of this class that stays after being caught. */
 export const KEPT = 0.5;
-/** So often the phone may be seen: the second time ends the class. */
-export const LIVES = 2;
+export const LIVES = 3;
 
 export const starsFor = (
   points: number,

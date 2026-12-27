@@ -1,17 +1,12 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { fxPlay, fxWant } from '../fx/sound';
-import { cardOf } from '../minigames/cards';
-import { LazySession } from '../minigames/lazy';
 import { MINIGAMES } from '../minigames/registry';
 import type { GameCard } from '../minigames/types';
 import { useAppStore } from '../state/app-store';
-import { sessionRef, useMiniGameStore } from '../state/minigame-store';
+import { useMiniGameStore } from '../state/minigame-store';
 import { freeMouse } from '../state/mouse-lock';
-import { TutorialButton } from '../tutorials/TutorialButton';
-import { useTutorialStore } from '../tutorials/store';
-import { CapRow } from './Keycaps';
-import { rowsOf } from './keys-parse';
+import { keyCaps } from './conduct-words';
 import './start-card.css';
 
 // Everything a small game says before and around the play hangs from the top of
@@ -20,27 +15,17 @@ import './start-card.css';
 
 const LIFT_MS = 260;
 
-const TutorialPlayer = lazy(() => import('../tutorials/TutorialPlayer'));
-/** The film of a game, over everything; fetched when somebody wants to see it. */
-function Tutorials() {
-  const open = useTutorialStore((s) => s.open !== undefined);
-  return open ? (
-    <Suspense fallback={null}>
-      <TutorialPlayer />
-    </Suspense>
-  ) : null;
-}
-
-export function Keys({ keys }: { keys: GameCard['keys'] }) {
+function Keys({ keys }: { keys: GameCard['keys'] }) {
   return (
     <dl className="start-card__keys">
-      {rowsOf(keys).map((row) => (
-        <div key={row.id}>
+      {keys.map(([key, does]) => (
+        <div key={key + does}>
           <dt>
-            {row.hold && <em className="caps__hold">hold</em>}
-            <CapRow row={row} />
+            {keyCaps(key).map((k) => (
+              <kbd key={k}>{k}</kbd>
+            ))}
           </dt>
-          <dd>{row.does}</dd>
+          <dd>{does}</dd>
         </div>
       ))}
     </dl>
@@ -121,19 +106,8 @@ function Sign({
   );
 }
 
-/** The start card, and the tutorial that it offers. */
-export function StartCard() {
-  return (
-    <>
-      <Card />
-      <Tutorials />
-    </>
-  );
-}
-
 /** Before a game: one picture, one sentence, the keys, Start. No clock runs. */
-function Card() {
-  const id = useMiniGameStore((s) => s.active?.id);
+export function StartCard() {
   const card = useMiniGameStore((s) => s.card);
   const name = useMiniGameStore((s) => s.active?.title);
   const [title, setTitle] = useState(name ?? '');
@@ -144,13 +118,6 @@ function Card() {
   }, [card, name]);
   if (!seen || wasted) return null;
   const { begin, exit } = useMiniGameStore.getState();
-  // Started with E at its place: how to play is asked here, not on one more screen.
-  const session = sessionRef.current;
-  const ways = session instanceof LazySession && !lifted ? session.asks : [];
-  const pick = (i: number) => {
-    if (session instanceof LazySession) session.pick(i);
-    begin();
-  };
   return (
     <Sign
       title={name ?? title}
@@ -159,36 +126,17 @@ function Card() {
       testId="start-card"
     >
       {seen.picture && <Picture src={seen.picture} />}
-      <p data-testid={ways.length ? 'mg-question' : undefined}>{seen.goal}</p>
+      <p>{seen.goal}</p>
       <Keys keys={seen.keys} />
-      {id && !lifted && <TutorialButton id={id} />}
-      {ways.length > 1 && (
-        <div className="menu start-card__ways">
-          {ways.map((way, i) => (
-            <button
-              key={way.id}
-              className={i ? '' : 'primary'}
-              data-testid={`mg-option-${i + 1}`}
-              onClick={() => pick(i)}
-            >
-              <kbd>{i + 1}</kbd> {way.label}
-            </button>
-          ))}
-        </div>
-      )}
-      <div
-        className={`menu start-card__go${ways.length > 1 ? ' is-only-leave' : ''}`}
-      >
-        {ways.length < 2 && (
-          <button
-            className="primary"
-            data-testid="card-start"
-            disabled={lifted}
-            onClick={() => pick(0)}
-          >
-            Start <kbd>E</kbd>
-          </button>
-        )}
+      <div className="menu start-card__go">
+        <button
+          className="primary"
+          data-testid="card-start"
+          disabled={lifted}
+          onClick={begin}
+        >
+          Start <kbd>E</kbd>
+        </button>
         <button
           data-testid="card-leave"
           disabled={lifted}
@@ -206,12 +154,11 @@ function Card() {
 export function GameEscMenu() {
   const open = useMiniGameStore((s) => s.menu);
   const active = useMiniGameStore((s) => s.active);
-  // Games with a page of their own before the start have no card.
-  const works = useMiniGameStore((s) => (s.menu ? s.hud?.keys : undefined));
   const wasted = useAppStore((s) => s.overlay === 'wasted');
   if (!open || !active || wasted) return null;
   const { closeMenu, again, exit } = useMiniGameStore.getState();
-  const keys = cardOf(MINIGAMES[active.id], active.mode)?.keys ?? works;
+  const { card } = MINIGAMES[active.id];
+  const now = typeof card === 'function' ? card(active.mode) : card;
   return (
     <Sign
       title={active.title}
@@ -221,8 +168,7 @@ export function GameEscMenu() {
       small
     >
       <p>The game waits.</p>
-      {keys && keys.length > 0 && <Keys keys={keys} />}
-      <TutorialButton id={active.id} />
+      {now && <Keys keys={now.keys} />}
       <div className="menu start-card__choices">
         <button className="primary" data-testid="esc-on" onClick={closeMenu}>
           <kbd>1</kbd> Go on

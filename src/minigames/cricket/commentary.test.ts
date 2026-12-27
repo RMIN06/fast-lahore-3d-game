@@ -4,7 +4,6 @@ import { Commentary, fourSlots, shotSlot, sixSlots } from './commentary';
 import type { Choice } from './commentary';
 import { canSay, LINES, NAMES } from './commentary-lines';
 import type { Slot } from './commentary-lines';
-import sheet from '../../world/commentary-sheet.json';
 
 const quiet = { say: () => undefined, hush: () => undefined };
 const run = (c: Commentary, seconds: number) => {
@@ -155,72 +154,4 @@ test('of the words for a six, none comes back before four others were heard', ()
   expect(new Set(said).size).toBe(
     LINES.ur['six-straight'].length + LINES.ur.six.length,
   );
-});
-
-test('while the voices arrive, a line that can be heard goes first, but not twice', () => {
-  const here = new Set(['won-2']);
-  const mouth = {
-    ...quiet,
-    length: (_: string, id: string) => (here.has(id) ? 1 : undefined),
-  };
-  const c = new Commentary('en', mouth, () => 0);
-  const next = () => {
-    c.say('won', { now: true });
-    return LINES.en.won.indexOf(run(c, 8)[0]!.split(': ')[1]!);
-  };
-  expect(next()).toBe(2);
-  // The only one that is here was just heard: the others have their turn, in words.
-  expect(next()).toBe(0);
-  here.add('won-3');
-  expect(next()).toBe(3);
-});
-
-test('a match begins with what stands first in the files', () => {
-  const first = ['intro', 'intro+', 'toss', 'start', 'runup'];
-  for (const [id, { cues }] of Object.entries(
-    sheet as unknown as Record<string, { cues: Record<string, number[]> }>,
-  )) {
-    if (!id.startsWith('cricket')) continue;
-    const names = Object.keys(cues);
-    expect(names.slice(0, first.length)).toEqual(first.map((s) => `${s}-0`));
-    // One line for every moment comes before the second of any.
-    const slots = Object.keys(LINES.en).length;
-    expect(names.slice(0, slots).every((n) => n.endsWith('-0'))).toBe(true);
-    const all = Object.values(cues).reduce((sum, [, n]) => sum + n!, 0);
-    expect(cues[names[slots]!]![0]! / all, id).toBeLessThan(0.25);
-  }
-});
-
-test('the English words under a high ball are short enough to be said in time', () => {
-  const packs = sheet as unknown as Record<
-    string,
-    { cues: Record<string, number[]> }
-  >;
-  for (const style of ['funky', 'standard'])
-    LINES.en.under.forEach((text, i) =>
-      expect(
-        packs[`cricket-${style}-en`]!.cues[`under-${i}`]![2],
-        `${style}: ${text}`,
-      ).toBeLessThanOrEqual(0.9),
-    );
-});
-
-test('without the floodlights nobody praises them', () => {
-  const said = (lamps: boolean) => {
-    const all = new Set<string>();
-    for (const tongue of ['en', 'ur'] as const) {
-      const c = new Commentary(tongue, quiet);
-      c.lamps = lamps;
-      for (let i = 0; i < 80; i += 1)
-        for (const slot of ['intro', 'intro+', 'high', 'end+'] as const) {
-          expect(c.say(slot, { now: true })).toBe(true);
-          // The second man waits a moment before he answers.
-          for (let k = 0; k < 20 && !c.caption; k += 1) c.update(0.05);
-          all.add(c.caption!.text);
-        }
-    }
-    return [...all].filter((t) => /lights/i.test(t));
-  };
-  expect(said(true).length).toBeGreaterThan(3);
-  expect(said(false)).toEqual([]);
 });

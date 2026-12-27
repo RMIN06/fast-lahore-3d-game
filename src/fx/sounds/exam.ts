@@ -43,8 +43,6 @@ function breath(sr: number, r: Rng, long: number, from: number, to: number) {
   );
   return shape(x, hump(n, 1.5));
 }
-/** Paper as one hears it in a room: without the edge that hurts. */
-const dull = (x: Buf, sr: number) => low(x, sr, 4500, 0.7);
 /** A wooden or stone thing hit by something round. */
 function knock(
   sr: number,
@@ -218,62 +216,53 @@ export default {
   },
   /** Hammer between two small bells: an alarm clock with no mercy. */
   alarm: {
-    lufs: -27,
+    lufs: -20,
     takes: 1,
     loop: true,
     make: (sr, r) => {
       const n = seconds(sr, LOOP);
       const out = buf(n);
-      // It rings, draws breath, and rings again.
-      for (let ring = 0; ring < LOOP / 2; ring += 1)
-        for (let i = 0; i < 17; i += 1) {
-          const f = i % 2 ? 900 : 1150;
-          strike(
-            out,
-            sr,
-            ring * 2 + 0.01 + i / 11 + range(r, 0, 0.005),
-            [
-              [f, 1, 0.3],
-              [f * 1.52, 0.5, 0.2],
-              [f * 2.7, 0.2, 0.1],
-              [310, 0.4, 0.03],
-            ],
-            range(r, 0.8, 1),
-            0.0012,
-            true,
-          );
-        }
+      const hits = LOOP * 17;
+      for (let i = 0; i < hits; i += 1) {
+        const f = i % 2 ? 2110 : 2290;
+        strike(
+          out,
+          sr,
+          i / 17 + range(r, 0, 0.004),
+          [
+            [f, 1, 0.5],
+            [f * 1.52, 0.6, 0.32],
+            [f * 2.7, 0.4, 0.16],
+            [310, 0.35, 0.03],
+          ],
+          range(r, 0.8, 1),
+          0.0005,
+          true,
+        );
+      }
       return softClip(out);
     },
   },
   // -------------------------------------------------------------- the rush
   /** Forty people late: breath that keeps time with the steps. */
   pant: {
-    lufs: -35,
+    lufs: -31,
     takes: 1,
     loop: true,
     make: (sr, r) => {
       const n = seconds(sr, LOOP);
       const out = buf(n);
-      // Nobody breathes like a machine: long and short, deep and flat.
-      const turns = Array.from({ length: 9 }, () => range(r, 0.75, 1.3));
-      const all = turns.reduce((a, b) => a + b, 0);
-      let at = 0;
-      for (const turn of turns) {
-        const long = (turn / all) * LOOP;
-        const deep = range(r, 0.6, 1);
-        const up = breath(sr, r, long * 0.42, 800, 1300 + 250 * deep);
-        const down = breath(sr, r, long * 0.5, 1150, 560);
-        mix(out, up, at * sr, 0.55 * deep, true);
-        mix(out, down, (at + long * range(r, 0.44, 0.5)) * sr, deep, true);
-        at += long;
+      for (let i = 0; i < 9; i += 1) {
+        const at = (i * LOOP) / 9;
+        mix(out, breath(sr, r, 0.27, 1000, 1700), at * sr, 0.7, true);
+        mix(out, breath(sr, r, 0.3, 1300, 700), (at + 0.31) * sr, 1, true);
       }
-      return low(out, sr, 2600, 0.7, true);
+      return out;
     },
   },
   /** Shoulder against shoulder, two school bags. */
   bump: {
-    lufs: -19,
+    lufs: -18,
     takes: 4,
     make: (sr, r) => {
       const out = buf(seconds(sr, 0.5));
@@ -290,7 +279,7 @@ export default {
   },
   /** A pile of papers leaves the hands and goes up. */
   papersup: {
-    lufs: -25,
+    lufs: -20,
     takes: 2,
     make: (sr, r) => {
       const out = buf(seconds(sr, 1.5));
@@ -302,7 +291,7 @@ export default {
           range(r, 0.05, 1.1) * sr,
           range(r, 0.2, 0.7) * (1 - i / 26),
         );
-      return dull(out, sr);
+      return out;
     },
   },
   /** Many sheets in the air: small dry wings. */
@@ -326,7 +315,7 @@ export default {
   },
   /** A hand closes round a sheet in the air. */
   snatch: {
-    lufs: -25,
+    lufs: -20,
     takes: 5,
     make: (sr, r) => {
       const out = buf(seconds(sr, 0.3));
@@ -343,10 +332,7 @@ export default {
         0.002,
       );
       mix(out, rustle(sr, r, 0.16, [1500, 5200], 520), 0.008 * sr, 0.9);
-      return dull(
-        burst(out, sr, r, 0.004, 0.07, 'low', 420, 0.8, 0.4, 0.003),
-        sr,
-      );
+      return burst(out, sr, r, 0.004, 0.07, 'low', 420, 0.8, 0.4, 0.003);
     },
   },
   /** One sheet touches the floor. */
@@ -373,7 +359,7 @@ export default {
   },
   /** The roller of an old copier, round and round. */
   copier: {
-    lufs: -26,
+    lufs: -25,
     takes: 1,
     loop: true,
     make: (sr, r) => {
@@ -418,7 +404,7 @@ export default {
   },
   /** The lid flies open and a whole pack of paper comes out. */
   eruption: {
-    lufs: -19,
+    lufs: -14,
     takes: 1,
     out: 0.2,
     make: (sr, r) => {
@@ -433,7 +419,7 @@ export default {
           (0.05 + 1.9 * (i / 44) ** 1.3) * sr,
           range(r, 0.5, 1) * (1 - i / 60),
         );
-      return dull(softClip(out), sr);
+      return softClip(out);
     },
   },
   /** A heavy door on dry hinges comes round. */
@@ -481,7 +467,7 @@ export default {
   // -------------------------------------------------------------- the exam
   /** Forty sheets are turned over at the same moment. */
   turnall: {
-    lufs: -22.5,
+    lufs: -17,
     takes: 1,
     out: 0.15,
     make: (sr, r) => {
@@ -507,12 +493,12 @@ export default {
           0.003,
         );
       }
-      return dull(blur(out, sr, 0.7, 0.14, 0.5), sr);
+      return blur(out, sr, 0.7, 0.14, 0.5);
     },
   },
   /** One's own ball pen, as long as it writes. */
   pen: {
-    lufs: -31.5,
+    lufs: -28,
     takes: 1,
     loop: true,
     make: (sr, r) => {
@@ -591,7 +577,7 @@ export default {
   },
   /** The paper is pulled out from under the pen. */
   yank: {
-    lufs: -23,
+    lufs: -18,
     takes: 1,
     make: (sr, r) => {
       const n = seconds(sr, 0.34);
@@ -602,10 +588,7 @@ export default {
         shape(x, (i) => (i / n) ** 0.7 * hump(n, 0.4)(i)),
         0.002 * sr,
       );
-      return dull(
-        mix(out, rustle(sr, r, 0.2, [1500, 5600], 420), 0.2 * sr, 0.7),
-        sr,
-      );
+      return mix(out, rustle(sr, r, 0.2, [1500, 5600], 420), 0.2 * sr, 0.7);
     },
   },
 } satisfies Recipes;

@@ -16,9 +16,6 @@ export type InputAction =
   | 'toggleCamera'
   | 'interact'
   | 'tackle'
-  | 'pass'
-  | 'shoot'
-  | 'swap'
   | 'light'
   | 'phone'
   | 'map'
@@ -71,10 +68,6 @@ export const INPUT_MAP: Record<InputContext, Record<string, InputAction>> = {
     Space: 'jump',
     KeyE: 'interact',
     KeyF: 'tackle',
-    // Futsal from the side line: the right hand plays, the left one runs.
-    KeyJ: 'pass',
-    KeyK: 'shoot',
-    KeyL: 'swap',
     Mouse0: 'primary',
     Mouse2: 'secondary',
     Escape: 'pause',

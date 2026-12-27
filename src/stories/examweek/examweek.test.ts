@@ -9,7 +9,7 @@ import { examData } from './data';
 import { ExamScene } from './exam';
 import { keepWeek, keptWeek } from './keep';
 import { Tracer } from './letters';
-import { FRIENDS, NightScene } from './night';
+import { NightScene } from './night';
 import {
   clockText,
   doorOpen,
@@ -65,12 +65,6 @@ describe('the night', () => {
     expect(clockText(21)).toBe('21:00');
     expect(clockText(24.5)).toBe('00:30');
   });
-});
-
-test('the friend at night is of the same kind as the player', () => {
-  expect(FRIENDS.male.name).toBe('Bilal');
-  expect(FRIENDS.female.name).toBe('Rabia');
-  expect(FRIENDS.female.pitch).toBeGreaterThan(FRIENDS.male.pitch);
 });
 
 describe('the questions', () => {

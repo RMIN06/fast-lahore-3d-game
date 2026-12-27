@@ -4,6 +4,7 @@ import { useAppStore } from '../../state/app-store';
 import { playSound } from '../../systems/audio-events';
 import type { SoundId, SoundOptions } from '../../systems/audio-events';
 import { DEFAULT_AVATAR } from '../../systems/save';
+import type { Avatar } from '../../systems/save';
 import type { MiniGameContext, Vec3 } from '../types';
 import { venueYaw } from '../venue';
 import { Athlete } from './athlete';
@@ -51,7 +52,7 @@ export class Stage {
   readonly dust: Dust;
   readonly spots: Spots;
   /** The player's own look. */
-  readonly avatar = useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
+  readonly avatar: Avatar;
   /** three.js yaw looking along +u. */
   readonly yaw: number;
   readonly athletes: Athlete[] = [];
@@ -75,6 +76,8 @@ export class Stage {
     aimed = false,
   ) {
     this.root.name = 'sport';
+    this.avatar =
+      ctx.look ?? useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
     // Moves the score out of the way (hud.css); no page in unit tests.
     const page = globalThis.document?.documentElement;
     page?.classList.add('playing-sport');
@@ -130,13 +133,14 @@ export class Stage {
     bib?: BibLook,
     pants?: PantsLook,
   ): Athlete {
-    const you = role === 'you';
+    const friend = this.ctx.cast?.(id);
+    const own = friend ?? (role === 'you' ? this.avatar : undefined);
     const a = new Athlete(
       this.players.figure({
         id,
-        body: you ? this.avatar.body : 'male',
-        shirt,
-        avatar: you ? this.avatar : undefined,
+        body: own?.body ?? 'male',
+        shirt: friend?.outfitColor ?? shirt,
+        avatar: own,
         bib,
         pants,
       }),

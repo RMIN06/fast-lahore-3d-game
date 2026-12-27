@@ -159,22 +159,6 @@ export async function startRally(page: Page): Promise<void> {
 }
 export const isRally = (id: string) =>
   id === 'badminton' || id === 'tabletennis';
-/** Board and table games that open with a start card, and Esc with a menu. */
-export const hasCard = (id: string) =>
-  /^(armwrestling|bookhunt|carrom|chairush|chess|parkingpuzzle|streetcricket)$/.test(
-    id,
-  );
-/** Start on the start card: the game begins only then. */
-export async function startCard(page: Page): Promise<void> {
-  await expect(page.getByTestId('start-card')).toBeVisible();
-  await page.getByTestId('card-start').click();
-  await expect(page.getByTestId('start-card')).toBeHidden();
-}
-/** Esc in a game with a start card, then "Leave". */
-export async function leaveByMenu(page: Page): Promise<void> {
-  await page.keyboard.press('Escape');
-  await page.getByTestId('esc-leave').click();
-}
 /** Games that Esc pauses first. */
 export const hasPause = (id: string) =>
   /^(badminton|basketball|cricket|futsal|tabletennis)$/.test(id);
