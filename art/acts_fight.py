@@ -67,9 +67,12 @@ def legs(c, feet=STAND, toes={}, knee={}, tip={}):
     n = len(c)
     for s in "lr":
         q = qmul(qaxis(UP, np.full(n, rad(SIGN[s] * toes.get(s, 10)))), qaxis(LEFT, rad(-np.broadcast_to(np.asarray(tip.get(s, 0.0), float), (n,)))))
-        for b in ("foot", "ball"):
-            c.D[:, I[f"{b}_{s}"]] = q
-        to = STANCE[s][0] + np.broadcast_to(np.asarray(feet[s], float), (n, 3))
+        a = np.broadcast_to(np.asarray(tip.get(s, 0.0), float), (n,))[:, None]
+        flat = qaxis(UP, np.full(n, rad(SIGN[s] * toes.get(s, 10))))
+        c.D[:, I[f"foot_{s}"]] = q
+        c.D[:, I[f"ball_{s}"]] = np.where(a < 0, flat, q)  # heel up: the toes stay on the ground
+        ball = np.broadcast_to(REF[I[f"ball_{s}"]] - REF[I[f"foot_{s}"]], (n, 3))
+        to = STANCE[s][0] + np.broadcast_to(np.asarray(feet[s], float), (n, 3)) + np.where(a < 0, qrot(flat, ball) - qrot(q, ball), 0)
         leg_ik(c, s, to, None, knee.get(s, FWD + LEFT * SIGN[s] * 0.18))
 
 
@@ -85,7 +88,7 @@ def arm(c, t, s, at, turns, elbow=(0.55, 0.25, -0.8)):
     for (a, _), (b, to) in zip(Q, Q[1:]):
         to = to if np.dot(q[0], to) >= 0 else -to
         q = qslerp(q, np.broadcast_to(to, q.shape), smooth(t, a, b))
-    arm_ik(c, s, wrist, side(elbow, s), q)
+    arm_ik(c, s, wrist, keys(t, *[(a, side(p, s)) for a, p in elbow]) if isinstance(elbow, list) else side(elbow, s), q)
 
 
 def curl(c, s, curls, thumb):
@@ -95,6 +98,10 @@ def curl(c, s, curls, thumb):
 def fist(c, sides="lr"):
     for s in sides:
         curl(c, s, (68, 82, 52), (30, 28))
+        hand, F = c.D[:, I[f"hand_{s}"]], palm(REF, s)
+        across, along = (np.broadcast_to(qrot(hand, F[:, k]), (len(c), 3)) for k in (1, 0))
+        for j, over, shut in ((1, 22, 12), (2, 62, 22), (3, 100, 30)):  # the thumb lies over the fingers
+            c.D[:, I[f"thumb_0{j}_{s}"]] = qmul(qmul(qaxis(along, np.full(len(c), SIGN[s] * rad(over))), qaxis(across, np.full(len(c), -SIGN[s] * rad(shut)))), hand)
 
 
 def open_hand(c, sides="lr", bend=6):
@@ -148,7 +155,7 @@ c, t = begin(0.45, 30)
 body(c, keys(t, (0, YAW), (0.4, -38)), keys(t, (0, CHEST), (0.4, -26)), keys(t, (0, 7), (0.4, 2)), hips=keys(t, (0, (0, 0, LOW)), (0.4, (0, 0.07, LOW - 0.03))))
 legs(c)
 arm(c, t, "l", [(0, GUARD["l"]), (0.4, (0.1, -0.4, 1.34))], [(0, G_TURN)])
-arm(c, t, "r", [(0, GUARD["r"]), (0.4, (0.36, 0.14, 1.2))], [(0, G_TURN), (0.4, ((-0.1, -1, 0.1), (-1, 0, 0.1)))], (0.5, 0.9, 0.1))
+arm(c, t, "r", [(0, GUARD["r"]), (0.4, (0.36, 0.14, 1.2))], [(0, G_TURN), (0.4, ((-0.1, -1, 0.1), (-1, 0, 0.1)))], [(0, (0.55, 0.25, -0.8)), (0.35, (0.35, 0.9, -0.2))])
 fist(c)
 CLIPS["Warn"] = c
 
@@ -262,11 +269,11 @@ chest = X[:, I["spine_03"]] - X[0, I["spine_03"]]
 near = lambda p: np.asarray(p, float) + chest  # goes along with the chest
 kneel = X[:, I["calf_l"]] + np.array([0.0, 0.02, 0.05])
 k = (smooth(t, 0.35 * A, A + 0.3) - smooth(t, B - 0.1, B + 0.6))[:, None]
-arm_ik(c, "l", near((0.27, -0.12, 0.98)) * (1 - k) + kneel * k, side((0.8, 0.5, -0.4), "l"), qslerp(np.broadcast_to(frame("l", (0, -0.3, -1), (-1, 0, 0)), (len(c), 4)), np.broadcast_to(frame("l", (0.0, -1, -0.45), (0, 0.4, -1)), (len(c), 4)), k[:, 0]))
+arm_ik(c, "l", near((0.24, -0.07, 0.9)) * (1 - k) + kneel * k, LEFT[None] * (0.25 + 0.55 * k) + FWD[None] * -(1 - 0.5 * k) - UP[None] * 0.4, qslerp(np.broadcast_to(frame("l", (0, -0.3, -1), (-1, 0, 0)), (len(c), 4)), np.broadcast_to(frame("l", (0.0, -1, -0.45), (0, 0.4, -1)), (len(c), 4)), k[:, 0]))
 X = c.joints()
 upper = 0.45 * X[:, I["upperarm_l"]] + 0.55 * X[:, I["lowerarm_l"]] + np.array([-0.10, -0.075, -0.005])
 k = (smooth(t, 0.2 * A, A) - smooth(t, B, B + 0.7))[:, None]
-arm_ik(c, "r", (near((-0.27, -0.12, 0.98)) * (1 - k) + upper * k), side((0.7, -0.1, -0.8), "r"), qslerp(np.broadcast_to(frame("r", (0, -0.3, -1), (-1, 0, 0)), (len(c), 4)), np.broadcast_to(qmat(hand_frame("r", (0.95, -0.1, 0.2), (0.15, 1, -0.05)) @ palm(REF, "r").T), (len(c), 4)), k[:, 0]))
+arm_ik(c, "r", (near((-0.24, -0.07, 0.9)) * (1 - k) + upper * k), LEFT[None] * -(0.25 + 0.45 * k) + FWD[None] * (1.1 * k - 1) - UP[None] * (0.4 + 0.4 * k), qslerp(np.broadcast_to(frame("r", (0, -0.3, -1), (-1, 0, 0)), (len(c), 4)), np.broadcast_to(qmat(hand_frame("r", (0.95, -0.1, 0.2), (0.15, 1, -0.05)) @ palm(REF, "r").T), (len(c), 4)), k[:, 0]))
 curl(c, "l", (16, 20, 12), (8, 6))
 curl(c, "r", (30, 34, 20), (14, 12))
 CLIPS["Down"] = c
