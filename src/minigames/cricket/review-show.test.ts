@@ -45,7 +45,15 @@ function ball(back: number, z: number, late?: number) {
   const a: Appeal = { kind: pad ? 'lbw' : 'behind', touched: !!bat, pad, bat };
   return { p, a };
 }
-const leg = () => ball(2.5, 0.02);
+/** A straight ball that hits the pads. */
+const leg = () => {
+  for (const back of [2.5, 2, 1.5])
+    for (let z = 0.02; z < 0.3; z += 0.02) {
+      const b = ball(back, z);
+      if (b.a.kind === 'lbw') return b;
+    }
+  throw new Error('nothing hits the pads');
+};
 /** The latest click that still touches the ball. */
 const thin = () => {
   for (let late = 0.17; late > 0.05; late -= 0.004) {

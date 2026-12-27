@@ -46,7 +46,7 @@ export const KINDS: readonly Kind[] = [
     time: 0.7,
     swing: 0,
     turn: 0,
-    bounce: 1.3,
+    bounce: 1,
     hint: 'straight and quick',
     tint: PACE,
   },
@@ -57,7 +57,7 @@ export const KINDS: readonly Kind[] = [
     time: 0.84,
     swing: -3,
     turn: 0,
-    bounce: 0.95,
+    bounce: 0.92,
     hint: 'bends away in the air',
     tint: BENDS,
   },
@@ -69,7 +69,7 @@ export const KINDS: readonly Kind[] = [
     time: 1.1,
     swing: 0,
     turn: 0.085,
-    bounce: 0.85,
+    bounce: 0.8,
     hint: 'turns in to the bat',
     tint: TURNS_IN,
   },
@@ -81,7 +81,7 @@ export const KINDS: readonly Kind[] = [
     time: 1.15,
     swing: 0,
     turn: -0.1,
-    bounce: 1.08,
+    bounce: 0.98,
     hint: 'turns away from the bat',
     tint: TURNS_AWAY,
   },
@@ -92,7 +92,7 @@ export const KINDS: readonly Kind[] = [
     time: 0.68,
     swing: 0,
     turn: 0,
-    bounce: 1,
+    bounce: 0.95,
     up: 0.78,
     hint: 'fast, right at the feet',
     tint: DANGER,
@@ -104,7 +104,7 @@ export const KINDS: readonly Kind[] = [
     time: 0.72,
     swing: 0,
     turn: 0,
-    bounce: 1.95,
+    bounce: 1.5,
     up: -0.76,
     hard: 1.1,
     hint: 'short, up at the chest',
@@ -118,7 +118,7 @@ export const KINDS: readonly Kind[] = [
     time: 1.04,
     swing: 0,
     turn: 0.02,
-    bounce: 0.8,
+    bounce: 0.75,
     hard: 1.25,
     hint: 'looks fast and comes late',
     tint: PACE,
@@ -131,7 +131,7 @@ export const KINDS: readonly Kind[] = [
     time: 1.15,
     swing: 0,
     turn: 0.095,
-    bounce: 1,
+    bounce: 0.9,
     hard: 1.3,
     hint: 'looks like leg spin, turns the other way',
     tint: TURNS_AWAY,
@@ -183,10 +183,26 @@ export function lengthOf(p: Pitch, x: number): Length {
         ? 'good'
         : 'short';
 }
-/** Height at the bat (m): full ones stay low, short ones climb. */
+/** Height at the stumps (m) by the share of the way at which it lands. */
+const RISE: readonly (readonly [before: number, height: number])[] = [
+  [0, 0.26],
+  [0.06, 0.33],
+  [0.15, 0.48],
+  [FULL, 0.6],
+  [SHORT, 0.75],
+  [0.56, 1.15],
+];
+/** Full ones stay low, a good length meets the top of the stumps, short ones climb over. */
 export function heightAt(p: Pitch, x: number, bounce: number) {
   const before = (batPlane(p) - x) / (batPlane(p) - release(p)[0]);
-  return Math.min(1.9, Math.max(0.2, (0.24 + before * 1.55) * bounce));
+  const i = Math.max(
+    1,
+    RISE.findIndex(([b]) => b >= before),
+  );
+  const [b0, h0] = RISE[i - 1]!,
+    [b1, h1] = RISE[i]!;
+  const k = Math.min(1, Math.max(0, (before - b0) / (b1 - b0)));
+  return (h0 + (h1 - h0) * k) * bounce;
 }
 
 export function delivery(
@@ -304,13 +320,24 @@ export class Bowled {
     ball.rolling = false;
     ball.vx = vx * KEEP;
     ball.vz = vz * KEEP + ball.vx * Math.tan(d.turn);
-    const left = Math.max(0.05, (batPlane(pitch) - ball.x) / ball.vx);
-    ball.vy = Math.min(
-      6.8,
-      Math.max(0.6, (this.tall - ball.y + 4.905 * left * left) / left),
-    );
+    // As fast upwards as it takes to be that high at the stumps.
+    let up = 3;
+    for (let i = 0; i < 4; i += 1) {
+      after.spec = ball.spec;
+      after.copy(ball);
+      after.vy = up;
+      let n = 0;
+      while (after.x < pitch.half && n < 400) {
+        after.step(STEP);
+        n += 1;
+      }
+      up += (this.tall - after.y) / Math.max(0.05, n * STEP);
+      up = Math.min(7, Math.max(0.6, up));
+    }
+    ball.vy = up;
   }
 }
+const after = new Flight(BALLS.cricket);
 const speed: Vec3 = [0, 0, 0],
   spin: Vec3 = [0, 0, 0];
 

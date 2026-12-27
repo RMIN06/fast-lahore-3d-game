@@ -87,9 +87,31 @@ describe('the kinds of balls', () => {
     expect(Math.abs(f.fast.bends)).toBeLessThan(0.02);
     // The same mark: a bouncer far above a fast one, that above a slower one.
     expect(f.bouncer.height).toBeGreaterThan(f.fast.height + 0.15);
-    expect(f.fast.height).toBeGreaterThan(f.slower.height + 0.2);
+    const up = (id: BallKind) => f[id].atStumps.height;
+    expect(up('bouncer')).toBeGreaterThan(up('fast') + 0.25);
+    expect(up('fast')).toBeGreaterThan(up('offspin') + 0.1);
+    expect(up('fast')).toBeGreaterThan(up('slower') + 0.12);
     // Both look like something else until they land.
     expect(f.googly.bat).toBeCloseTo(f.legspin.bat, 1);
+  });
+  test('the length decides the height at the stumps: full low, good at the top, short over', () => {
+    const up = (id: BallKind, back: number) =>
+      forecast(ground, delivery(ground, id, bat - back, 0)).atStumps.height;
+    for (const back of [1, 1.5, 2, 2.5]) {
+      expect(up('fast', back), `${back}`).toBeGreaterThan(0.29);
+      expect(up('fast', back), `${back}`).toBeLessThan(0.51);
+    }
+    for (const back of [4, 5, 6, 6.8]) {
+      expect(up('fast', back), `${back}`).toBeGreaterThan(0.6);
+      expect(up('fast', back), `${back}`).toBeLessThan(0.76);
+    }
+    expect(up('fast', 8)).toBeGreaterThan(0.85);
+    for (const { id } of KINDS)
+      // The shorter, the higher.
+      for (let back = 0.5; back < 8.5; back += 0.5)
+        expect(up(id, back + 0.5), `${id} ${back}`).toBeGreaterThan(
+          up(id, back) - 0.01,
+        );
   });
   test('let go in the green on any mark: never a wide, and still on the mark', () => {
     const r = rng(6);
