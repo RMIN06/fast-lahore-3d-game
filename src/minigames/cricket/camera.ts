@@ -61,7 +61,9 @@ export class Lens {
         stage.p(half - 3, 0, 0.7, to);
       } else {
         stage.p(half - 6.5, 4.6, 1.5, from);
-        stage.p(half - 1, 0, 1, to);
+        // The gloves are further back than the bat.
+        const behind = this.g.play.done?.by ?? this.g.last?.by;
+        stage.p(half + (behind ? 1.5 : -1), 0, 1, to);
       }
     } else if (this.g.batting) {
       stage.p(half + 5.3, 0.95, 2.75, from);

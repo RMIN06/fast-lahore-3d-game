@@ -241,7 +241,9 @@ export class Cricket implements Session {
   /** You bat in this innings. */
   batting = true;
   /** Everything that came of the last ball, for tests. */
-  last: { word: string; stroke?: Stroke | undefined } | undefined;
+  last:
+    | { word: string; stroke?: Stroke | undefined; by?: 'keeper' | undefined }
+    | undefined;
 
   private ask: Ask | undefined;
   /** The setup screen is open. */
@@ -1456,7 +1458,14 @@ export class Cricket implements Session {
           where,
           {
             strength:
-              s.shot === 'block' ? 0.4 : s.grade === 'perfect' ? 1 : 0.7,
+              s.shot === 'block'
+                ? 0.4
+                : s.grade === 'perfect'
+                  ? 1
+                  : // A thin edge is a whisper, or a crack.
+                    s.thin
+                    ? 0.3 + 0.6 * (s.loud ?? 0.5)
+                    : 0.7,
           },
         );
         // A clean one: they know it at once.
@@ -1561,7 +1570,14 @@ export class Cricket implements Session {
   private onField = false;
   /** The ball is dead: count it, or ask the umpire first. */
   private over(play: Play) {
-    const { appeal, extra } = play.done!;
+    const { appeal, extra, out } = play.done!;
+    // So near the bat that they all ask for it.
+    if (appeal?.kind === 'behind' && !out) {
+      const at = this.bodies.men[play.keeper]!.at;
+      this.stage.sound('cricket-appeal', at, { delay: 0.12 });
+      this.bodies.appeals();
+      this.roar('crowd-ooh', 0.6, 0.1);
+    }
     const { freeHit } = now(this.match!);
     if (
       !JOINED.review ||
@@ -1584,7 +1600,7 @@ export class Cricket implements Session {
     const free = now(m).freeHit;
     const real = count(m, d);
     const { batting, stage } = this;
-    this.last = { word: d.word, stroke: d.stroke };
+    this.last = { word: d.word, stroke: d.stroke, by: d.by };
     const b = play.setup.delivery;
     this.past.push({ kind: b.kind, x: b.x, z: b.z, runs: real.runs });
     if (real.boundary && d.stroke)
