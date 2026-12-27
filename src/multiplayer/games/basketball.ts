@@ -1,23 +1,24 @@
 import { z } from 'zod';
-import { Shooting } from '../match/basketball/game';
+import type { Man } from '../../minigames/basketball/man';
 import {
   FREE_THROWS,
   SHOOTOUT_SECONDS,
-  SHOT_ARC,
   newShooting,
-} from '../match/basketball/rules';
-import type { ShootingState } from '../match/basketball/rules';
+} from '../../minigames/basketball/rules';
+import type { ShootingState } from '../../minigames/basketball/rules';
+import { Shooting } from '../../minigames/basketball/shooting';
 import type { Shot } from '../../minigames/kit';
-import type { Athlete } from '../../minigames/sports/athlete';
+import type { Duel } from '../../minigames/sports/duel';
 import type { Score } from '../../minigames/sports/equipment';
-import { EASY } from '../../minigames/sports/motion';
+import { COURT_EASY } from '../../minigames/sports/motion-basketball';
 import type { MiniGameHud, Session } from '../../minigames/types';
+import { aimWithMouse } from '../../state/mouse-lock';
 import { rng } from '../../systems/npc';
 import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
 import { does, placeFor } from './order';
 import type { TurnSign } from './order';
-import { TEAM } from './rally-rules';
+import { TEAM, other } from './rally-rules';
 import type { Team } from './rally-rules';
 import { Turns, fair } from './turns';
 
@@ -53,6 +54,11 @@ const letterOf = (points: number) =>
 const pointsOf = (letter: string) => letter.charCodeAt(0) - 48;
 const key = (p: number, n: number) => p * 100 + n;
 const nothing = () => undefined;
+/** The same shirts on every screen. */
+const KITS = ['#1f56b3', '#b23a26'] as const;
+const PANTS = { color: '#1b2230', stripe: '#e8eef6' };
+
+const LEAVE = ['Esc', 'leave'] as const;
 
 export class SharedShooting extends Shooting {
   readonly turns: Turns<ShotWord>;
@@ -61,7 +67,7 @@ export class SharedShooting extends Shooting {
   /** All turns of the match, and the seconds of one in the shootout. */
   readonly total: number;
   private readonly seconds: number;
-  private readonly men: [Athlete[], Athlete[]];
+  private readonly men: [Man[], Man[]];
   private readonly shots = new Map<number, { w: ShotWord; at: number }>();
   private began = 0;
   /** Since when the ball is in the hands. */
@@ -77,7 +83,7 @@ export class SharedShooting extends Shooting {
 
   constructor(
     readonly room: SharedContext,
-    private readonly mode: ShootingState['mode'],
+    mode: ShootingState['mode'],
   ) {
     const { player } = room;
     const eyes = { yours: false, yaw: 0 };
@@ -125,18 +131,38 @@ export class SharedShooting extends Shooting {
     const { stage } = this;
     const men = ([0, 1] as const).map((t) =>
       turns.roster[t].map((m, i) => {
-        const first = !t && !i;
-        const man = first
-          ? this.you
-          : stage.athlete(JSON.stringify(m), '#b5482f', EASY);
+        if (!t && !i) return this.man;
+        const color = KITS[t];
+        const man = stage.athlete(
+          JSON.stringify(m),
+          color,
+          COURT_EASY,
+          'other',
+          { color, number: 10 + i },
+          PANTS,
+        );
         const at = this.benchOf(t, i);
-        if (!first) man.place(at.x, stage.court.y, at.z, stage.yaw);
-        return man;
+        man.place(at.x, stage.court.y, at.z, stage.yaw);
+        return this.manOf(man);
       }),
     );
     this.men = [men[0]!, men[1]!];
+    this.chosen = { level: 1, shots: 1 };
     this.come();
     turns.listen();
+  }
+
+  /** No menu and no pause: all friends play on. */
+  protected override menu() {
+    this.fresh();
+    this.phase = 'play';
+    aimWithMouse(this.ctx);
+  }
+  override escape() {
+    return false;
+  }
+  protected override get mine() {
+    return this.eyes?.yours ?? false;
   }
 
   // ------------------------------------------------------------------- turns
@@ -193,7 +219,11 @@ export class SharedShooting extends Shooting {
     for (const k of this.shots.keys())
       if (k < key(this.turn, 0)) this.shots.delete(k);
     this.you.hop = 0;
-    this.you = this.men[this.teamAt(this.turn)][this.placeAt(this.turn)]!;
+    this.you.rate = 1;
+    this.man.h.pose = 'free';
+    this.man = this.men[this.teamAt(this.turn)][this.placeAt(this.turn)]!;
+    this.man.reset();
+    this.racks?.fill();
     // The one before lets the ball go; the friend under the ring fetches it.
     for (const b of this.balls)
       if (this.turn && (b.place === 'you' || b.place === 'pass')) {
@@ -207,12 +237,10 @@ export class SharedShooting extends Shooting {
     this.spot = 0;
     this.fired = undefined;
     eyes.yours = turns.isYou(this.member);
-    this.toSpot();
-    this.turnToRing();
+    this.toSpot(false, true);
   }
-
-  protected override turnToRing() {
-    super.turnToRing();
+  protected override toSpot(first = false, turn = first) {
+    super.toSpot(first, turn);
     this.level = this.up();
   }
 
@@ -310,22 +338,15 @@ export class SharedShooting extends Shooting {
 
   /** Mostly good, sometimes short or long. */
   private computer(): Shot {
-    const { rim, goal, stage, level, luck } = this;
-    const far = Math.hypot(rim[0] - goal.x, rim[2] - goal.z) - 0.4,
-      high = rim[1] - stage.court.y - 2.2,
-      up = level + SHOT_ARC;
-    const speed = Math.sqrt(
-      (9.81 * far * far) /
-        (2 * Math.cos(up) ** 2 * (far * Math.tan(up) - high)),
-    );
-    // As `launchVelocity` makes speed from power.
-    const power = (speed - 4.2) / 5.3 + (luck() + luck() - 1) * 0.09;
-    return {
-      power: Math.max(0.15, Math.min(1, power)),
-      yaw: Math.atan2(goal.x - rim[0], goal.z - rim[2]),
-      pitch: level - this.lift,
-      ago: 0,
-    };
+    const { goal, level, luck } = this;
+    const { rim } = this.hoop;
+    const yaw = Math.atan2(goal.x - rim[0], goal.z - rim[2]),
+      pitch = level - this.lift;
+    this.zones(yaw, pitch);
+    const [from, to] = this.zone.green;
+    const best = to > from ? (from + to) / 2 : 0.95;
+    const power = best + (luck() + luck() - 1) * 0.07;
+    return { power: Math.max(0.15, Math.min(1, power)), yaw, pitch, ago: 0 };
   }
 
   // ------------------------------------------------------------------- frame
@@ -334,26 +355,30 @@ export class SharedShooting extends Shooting {
   private benchOf(t: Team, i: number) {
     const { stage } = this;
     const b = Math.min(stage.court.width / 2 - 0.5, 4.6);
-    return stage.p(this.rimA - 3.2 - i * 1.1, t ? b : -b);
+    return stage.p(this.hoop.a - 3.2 - i * 1.1, t ? b : -b);
   }
-  private readonly benches = new Map<Athlete, { x: number; z: number }>();
+  private readonly benches = new Map<Man, { x: number; z: number }>();
   private rest(dt: number) {
     const ball = this.balls[0]!.f;
+    const { spots, court } = this.stage,
+      { y } = court;
+    let spot = this.balls.length + 2;
     for (const t of [0, 1] as const)
       for (let i = 0; i < this.men[t].length; i += 1) {
         const man = this.men[t][i]!;
-        if (man === this.you) continue;
+        if (man === this.man) continue;
         let to = this.benches.get(man);
         if (!to) this.benches.set(man, (to = this.benchOf(t, i)));
-        man.hop = 0;
-        man.stand(EASY);
-        man.look.set(ball.x, ball.y, ball.z);
-        man.go(dt, to.x, to.z, 2.6);
-        man.face(
-          dt,
-          Math.atan2(man.at.x - this.rim[0], man.at.z - this.rim[2]),
-          5,
-        );
+        const { who } = man,
+          { rim } = this.hoop;
+        who.hop = 0;
+        who.look.set(ball.x, ball.y, ball.z);
+        const left = who.go(dt, to.x, to.z, 2.6);
+        man.h.pose = left > 0.4 ? 'free' : 'wait';
+        who.face(dt, Math.atan2(who.at.x - rim[0], who.at.z - rim[2]), 5);
+        man.h.update(dt);
+        // The first spots belong to the balls, the shooter and his helper.
+        if (spot < 8) spots.put(spot++, who.at.x, y, who.at.z, 0.34, 0, 0.32);
       }
   }
 
@@ -394,8 +419,35 @@ export class SharedShooting extends Shooting {
       sum[this.teamAt(this.turn)] += this.state.points;
     return sum;
   }
+  protected override board(): Duel {
+    const { turns, turn, total, mode } = this;
+    const score = this.score();
+    const up = this.teamAt(turn);
+    const side = (t: Team) => ({
+      name: TEAM[t],
+      score: score[t],
+      on: t === up,
+      note: t === up ? this.room.nameOf(this.member ?? { bot: 1 }) : '',
+    });
+    const { team } = turns;
+    return {
+      us: side(team),
+      them: side(other(team)),
+      middle:
+        mode === 'shootout'
+          ? [String(Math.ceil(this.state.clock)), 'seconds']
+          : [`${Math.min(total, turn + 1)}/${total}`, 'throw'],
+      marks: [...turns.log]
+        .map((n, p) =>
+          n === '0' ? 'miss' : this.teamAt(p) === team ? 'us' : 'them',
+        )
+        .slice(-9) as Duel['marks'],
+      colors: [KITS[team], KITS[other(team)]],
+    };
+  }
   protected override sign(): Score {
-    const [a, b] = this.score();
+    // The board is built before the turns.
+    const [a, b] = this.turns ? this.score() : [0, 0];
     return { left: `${a} – ${b}`, line: 'Team A – Team B' };
   }
 
@@ -419,12 +471,16 @@ export class SharedShooting extends Shooting {
           : `${m ? room.nameOf(m) : 'Computer player'} (${TEAM[this.teamAt(turn)]}) plays` +
             (mode === 'shootout' ? `: ${left} s` : '');
     return {
+      own: true,
+      keys: yours
+        ? [['Mouse', 'aim, hold, let go in the green'], LEAVE]
+        : [LEAVE],
       score: `A ${a} – ${b} B`,
       status:
         `${now} · ${mode === 'shootout' ? 'turn' : 'throw'} ${turn + 1} of ${total}` +
         (this.news ? ` · ${this.news}` : ''),
       help: yours
-        ? 'Mouse aims · hold left mouse for power, release to shoot · Esc exit'
+        ? 'Mouse aims · hold left mouse for power, let go in the green · Esc exit'
         : `You are in ${TEAM[turns.team]} · ${
             next >= total
               ? 'You have played all your turns'
