@@ -111,8 +111,8 @@
   pointer-events: none;
   zoom: var(--ui);
 }
-/* Beside the plate, not behind it. */
-.friends-side[data-view='panel'] {
+/* Beside a menu plate, not behind it: an offer may come while one is open. */
+html:has(.panel[role='dialog']) .friends-side {
   left: calc(clamp(20px, 5.2vw, 100px) + 490px);
 }
 /* The games have their signs at the upper left. */
