@@ -256,6 +256,84 @@ describe('a cricket match from the first question to the last ball', () => {
     expect(ends).toBe(4);
   }, 60_000);
 
+  test('after a click the next ball comes within 2.5 seconds', () => {
+    const waits: number[] = [];
+    for (const seed of [1, 2]) {
+      const robot = new Robot({ seed, fps: 30, timing: 0.05 });
+      const game = cricket.start(
+        robot.context(venue, { seed }),
+        'batting',
+      ) as Cricket;
+      const bats = player(1);
+      let clicked: number | undefined,
+        ball = 0;
+      robot.play(
+        game,
+        (r, g) => {
+          bats(r, g);
+          if (g.phase !== 'result') return;
+          r.once('skip', g.balls, () => {
+            clicked = r.now + 0.4;
+            ball = g.balls;
+            r.press(clicked, 'Mouse0');
+          });
+        },
+        1500,
+        (g) => {
+          if (clicked === undefined || g.balls === ball || g.taking) return;
+          if (g.phase !== 'play') return;
+          waits.push(robot.now - clicked);
+          clicked = undefined;
+        },
+      );
+      expect(game.result()).toBeDefined();
+      game.dispose();
+    }
+    expect(waits.length).toBeGreaterThan(5);
+    expect(Math.max(...waits)).toBeLessThan(2.5);
+  }, 60_000);
+
+  test('a run that is lost is called at once, and then it is out', () => {
+    let early = 0,
+      outs = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const robot = new Robot({ seed, fps: 30, timing: 0.1 });
+      const game = cricket.start(
+        robot.context(venue, { seed }),
+        'batting',
+      ) as Cricket;
+      const bats = player(1);
+      let called = 0;
+      robot.play(
+        game,
+        (r, g) => {
+          bats(r, g);
+          // Runs whatever the partner says.
+          if (g.phase === 'play' && g.play.phase === 'live' && !g.play.running)
+            r.once('greedy', `${g.balls}:${g.play.legs}`, () =>
+              r.press(r.now + 0.3, 'KeyW'),
+            );
+        },
+        1500,
+        (g) => {
+          if (g.phase === 'play' && g.hud().status.includes('RUN OUT'))
+            called = g.balls;
+          if (g.phase !== 'result' || g.last?.word === undefined) return;
+          if (called === g.balls) {
+            expect(g.last.word).toBe('RUN OUT!');
+            early += 1;
+            called = 0;
+          }
+          if (g.last.word === 'RUN OUT!') outs += 1;
+        },
+      );
+      game.dispose();
+    }
+    console.info(`called early: ${early}`);
+    expect(outs).toBeGreaterThan(0);
+    expect(early).toBeGreaterThan(0);
+  }, 90_000);
+
   test('a beginner scores on the easy level, an expert has to fight on the hard one', () => {
     let first = 0,
       won = 0;
