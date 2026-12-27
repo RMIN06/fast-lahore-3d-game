@@ -712,11 +712,11 @@ function signs(c: C, t: number) {
       down: during(t, ask, ask + 0.35, 0.06),
       size: 1.3 * show,
     });
-    speech(c, 'Look at the pipe under the tank!', 372, 500, {
+    speech(c, 'Look at the pipe under the tank!', 384, 514, {
       show: pop(t, ask + 0.35),
       size: 26,
-      aside: 250,
-      up: 16,
+      aside: 226,
+      up: 34,
     });
   }
 }
