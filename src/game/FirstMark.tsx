@@ -162,8 +162,6 @@ function placesNear(sides: readonly number[]): At[] | undefined {
 
 /** Three who are on their way between two classes meet near the player. */
 function gather(sides: readonly number[]) {
-  const places = placesNear(sides);
-  if (!places) return undefined;
   const { position } = usePlayerStore.getState();
   const body = playerBody();
   const near = [...crowd.people.values()]
@@ -177,9 +175,11 @@ function gather(sides: readonly number[]) {
     }))
     .filter((p) => p.d < CALLED)
     .sort((a, b) => a.d - b.d)
-    .slice(0, places.length);
+    .slice(0, 1 + FRIENDS.length);
   const [first] = near;
-  if (!first) return undefined;
+  // Looking for places takes a moment: only when somebody can stand there.
+  const places = first && placesNear(sides);
+  if (!places) return undefined;
   near.forEach((p, i) => npcWaits.set(p.id, places[i]));
   return {
     guide: { id: first.id, name: nameOf(first.id, body === 'female') },
