@@ -37,6 +37,12 @@ interface Props {
 const textOf = (keys: readonly KeyLine[] | undefined) =>
   keys?.map((k) => k.join('\t')).join('\n');
 
+/**
+ * Out of the panels, which are zoomed. React listens to everything on the element a
+ * portal goes to, and never stops; on the root of the page it does so already.
+ */
+const place = () => document.getElementById('root') ?? document.body;
+
 /** The HUD comes ten times a second with new arrays that say the same. */
 export const KeysBar = memo(
   function KeysBar({ id, keys, help }: Props) {
@@ -55,7 +61,7 @@ export const KeysBar = memo(
           !waits &&
           !covered &&
           !film &&
-          createPortal(<Bar key={id} id={id} rows={rows} />, document.body)}
+          createPortal(<Bar key={id} id={id} rows={rows} />, place())}
       </>
     );
   },
@@ -152,7 +158,7 @@ function Bar({ id, rows }: { id: MiniGameId; rows: KeyRow[] }) {
                 {...(goes ? {} : { 'data-line': name })}
                 {...(r.hold ? { 'data-hold': '' } : {})}
                 {...(r.caps.some((c) => c.join === '+')
-                  ? { 'data-chord': '1' }
+                  ? { 'data-pair': '1' }
                   : {})}
               >
                 <div>

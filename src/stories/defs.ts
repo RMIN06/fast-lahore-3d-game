@@ -114,7 +114,9 @@ export const fypdemo = story(
   {
     goal: 'Repair the machine before the judges reach your table.',
     keys: [
-      ['Mouse', 'grab, pull and turn the parts'],
+      ['Left click', 'red switch: off first, on at the end'],
+      ['Hold left mouse', 'pull, turn or press a part'],
+      ['Let go', 'in the green'],
       ['1 2 3', 'answer the judges'],
     ],
     picture: '/games/cards/fypdemo.webp',
@@ -172,9 +174,10 @@ export const radio = story(
   {
     goal: 'Four prank calls, live on air. Answer while they talk, and press the right sound in the pause. Fill the meter.',
     keys: [
+      ['1 2 3', 'Take a call'],
       ['1 2', 'Say this or that'],
-      ['Z … M', 'Sound buttons (or click them)'],
-      ['Mouse', 'Look and press'],
+      ['Z … M', 'Sound buttons, in the pause (or click them)'],
+      ['Space', 'Skip the introduction'],
       ['Red button', 'Do not'],
     ],
     picture: '/games/cards/radio.webp',

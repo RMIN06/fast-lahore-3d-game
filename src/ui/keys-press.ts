@@ -37,7 +37,7 @@ export function watchKeys(root: HTMLElement, { onUse, onKey }: Watch = {}) {
   const lineOf = (cap: HTMLElement) => cap.closest<HTMLElement>('[data-line]');
   /** "F + Shift" is used when both are down. */
   const whole = (line: HTMLElement) =>
-    !line.dataset.chord ||
+    !line.dataset.pair ||
     [...line.querySelectorAll<HTMLElement>('[data-codes]')].every((c) =>
       c.dataset.codes!.split(' ').some((code) => down.has(code)),
     );
