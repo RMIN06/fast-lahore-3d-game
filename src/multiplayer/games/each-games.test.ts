@@ -256,7 +256,11 @@ describe('in the classroom', () => {
     const [a, b] = m.all.map((f) => inside<{ topic: number }>(f).topic);
     expect(a).toBeGreaterThanOrEqual(0);
     expect(b).toBe(a);
-    expect(await ends(m, { stars: 3 }, { stars: 1 })).toHaveLength(3);
+    expect(await ends(m, { stars: 1 }, { stars: 3 })).toEqual([
+      'Everybody:',
+      '1. Friend: 3 stars',
+      '2. You: 1 stars',
+    ]);
   });
 
   test('surprise quiz: one paper for all, whatever each has written before', async () => {
@@ -266,7 +270,12 @@ describe('in the classroom', () => {
     type Quiz = { set: number; answers: { questions?: unknown } };
     expect(inside<Quiz>(m.b).set).toBe(inside<Quiz>(m.a).set);
     expect(inside<Quiz>(m.b).answers).toEqual(inside<Quiz>(m.a).answers);
-    expect(await ends(m, { correct: 7 }, { correct: 2 })).toHaveLength(3);
+    // Right answers count, not ticks.
+    expect(await ends(m, { correct: 2 }, { correct: 7 })).toEqual([
+      'Everybody:',
+      '1. Friend: 7 points',
+      '2. You: 2 points',
+    ]);
   });
 
   test.each(['arrows', 'memory'])(
