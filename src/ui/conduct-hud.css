@@ -20,11 +20,17 @@
     top: 56px;
   }
 }
-/* At a table the panel of the game has the right side: beside the place sign. */
+/* At a table the panel of the game has the right side: close to its left edge. */
 @media (max-width: 1271px) {
   :root:has(.board-panel) .conduct {
     top: 56px;
-    left: min(calc(50% + 208px), calc(100% - 428px));
+    right: 300px;
+    left: auto;
+  }
+}
+@media (max-width: 1271px) and (max-height: 620px), (max-width: 900px) {
+  :root:has(.board-panel) .conduct {
+    right: 238px;
   }
 }
 .conduct p {
