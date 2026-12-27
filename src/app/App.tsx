@@ -3,6 +3,7 @@ import { GameErrorBoundary } from '../ui/ReleaseScreens';
 import { TitleScreen } from '../ui/TitleScreen';
 import { RegisterScreen } from '../ui/RegisterScreen';
 import { useAppStore } from '../state/app-store';
+import { fetchBetween } from '../world/downloads';
 import { mayStartEarly, warmUp } from '../world/warm-up';
 import { listenForArrows } from '../ui/arrow-focus';
 
@@ -76,7 +77,10 @@ export function App() {
     const go = () => {
       if (live) stop ??= warmUp();
     };
-    void loadGame().then(go, go);
+    void loadGame().then((game) => {
+      fetchBetween(game.fetchPlayParts);
+      go();
+    }, go);
     const timer = setTimeout(go, WARM_UP_AFTER_MS);
     return () => {
       live = false;
