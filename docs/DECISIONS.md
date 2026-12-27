@@ -846,4 +846,4 @@
 - **Alone the class games are as before.** With friends: twenty sheets of paper for all, a longer registration on the phone (0.6 more for each friend), and F to ask the teacher.
 - **Friends in one car:** the page of each player puts the passengers into the vehicle as it is seen there. On the line it is a sitting player with one number more, so the rooms server did not change.
 - **In the friends' night cricket the lamps are on.**
-- **Book hunt, photo hunt, chai rush, bike repair, parking puzzle, rain dash and ghost race are shared too.** What a friend did is a number that is sent again and again, so a lost message does no harm. The numbers for them (3 books, 10 s, 1 s) are guesses until friends have played.
+- **Book hunt, photo hunt, chai rush, bike repair, parking puzzle, rain dash, ghost race, FYP demo, radio and rumours are shared too.** What a friend did is a number that is sent again and again, so a lost message does no harm. The numbers for them (3 books, 10 s, 1 s) are guesses until friends have played.

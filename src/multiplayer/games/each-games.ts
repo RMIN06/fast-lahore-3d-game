@@ -229,7 +229,9 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
       'fypdemo',
       (s) => {
         const { answer = 0, sparks } = s.result()?.score ?? {};
-        return pointsIn(s.hud().score) * 2 + answer + (sparks === 0 ? 1 : 0);
+        // One machine for all; the table shows who repaired what.
+        const own = (s.forFriends?.() ?? []).filter((f) => f < 10).length;
+        return own * 2 + answer + (sparks === 0 ? 1 : 0);
       },
       'points',
       480,
