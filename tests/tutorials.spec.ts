@@ -71,7 +71,9 @@ test('from the start card through the film into the game', async ({ page }) => {
   await expect(page.getByTestId('start-card')).toBeVisible();
 
   await page.keyboard.press('KeyT');
+  // Its steps are fetched again: a key before the film runs does nothing.
   await expect(dialog).toHaveAttribute('data-step', '1');
+  await expect.poll(() => film(page)).toBeGreaterThan(0.1);
   for (let step = 2; step <= 5; step += 1) {
     await page.keyboard.press('ArrowRight');
     await expect(dialog).toHaveAttribute('data-step', String(step));
@@ -149,7 +151,7 @@ for (const [what, own, games] of [
         await page.keyboard.press('Escape');
         // Some sports pause first, others are left at once.
         const out = page.getByTestId('mg-last').getByText(`${id}:exited`);
-        const asked = page.getByTestId('mg-question');
+        const asked = page.getByRole('button', { name: 'Leave match' });
         await expect(asked.or(out).first()).toBeAttached({ timeout: 20_000 });
         if (await asked.isVisible()) await leaveCricket(page);
         await expect(page.getByTestId('mg-last')).toHaveText(`${id}:exited`);
