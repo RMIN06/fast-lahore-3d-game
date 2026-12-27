@@ -1,6 +1,7 @@
 import { fxLoop, fxPlay, fxWant } from '../fx/sound';
 import type { FxLoop } from '../fx/sound';
 import type { VehicleKind } from '../realism/manifest';
+import { wears } from './burn';
 import type { Motion } from './motion';
 
 // The sound of one vehicle: an engine that follows speed and gas, tyres, the
@@ -35,6 +36,8 @@ export class VehicleSound {
   private road: FxLoop | undefined;
   private grass: FxLoop | undefined;
   private squeal: FxLoop | undefined;
+  /** Loose tin under a battered bonnet. */
+  private rattle: FxLoop | undefined;
   private slowing = 0;
   private last = 0;
   private horn: FxLoop | undefined;
@@ -75,6 +78,23 @@ export class VehicleSound {
 
   update(m: Motion, dt: number, inside: boolean, gas: number): void {
     const at = this.place(m);
+    const wear = wears.get(m);
+    if (wear?.dead && this.engine) {
+      this.engine.stop(0.7);
+      this.rattle?.stop(0.2);
+      this.engine = this.rattle = undefined;
+    }
+    if (this.engine && wear && wear.damage >= 30) {
+      this.rattle ??= fxLoop('fx-drive-rattle', { gain: 0, at, ref: 3.5 });
+      this.rattle.set({
+        at,
+        gain:
+          (0.25 + 0.75 * m.revs) *
+          Math.min(1, wear.damage / 80) *
+          (inside ? 0.8 : 1),
+        rate: 0.75 + 0.7 * m.revs,
+      });
+    }
     if (this.engine) {
       this.catching = Math.max(0, this.catching - dt * 1.8);
       const [low, high] = REVS[this.kind];
@@ -147,9 +167,20 @@ export class VehicleSound {
   /** The key is turned back. */
   off(): void {
     this.blow(false, noWhere);
-    for (const l of [this.engine, this.road, this.grass, this.squeal])
+    for (const l of [
+      this.engine,
+      this.road,
+      this.grass,
+      this.squeal,
+      this.rattle,
+    ])
       l?.stop(0.35);
-    this.engine = this.road = this.grass = this.squeal = undefined;
+    this.engine =
+      this.road =
+      this.grass =
+      this.squeal =
+      this.rattle =
+        undefined;
   }
   dispose(): void {
     this.off();

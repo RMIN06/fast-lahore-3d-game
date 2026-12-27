@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { fighting } from '../fight/hook';
+import { useFightStore } from '../fight/store';
 import { useAppStore } from '../state/app-store';
 import { friendsFirst, useMiniGameStore } from '../state/minigame-store';
 import { useTaskStore } from '../state/task-store';
@@ -50,6 +52,13 @@ export default function MultiplayerHud() {
     };
   }, [inside]);
 
+  useEffect(() => {
+    fighting.friends = inside;
+    return () => {
+      fighting.friends = undefined;
+    };
+  }, [inside]);
+
   // The phone, a menu or a game takes the screen.
   useEffect(() => {
     if (overlay || playing) useFriendsStore.getState().close();
@@ -66,6 +75,8 @@ export default function MultiplayerHud() {
     const key = (e: KeyboardEvent) => {
       if (e.code !== 'KeyC' || e.repeat || keepsKey(e) || !mayOpen()) return;
       if (e.ctrlKey || e.altKey || e.metaKey) return;
+      // In a fight C is a kick.
+      if (useFightStore.getState().on) return;
       e.preventDefault();
       useFriendsStore.setState({ view: 'phrases' });
     };

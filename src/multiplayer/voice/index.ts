@@ -1,3 +1,4 @@
+import { useFightStore } from '../../fight/store';
 import { duckDuff } from '../../systems/duff-control';
 import { keepsKey } from '../../ui/arrow-focus';
 import { useRoomStore, wire } from '../store';
@@ -73,6 +74,8 @@ export function startVoice(): () => void {
 
   const down = (e: KeyboardEvent) => {
     if (e.code !== TALK || e.repeat || keepsKey(e)) return;
+    // In a fight Z is the jump aside.
+    if (useFightStore.getState().on) return;
     if (!e.ctrlKey && !e.metaKey && !e.altKey) holdToTalk(true);
   };
   const up = (e: KeyboardEvent) => {

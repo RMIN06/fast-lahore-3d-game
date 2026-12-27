@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Group } from 'three';
+import { vehicleBoxes } from '../driving/api';
 import { cardOf, hasSetupScreen } from '../minigames/cards';
 import { LazySession } from '../minigames/lazy';
 import { MINIGAMES } from '../minigames/registry';
@@ -41,6 +42,7 @@ export function MiniGameHost() {
         () => physicsRef.current?.world,
         root,
         () => physicsRef.current?.furniture?.() ?? 0,
+        vehicleBoxes,
       ),
     [root],
   );

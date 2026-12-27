@@ -79,6 +79,8 @@ export const settingsSchema = z.object({
   scary: z.boolean().optional(),
   /** The picture shakes at explosions and falls; missing means yes. */
   shake: z.boolean().optional(),
+  /** The round map in the upper right corner; missing means yes. */
+  miniMap: z.boolean().optional(),
   /** How fast the mouse turns the view; missing means 1. */
   mouse: z.number().min(0.25).max(3).optional(),
   /** Master volume 0..1 (M12 audio). */

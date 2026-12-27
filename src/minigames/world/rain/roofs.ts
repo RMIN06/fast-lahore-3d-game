@@ -16,7 +16,7 @@ const LOW = 1.7,
   /** Room for a head: what hangs lower is a table or a wall. */
   HEAD = 1.75;
 /** Triangles looked at in one step, so that no picture waits. */
-const SLICE = 30_000;
+const SLICE = 6_000;
 /** Nets hold no rain off. */
 const HOLES = /net|fence/;
 /** The same places round the head as in the picture from above. */
@@ -105,8 +105,10 @@ export class Roofs {
     }
     yield;
     // Packed, it takes half the memory.
-    for (const [key, list] of this.lists)
+    for (const [key, list] of this.lists) {
       this.cells.set(key, new Float32Array(list));
+      if (this.cells.size % 200 === 0) yield;
+    }
     this.lists.clear();
   }
 

@@ -512,10 +512,10 @@ const sport: RallySport = {
   },
   views: {
     menu(g, eye, look) {
-      // Both to the right of the panel.
+      // Both between the menu and the board with the keys.
       g.stage.p(-5.3, 0.35, 1.45, eye);
       g.stage.p(-1.2, -1.15, 0.95, look);
-      return 40;
+      return 50;
     },
     walk(g, t, eye, look) {
       const near = clamp(t / 3, 0, 1);
@@ -546,8 +546,8 @@ const sport: RallySport = {
     },
   },
   poses: [
-    [-2.05, -0.52],
-    [-1.95, 0.5],
+    [-2.24, -0.44],
+    [-1.57, 0.05],
   ],
   meeting: { a: 0.52, b: 1.3, from: 2.7, shake: SHAKE_HANDS },
   round(g, who, to) {

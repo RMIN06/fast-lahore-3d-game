@@ -122,6 +122,74 @@ export function partOf(spec: VehicleSpec, f: Face): Part {
   return glass && !mirror ? 'glass' : 'body';
 }
 
+/** Longest edge of the skin (m): a dent needs corners to push in. */
+const FINE = 0.3;
+
+/**
+ * Splits every edge longer than `longest`. Two pieces that share an edge split it
+ * in the same place, also where their corners are not the same ones, so no gap opens.
+ */
+export function finer(g: THREE.BufferGeometry, longest = FINE): void {
+  const names = Object.keys(g.attributes);
+  const data = names.map((n) => Array.from(g.attributes[n]!.array));
+  const size = names.map((n) => g.attributes[n]!.itemSize);
+  const at = data[names.indexOf('position')]!;
+  let faces = Array.from(g.index!.array);
+  let count = at.length / 3;
+  for (let round = 0; round < 5; round += 1) {
+    const middles = new Map<string, number>();
+    const split = (a: number, b: number): number | undefined => {
+      const long = Math.hypot(
+        at[a * 3]! - at[b * 3]!,
+        at[a * 3 + 1]! - at[b * 3 + 1]!,
+        at[a * 3 + 2]! - at[b * 3 + 2]!,
+      );
+      if (long <= longest) return undefined;
+      const key = a < b ? `${a}:${b}` : `${b}:${a}`;
+      const known = middles.get(key);
+      if (known !== undefined) return known;
+      data.forEach((d, i) => {
+        const n = size[i]!;
+        for (let k = 0; k < n; k += 1)
+          d.push((d[a * n + k]! + d[b * n + k]!) / 2);
+      });
+      middles.set(key, count);
+      return count++;
+    };
+    const next: number[] = [];
+    for (let i = 0; i < faces.length; i += 3) {
+      let a = faces[i]!,
+        b = faces[i + 1]!,
+        c = faces[i + 2]!;
+      let ab = split(a, b),
+        bc = split(b, c),
+        ca = split(c, a);
+      // Turn it until its first edge is split, and the last one only with it.
+      for (
+        let k = 0;
+        k < 2 && (ab === undefined || (ca !== undefined && bc === undefined));
+        k += 1
+      ) {
+        [a, b, c] = [b, c, a];
+        [ab, bc, ca] = [bc, ca, ab];
+      }
+      if (ab === undefined) next.push(a, b, c);
+      else if (bc === undefined) next.push(a, ab, c, ab, b, c);
+      else if (ca === undefined) next.push(ab, b, bc, a, ab, bc, a, bc, c);
+      else next.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca);
+    }
+    faces = next;
+    if (!middles.size) break;
+  }
+  names.forEach((name, i) =>
+    g.setAttribute(
+      name,
+      new THREE.BufferAttribute(new Float32Array(data[i]!), size[i]!),
+    ),
+  );
+  g.setIndex(faces);
+}
+
 /** Takes the model apart. The pieces keep their places; the source is used up. */
 export function takeApart(
   spec: VehicleSpec,
@@ -185,6 +253,7 @@ export function takeApart(
       g.setAttribute(name, new THREE.BufferAttribute(data, size));
     }
     g.setIndex(mine);
+    if (part === 'body' || part === 'door') finer(g);
     g.computeBoundingSphere();
     g.computeBoundingBox();
     out.set(part, g);

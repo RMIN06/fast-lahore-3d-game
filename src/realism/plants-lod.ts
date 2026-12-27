@@ -70,6 +70,38 @@ export function wedge(
   return Math.min(Math.PI, half / Math.sqrt(1 - pitchSin * pitchSin) + 0.26);
 }
 
+/** A plant that lies flat keeps this share of its height ... */
+const LOW = 0.2,
+  /** ... and its top goes this far along the way, as a share of the height. */
+  LAID = 0.6;
+export const lowered = (down: number): number => 1 - (1 - LOW) * down;
+
+/**
+ * Writes the matrix number `i` of `from` into `out`, pressed down (0 ... 1) and laid
+ * along `yaw`. The foot stays where it is.
+ */
+export function bend(
+  from: ArrayLike<number>,
+  i: number,
+  down: number,
+  yaw: number,
+  out: Float32Array,
+): Float32Array {
+  const at = i * 16,
+    high = lowered(down),
+    x = Math.cos(yaw) * LAID * down,
+    z = -Math.sin(yaw) * LAID * down;
+  for (let k = 0; k < 16; k += 4) {
+    const y = from[at + k + 1]!,
+      foot = k === 12;
+    out[k] = from[at + k]! + (foot ? 0 : x * y);
+    out[k + 1] = foot ? y : y * high;
+    out[k + 2] = from[at + k + 2]! + (foot ? 0 : z * y);
+    out[k + 3] = from[at + k + 3]!;
+  }
+  return out;
+}
+
 export interface Shelf {
   x: number;
   y: number;

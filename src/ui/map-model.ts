@@ -18,6 +18,9 @@ export interface MapBlock {
   id: string;
   label: string;
   rise: number;
+  /** The outline on the ground, not pushed up: the mini-map is flat. */
+  plan: Vec2[];
+  middle: Vec2;
   roof: Vec2[];
   walls: MapWall[];
   /** Middle of the roof, for the sign. */
@@ -45,6 +48,8 @@ export function mapBlocks(campus: Campus): MapBlock[] {
         id: mass.id,
         label: mass.label,
         rise,
+        plan,
+        middle: centroid(plan),
         roof: plan.map((p) => raise(p, rise)),
         // Walls further north are drawn first.
         walls: walls.sort((p, q) => p.points[0]![1] - q.points[0]![1]),

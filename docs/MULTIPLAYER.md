@@ -29,6 +29,7 @@ A room for 5 or 8 friends on the same campus, by code or invite link. One of the
 - **Crowd:** every computer moves its own students, so they differ from friend to friend. Friends walk through each other.
 - **Games:** the leader offers, everybody says yes or not now. In a game of two teams the leader then makes the teams, names the captains and starts; an empty place gets a computer player, and who finds no place (badminton and table tennis take two a side) plays on a second court at the same time (`server/teams.ts`, `ui/Offer.tsx`). A computer that leaves hands its work to the next friend.
 - **Turns:** a game with turns says who plays now and who is next (`turnSign`, `ui/TurnCard.tsx`). A captain puts in somebody else with B: the message `pick` goes to the room server, which adds it to the match for all (`games/order.ts`).
+- **Keys C and Z** belong to two things. In a room C opens the phrases and Z talks, as before; a fight then starts with R only. While a fight goes on, C kicks and Z jumps aside, and there is no talking by key (`friends` in `fight/hook.ts`). Outside a room nothing changes.
 - **Vehicles:** the pose of a friend says bike or kind of car; `scene/ride.ts` draws it. The parked car he took still stands there for the others: parking places are not shared.
 
 ## What friends do not have yet
@@ -38,6 +39,13 @@ Cricket, futsal, basketball, badminton and table tennis with friends run the old
 - **Cricket:** appeals and reviews, the own field (F) and the leg side field, front and back foot, special strokes (Shift + click), eight kinds of balls (friends have four), the new keeper and dives, the choice of light and night match, commentary.
 - **Futsal:** view from the side with W A S D and J K L, help on Easy, referee, commentary.
 - **Basketball, badminton, table tennis:** one against one with the new bar, smash and soft strokes, commentary.
+
+What the campus itself got later also stays on the own computer:
+
+- **Vehicles:** a car that was pushed, dented or burnt, a fallen motorbike, flattened hedges and the broken glass of the buildings. A friend sees the car another one drives, always whole.
+- **Health:** the arc at the round map is your own. Friends do not see that somebody is hurt, has an accident or wakes up at the Medical Centre.
+- **Fights:** only with people of the campus, never with a friend. The others see neither the blows nor the man who fights, nor the guard.
+- **Round map:** it shows no friends.
 
 To bring one over: first the rule in `match/`, then what it needs on the line. A review, for example, is a decision of one friend that all computers must hear before the next ball, and a field must be sent before the bowler runs in.
 

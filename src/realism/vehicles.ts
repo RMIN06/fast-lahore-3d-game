@@ -237,6 +237,21 @@ export interface VehicleField {
   take: (index: number) => void;
   /** Leans one on its wheels (rad): sideways and nose up. A knock, an alarm. */
   rock: (index: number, roll: number, pitch: number) => void;
+  /**
+   * Somebody has pushed it: it is drawn here now, also when the campus is drawn
+   * anew. `lean` (right side down) and `nod` (nose up) in rad, `y` its ground.
+   */
+  move: (
+    index: number,
+    x: number,
+    z: number,
+    yaw: number,
+    lean: number,
+    y?: number,
+    nod?: number,
+  ) => void;
+  /** This one is at its place again. */
+  back: (index: number) => void;
   /** All of them back in their places. */
   home: () => void;
 }
@@ -245,12 +260,23 @@ export interface VehicleField {
 export const parkedField: { current?: VehicleField | undefined } = {};
 /** Those somebody drove away with stay away, also when the campus is drawn anew. */
 const taken = new Set<string>();
+/** Where the pushed ones are now. */
+interface Place {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  lean: number;
+  nod: number;
+}
+const places = new Map<string, Place>();
 const nameOf = (s: VehicleSpot) => `${s.kind}:${s.x}:${s.z}`;
 /** The visit is over: everything stands where it was. */
 export function vehiclesHome(): void {
-  if (!taken.size) return;
-  taken.clear();
+  if (!taken.size && !places.size) return;
   parkedField.current?.home();
+  taken.clear();
+  places.clear();
 }
 
 /** Parked cars and motorbikes: 2 draw calls per kind (near and far) plus one for the shade under them. */
@@ -271,6 +297,8 @@ export function makeVehicles(
       spots,
       take: () => {},
       rock: () => {},
+      move: () => {},
+      back: () => {},
       home: () => {},
     };
 
@@ -286,14 +314,34 @@ export function makeVehicles(
 
   const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const shade = new THREE.InstancedMesh(flat, shadeMaterial(), spots.length);
-  spots.forEach((s, i) => {
-    o.position.set(s.x, (s.y ?? 0.05) + 0.012, s.z);
-    o.rotation.set(0, s.r, 0);
+  /** The vehicle where it stands now, into `o.matrix`. */
+  const stand = (s: VehicleSpot, roll = 0, pitch = 0) => {
+    const p = places.get(nameOf(s));
+    o.position.set(p?.x ?? s.x, p?.y ?? s.y ?? 0.05, p?.z ?? s.z);
+    o.rotation.set(
+      (p?.lean ?? 0) + roll,
+      p?.r ?? s.r,
+      (p?.nod ?? 0) + pitch,
+      'YXZ',
+    );
+    // On its side it lies on bars and pegs, not in the ground.
+    if (p) o.position.y += 0.1 * Math.min(1, Math.abs(p.lean));
+    o.scale.setScalar(1);
+    o.updateMatrix();
+    if (taken.has(nameOf(s))) o.matrix.copy(NOWHERE);
+  };
+  const putShade = (i: number) => {
+    const s = spots[i]!,
+      p = places.get(nameOf(s));
+    o.position.set(p?.x ?? s.x, (p?.y ?? s.y ?? 0.05) + 0.012, p?.z ?? s.z);
+    o.rotation.set(0, p?.r ?? s.r, 0, 'YXZ');
     o.scale.set(SHADE[s.kind][0], 1, SHADE[s.kind][1]);
     o.updateMatrix();
     if (taken.has(nameOf(s))) o.matrix.copy(NOWHERE);
     shade.setMatrixAt(i, o.matrix);
-  });
+    shade.instanceMatrix.needsUpdate = true;
+  };
+  spots.forEach((_, i) => putShade(i));
   shade.boundingSphere = sphere;
   shade.matrixAutoUpdate = false;
   shade.name = 'vehicle-shade';
@@ -411,11 +459,10 @@ export function makeVehicles(
           farIds: new Uint16Array(mine.length),
         };
         mine.forEach((s, i) => {
-          o.position.set(s.x, s.y ?? 0.05, s.z);
-          o.rotation.set(0, s.r, 0);
-          o.updateMatrix();
-          if (taken.has(nameOf(s))) o.matrix.copy(NOWHERE);
+          stand(s);
           o.matrix.toArray(row.matrices, i * 16);
+          const p = places.get(nameOf(s));
+          if (p) row.at.set([p.x, p.z], i * 2);
           tint.setHex(PAINT[s.colour]).toArray(row.colours, i * 3);
         });
         rows.push(row);
@@ -427,7 +474,13 @@ export function makeVehicles(
   const write = (index: number, m: THREE.Matrix4) => {
     for (const row of rows) {
       const i = row.ids.indexOf(index);
-      if (i >= 0) m.toArray(row.matrices, i * 16);
+      if (i < 0) continue;
+      m.toArray(row.matrices, i * 16);
+      // For near and far the next time the lists are sorted.
+      const s = spots[index]!,
+        p = places.get(nameOf(s));
+      row.at[i * 2] = p?.x ?? s.x;
+      row.at[i * 2 + 1] = p?.z ?? s.z;
     }
     moved = true;
   };
@@ -440,29 +493,41 @@ export function makeVehicles(
       const s = spots[index];
       if (!s) return;
       taken.add(nameOf(s));
-      shade.setMatrixAt(index, NOWHERE);
-      shade.instanceMatrix.needsUpdate = true;
+      putShade(index);
       write(index, NOWHERE);
     },
     rock(index, roll, pitch) {
       const s = spots[index];
       if (!s || taken.has(nameOf(s))) return;
-      o.position.set(s.x, s.y ?? 0.05, s.z);
-      o.rotation.set(roll, s.r, pitch, 'YXZ');
-      o.updateMatrix();
+      stand(s, roll, pitch);
       write(index, o.matrix);
     },
+    move(index, x, z, yaw, lean, y, nod = 0) {
+      const s = spots[index];
+      if (!s) return;
+      const name = nameOf(s);
+      let p = places.get(name);
+      if (!p)
+        places.set(name, (p = { x: 0, y: 0, z: 0, r: 0, lean: 0, nod: 0 }));
+      p.x = x;
+      p.y = y ?? s.y ?? 0.05;
+      p.z = z;
+      p.r = yaw;
+      p.lean = lean;
+      p.nod = nod;
+      putShade(index);
+      field.rock(index, 0, 0);
+    },
+    back(index) {
+      const s = spots[index];
+      if (!s) return;
+      taken.delete(nameOf(s));
+      places.delete(nameOf(s));
+      putShade(index);
+      field.rock(index, 0, 0);
+    },
     home() {
-      spots.forEach((s, i) => {
-        o.scale.set(SHADE[s.kind][0], 1, SHADE[s.kind][1]);
-        o.position.set(s.x, (s.y ?? 0.05) + 0.012, s.z);
-        o.rotation.set(0, s.r, 0);
-        o.updateMatrix();
-        shade.setMatrixAt(i, o.matrix);
-        o.scale.setScalar(1);
-        field.rock(i, 0, 0);
-      });
-      shade.instanceMatrix.needsUpdate = true;
+      spots.forEach((_, i) => field.back(i));
     },
   };
   parkedField.current = field;

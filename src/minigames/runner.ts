@@ -45,14 +45,20 @@ export class MiniGameRunner {
      * another floor, and are not the game's.
      */
     private readonly furniture: () => number = () => 0,
+    /** Boxes of the campus vehicles: a ride during a game changes them. */
+    private readonly vehicles: () => {
+      bodies: number;
+      colliders: number;
+    } = () => ({ bodies: 0, colliders: 0 }),
   ) {}
 
   private count() {
     const world = this.world();
-    const boxes = this.furniture();
+    const boxes = this.furniture(),
+      parked = this.vehicles();
     return {
-      bodies: (world?.bodies.len() ?? 0) - Number(boxes > 0),
-      colliders: (world?.colliders.len() ?? 0) - boxes,
+      bodies: (world?.bodies.len() ?? 0) - Number(boxes > 0) - parked.bodies,
+      colliders: (world?.colliders.len() ?? 0) - boxes - parked.colliders,
       objects: this.scene.children.length,
     };
   }

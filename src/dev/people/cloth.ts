@@ -44,6 +44,7 @@ export const MOMENTS: readonly Moment[] = [
   ...spread('Walk', 0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875),
   ...spread('Jog', 0, 0.25, 0.5, 0.75),
   ...spread('Run', 0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875),
+  ...spread('Sprint', 0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875),
   ...spread('Talk', 0.3, 0.7),
   ...spread('Phone', 0.5),
   ...spread('SitDown', 0.3, 0.5, 0.7),

@@ -92,6 +92,7 @@ import { Shelters } from './shelters';
 import { SideView } from './sideview';
 import type { Seen } from './sideview';
 import {
+  FRIENDS,
   SKILLS,
   decide,
   keepAway,
@@ -653,7 +654,7 @@ export class FutsalMatch implements Session {
           team,
           you,
           keeper,
-          skill: SKILLS.normal,
+          skill: FRIENDS,
           home: formation(size, 1, this.half)[i]!,
           cool: 0,
           think: 0,
@@ -879,7 +880,7 @@ export class FutsalMatch implements Session {
     this.level = level;
     for (const m of this.men)
       m.skill = gifted(
-        SKILLS[m.team ? level : 'normal'],
+        m.team || this.plan.auto ? SKILLS[level] : FRIENDS,
         m.id.you
           ? undefined
           : (m.team ? THEIRS : OURS)[m.n - (m.team ? this.size : 0)],

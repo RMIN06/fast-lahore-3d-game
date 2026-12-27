@@ -2035,6 +2035,10 @@ input[type='range']::-moz-range-thumb {
     12px ui-monospace,
     monospace;
 }
+:root.has-map .dev-overlay {
+  top: calc(var(--corner) * var(--ui));
+  max-height: calc(100vh - var(--corner) * var(--ui) - 24px);
+}
 .dev-overlay h2 {
   font-size: 14px;
   margin: 0 0 12px;

@@ -8,10 +8,13 @@ import {
   FURNITURE_GROUPS,
   PAST_FURNITURE,
 } from '../systems/furniture-colliders';
+import { boxOf, boxOnBox } from './boxes';
 import { boxOnCircle, boxOnLine } from './walls';
 import type { Box2, Line } from './walls';
+import { plainContact } from './motion';
 import type { Contact, GroundAt, Motion, Surroundings } from './motion';
 import type { ExitWorld, Spot } from './exit';
+import { soft } from './soft';
 import type { VehicleSpec } from './specs';
 
 // The campus as a vehicle meets it: rays down for the ground, a box for the
@@ -25,7 +28,33 @@ export interface Person {
   r: number;
 }
 
+/** A vehicle that the physics world does not know: it slides, or lies on its side. */
+export interface Loose {
+  readonly id: string;
+  readonly motion: Motion;
+}
+/** Who looks after them: fleet.ts. */
+export interface LooseVehicles {
+  /** Those that slide now. */
+  readonly awake: readonly Loose[];
+  /** Motorbikes that lie and rest: a vehicle pushes them on. */
+  readonly low: readonly Loose[];
+  /** The one with somebody at the wheel. */
+  readonly driven: Loose | undefined;
+  /** A row that shares one box gets one for each; false when it is none. */
+  split(handle: number): boolean;
+  /** Its box goes and it slides; undefined: too many slide already. */
+  wake(id: string): Loose | undefined;
+  gave(k: Contact, jx: number, jz: number, v: Motion): void;
+}
+
+/** A softer touch does not move what is parked (m/s); one that lies is moved by nearly any. */
+const WAKE = 1.2,
+  WAKE_LOW = 0.3;
 const FEW = 24;
+/** Lines this near are kept, until the vehicle is so far from where they were looked for (m). */
+const NEAR = 16,
+  AGAIN = 10;
 const GROUND = groundJson as GroundMap;
 /** Below this one is in a basement: no lawns, no paving. */
 const CELLAR = -1;
@@ -35,6 +64,10 @@ export class Around implements Surroundings, ExitWorld {
   readonly people: Person[] = [];
   /** Names a parked vehicle by its collider. */
   nameOf: (handle: number, x: number, z: number) => string = () => '';
+  /** Something that stands on the campus (bench, trunk, hedge), no wall of a building. */
+  isThing: (handle: number) => boolean = () => false;
+  /** Vehicles that can be pushed; without it all of them stand like walls. */
+  loose: LooseVehicles | undefined;
   private readonly down: RAPIER.Ray;
   private readonly flat: RAPIER.Ray;
   private readonly near: Line[] = [];
@@ -44,6 +77,7 @@ export class Around implements Surroundings, ExitWorld {
   private readonly at = { x: 0, y: 0, z: 0 };
   private readonly turn = { x: 0, y: 0, z: 0, w: 1 };
   private readonly box: Box2 = { x: 0, z: 0, yaw: 0, hx: 0, hz: 0 };
+  private readonly other: Box2 = { x: 0, z: 0, yaw: 0, hx: 0, hz: 0 };
   private readonly shapes = new Map<VehicleSpec, RAPIER.Cuboid>();
   private person: RAPIER.Capsule;
 
@@ -90,13 +124,14 @@ export class Around implements Surroundings, ExitWorld {
     const { spec } = v;
     const { box, at, turn, found } = this;
     let n = 0;
+    for (const o of out) plainContact(o);
     box.hx = spec.half[0];
     box.hz = spec.half[1];
     box.yaw = v.yaw;
     box.x = v.x + Math.cos(v.yaw) * spec.mid;
     box.z = v.z - Math.sin(v.yaw) * spec.mid;
 
-    if (Math.hypot(v.x - this.nearX, v.z - this.nearZ) > 3)
+    if (Math.hypot(v.x - this.nearX, v.z - this.nearZ) > AGAIN)
       this.gather(v.x, v.z);
     for (const l of this.near)
       if (
@@ -113,6 +148,7 @@ export class Around implements Surroundings, ExitWorld {
         boxOnCircle(box, p.x, p.z, p.r, out[n]!)
       )
         out[n++]!.what = 'person';
+    n = this.sliding(v, out, n);
 
     let shape = this.shapes.get(spec);
     const half = (spec.height - spec.clear) / 2;
@@ -147,6 +183,8 @@ export class Around implements Surroundings, ExitWorld {
     );
     for (const c of found) {
       if (n >= out.length) break;
+      if (!c.isEnabled()) continue;
+      if (soft.isSoft(c.handle, v)) continue;
       const k = c.contactShape(shape, at, turn, 0.01);
       if (!k || k.distance > 0) continue;
       const { x, y, z } = k.normal1;
@@ -167,13 +205,64 @@ export class Around implements Surroundings, ExitWorld {
       o.depth = Math.min(0.25, -k.distance / flat);
       o.px = k.point1.x;
       o.pz = k.point1.z;
-      o.what =
-        c.collisionGroups() === FURNITURE_GROUPS
-          ? this.nameOf(c.handle, o.px, o.pz)
-          : '';
+      const furniture = c.collisionGroups() === FURNITURE_GROUPS;
+      const hedge = soft.isHedge(c.handle);
+      o.what = furniture && !hedge ? this.nameOf(c.handle, o.px, o.pz) : '';
+      if (hedge) o.kind = 'bush';
+      else if (!o.what && (furniture || this.isThing(c.handle)))
+        o.kind = 'thing';
+      if (o.what && this.loose && closing(v, o) >= WAKE) {
+        if (this.loose.split(c.handle)) {
+          // Which one of the row is it? Ask again with a box for each.
+          this.world.step();
+          return this.contacts(v, out);
+        }
+        const other = this.loose.wake(o.what);
+        if (other) {
+          o.id = other.id;
+          weigh(o, other.motion);
+        }
+      }
       n += 1;
     }
     return n;
+  }
+
+  /** The vehicles that slide or lie: box against box, without the physics world. */
+  private sliding(v: Motion, out: Contact[], n: number): number {
+    const { loose, box, other } = this;
+    if (!loose) return n;
+    const meets = (b: Loose): boolean => {
+      const m = b.motion;
+      if (m === v || n >= out.length || Math.abs(m.y - v.y) > 1.4) return false;
+      if (Math.abs(m.x - v.x) > 6 || Math.abs(m.z - v.z) > 6) return false;
+      boxOf(m, other);
+      if (!boxOnBox(box, other, out[n]!)) return false;
+      plainContact(out[n]!);
+      out[n]!.what = b.id;
+      return true;
+    };
+    for (const b of loose.awake)
+      if (meets(b)) {
+        out[n]!.id = b.id;
+        weigh(out[n++]!, b.motion);
+      }
+    if (loose.driven && meets(loose.driven)) {
+      out[n]!.id = loose.driven.id;
+      weigh(out[n++]!, loose.driven.motion);
+    }
+    for (let i = loose.low.length - 1; i >= 0; i -= 1) {
+      const b = loose.low[i]!;
+      if (!meets(b) || closing(v, out[n]!) < WAKE_LOW || !loose.wake(b.id))
+        continue;
+      out[n]!.id = b.id;
+      weigh(out[n++]!, b.motion);
+    }
+    return n;
+  }
+
+  gave(k: Contact, jx: number, jz: number, v: Motion): void {
+    this.loose?.gave(k, jx, jz, v);
   }
 
   private gather(x: number, z: number): void {
@@ -190,7 +279,7 @@ export class Around implements Surroundings, ExitWorld {
           ((x - l.a[0]) * dx + (z - l.a[1]) * dz) / (dx * dx + dz * dz || 1),
         ),
       );
-      if (Math.hypot(l.a[0] + dx * t - x, l.a[1] + dz * t - z) < 7)
+      if (Math.hypot(l.a[0] + dx * t - x, l.a[1] + dz * t - z) < NEAR)
         this.near.push(l);
     }
   }
@@ -258,6 +347,21 @@ export class Around implements Surroundings, ExitWorld {
       this.player,
     );
   }
+}
+
+/** How fast the vehicle comes nearer to what it touches there (m/s). */
+function closing(v: Motion, k: Contact): number {
+  return -(
+    (v.vx + v.spin * (k.pz - v.z)) * k.nx +
+    (v.vz - v.spin * (k.px - v.x)) * k.nz
+  );
+}
+/** The other one gives way there, unless something behind it holds it. */
+function weigh(k: Contact, m: Motion): void {
+  if (m.backedBy(-k.nx, -k.nz)) return;
+  k.mass = m.weight(k.px, k.pz, k.nx, k.nz);
+  k.vx = m.vx + m.spin * (k.pz - m.z);
+  k.vz = m.vz - m.spin * (k.px - m.x);
 }
 
 function crosses(ax: number, az: number, bx: number, bz: number, l: Line) {

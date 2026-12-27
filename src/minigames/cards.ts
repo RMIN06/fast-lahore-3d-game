@@ -131,11 +131,11 @@ const chairush: GameCard = {
   keys: [
     ['Left click', 'use a thing, serve a guest'],
     ['Q / W / E', 'tea: milk, leaves, sugar'],
-    ['R / T', 'light a flame, then pour the tea'],
+    ['R / T', 'light a flame, pour when the pot says “pour!”'],
     ['A / S / D', 'samosa, paratha, cold drink'],
     ['1–4', 'serve the guest at this place'],
     ['U / I / O / P', 'give back 10, 20, 50, 100'],
-    ['X', 'throw away'],
+    ['X', 'bin: throw away'],
   ],
 };
 const parkingpuzzle: GameCard = {
@@ -161,8 +161,8 @@ const streetcricket: GameCard = {
 const armwrestling: GameCard = {
   goal: 'Best of three. Push when the ring meets the hands, hold when the other one pushes.',
   keys: [
-    ['Left click', 'push when the ring closes (or Space)'],
-    ['Hold right mouse', 'hold against a push (or F); it makes tired'],
+    ['Left click', 'push when the ring turns green (or Space, Enter)'],
+    ['Hold right mouse', 'hold against a push (or F, Shift); it makes tired'],
   ],
 };
 const bookhunt: GameCard = {
