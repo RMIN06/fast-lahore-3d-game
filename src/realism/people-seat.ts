@@ -26,7 +26,7 @@ export const SITTING: Readonly<
   student_m4: [0.471, 0.02],
   student_m5: [0.457, 0.008],
   student_f1: [0.421, 0.003],
-  student_f2: [0.396, 0.001],
+  student_f2: [0.393, 0.001],
   student_f3: [0.43, 0.014],
   student_f4: [0.416, 0.002],
   teacher: [0.445, -0.006],
