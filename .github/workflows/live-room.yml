@@ -1,0 +1,28 @@
+# Two browsers with the built game meet in the real room server.
+name: Live room
+on:
+  push:
+    branches: [feature/live-room-check]
+permissions:
+  contents: read
+jobs:
+  two:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      VITE_ROOMS_URL: wss://fast-lahore-rooms.fast-lahore-3d-game.workers.dev,wss://fast-lahore-rooms.fast-lahore-3d-game.workers.dev:8443
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: mkdir out && node tools/live-two.mjs out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: out
