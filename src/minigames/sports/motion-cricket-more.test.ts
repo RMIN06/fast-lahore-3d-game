@@ -23,7 +23,7 @@ const stanceOf = (name: string): Stance =>
     ? BAT_READY
     : isRunner(name)
       ? RUN_WITH_BAT
-      : /KEEPER|GLOVE/.test(name)
+      : /KEEPER|GLOVE|ONE_HAND/.test(name)
         ? CROUCH
         : name === 'SIGNAL_TV'
           ? EASY
@@ -77,6 +77,8 @@ test('all motions of the plan are there', () => {
       'KEEPER_TAKE',
       'GLOVE_DIVE_RIGHT',
       'GLOVE_DIVE_LEFT',
+      'ONE_HAND_RIGHT',
+      'ONE_HAND_LEFT',
       'SLIDE_STOP_RIGHT',
       'SLIDE_STOP_LEFT',
       'THROW_SIDE',
