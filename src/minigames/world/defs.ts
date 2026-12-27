@@ -15,7 +15,7 @@ export const raindash = lazyGame({
       ['W A S D', 'walk'],
       ['Shift', 'run (never through deep puddles)'],
       ['Hold left mouse', 'in a gust: umbrella tight'],
-      ['E', 'turn the umbrella back, three times'],
+      ['E', 'three times, or a roof: umbrella back'],
       ['Space', 'jump over water'],
     ],
     picture: '/games/cards/raindash.webp',
