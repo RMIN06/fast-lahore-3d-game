@@ -43,6 +43,8 @@ What the campus itself got later also stays on the own computer:
 - **Fights:** only with people of the campus, never with a friend. The others see neither the blows nor the man who fights, nor the guard.
 - **Round map:** it shows no friends.
 
+"Campus after dark" is one night for all (`games/afterdark.ts`): three boxes in any order and by anybody, also two friends at one box, and a generator that needs the pulls of all who are there. Everybody repeats all he knows, and it only ever grows.
+
 In basketball one against one everybody moves his own body and sends it. Only the computer of whoever had the ball last says what becomes of it, every such word has a number, and the others ask it (`games/basketball-duel.ts`). With more than two friends the next pair comes on after every basket.
 
 In cricket the umpire sees the same on all screens (`chance` in `games/cricket.ts`). Whoever lost his decision may ask for a review, and his word (`ask`) goes to everybody. The bowler sends the five places of his field, so his own field works too.

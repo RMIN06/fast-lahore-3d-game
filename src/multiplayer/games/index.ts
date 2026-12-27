@@ -130,7 +130,14 @@ export const SHARED_GAMES: readonly SharedGame[] = [
   each('photohunt'),
   each('fogfriend'),
   each('ghostrace'),
-  each('afterdark'),
+  {
+    id: 'afterdark',
+    modes: MINIGAMES.afterdark.modes.map((m) => m.id),
+    sides: 'each',
+    start: later('afterdark', () =>
+      import('./afterdark').then((m) => m.startNight),
+    ),
+  },
   each('parkingpuzzle'),
   each('bikerepair'),
   each('chairush', 'friday'),

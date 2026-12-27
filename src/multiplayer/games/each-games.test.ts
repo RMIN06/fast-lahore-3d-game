@@ -405,25 +405,6 @@ describe('round the campus', () => {
       expect(table[1]).toMatch(/^1\. You: \d+ points$/);
     },
   );
-
-  test('afterdark: the same boxes, and time is worth points', async () => {
-    const m = friends('afterdark', 'night');
-    await m.open();
-    type Night = { boxes: { at: Vec3 }[] };
-    const [a, b] = m.all.map((f) => inside<Night>(f).boxes.map((x) => x.at));
-    expect(a!.length).toBeGreaterThan(2);
-    expect(b).toEqual(a);
-    const table = await ends(
-      m,
-      { time: 200, mistakes: 0 },
-      { time: 400, mistakes: 2 },
-    );
-    expect(table).toEqual([
-      'Everybody:',
-      '1. You: 400 points',
-      '2. Friend: 190 points',
-    ]);
-  });
 });
 
 describe('in the bike yard and at the cafe', () => {

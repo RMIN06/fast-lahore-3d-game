@@ -178,19 +178,6 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
     unit: 'points',
     limit: 330,
   },
-  afterdark: {
-    open: same('afterdark'),
-    // A hundred for each breaker; with all four, the time that is left as well.
-    points: (s) => {
-      const { time, mistakes = 0 } = s.result()?.score ?? {};
-      const on = pointsIn(s.hud().score);
-      return (
-        on * 100 + (time === undefined ? 0 : left(600, time + 5 * mistakes))
-      );
-    },
-    unit: 'points',
-    limit: 660,
-  },
   parkingpuzzle: {
     open: async (ctx, mode) => {
       const game = await import('../../minigames/parkingpuzzle/game');
