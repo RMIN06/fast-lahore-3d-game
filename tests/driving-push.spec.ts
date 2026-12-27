@@ -42,9 +42,9 @@ const before = (page: Page, bike: boolean) =>
           ux = Math.cos(a),
           uz = -Math.sin(a);
         let ok = true;
-        // From well behind the own tail to just before the other one.
+        // From behind the own tail to just before the other one, close enough to see a trunk.
         for (let far = 3; far <= 11.5 && ok; far += 0.5)
-          for (const s of [-1.1, 0, 1.1])
+          for (let s = -1.2; s < 1.3; s += 0.4)
             ok &&= free(p.x - ux * far - uz * s, p.z - uz * far + ux * s, p.y);
         // Room behind it, to be pushed into.
         for (let far = 3; far <= 5 && ok; far += 0.5)
