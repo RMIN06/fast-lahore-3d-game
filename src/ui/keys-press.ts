@@ -2,11 +2,18 @@
 // capture phase, and never stops an event) and writes `data-down` on the caps
 // itself, so that a press does not draw the interface again.
 
+import type { MiniGameId } from '../minigames/schema';
+import { useAppStore } from '../state/app-store';
+import { useMiniGameStore } from '../state/minigame-store';
+import { Held, letterOf } from './arrow-keys';
+
 const SHORTEST = 130;
 const HELD = 280;
 const MOVES_EVERY = 1200;
 
 export interface Watch {
+  /** The game: in most of them the arrows light W A S D. */
+  id?: MiniGameId;
   /** A line of the bar was used: its caps were down (long enough, if it says hold). */
   onUse?: (line: HTMLElement) => void;
   onKey?: (code: string, event: KeyboardEvent) => void;
@@ -16,7 +23,8 @@ export interface Watch {
  * Caps carry `data-codes`; a cap that means letting go carries `data-up`. A line
  * is the nearest element with `data-line`; `data-hold` on it wants a longer press.
  */
-export function watchKeys(root: HTMLElement, { onUse, onKey }: Watch = {}) {
+export function watchKeys(root: HTMLElement, { id, onUse, onKey }: Watch = {}) {
+  const hands = new Held();
   const down = new Map<string, number>();
   const timers = new Set<number>();
   let buttons = 0,
@@ -76,6 +84,7 @@ export function watchKeys(root: HTMLElement, { onUse, onKey }: Watch = {}) {
   };
   const clear = () => {
     down.clear();
+    hands.clear();
     buttons = 0;
     for (const cap of root.querySelectorAll<HTMLElement>('[data-down]'))
       delete cap.dataset.down;
@@ -112,9 +121,13 @@ export function watchKeys(root: HTMLElement, { onUse, onKey }: Watch = {}) {
   const keydown = (e: KeyboardEvent) => {
     if (e.repeat) return;
     onKey?.(e.code, e);
-    press(e.code);
+    // As in PlayerRig: they turn only where the player walks freely.
+    const turns =
+      (useMiniGameStore.getState().active?.freeMovement ?? true) &&
+      (useAppStore.getState().settings.arrowKeysTurn ?? false);
+    hands.down(e.code, id && letterOf(id, e.code, turns)).forEach(press);
   };
-  const keyup = (e: KeyboardEvent) => release(e.code);
+  const keyup = (e: KeyboardEvent) => hands.up(e.code).forEach(release);
 
   const quiet = { capture: true, passive: true };
   window.addEventListener('keydown', keydown, true);

@@ -24,7 +24,7 @@ function Brief({
   brief: NonNullable<World['brief']>;
 }) {
   const card = useRef<HTMLElement>(null);
-  useEffect(() => watchKeys(card.current!), []);
+  useEffect(() => watchKeys(card.current!, { id }), [id]);
   return (
     <section
       ref={card}
