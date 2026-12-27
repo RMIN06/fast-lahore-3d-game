@@ -63,6 +63,7 @@ import { isWet } from '../state/weather-store';
 import { useDebugStore } from '../state/debug-store';
 import { crowd } from '../state/salam-store';
 import { driver } from '../driving/hook';
+import { fighting } from '../fight/hook';
 import { seatAt, seatMissing } from '../state/seats';
 import { STOOL } from '../systems/seats';
 import type { Under } from '../systems/seats';
@@ -526,7 +527,10 @@ export function Npcs() {
       const wish =
         prayer || (!sits && s.speed > WALK_FROM) ? undefined : s.wish;
       // A car or a motorbike comes: they jump aside (src/driving/dodge.ts).
-      const aside = prayer || sits ? undefined : driver.dodge?.(s.npc.day.id);
+      // Who fights, looks on or comes as a guard (src/fight) goes before that.
+      const bout = fighting.person?.(s.npc.day.id);
+      const aside =
+        bout ?? (prayer || sits ? undefined : driver.dodge?.(s.npc.day.id));
       const facing =
         aside?.yaw ?? (sits ? undefined : wish?.yaw) ?? s.npc.heading;
       const diff = Math.atan2(
@@ -593,7 +597,8 @@ export function Npcs() {
       if (aside?.state) {
         s.motion.state = aside.state;
         s.motion.distance = aside.moved;
-        s.motion.act = undefined;
+        s.motion.act = bout?.act;
+        s.motion.actTime = bout?.actTime;
         s.motion.activity = 'none';
       }
       // Nobody stands on a mat with shoes on.

@@ -30,6 +30,9 @@ export type InputAction =
   | 'horn'
   | 'headlights'
   | 'reset'
+  | 'punch'
+  | 'kick'
+  | 'dodge'
   | `choice${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`;
 
 /** Key codes use KeyboardEvent.code; mouse buttons use Mouse0 (left) / Mouse2 (right). */
@@ -62,6 +65,10 @@ export const INPUT_MAP: Record<InputContext, Record<string, InputAction>> = {
     KeyP: 'phone',
     KeyM: 'map',
     KeyT: 'timePanel',
+    // Read by src/fight/keys.ts; the mouse is a fist only while a fight goes on.
+    KeyR: 'punch',
+    KeyC: 'kick',
+    KeyZ: 'dodge',
     Escape: 'pause',
   },
   dialogue: { ...choices, Escape: 'pause' },

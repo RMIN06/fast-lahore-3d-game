@@ -68,6 +68,7 @@ import { sfx } from '../state/audio-store';
 import { FOV, lens as phoneLens, useCameraStore } from '../state/camera-store';
 import { playHere } from '../state/guide-store';
 import { driver } from '../driving/hook';
+import { fighting } from '../fight/hook';
 import { useDriveStore } from '../driving/store';
 import {
   freedOnPurpose,
@@ -595,7 +596,12 @@ export function PlayerRig() {
     placed.current = still;
     // Keep a jump press pending until a physics step actually runs.
     let jump = !still && steps > 0 && input.consume('jump');
-    const axes = input.axes();
+    // A blow or a jump aside: the feet belong to it (src/fight).
+    const own = still || tasks.seated ? undefined : fighting.own;
+    if (own?.still) jump = false;
+    const axes = own?.still
+      ? { forward: own.move?.forward ?? 0, right: own.move?.right ?? 0 }
+      : input.axes();
     const forward = still ? 0 : axes.forward,
       right = still ? 0 : axes.right;
     const sprint = !still && input.isHeld('sprint');
@@ -623,7 +629,9 @@ export function PlayerRig() {
           sprint,
           jump,
           yaw: look.current.yaw,
-          pace: game?.pace,
+          pace: own?.move
+            ? { walk: own.move.speed, sprint: own.move.speed }
+            : game?.pace,
         });
         jump = false;
       }
@@ -644,6 +652,7 @@ export function PlayerRig() {
       bodyYaw.current = towards(bodyYaw.current, look.current.yaw, delta);
     const seat = useTaskStore.getState().seated;
     if (seat) bodyYaw.current = seat.yaw;
+    if (own && (own.still || moved < 0.002)) bodyYaw.current = own.yaw;
     const praying = seat?.kind === 'prayer';
     const action = praying ? undefined : seat ? 'sit' : state.animAction;
     if (action === 'kick' || action === 'swing') state.requestAction(undefined);
@@ -661,6 +670,12 @@ export function PlayerRig() {
     if (seat && !praying) motion.seat = seatAt(seat.position)?.height;
     motion.prayed = praying ? (motion.prayed ?? 0) + dt : 0;
     motion.prayer = OPEN_END;
+    motion.act = own?.act;
+    motion.actTime = own?.time;
+    if (own?.still) {
+      motion.state = 'idle';
+      motion.distance = 0;
+    }
     character.shoesOff = praying;
     character.move(motion);
     // For the footsteps: what the keys asked for and what came of it.
