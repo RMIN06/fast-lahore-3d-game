@@ -2197,7 +2197,8 @@ export class Cricket implements Session {
         bat: true,
         fair: [w(-good), w(good)],
         green: [w(-perfect), w(perfect)],
-        over: w(edge),
+        // Behind the stumps nothing can be hit any more, however wide the bar.
+        over: w(Math.min(edge, play.plan.stumps - play.moment)),
         needle: w(
           this.barAt ??
             (phase === 'play' || phase === 'result'

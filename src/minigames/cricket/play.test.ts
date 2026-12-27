@@ -276,6 +276,21 @@ describe('the keeper', () => {
       expect(out(p)).toMatchObject({ runs: 4, boundary: 4 });
     }
   });
+  test('a swing behind the ball is called too late, no swing is left alone', () => {
+    const x = batPlane(ground) - 4.5;
+    const word = (swing: boolean) => {
+      const p = new Play({
+        ...base,
+        delivery: delivery(ground, 'fast', x, markFor(ground, 'fast', x, -0.3)),
+        aid: { window: 2, luck: 0.5 },
+      });
+      if (swing) p.swing(p.plan.stumps + 0.03, 0, 'ground');
+      while (p.phase !== 'dead') p.step();
+      return p.done!.word;
+    };
+    expect(word(true)).toBe('Too late!');
+    expect(word(false)).toBe('Left alone');
+  });
   test('stands back for pace, up for spin, and is behind the ball in time', () => {
     const r = rng(9);
     for (let i = 0; i < 160; i += 1) {
