@@ -5,6 +5,7 @@ import { mergeLevels, peopleSource } from './people';
 import type { PersonAsset, PersonId } from './people';
 import { parseClips, readGlb } from './people-clips';
 import type { ClipSet } from './people-clips';
+import { covered, isWoman, markCovered } from './people-covered';
 import { parseSocks, parseVeils } from './people-socks';
 
 // Test helper: the real animation file and a stand-in body (one small
@@ -24,7 +25,7 @@ export const personFile = (id: string) =>
 export const realClips = (): ClipSet =>
   parseClips(file('world/people/clips.glb'));
 
-/** One triangle at every joint, hanging on that joint alone. */
+/** One triangle at every joint, hanging on that joint alone. It has no hair, so it may stand in for a woman. */
 export function standIn(clips: ClipSet, size = 1): PersonAsset {
   const { joints, names } = clips.skeleton;
   const n = names.length;
@@ -51,12 +52,14 @@ export function standIn(clips: ClipSet, size = 1): PersonAsset {
     g.setIndex([...Array(n * 3).keys()]);
     return g;
   };
+  const material = new MeshStandardMaterial();
+  markCovered(material);
   return {
     ...mergeLevels(
       [part(), part(), part()],
       names.map((_, i) => i),
     ),
-    material: new MeshStandardMaterial(),
+    material,
     joints: joints.map((v) => v * size),
     users: 0,
   };
@@ -72,8 +75,17 @@ export function installStandIns(clips: ClipSet, size = 1): void {
     Promise.resolve(parseVeils(personFile('veils'), clips.skeleton.names));
 }
 
-/** Reads finished people as the game has them, but without the picture. */
+/** Reads finished people as the game has them, women with their scarf, but without the picture. */
 export async function openBodies(
+  clips: ClipSet,
+): Promise<(id: PersonId) => PersonAsset> {
+  const open = await openFiles(clips);
+  const veils = parseVeils(personFile('veils'), clips.skeleton.names);
+  return (id) => covered(id, open(id), isWoman(id) ? veils : undefined);
+}
+
+/** What is in the files themselves, before anybody is covered: only to test the loader. */
+export async function openFiles(
   clips: ClipSet,
 ): Promise<(id: PersonId) => PersonAsset> {
   const draco = await draco3d.createDecoderModule({});
