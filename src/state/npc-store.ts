@@ -34,6 +34,12 @@ export const walkMap: {
     | undefined;
 } = { route: undefined };
 
+/**
+ * People who wait for a new student instead of following their plan, by id: at
+ * this place, or without one where they are.
+ */
+export const npcWaits = new Map<string, [number, number, number] | undefined>();
+
 /** A mini-game with its own people keeps the crowd out of a place meanwhile. */
 export const npcCurtain: {
   current: ((at: readonly [number, number, number]) => boolean) | undefined;

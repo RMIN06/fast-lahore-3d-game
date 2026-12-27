@@ -11,6 +11,7 @@ import { placeName } from '../world/places';
 import { plainNames } from './plain-names';
 import { SkyWindow } from './SkyWindow';
 import { useDriveStore } from '../driving/store';
+import { useFirstStepsStore } from '../state/first-steps-store';
 
 const DAY_TYPE = {
   weekday: 'Class day',
@@ -36,7 +37,9 @@ function Prompt() {
   const game = useMiniGameStore((m) =>
     Boolean(m.card || (m.active && !m.active.freeMovement)),
   );
-  if (overlay || game) return null;
+  // E says salam to the student who waits for a new player.
+  const guide = useFirstStepsStore((s) => s.near);
+  if (overlay || game || guide) return null;
   const [verb, label] = seated
     ? ['Stand up', seated.label]
     : focus
@@ -90,10 +93,11 @@ const KEYS = [
   ['M', 'map'],
   ['Esc', 'menu'],
 ] as const;
-/** Only men fight, and only with men: see src/fight/. */
-const FIGHT_KEYS = ['R C Z', 'punch, kick, dodge'] as const;
 
-/** The controls, shown for the first seconds only; Esc lists them again. */
+/**
+ * The controls, shown for the first seconds only; Esc lists them again. A new
+ * student learns them one by one instead (src/ui/FirstSteps.tsx).
+ */
 function ControlsHint() {
   const mode = usePlayerStore((s) => s.mode);
   // Like the loading screen: on a slow line the hint would pass behind it.
@@ -103,7 +107,7 @@ function ControlsHint() {
   const ready = standing && world && people;
   const playing = useMiniGameStore((s) => Boolean(s.active));
   const driving = useDriveStore((s) => s.on);
-  const man = useAppStore((s) => s.profile?.avatar.body === 'male');
+  const learnt = useFirstStepsStore((s) => s.ran);
   const [shown, setShown] = useState(true);
   useEffect(() => {
     if (!ready) return;
@@ -111,7 +115,7 @@ function ControlsHint() {
     return () => clearTimeout(timer);
   }, [ready]);
   // A game tells its own keys, and so does a vehicle.
-  if (!shown || !ready || playing || driving) return null;
+  if (!shown || !ready || playing || driving || learnt) return null;
   return (
     <p className="controls-hint" data-testid="controls-hint">
       {mode === 'free' ? (
@@ -119,10 +123,7 @@ function ControlsHint() {
       ) : (
         <>
           <span className="controls-hint__look">Click to look around</span>
-          {(man
-            ? [...KEYS.slice(0, -1), FIGHT_KEYS, ...KEYS.slice(-1)]
-            : KEYS
-          ).map(([keys, does]) => (
+          {KEYS.map(([keys, does]) => (
             <span key={keys}>
               {keys.split(' ').map((k) => (
                 <kbd key={k}>{k}</kbd>
@@ -205,6 +206,9 @@ export function Hud() {
     (s) => s.profile?.displayName ?? s.profile?.rollNumber,
   );
   const engine = useTaskStore((s) => s.engine);
+  const learning = useFirstStepsStore(
+    (s) => s.step !== 'done' && s.step !== 'phone',
+  );
   const hint = engine.hint();
   const [day, time] = label.split(' ');
   return (
@@ -237,8 +241,9 @@ export function Hud() {
             </>
           ) : (
             <span>
-              Free time{player ? `, ${player}` : ''}. Open your phone (P) for
-              tasks.
+              {learning ? 'Welcome' : 'Free time'}
+              {player ? `, ${player}` : ''}.
+              {!learning && ' Open your phone (P) for tasks.'}
             </span>
           )}
         </p>

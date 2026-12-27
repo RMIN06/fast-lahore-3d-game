@@ -129,6 +129,8 @@ export interface NpcState {
   stalled: number;
   /** Placed off the navmesh (a street-side shop): never a crowd agent. */
   offMesh: boolean;
+  /** Was kept waiting until now (`NpcSim.waiting`). */
+  held?: boolean;
   /** Just got up from here: when that is done, `elapsed` of the simulation. */
   rising?: { from: Vec3; until: number } | undefined;
   arrivals: { kind: Activity['kind']; spaceId?: string; at: number }[];
@@ -153,6 +155,8 @@ export class NpcSim {
   npcs: NpcState[] = [];
   day = -1;
   elapsed = 0;
+  /** These wait instead of following their plan: where they are, or at the place given. */
+  waiting: ReadonlyMap<string, Vec3 | undefined> = new Map();
   readonly stats = { stuck: 0, pathFailures: 0, maxActive: 0, yields: 0 };
   private readonly queues = new Map<'cafe' | 'library', string[]>();
   /** Length of the way between two places (m); Infinity where there is none. */
@@ -826,6 +830,26 @@ export class NpcSim {
       if (minutes >= CURFEW && npc.day.archetype !== 'guard') {
         this.leave(npc);
         continue;
+      }
+      if (this.waiting.has(plan.id)) {
+        npc.speed = 0;
+        npc.noProgress = 0;
+        npc.stalled = 0;
+        const place = this.waiting.get(plan.id);
+        if (!npc.held && place) {
+          npc.position = place;
+          npc.agent?.teleport(xyz(place));
+        }
+        npc.held = true;
+        if (npc.agent) npc.agent.maxSpeed = 0;
+        continue;
+      }
+      if (npc.held) {
+        npc.held = false;
+        npc.agent?.teleport(xyz(npc.position));
+        // On with the plan, from here.
+        if (npc.status === 'travel') this.startLeg(npc, npc.target);
+        if (npc.agent) npc.agent.maxSpeed = npc.pace;
       }
       // Whoever is next at a counter orders while stepping up to it.
       const first =

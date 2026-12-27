@@ -11,6 +11,8 @@ export const SPEEDS = [0.5, 1, 2, 4] as const;
 export type Speed = (typeof SPEEDS)[number];
 /** Default start for new players (OPEN_QUESTIONS #20): Monday 08:30. */
 export const START = { day: 0, minutes: 8 * 60 + 30 };
+/** The very first visit begins between two classes, when students walk past every department. */
+export const FIRST_START = { day: 0, minutes: 11 * 60 + 4 };
 /** The campus on the globe, and Pakistan's clock (no summer time). */
 export const LATITUDE = 31.482,
   LONGITUDE = 74.303,
