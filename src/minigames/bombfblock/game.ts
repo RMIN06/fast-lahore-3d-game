@@ -715,7 +715,7 @@ export class BombGame extends WorldGame {
         c.at,
         c.yaw,
         box,
-        0.55 * Math.sin(Math.atan2(Math.sin(off), Math.cos(off))),
+        0.95 * Math.sin(Math.atan2(Math.sin(off), Math.cos(off))),
       );
       this.film(true);
     }
