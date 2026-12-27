@@ -586,7 +586,10 @@ else:
     source = "female_casualsuit01" if P["bottom"] == "women jeans" else "male_casualsuit03" if trousers else P["suit"]
     long = P["wear"] in ("kameez", "tunic")
     if long:
-        loosen(fit, top, 0.006, 0.0025, seed=len(ID), sleeves=0.004)
+        loosen(fit, top, 0.006, 0.0025, seed=len(ID), sleeves=P.get("sleeves", 0.004))
+        if P.get("straight"):
+            straight(fit, top, bottom)
+            fit.own = P.get("own_leg", 0.5)
         set_weights(top, tidy(lap_weights(fit, co(top), weights(top))))
         fit.add(co(top), [tuple(p.vertices) for p in top.data.polygons], weights(top))
     if P["bottom"] == "shalwar":
@@ -598,7 +601,7 @@ else:
     ao = picture(tex(P["suit"], "ao"), 1024, None, False)
     if long:
         ids, closed = hem_chain(top)
-        low = kameez(fit, top, P["length"], P.get("flare", 0.10), seed=len(ID) + ord(ID[-1]), over=bottom, fold=P.get("fold", 0.010))
+        low = kameez(fit, top, P["length"], P.get("flare", 0.10), seed=len(ID) + ord(ID[-1]), over=bottom, fold=P.get("fold", 0.010), back=0.040 if P.get("straight") else 0.020)
         fit.add(co(low), [tuple(p.vertices) for p in low.data.polygons], weights(low))
     knit = P["suit"] == "male_casualsuit02"
     dress(top, cloth("top", ao=None if long else ao, normal=nm, strength=0.55 if knit else 1.0, folds=0.003 if knit else 0.0015, vertical=False), 0.86, 3000 if long else 2100, 0.72, tint=1.0)
@@ -657,7 +660,7 @@ if P["wear"] == "hoodie":
 if P.get("apron"):
     add_part("apron", apron(fit), cloth("apron", P["apron"], folds=0.003), 0.85, 700, 0.6)
 if P.get("hijab"):
-    add_part("hijab", hijab(fit, 4), cloth("hijab", P["hijab"], folds=0.002, vertical=False, occlusion=0.3), 0.88, 2300, 0.85)
+    add_part("hijab", hijab(fit, 4, **P.get("wrap", {})), cloth("hijab", P["hijab"], folds=0.002, vertical=False, occlusion=0.3), 0.88, 2300, 0.85)
 if P.get("dupatta"):
     add_part("dupatta", dupatta(fit, P["dupatta"], seed=9), cloth("dupatta", P["scarf"], folds=0.001, occlusion=0.45), 0.88, 1050, 0.6)
 if P.get("cap"):

@@ -925,7 +925,8 @@ class RainDash extends WorldGame {
     if (this.stage !== 'play') return '';
     if (dash.down > 0) return 'You slipped';
     if (dash.over && dash.sheltered) return 'Dry here: the umbrella folds back';
-    if (dash.over) return `Umbrella inside out: E ${dash.toTurn} times`;
+    if (dash.over)
+      return `Umbrella over: E ${dash.toTurn} times, or get under a roof`;
     if (this.cover > 0.85) return 'Dry here: the file is drying';
     if (this.storm.burst > 0) return 'Cloudburst: find a roof!';
     return this.tight

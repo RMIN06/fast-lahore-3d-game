@@ -72,8 +72,9 @@ const DIVES = [
 /** The other keeper is slower or quicker (s), their shots too (times). */
 const HARD: Record<Level, { late: number; air: number }> = {
   easy: { late: 0.13, air: 1.14 },
-  normal: { late: 0, air: 1 },
-  hard: { late: -0.045, air: 0.93 },
+  // A hard ball into the corner has to beat him more often than not.
+  normal: { late: 0.06, air: 1 },
+  hard: { late: 0.03, air: 0.93 },
 };
 const LEVELS = ['easy', 'normal', 'hard'] as const;
 const VOICES = stylesOf('futsal');
@@ -772,7 +773,8 @@ export class Penalties implements Session {
       value > 0
         ? {
             fair: [0.25, 0.9],
-            green: [0.5, 0.78],
+            // Softer than this he has it on the other levels.
+            green: this.level === 'easy' ? [0.5, 0.78] : [0.6, 0.8],
             over: this.level === 'easy' ? 1 : 0.95,
             needle: value,
           }

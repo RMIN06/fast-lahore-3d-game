@@ -51,9 +51,8 @@ const CAST: Record<Body, Partial<Record<Archetype, readonly PersonId[]>>> = {
 /** Women on the staff dress like the two students in shalwar kameez. */
 const STAFF_WOMEN: readonly PersonId[] = ['student_f4', 'student_f2'];
 /**
- * Students who pray today, nobody with a backpack on. Women cover their hair: with
- * their scarf, or with a dupatta that they draw over the head (art/people_veils.py).
- * Each of them has socks for it (art/people_socks.py).
+ * Students who pray today, nobody with a backpack on. Each of them has socks for
+ * it (art/people_socks.py).
  */
 export const WORSHIPPERS: Record<Body, readonly PersonId[]> = {
   male: ['student_m3', 'student_m1', 'student_m5'],

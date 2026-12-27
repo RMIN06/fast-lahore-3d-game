@@ -63,7 +63,10 @@ vi.mock('../state/audio-store', () => ({
     port: () => ({}),
     ctx: {
       currentTime: 0,
-      decodeAudioData: (data: ArrayBuffer) => Promise.resolve(data),
+      decodeAudioData: (data: ArrayBuffer) =>
+        Promise.resolve(
+          Object.assign(data, { getChannelData: () => new Float32Array(1) }),
+        ),
       createGain: node,
       createBufferSource: () => {
         const source = {
@@ -157,6 +160,17 @@ test('a line is spoken as soon as it has arrived; until then there are its words
   expect(v.say('en', ['goal-1'])).toBeGreaterThan(3);
   await soon();
   expect(heard).toEqual([1, 1]);
+});
+
+test('no sample of a voice comes over full scale before the limiter', () => {
+  // Usual volume 0.8, desk 1.7. The highest peak in the recordings is 1.3.
+  for (const peak of [0.2, 0.9, 1.05, 1.3, 2]) {
+    const level = voice.levelFor(new Float32Array([0, -peak, 0.1]));
+    expect(level).toBeLessThanOrEqual(0.65);
+    expect(level * peak * 1.7 * 0.8).toBeLessThan(1);
+  }
+  // A usual line is not turned down any further.
+  expect(voice.levelFor(new Float32Array([1]))).toBe(0.65);
 });
 
 test('a line still being unpacked is dropped when everybody is silenced', async () => {

@@ -17,6 +17,7 @@ import type { FxLoop } from '../../fx/sound';
 import { heartbeat, shake, slowMotion } from '../../fx/screen';
 import { useAppStore } from '../../state/app-store';
 import { reward } from '../../state/conduct-store';
+import { flat } from '../../state/flat';
 import { npcCurtain, walkMap } from '../../state/npc-store';
 import { taskData, useTaskStore } from '../../state/task-store';
 import { playSound } from '../../systems/audio-events';
@@ -33,6 +34,7 @@ import { KNEE_SLIDE, SHOULDER, SHOULDER_L } from '../sports/motion-futsal';
 import { Players } from '../sports/players';
 import type { MiniGameContext, MiniGameResult, Session, Vec3 } from '../types';
 import { ground, pointAlong } from '../world/routes';
+import { insideBuilding } from '../world/rain/van';
 import { venueOf } from '../venue';
 import type { Venue } from '../venue';
 import { Talk } from './hud';
@@ -72,6 +74,7 @@ import { Passers } from './rush-people';
 import type { Passer } from './rush-people';
 import { RushPhone } from './rush-phone';
 import { LateRunner } from './rush-steps';
+import { LeafLens, leafMapOf } from './rush-view';
 import { CUT, ClassStage, clamp, ease, wrap } from './stage';
 import { TeacherActor } from './teacher';
 import { TEACHERS } from './teachers';
@@ -109,8 +112,6 @@ const SLIP_LONG = 1.5;
 /** Faster than this the shoes lose the wet floor (m/s). */
 const CAREFUL = 3;
 const TOUCH = 0.52;
-/** So many of the class throw a shadow. */
-const SHADED = 6;
 /** Looks for a straight line along the way, the longest first (m). */
 const LOOKS = [2.4, 1.5, 0.9, 0.5, 0.25] as const;
 
@@ -578,6 +579,8 @@ export class AttendanceRush implements Session {
     this.play(dt);
     this.move(dt);
     this.lesson(dt);
+    // The class is not drawn yet, but it goes on coming in.
+    if (!this.stage?.frame.visible) this.stage?.arrive();
     this.passers?.update(dt, this.ctx.player.feet());
     for (const f of this.floors) {
       f.things.visible = this.phase !== 'fall';
@@ -1365,9 +1368,6 @@ export class AttendanceRush implements Session {
     }
     teacher.update(dt, px, pz);
     stage.update(dt);
-    // No sun comes in to those behind the first rows.
-    for (let i = SHADED; i < stage.mates.length; i += 1)
-      stage.mates[i]!.rig.castShadow = false;
   }
 
   // -------------------------------------------------------------- what is felt
@@ -1440,6 +1440,7 @@ export class AttendanceRush implements Session {
         : far;
     p.set(back[0], back[1], back[2]).multiplyScalar(arm).add(aim);
     const camera = ctx.camera as PerspectiveCamera;
+    const jump = this.cut;
     if (this.cut) {
       this.eye.copy(p);
       this.fov = fov;
@@ -1463,7 +1464,7 @@ export class AttendanceRush implements Session {
       this.fov += (fov - this.fov) * ease(4.5, dt);
     }
     if ((ctx.R as unknown) && (ctx.world as unknown)) this.keepOff(yaw);
-    camera.position.copy(this.eye);
+    camera.position.copy(this.outOfLeaves(dt, jump));
     camera.up.set(0, 1, 0);
     camera.lookAt(aim);
     this.lean *= Math.exp(-dt * 5);
@@ -1516,6 +1517,39 @@ export class AttendanceRush implements Session {
     return this.lane;
   }
   private lane = 0.34;
+
+  /** No bush and no crown between the lens and the runner (rush-view.ts). */
+  private outOfLeaves(dt: number, jump: boolean) {
+    const { ctx, aim, eye, leaves, lensAt, lensTo } = this;
+    aim.toArray(lensTo);
+    eye.toArray(lensAt);
+    leaves.move(
+      dt,
+      lensTo,
+      lensAt,
+      !insideBuilding(loadedCampus.campus, aim.x, aim.z),
+      jump,
+    );
+    const { p } = this;
+    p.fromArray(lensAt);
+    if (!(leaves.lift || leaves.side) || !(ctx.R as unknown)) return p;
+    // Higher or to the side there may be a wall.
+    p.sub(aim);
+    const d = p.length();
+    p.divideScalar(d);
+    const free = cameraArmLength(
+      ctx.R,
+      ctx.world,
+      lensTo,
+      [p.x, p.y, p.z],
+      d,
+      ctx.player.collider,
+    );
+    return p.multiplyScalar(Math.min(d, free)).add(aim);
+  }
+  private readonly leaves = new LeafLens(leafMapOf(flat.plants));
+  private readonly lensAt: Vec3 = [0, 0, 0];
+  private readonly lensTo: Vec3 = [0, 0, 0];
 
   private camera(dt: number) {
     const { feet, phase, aim, you } = this;

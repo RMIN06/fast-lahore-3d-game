@@ -729,6 +729,22 @@
 :root:has(.class-question.is-slim) .keys-bar.at-right {
   bottom: 142px;
 }
+/* A long list in a low window would reach the mini-map: its lines move together. */
+@media (max-height: 760px) {
+  :root.has-map .keys-bar.at-right:has(li:nth-child(8)) li > div {
+    padding-block: 1px;
+  }
+  :root.has-map .keys-bar.at-right:has(li:nth-child(8)) .cap {
+    --size: 24px;
+    font-size: 13px;
+  }
+  :root.has-map .keys-bar.at-right:has(li:nth-child(8)) .cap-cross .cap {
+    --size: 20px;
+  }
+  :root.has-map .keys-bar.at-right:has(li:nth-child(8)) .keys-bar__words {
+    font-size: 14px;
+  }
+}
 @media (max-height: 620px), (max-width: 900px) {
   .keys-bar {
     right: 10px;

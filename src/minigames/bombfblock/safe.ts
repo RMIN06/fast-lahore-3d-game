@@ -192,10 +192,10 @@ export class SafeLine {
       );
     board.rotation.x = -0.08;
     add(
-      new THREE.CylinderGeometry(0.016, 0.016, 0.72, 8),
+      new THREE.CylinderGeometry(0.013, 0.013, 0.54, 8),
       dark,
-      0.52,
-      1.12,
+      -0.54,
+      1.03,
       -TABLE - 0.2,
     );
     this.bulb = new THREE.MeshStandardMaterial({
@@ -205,17 +205,17 @@ export class SafeLine {
       roughness: 0.3,
     });
     add(
-      new THREE.SphereGeometry(0.085, 18, 12),
+      new THREE.SphereGeometry(0.062, 18, 12),
       this.bulb,
-      0.52,
-      1.53,
+      -0.54,
+      1.35,
       -TABLE - 0.2,
     );
     add(
-      new THREE.CylinderGeometry(0.07, 0.09, 0.05, 16),
+      new THREE.CylinderGeometry(0.05, 0.066, 0.045, 16),
       dark,
-      0.52,
-      1.46,
+      -0.54,
+      1.3,
       -TABLE - 0.2,
     );
     this.group.position.set(...at);

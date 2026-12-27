@@ -10,6 +10,10 @@
   color: #fff;
   pointer-events: none;
 }
+/* The card is not zoomed on large screens, the mini-map above it is. */
+:root.has-map .invite {
+  top: calc(var(--corner) * var(--ui));
+}
 .invite p {
   margin: 4px 0 0;
 }

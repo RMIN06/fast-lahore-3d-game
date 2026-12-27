@@ -53,6 +53,8 @@ async function standAt(page: Page, spot: string, limit: number) {
      const p = ${spot};
      if (!p) throw new Error('no place to stand');
      const t0 = game.dash.time;
+     // The jump there counts as a very fast run: nobody shall slip from it.
+     game.dash.sinceSlip = -99;
      player.teleport([p[0], p[1] + 0.05, p[2]]);
      return new Promise((done) => {
        const look = () => {
@@ -98,6 +100,7 @@ test('a roof brings the umbrella back, a tree does not', async ({ page }) => {
     ['covered way of D', 'ground(57, 117)'],
     ['roof at gate 5', 'ground(10, -2)'],
     ['porch below trees', 'ground(54, 54)'],
+    ['porch at the door of F', 'ground(120.5, 152.7)'],
   ];
   for (const [name, spot] of roofs) {
     const t = await standAt(page, spot, 4);

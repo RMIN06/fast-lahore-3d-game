@@ -305,7 +305,8 @@ export class Duel implements Session {
     freeMouse();
     for (const m of this.men) m.reset();
     this.invite();
-    stage.p(this.hoop.a - 5.2, 0.35, 0, p);
+    // Both between the menu and the board with the keys.
+    stage.p(this.hoop.a - 4.98, -0.23, 0, p);
     you.who.place(p.x, stage.court.y, p.z, stage.yaw + Math.PI + 0.25);
     you.h.put(1);
     this.owner = you;
@@ -319,7 +320,7 @@ export class Duel implements Session {
     this.them = this.foes[this.chosen.foe]!;
     for (const m of this.foes) m.who.root.visible = m === this.them;
     this.them.reset();
-    stage.p(this.hoop.a - 4.3, -0.75, 0, p);
+    stage.p(this.hoop.a - 4.4, -0.9, 0, p);
     this.them.who.place(p.x, stage.court.y, p.z, stage.yaw + Math.PI - 0.15);
   }
 
@@ -1792,7 +1793,7 @@ export class Duel implements Session {
       // Both a little right of the middle: the left belongs to the choices.
       stage.p(hoop.a - 9.1, -0.5, 1.45, at);
       stage.p(hoop.a - 5, -1.25, 0.82, look);
-      fov = 42;
+      fov = 46;
     } else if (this.phase === 'walk') this.entrance.view(at, look);
     else if (this.phase === 'end') {
       stage.p(hoop.a - 1.0 + this.t * 0.12, 0.1, 1.5, at);

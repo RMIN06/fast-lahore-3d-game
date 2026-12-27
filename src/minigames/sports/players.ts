@@ -12,11 +12,13 @@ import type { Camera, MeshStandardMaterial, Object3D } from 'three';
 import {
   LOD_DISTANCES,
   PEOPLE,
+  SCARF_AT,
   loadClips,
   loadPerson,
 } from '../../realism/people';
 import type { PersonAsset, PersonId } from '../../realism/people';
 import type { ClipSet } from '../../realism/people-clips';
+import { isWoman, scarfOf } from '../../realism/people-covered';
 import type { Body } from '../../systems/character';
 import { hash } from '../../systems/npc';
 import { Bib } from './bib';
@@ -248,6 +250,11 @@ class PersonFigure implements Figure {
       data[TINT_AT + k] = v / NEUTRAL;
       data[TINT_AT + 4 + k] = tone[k]! / own[k]!;
     });
+    if (isWoman(this.person))
+      scarfOf(this.person, cloth, new Color().fromArray(tone)).toArray(
+        data,
+        SCARF_AT,
+      );
     this.skeleton = skeleton;
     this.lids = bones.filter((b) => b.name.startsWith('lid_'));
     // The phone in the right hand stays away during sport.

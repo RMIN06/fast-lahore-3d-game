@@ -149,11 +149,15 @@ def lap_weights(fit, V, own=None, blend=(0.17, 0.07), bend=(0.13, -0.24), middle
     # Softer towards the waist, or a buttoned front gapes there when one leg goes forward.
     wide = middle + 0.075 * smooth(z, hip - 0.05, hip + 0.10)
     left = smooth((V[:, 0] + wide) / (2 * wide))
+    # A loose kameez is moved by both legs together (fit.own < 1): it hangs between them instead of wrapping round one.
+    own_leg = getattr(fit, "own", 1.0)
+    left, bent = 0.5 + (left - 0.5) * own_leg, 0.5 + (left - 0.5) * own_leg ** 2
+    shin = shin * (0.4 + 0.6 * own_leg)
     W = np.zeros((len(V), len(NAMES)))
     W[:, INDEX["pelvis"]] = 1 - follow
     for s, side in (("l", left), ("r", 1 - left)):
         W[:, INDEX[f"thigh_{s}"]] = (follow - shin) * side
-        W[:, INDEX[f"calf_{s}"]] = shin * side
+        W[:, INDEX[f"calf_{s}"]] = shin * (bent if s == "l" else 1 - bent)
     if own is not None:
         arms = own[:, [i for i, n in enumerate(NAMES) if n[:-2] in ("clavicle", "upperarm", "lowerarm", "hand") or n.split("_")[0] in FINGERS]].sum(1)
         k = (smooth((hip + blend[0] - z) / (blend[0] - blend[1])) * (1 - smooth(arms, 0.0, 0.1)))[:, None]
@@ -200,7 +204,7 @@ def low_edge(ob, tall):
     return best, closed
 
 
-def kameez(fit, top, length, flare=0.10, slit=0.10, seed=0, rows=12, fold=0.010, over=None):
+def kameez(fit, top, length, flare=0.10, slit=0.10, seed=0, rows=12, fold=0.010, over=None, back=0.020):
     """Extend a shirt down to a long kurta with side slits. Returns the lower panels, welded to the hem."""
     r = np.random.default_rng(seed)
     V, W = co(top), weights(top)
@@ -232,7 +236,7 @@ def kameez(fit, top, length, flare=0.10, slit=0.10, seed=0, rows=12, fold=0.010,
         f = sum(a * np.sin(k * phi + p + 0.8 * t[i]) for k, p, a in waves3) / 1.5
         # Close to the legs in front and behind, or the hem stands off the lap like a shelf when somebody sits; wide at
         # the sides. Cloth hangs straight across from leg to leg: the outline is the hull of the body, never a dent.
-        tight = c + d * (body + 0.020 + 0.055 * np.cos(phi) ** 2)[:, None]
+        tight = c + d * (body + np.where(np.sin(phi) > 0, back, 0.020) + 0.055 * np.cos(phi) ** 2)[:, None]
         a = d @ np.stack([np.cos(np.linspace(0, 2 * np.pi, 180, False)), np.sin(np.linspace(0, 2 * np.pi, 180, False))])
         far = ((tight - c) @ np.stack([np.cos(np.linspace(0, 2 * np.pi, 180, False)), np.sin(np.linspace(0, 2 * np.pi, 180, False))])).max(0)
         hull = np.where(a > 0.05, far / np.maximum(a, 0.05), 9.0).min(1)
@@ -369,6 +373,49 @@ def loosen(fit, ob, amount=0.008, folds=0.004, seed=0, sleeves=0.0):
     set_co(ob, V + nrm * (k * neck + folds * f * neck)[:, None])
 
 
+def straight(fit, top, bottom, ease=0.012):
+    """A top that hangs straight down from chest and shoulder blades to the widest place of the hips: no waist, nothing
+    of the shape of chest or back. Sleeves and shoulders stay as they are."""
+    V, W = co(top), weights(top)
+    arm = W[:, [INDEX[f"{b}_{s}"] for b in ("upperarm", "lowerarm", "hand") for s in "lr"]].sum(1)
+    faces = [tuple(p.vertices) for p in top.data.polygons if arm[list(p.vertices)].max() < 0.35]
+    torso = BVHTree.FromPolygons(V.tolist(), faces)
+    legs = BVHTree.FromPolygons(co(bottom).tolist(), [tuple(p.vertices) for p in bottom.data.polygons])
+    pit, hip = fit.at("upperarm_l")[2] - 0.09, fit.at("thigh_l")[2] - 0.03
+    z = np.linspace(hip, pit, 30)
+    phi = np.linspace(-np.pi, np.pi, 72, False)
+    out = np.stack([np.cos(phi), np.sin(phi)], 1)
+    body = V[(arm < 0.1) & (V[:, 2] < pit)]
+    c = np.array([0.0, (body[:, 1].min() + body[:, 1].max()) / 2])
+    R = np.array([[max(fit.around(np.array([*c, h]), np.array([*d, 0]), 0.4, torso), fit.around(np.array([*c, h]), np.array([*d, 0]), 0.4, legs) + 0.012) for d in out] for h in z])
+    # Seen from above: the hull, so that nothing lies in between the shoulder blades or under the chest.
+    turn = out @ out.T
+    far = (R[:, :, None] * turn[None]).max(1)
+    R = np.where(turn[None] > 0.05, far[:, :, None] / np.maximum(turn[None], 0.05), 9.0).min(1)
+    # Seen from the side: a taut line from the chest to the hips.
+    for j in range(len(phi)):
+        for i in range(len(z)):
+            for k in range(i):
+                m = np.arange(k + 1, i)
+                if len(m):
+                    R[m, j] = np.maximum(R[m, j], R[k, j] + (R[i, j] - R[k, j]) * (m - k) / (i - k))
+    # Under the widest place it never comes in again.
+    R = blur(blur(np.maximum.accumulate(R[::-1], 0)[::-1] * 0.5 + R * 0.5, 2), 2, False, 0) + ease
+    d = V[:, :2] - c
+    r = np.linalg.norm(d, axis=1)
+    a = (np.arctan2(d[:, 1], d[:, 0]) + np.pi) / (2 * np.pi) * len(phi)
+    lo, f = np.floor(a).astype(int) % len(phi), a - np.floor(a)
+    h = np.clip((V[:, 2] - hip) / (pit - hip), 0, 1) * (len(z) - 1)
+    k, g = np.minimum(h.astype(int), len(z) - 2), h - np.minimum(h.astype(int), len(z) - 2)
+    at = lambda row, col: R[row, col % len(phi)]
+    want = (at(k, lo) * (1 - f) + at(k, lo + 1) * f) * (1 - g) + (at(k + 1, lo) * (1 - f) + at(k + 1, lo + 1) * f) * g
+    share = (1 - smooth(arm, 0.05, 0.45)) * (1 - smooth(V[:, 2], pit - 0.02, pit + 0.07))
+    more = np.maximum(want - r, 0) * share
+    V[:, :2] += d / np.maximum(r, 1e-6)[:, None] * more[:, None]
+    set_co(top, V)
+    print("RESULT straight: out by at most", more.max().round(3), "m", flush=True)
+
+
 def strip(fit, path, width, cols=9, rows=46, off=0.012, pleat=0.006, pleats=3.0, seed=0, stiff=0.0, name="dupatta", thick=0.0, taper=None, bvh=None):
     """A band of cloth laid over the body. `path` rows: point, outward direction, width direction."""
     r = np.random.default_rng(seed)
@@ -467,9 +514,9 @@ def dupatta(fit, style="front", seed=0):
     return V, F, UV, fit.near_top(V, 6)
 
 
-def hijab(fit, seed=0, long=0.0):
+def hijab(fit, seed=0, long=0.0, back=0.0):
     """A head cover with a face opening, and a wrapped piece around the neck and shoulders; `long` (0..1) lets that
-    piece hang further down over arms, chest and back, like a dupatta drawn over the head."""
+    piece hang further down over arms, chest and back, like a dupatta drawn over the head; `back` (0..1) the back alone."""
     r = np.random.default_rng(seed)
     V = fit.V
     head_w = fit.W[:, INDEX["head"]] + fit.W[:, INDEX["jaw"]] + fit.W[:, [INDEX[n] for n in ("lid_l", "lid_r")]].sum(1)
@@ -532,7 +579,8 @@ def hijab(fit, seed=0, long=0.0):
     e0 = np.arctan2(last[:, 2], flat)
     e1 = np.radians(np.where(np.cos(b) > 0, 26 - 52 * np.cos(b) ** 2, 26 - 14 * np.cos(b) ** 2)) + 0.05 * np.sin(3 * b + ph[1])
     e1 = e1 - np.radians(long * np.where(np.cos(b) > 0, 26 - 6 * np.cos(b) ** 2, 26 + 8 * np.cos(b) ** 2))
-    steps = 9 + round(4 * long)
+    e1 = e1 - np.radians(back * 24 * np.where(np.cos(b) < 0, np.cos(b) ** 2, 0))
+    steps = 9 + round(4 * long + 2 * back)
     for i in range(1, steps + 1):
         k = i / steps
         el = e0 + (e1 - e0) * k

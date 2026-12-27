@@ -27,7 +27,7 @@ export const savedStyle = (ways: readonly Style[]): Style => {
 
 const ALL = Object.keys(CHOICES) as Choice[];
 /** The people round the court stay behind the commentators (share). */
-const CROWD = 0.4;
+const CROWD = 0.28;
 
 /** As much of a commentator as the menus need. */
 interface Speaker {

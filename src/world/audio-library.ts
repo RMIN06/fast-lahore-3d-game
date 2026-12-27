@@ -485,7 +485,9 @@ for (const { topic, recipes: made } of TOPICS) {
     add(`fx-${topic}-${name}`, recipe);
 }
 
-export const namesOf = (group: Group): readonly string[] => groups.get(group)!;
+/** Nothing for a topic nobody has made: a missing sound must not stop the game. */
+export const namesOf = (group: Group): readonly string[] =>
+  groups.get(group) ?? [];
 export const SOUND_NAMES: readonly string[] = [...recipes.keys()];
 export const recipeOf = (name: string) => recipes.get(name);
 export const isLoop = (name: string) => Boolean(recipes.get(name)?.loop);

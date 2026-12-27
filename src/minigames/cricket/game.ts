@@ -224,7 +224,7 @@ const setupSchema = z.object({
   light: z.string().optional(),
 });
 /** The people round the ground stay behind the commentators (share). */
-const CROWD = 0.3;
+const CROWD = 0.21;
 
 /** A second press so soon after the first is not a second run (s). */
 const TWICE = 0.7;

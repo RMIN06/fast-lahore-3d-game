@@ -138,6 +138,7 @@ export class LabDebug implements Session {
   private walks = false;
   private stands = 0;
   private paid = false;
+  private onCard = 0;
   private soon: { t: number; run: () => void }[] = [];
   private outcome: MiniGameResult | undefined;
 
@@ -374,6 +375,7 @@ export class LabDebug implements Session {
   // ------------------------------------------------------------------- frame
 
   whileCard(dt: number) {
+    this.stage.warmOnCard((this.onCard += dt));
     this.scene(dt);
   }
   update(dt: number) {

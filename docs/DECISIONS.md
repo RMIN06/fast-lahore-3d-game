@@ -365,7 +365,7 @@
 
 - **All cloth between waist and knee follows one soft rule.** `lap_weights` in `art/people_wear.py` gives shirt, apron and the trousers under them the same bone weights at the same height, so one layer cannot come through the other, and a kameez lies over the lap instead of sinking into it. Trousers that are never seen under the shirt are cut away. This replaces the older rule of M15, where only the hidden trousers followed the shirt. The tunics of `student_f1` and `student_f3` now reach the knee.
 - **Faults of clothes are measured, not guessed.** `node scripts/people-cloth.mjs count out.json` draws every person in 62 positions (clips, the whole prayer, raised arms) from 12 sides and counts the square centimetres of an inner layer that come through; `sheet` makes the pictures. `src/realism/people-cloth.test.ts` keeps the numbers low. After a new export of a body run it, then `art/people_veils.py` and `art/people_socks.py`.
-- **Whoever prays has the head covered as an ordinary part of praying.** `student_f1`, `student_f2` and `student_f3` keep their look in daily life. When one of them prays, a dupatta over the head comes with the socks (`public/world/people/veils.glb`, 151 KB, `src/realism/people-socks.ts`): same body, same draw call; hair, neck and backpack are left out of it. A person with a new body without a scarf has to be added to `VEILED` in `src/realism/people.ts` and `WHO` in `art/people_veils.py`.
+- **Whoever prays has the head covered.** Since 27 December every woman has it covered everywhere, so the extra dupatta for praying is gone (see "M23 women").
 - **`student_m5` is a heavier man with a friendly, everyday face.** He walks, sits, plays and prays like everybody else, and is one of the worshippers.
 
 ## M16 salam voices — 2026-12-24
@@ -419,7 +419,7 @@
 
 - **Hems lie on the prayer mat.** While somebody is in socks, the vertex shader of `people.ts` keeps cloth above the floor (`onMat`), for every body and at no cost per frame. `scripts/people-cloth.mjs` does the same and reads its prayer moments from `PRAYER_POSES`, so they stay right when the prayer clip changes.
 - **Hands rest on the clothes when sitting on a chair.** `people-lap.ts` lifts them once per body, measured on the clothes of that body.
-- **All women without a backpack may pray in the rows** (`WORSHIPPERS`), so the dupatta is seen on others too, not only on the player.
+- **All women may pray in the rows** (`WORSHIPPERS`).
 - **On the fast day (one second per minute) only the prayer tree fills at Zuhr.** The way to the prayer rooms takes 65 to 280 game minutes there; nobody could have lunch as well. On Lahore time, the normal clock, the rooms have their rows.
 - **Prayer mats are 1.28 m long, like a real one for these bodies**, and every mat, also under the tree, is placed by a point 0.3 m from its foot end. Heels, knees, palms and forehead are on it; only the fingertips of the men reach 6 cm past it. Rows stay 1.34 m apart.
 - **From inside a block only its walls and roof are hidden** (`src/realism/shell.ts`). Porches, arcades, winding stairs and wings without rooms stay in the view through its doors; before, they jumped up when one stepped out.
@@ -651,7 +651,7 @@
 - **Everything is played with hands and bodies**, not with buttons on a panel. The old question-and-answer versions of rumours, farewell, the night puzzles and the torn photo are gone; their places and people stay.
 - **Mystery:** a torn photo in pieces hidden on the campus replaces the riddles. H costs 10 points. Things of rain, night and fog can always be found now. Old saves with all 20 things get no second bomb.
 - **Class quiz and CS lab:** the quiz is a paper on the desk, pass at 5 of 10; a look at the neighbour only rules out one box. Lab programs run in a small Python of our own, pass at 3 of 5.
-- **Don't get caught and Paper throw:** darkness is made by turning lights down while drawing (`gloom.ts`), without new lights or shaders. In the dark only face and scarf of the teacher are lit, never the shape of the body. A notice comes only the third time. With horror scenes switched off both games stay bright.
+- **Don't get caught and Paper throw:** darkness is made by turning lights down while drawing (`gloom.ts`), without new lights or shaders. In the dark only face and scarf of the teacher are lit, never the shape of the body. A notice comes only the second time (until 27 December the third). With horror scenes switched off both games stay bright.
 - **Presentation and Attendance:** voices are computed murmurs. Campus people are hidden during the race. The crowd that celebrates is only of the player's gender.
 - **Driving** (`src/driving/`): any parked car or motorbike with E. Vehicles never enter buildings or prayer areas, never leave the campus, and brake by themselves before people. The ramp to the basement is a fade.
 - **Campus rumours is now Catch the whisper, Farewell day is played by hand;** both use `src/stories/live`. No prayer caps where eggs fly or people are laughed at.
@@ -711,3 +711,112 @@
 - **Five friends in a game for four:** the fifth plays against the computer on a second court at the same time. The leader decides who.
 - **Badminton and table tennis:** all four stand on the court. In badminton each has a half, in table tennis partners hit in turns, as in the real rules.
 - **Fielding in cricket** is a small version: a friend walks to his place before the ball, his man runs by himself, and one click makes the hands sure and the throw quick. Free running after the ball would need the ball to be decided on more than one computer.
+- **Light:** by day the choices are "As outside", "Night, dark" and "Night, all lights on"; after dark "Dark" and "All lights on". The light of all floodlights together is the torch that every material knows already, hung high over the ground, so no shader grows.
+- **Your own field** has five men and a keeper. Not allowed: more than two behind the bat on the leg side (as in the laws), more than four deep (our own number), and men too close to each other, the bat or the boundary.
+- **A late edge goes to the keeper on every level.** Easy has a wide window for hits, and its edge began only when the ball had passed the stumps. Now it ends at the stumps.
+
+## M23 tutorials and keys — 2026-12-27
+
+- **Every small game has an animated tutorial** (`src/tutorials/games/<id>.ts`), drawn by code, loaded only when somebody opens it. "Watch tutorial" or T on the start or setup screen; nobody has to see it. Each step is a loop of 4 to 9 seconds, drawn from the time alone, so it can be paused, repeated and tested.
+- **The keys are drawn as keycaps** on a sign at the edge of the picture (`src/ui/KeysBar.tsx`). It shows only what works now, and a real press lights its cap. After 14 seconds it folds; the key with the question mark opens and folds it.
+- **The words on the start card and the keys in the code belong together:** change both.
+
+## M23 futsal: easier keys and passes — 2026-12-27
+
+- **The view from the side line is the usual one and needs the keys alone:** W A S D or the arrows run, J passes or wins the ball, K shoots or slides. The view from behind with the mouse stays as a choice.
+- **A pass goes to the friend in the direction of the keys,** without a direction to the one who is most free. On Easy the others only reach a pass when it comes nearly to their feet (0.4 of their usual reach, 0.75 on Normal, all of it on Hard).
+- **Help by level stands in one table** (`HELP` in `src/minigames/futsal/control.ts`): time before they attack you, tackles, shots that never go over the bar on Easy.
+- **Penalties:** W A S D move a ring, the ball goes there; hold K and let go in the green; A and D dive. On Easy the other keeper starts 0.13 s later.
+
+## M23 women — 2026-12-27
+
+- **Every woman has her head covered, always and everywhere** (owner's rule): on the campus, in classes, games, stories, among spectators, on the avatar page and as the player's own figure. Loose clothes that cover everything: long kameez, wide shalwar, sleeves to the wrist.
+- **The kameez hangs straight** from chest and shoulder blades to the hips (`straight` in `art/people_wear.py`), on all four women: no waist and nothing of the shape of back or chest.
+- **The hem is moved by both legs together** (`fit.own` in `lap_weights`): half of the cloth follows its own leg, half the other one, so it does not wrap round a lifted thigh.
+- **The four female bodies have no hair at all.** `student_f1` to `student_f3` were built again with a hijab in their own file, as `student_f4` had already; the backpack, the jeans and the scarf over one shoulder are gone. The extra file `veils.glb` (151 KB) and its code are no longer needed.
+- **One door, and it is closed when in doubt.** `loadPerson` (`src/realism/people.ts`) gives a woman back only after `covered` (`src/realism/people-covered.ts`) has found a scarf and no hair in all three levels of detail. If her file does not come, `student_f4` takes her place, or nobody. There is no uncovered body in the game that could be shown for a moment.
+- **A new female body** has to be built with `hair=None` and `hijab=...` in `art/people_data.py` and added to `COVERED_BODIES`; without that it is refused and the tests fail.
+- **The scarf has its own colour,** one of eight quiet ones: always the same for the same person in the same clothes, never close to the colour of the kameez. It travels in the bone texture behind cloth and skin (`SCARF_AT`).
+- **The avatar page** says "Scarf" instead of "Hair" for women: Hijab, Wide hijab, Long hijab, Hijab and glasses. The saved values are the old ones, so old games go on.
+- **Proof:** `people-covered.test.ts` looks at each woman in every movement, the whole prayer and with raised arms, from 18 sides: no hair, and no skin but face and hands. `tests/covered.spec.ts` reads every drawn picture of the running game.
+
+## M23 running — 2026-12-27
+
+- **The legs of the running people are planned, not recorded.** `run_legs` in `art/clip_kit.py` places the feet first: landing on the heel, flat sole, rolling over the ball. Then come the height of the hips and the knees. The recorded run was a crouch on the toes. Arms and chest still come from the recording.
+- **Three running clips:** Jog at 2.8 m/s, Run at 4.8 m/s and the new Sprint at 6.5 m/s (`RUNS` in `art/people_clips.py`). `PersonMotion` mixes the two nearest ones by speed. The other 15 clips are unchanged.
+- **Walking goes over into jogging between 1.9 and 2.4 m/s** (`JOG_FROM`, `JOG_FULL` in `src/realism/people-motion.ts`): half walking and half jogging lets the feet slide, so that stretch is short.
+- **Footsteps** of running sound at 3 % and 53 % of the cycle, where the soles land (`CONTACTS` in `src/systems/footsteps.ts`). A step is at most 2.05 m long.
+- **Proof:** `src/realism/people-run.test.ts` measures sliding, knees and hips on two men and two women. A standing foot slides less than 0.1 m/s, and less than 0.18 m/s between jogging and running, where two landings are mixed.
+
+## M23 voices and laughing — 2026-12-27
+
+- **Radio callers packed again** (`python scripts/build-radio.py <folder>`): 20,000 bits a second in blocks of 20 ms instead of 12,000 in 60 ms, and nothing above 8 kHz, because the telephone cuts at 3.1 kHz. The error in the telephone range fell from 4.8 to 3.4 dB (five lines). Peaks are turned down by a limiter instead of bent. All callers lie at -21 LUFS, with peaks below -2.9 dB.
+- **`rickshaw` and `samosa` are no longer made deeper by a trick:** both were recorded again with a deep computer voice. These two are packed at 19,000 bits a second, because all callers together may be 1.8 MB.
+- **Callers play at 0.9 instead of 1.25,** so the limiter of the desk hardly touches them. All callers together may be 1.8 MB (was 1.5).
+- **One throat for everybody who laughs** (`src/fx/laugh-voice.ts`), calculated, nobody real: 4 to 5 "ha" a second, never in time, falling pitch, two or three groups with a breath between, ends in air. All sound names stayed; new are `fx-laugh-snort`, `fx-laugh-chuckle` and `fx-laugh-four`.
+- **Exam week laughs at five funny moments:** the two who collide, the copier, the friend who wakes up, a wrong answer (then "Shh!"), after the last exam. Never while a mark is shown, never where people pray.
+- **Calmer:** alarm clock, papers, pen, claps, crickets of the night and the radio, breath in the rush.
+- **The friends' salams are unchanged.**
+
+## M23 calmer sounds — 2026-12-27
+
+- **Rule** (`src/world/sound-calm.test.ts`): between 2 and 6 kHz a loop has at most -34 LUFS and a single sound at most -25. 17 exceptions stand in the test, each with a limit and a reason (rain, horns, the blast).
+- **Insects** lie at 2,600 to 3,600 Hz and -44 LUFS, before at 4,000 to 5,000 Hz and -38. One group of a near cricket is heard at a time, with rests of 1.2 to 4 s; it is silent when a person comes within 3 m.
+- **Nature does not repeat soon:** its eight loops are 31 to 37 s long. The same recording of a bird comes back after 31 s at the earliest, and a kind of bird rests 15.5 s.
+- **Wet ground outside** (not grass) puts a soft wet sound under each step.
+- **No recordings of their own for running:** a run is played 3 dB louder and brighter, a landing doubled.
+
+## M23 small games remade — 2026-12-27
+
+- **Chai rush, signs:** a sign has its key and one word, and only what can be used now is bright. The words on the pots (milk, + leaves, wait, pour!, too late) say the next step. A test puts every place and sign through the lens at four shapes of screen: at least 3 % inside the edge, letters at least 14 pixels at 1280 x 720.
+- **Chai rush, hands:** every action has one movement of at most 0.6 s. The rules count at the key, not at the end of the movement; the next key shortens a running movement to 0.12 s.
+- **Chai rush, sizes:** tea glasses are drawn 1.35 times and samosas 1.2 times as big as real ones, so that they can be read. Rules, times and prices are unchanged.
+- **Rain dash: a roof brings the umbrella back.** An umbrella that turned over folds back by itself after 1.2 s without a break in a block or under any roof, standing or running, not while lying on the ground. Three presses of E still work and are quicker. A tree keeps the file dry but does not repair the umbrella (the owner said "inside a block or under a roof"). A bent one straightens three times as fast under a roof, and for 1.5 s after leaving it the wind bends it at half speed.
+- **Rain dash, roof or tree:** the picture from above shows both, and many roofs of the model lie below trees. So `src/minigames/world/rain/roofs.ts` asks the finished models of the campus, which hold no plants. New roofs in the models count by themselves.
+- **Lost in the fog plays in the evening:** the sun stands 4, 4.5 and 5 degrees under the horizon in the three rounds (`sunAt` for the season), so all lamps are on. The game paints its own blue fog over the grey one of the weather; halos and the beam of the torch are two draw calls, no new light. People stand only outdoors, at least 1.5 m from every building, and under a lamp where there is room.
+- **Lost in the fog, help gets less:** a light at the edge shows the side of a call (15 degrees off at most in round 1, 35 in round 2, none in round 3); "Closer" and captions come by themselves only in round 1. Key 1 keeps the player's own choice for captions. If something stands between in round 1, the light leads along the free path.
+- **Lost in the fog, on the way:** three things of Zain's give 10 points each and make the next light exact, so a round can give 130 points. Of the strangers who point the way two in three are right, the copycat never. Everybody looks for Zain, women too, and he only waves to them (`docs/OPEN_QUESTIONS.md` 89).
+- **Don't get caught** (owner): two chances instead of three. No bar, no red edge, no words that follow the teacher; a small eye shows only how much was noticed. Every look, half turn and walk has a sound at least 0.45 s before (Sir Khamosh 1.15 s); hiding takes 0.26 s.
+- **Don't get caught, the class** stiffens at half of the turns and sometimes for nothing; with the first teacher always, and never for nothing. Each walk has its own speed (0.7 to 1.6 m/s) and may stop on the way. "My class" uses the habits of Sir Khamosh until this mission has been done in this browser, for women with Ma'am Saaya's figure.
+- **Don't get caught, volume at 0:** the sounds stand on the screen as words ("(steps)"). There is no setting of its own for captions.
+- **Don't get caught, the second time:** the DC scene (`classroom/dc-scene.ts`, 14 s; with scary scenes off 4 s and bright), then the known letter, once, also after E or Esc. Other games can call it. Once per lesson each: the teacher at the wall after a flicker, a breath behind the chair, 1.2 s without light. The eyes of the two hard teachers count 1.1 times.
+- **Bomb F Block, boxes:** comic toys only (smiling clock, spring, lamp, star "BOOM!"), four draw calls each. Nothing in the game shows or explains anything real, and the block is always empty.
+- **Bomb F Block, hiding:** four of twelve places are drawn by chance, each box half under or behind a cover. The arrow leads to the area and goes out within 18 m; then beeps and a meter help, and after 30 s the arrow comes back. The first box keeps its arrow.
+- **Bomb F Block, guard:** a little faster (1.85 m/s) and sees further (13.5 m). After two boxes he coughs and looks back. After two catches he gets easier (1.7 m/s, 12 m).
+- **Bomb F Block, red button:** when everybody is out, the view goes to the table by itself and the player stays there until E. Before, held running keys carried people past the table. With calm motion on, one walks there. The lamp is orange while waiting and green when the button works.
+- **Bomb F Block, ruins:** the dust clears within about six seconds. The cup stands on a small heap of bricks with a warm glow, and the result comes after one look at it.
+- **Bomb F Block, cars:** one may drive while searching for the boxes and on the way to the safe line, nowhere else. Every car or motorbike that stands there can be taken with E; no extra car is placed, because all parking places are taken. Within 3 m of a box E means the box.
+- **Bomb F Block, guard and cars:** the guard walks only while the boxes are put down, and there driving is closed. So he needs no rule for cars.
+- **Bomb F Block, safe line:** the button waits until the car one came with stands behind the tape, among the people or at least 70 m from the block. After 25 seconds it goes on anyway, because a car may be stuck or burnt out.
+- **Bomb F Block, accident:** one stands again at the start of the step, with the boxes found so far. During films nobody can be hurt.
+- **Cars in small games** go through `src/minigames/free/car.ts`: it passes E on, brakes for the runners of the game, and gives everything back.
+
+## M23 arm wrestling: strength one can see — 2026-12-27
+
+- **The rules did not change.** `strain.ts` turns what happens in the round into back, hips, head, breath and face; `wrestlers.ts` solves the arm after the body, so the elbow stays on its pad and the hands stay together. A test holds this in more than 200 positions for men and for women.
+- **`wrestlers.ts` uses `BodySolver` directly** and no longer `sports/athlete.ts`: nobody walks here, and the other sports can change their athlete freely.
+- **The display hangs over the hands** (`sign.ts`): who is ahead, PUSH or HOLD, your strength, and what is left of the other one's push. The rules know no strength of the other one, so none is shown.
+- **Only the picture runs slowly after the slam,** never the rules, and not with less movement asked for in the system: then there is no tilt and no shake either.
+- **The stone table does not jump, two glasses of tea on it do:** the table is part of the campus model.
+- **Faces** have only eyes, lids, a jaw and the colour of the skin; there are no muscles in the models.
+
+## M23 driving, damage, health, mini-map (part 3) — 2026-12-27
+
+- **Pushed vehicles:** a hit from 1.2 m/s on moves a parked vehicle; at most six slide at once, the next one stands like a wall. They stay pictures in their row (no draw call) and stay where they are for the visit. One that blocks a gate, a door or the ramp goes home when the player is more than 40 m away from it and from its place.
+- **Motorbikes** fall from a push of 2.5 m/s on, to 72°, or lean on what stands beside them. Who gets on lifts them up. On foot one steps over them.
+- **Basement:** vehicles that stand there are pieces of furniture and cannot be drawn elsewhere, so they stay hard. Only those somebody has driven there are pushed.
+- **Bushes (part 3):** 39 hedge boxes, found from the data, give way from 2 m/s on and take 1.5 m/s from a car and 3 m/s from a motorbike, once per hedge. Flowers, low palms and clipped balls lie down under the wheels; cycads, columns and topiary only shake. At most 120 lie; they get up after 60 s when nobody looks or everybody is 15 m away, and never under a vehicle. People on foot are still stopped, and the navmesh is unchanged. Nothing is saved.
+- **Damage of vehicles:** 0 to 100 for one visit, never saved. Dents are pushed in while drawing, the shadow stays whole. At most three damaged ones get a model besides the driven one.
+- **Fire:** a warning of 7 s, then it waits up to 6 s for people; if somebody is still within 9 m it goes out without a blast. Never within 25 m of a place of prayer or of people who pray or sit, never in a basement, never in a game that did not ask for driving. One fire at a time. A blast lights no other vehicle.
+- **Mini-map:** drawn from `data/details/ground.json` and `data/campus.json` only. It turns with the player, N walks round the rim. Hidden at tables, in stories, TV sports, films, menus, under the big tree and with a camera up. Setting `miniMap`, missing means on. In a basement it shows B1 or B2, not B: B is the sign of the Admin Block.
+- **Health** is for one visit and never saved. At 0 comes an accident with a WASTED of its own: missions, points and notices stay, and one wakes up at the Medical Centre. The WASTED of the third notice is unchanged and wins when both come at once.
+- **A crash is told once** for each thing that is hit (`src/driving/events.ts`), with the name of the parking place, so that damage stays with a vehicle that is taken and left again.
+
+## M23 punch, kick, dodge (part 4) — 2026-12-27
+
+- **Punch, kick, dodge (R, C, Z)** only between men, and only students who stand or walk. At women, teachers, guards, staff and people who sit or pray the fist does not start. Not within 15 m of a place of prayer, not at the times of prayer, not in classes, library, Medical Centre, games or vehicles.
+- **One fight, one notice** ("Hit a student"), however many blows. It comes when the guard stands between the two, or when the player has run 45 m away. Who hit nobody gets none.
+- **No blood, nobody lies still:** at the end of his strength the other one sits on the ground for four seconds, gets up and leaves.
+- **The plan of the day is never changed:** a fight is a way beside it, like the jump away from a car.
+- **The view changes to third person** at the first blow and back three seconds after the fight, because the own body is hidden in first person.
+- **All movements are own work;** the CC0 punches of the plan were not needed.

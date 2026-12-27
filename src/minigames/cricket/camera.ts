@@ -30,16 +30,16 @@ export class Lens {
   portrait(from: Vector3, to: Vector3) {
     const { stage, ground, batting } = this.g;
     const t = Math.min(1, this.flown / 9);
-    const drift = 0.5 * (1 - (1 - t) ** 2);
+    const drift = 0.4 * (1 - (1 - t) ** 2);
     const [a, b] = batting
       ? [ground.crease - 0.02, 0.36]
       : [-ground.crease - runLeft(RUNUP), -0.75];
     if (batting) {
       stage.p(a - 3.6 + drift, b + 2.3 - drift, 1.05, from);
-      stage.p(a + 0.35, b - 1.65, 1.12, to);
+      stage.p(a + 0.35, b - 1.1, 1.12, to);
     } else {
       stage.p(a + 3.6 - drift, b - 2.1 + drift, 1.2, from);
-      stage.p(a - 0.4, b + 1.65, 1.2, to);
+      stage.p(a - 0.4, b + 1.1, 1.2, to);
     }
   }
 
@@ -80,7 +80,7 @@ export class Lens {
     this.view(at, look);
     let fov =
         this.g.phase === 'menu'
-          ? 34
+          ? 40
           : this.g.intro
             ? 44
             : this.g.batting

@@ -35,6 +35,7 @@ export type Overlay =
   | 'mystery'
   | 'play'
   | 'wasted'
+  | 'accident'
   | null;
 
 export interface Spawn {
@@ -117,6 +118,7 @@ export const PAUSING: Overlay[] = [
   'settings',
   'controls',
   'wasted',
+  'accident',
 ];
 
 /** The clock the player chose; everything but the fast day shows Lahore time. */

@@ -1,30 +1,26 @@
 import { Color } from 'three';
 import type { MeshStandardMaterial } from 'three';
 import type { PersonAsset, PersonId } from './people';
-import { hairOf, headCloth, withVeil } from './people-socks';
-import type { VeilSet } from './people-socks';
+import { hairOf, headCloth } from './people-socks';
 
 // Every woman of the game has her head covered: always, everywhere (owner's
-// rule, 27 December 2026). A body leaves the loader only with the scarf on it
-// and the hair cut out, or not at all. Everything else in the game gets its
+// rule, 27 December 2026). The files have a scarf and no hair at all (art/people.py);
+// here every body is checked for that and marked, or it does not come in. Everything else in the game gets its
 // bodies from there, so nothing has to remember this rule.
 
-/**
- * How each female body is covered: `veil` from public/world/people/veils.glb, `own`
- * when the scarf is in its own file. A body that is not in this table is refused.
- */
-export const COVERED_BODIES: Readonly<Record<string, 'veil' | 'own'>> = {
-  student_f1: 'veil',
-  student_f2: 'veil',
-  student_f3: 'veil',
-  student_f4: 'own',
-};
-/** Takes the place of a woman whose scarf could not be loaded: hers is in her own file. */
+/** The female bodies that were made covered. One that is not in this list is refused. */
+export const COVERED_BODIES: ReadonlySet<string> = new Set([
+  'student_f1',
+  'student_f2',
+  'student_f3',
+  'student_f4',
+]);
+/** Takes the place of a woman who could not be loaded. */
 export const STAND_BY: PersonId = 'student_f4';
 
 export const isWoman = (id: string): boolean => id.startsWith('student_f');
 
-/** What the fourth number of `mask` is for a scarf from the body's own file (out of 255). */
+/** What the fourth number of `mask` is for a scarf (out of 255). */
 export const OWN_SCARF = 102;
 
 /** Said by the material, because every copy of a body, also one cut for sport, keeps it. */
@@ -36,42 +32,30 @@ export const isCovered = (asset: Pick<PersonAsset, 'material'>): boolean =>
   asset.material.userData[FLAG] === true;
 
 /**
- * The body as the game may show it. Men come back as they are; a woman gets her scarf.
- * Throws when that is not possible, so that she is never seen without.
+ * The body as the game may show it. Men come back as they are. A woman without a scarf
+ * in every level, or with any hair, throws: she is never seen.
  */
-export function covered(
-  id: PersonId,
-  raw: PersonAsset,
-  veils?: VeilSet,
-): PersonAsset {
+export function covered(id: PersonId, raw: PersonAsset): PersonAsset {
   if (!isWoman(id)) return { ...raw, person: id };
-  const way = COVERED_BODIES[id];
-  if (!way) throw new Error(`${id} has no entry in COVERED_BODIES`);
-  let body: PersonAsset = raw;
-  if (way === 'veil') {
-    const own = veils?.get(id);
-    if (own?.length !== raw.ranges.length || own.some((v) => !v.index.length))
-      throw new Error(`no scarf for ${id}`);
-    body = { ...raw, ...withVeil(raw, own) };
-  } else {
-    const isScarf = headCloth(raw.geometry);
-    const mask = raw.geometry.getAttribute('mask').array;
-    const index = raw.geometry.getIndex()!.array;
-    for (const { start, count } of raw.ranges) {
-      let found = 0;
-      for (let i = start; i < start + count; i += 1)
-        if (isScarf(index[i]!)) {
-          mask[index[i]! * 4 + 3] = OWN_SCARF;
-          found += 1;
-        }
-      if (!found) throw new Error(`no scarf on ${id}`);
+  if (!COVERED_BODIES.has(id))
+    throw new Error(`${id} is not in COVERED_BODIES`);
+  const { geometry, ranges, material } = raw;
+  const isScarf = headCloth(geometry);
+  const isHair = hairOf(geometry);
+  const mask = geometry.getAttribute('mask').array;
+  const index = geometry.getIndex()!.array;
+  for (const { start, count } of ranges) {
+    let found = 0;
+    for (let i = start; i < start + count; i += 1) {
+      if (isHair(index[i]!)) throw new Error(`${id} shows hair`);
+      if (!isScarf(index[i]!)) continue;
+      mask[index[i]! * 4 + 3] = OWN_SCARF;
+      found += 1;
     }
+    if (!found) throw new Error(`no scarf on ${id}`);
   }
-  const isHair = hairOf(body.geometry);
-  if (body.geometry.getIndex()!.array.some((v) => isHair(v)))
-    throw new Error(`${id} shows hair`);
-  markCovered(body.material);
-  return { ...body, person: id };
+  markCovered(material);
+  return { ...raw, person: id };
 }
 
 /** Quiet colours of the scarves. */

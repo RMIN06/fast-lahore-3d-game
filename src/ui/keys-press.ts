@@ -118,14 +118,28 @@ export function watchKeys(root: HTMLElement, { id, onUse, onKey }: Watch = {}) {
     rolled = e.timeStamp;
     once('Wheel');
   };
+  /** A key that was down before these caps were drawn: lit, but not a new press. */
+  const relight = (code: string) => {
+    if (!down.has(code)) down.set(code, performance.now());
+    for (const cap of caps(code))
+      if (cap.dataset.down === undefined) cap.dataset.down = '';
+  };
   const keydown = (e: KeyboardEvent) => {
-    if (e.repeat) return;
-    onKey?.(e.code, e);
     // As in PlayerRig: they turn only where the player walks freely.
     const turns =
       (useMiniGameStore.getState().active?.freeMovement ?? true) &&
       (useAppStore.getState().settings.arrowKeysTurn ?? false);
-    hands.down(e.code, id && letterOf(id, e.code, turns)).forEach(press);
+    const letter = id && letterOf(id, e.code, turns);
+    if (e.repeat) {
+      // The pause menu has its own keys.
+      if (useAppStore.getState().overlay) return;
+      hands.down(e.code, letter);
+      relight(e.code);
+      if (letter) relight(letter);
+      return;
+    }
+    onKey?.(e.code, e);
+    hands.down(e.code, letter).forEach(press);
   };
   const keyup = (e: KeyboardEvent) => hands.up(e.code).forEach(release);
 
