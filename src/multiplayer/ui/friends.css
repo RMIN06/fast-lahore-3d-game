@@ -234,11 +234,12 @@ html:has(.keys-bar.at-left):not(:has(.board-panel))
   gap: 12px;
   margin-top: 8px;
 }
-/* Whose turn it is: at the right edge, over the list of keys. */
+/* Whose turn it is: under the clock. At the right edge are the keys, in the
+   middle the big words of a match. */
 .friends-turn {
   position: fixed;
-  top: 72px;
-  right: 22px;
+  top: 160px;
+  left: 22px;
   z-index: 14;
   width: 270px;
   padding: 10px 14px;
@@ -271,10 +272,6 @@ html:has(.keys-bar.at-left):not(:has(.board-panel))
   color: #7be495;
   font-style: normal;
   font-weight: 700;
-}
-/* A board has its panel at that edge, other games their open list of keys. */
-html:has(.board-panel, .keys-bar:not(.is-slim, .at-left)) .friends-turn {
-  right: 306px;
 }
 html:is([data-photo], [data-camera]) .friends-turn {
   display: none;
