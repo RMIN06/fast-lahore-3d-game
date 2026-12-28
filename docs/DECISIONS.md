@@ -898,3 +898,11 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **An old page does not know the note:** there the friend is only seen moving by himself, as before.
 - **In chess in a small window the talk stands at the top**, between the clock and the confidence: the left edge is full of keys.
 - **The lobby is a Worker of its own** (`docs/LOBBY.md`), off until `VITE_LOBBY_URL` is set. It is the first chat with strangers, therefore: rules before the first word, no links and numbers, a word list on the server, mute, and silence after three reports. Nothing of the chat is stored.
+## Bodies move with weight — 2026-12-29
+
+- **A new motion begins where the body is** and the difference dies away (inertialised change) instead of two clips that are mixed. Setting off, stopping and turning have no frozen or gliding moment any more.
+- **A foot that carries is held to its place on the ground,** whatever the clip does; legs and hips follow. Whoever stands wrongly takes a small step. On the straight stairs inside every foot has its own step and the steps are shorter (`soleAt` in `src/world/footing.ts`). The big hall stair and the curved one have a ramp under the feet as before.
+- **People up to 22 m away are posed 30 times a second** (before: 15), farther ones 10 times (before: 8). Cost per person and picture on the development laptop: near 26 µs (before 16), middle 8 µs (before 2.5), far 1.6 µs (before 1.1).
+- **Athletes take walk and run from a small table of the recorded clips** (`src/minigames/sports/gait-table.ts`, made by `src/dev/people/gait-bake.ts`), not from formulas. Basketball, badminton and table tennis keep the bodies of before to the last digit: `stage.feel = 'plain'`.
+- **Whoever is run into is tossed up a little, lands or rolls and stands up, never hurt** (`rig.knock`, `src/systems/bodies/knock.ts`). At most 5 m/s and about 0.9 m high, whatever hits him.
+- **No motion matching:** with four gaits and few turns it would choose among almost nothing; it needs many more recordings first.

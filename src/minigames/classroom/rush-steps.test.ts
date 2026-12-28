@@ -54,7 +54,9 @@ function run(you: Athlete, speed: number, fps = 60) {
 test('the legs of a student, not of a sprinter', () => {
   for (const speed of [1.2, 2, 2.8, 3.6, 4.5, 5.4]) {
     const you = run(new LateRunner(figure(), LATE), speed);
-    const court = run(new Athlete(figure(), LATE), speed);
+    const player = new Athlete(figure(), LATE);
+    player.feel = 'plain';
+    const court = run(player, speed);
     // Never wider than legs open that carry somebody, and less than on a court.
     expect(you.wide).toBeLessThan(0.98);
     if (speed > 2.5) expect(you.wide).toBeLessThan(court.wide);

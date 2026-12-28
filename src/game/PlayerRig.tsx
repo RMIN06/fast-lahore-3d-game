@@ -5,6 +5,7 @@ import type { PerspectiveCamera } from 'three';
 import type { MotionInput } from '../realism/people-motion';
 import { OPEN_END } from '../realism/people-prayer';
 import { CharacterRig } from '../world/character-mesh';
+import { soleAt } from '../world/footing';
 import { CharacterAnimator, proportions } from '../systems/character';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { loadedCampus } from '../world/campus';
@@ -236,6 +237,7 @@ export function PlayerRig() {
     () => ({ state: 'idle', distance: 0, dt: 0 }),
     [],
   );
+  character.ground = soleAt;
   useEffect(() => () => character.dispose(), [character]);
   const config = useMemo(() => playerConfigFor(avatar.body), [avatar.body]);
   const settings = useAppStore((s) => s.settings);
@@ -702,6 +704,9 @@ export function PlayerRig() {
       motion.distance = 0;
     }
     character.shoesOff = praying;
+    // First the place, then the pose: the feet are put on the ground there.
+    character.group.position.set(feet[0], feet[1], feet[2]);
+    character.group.rotation.y = bodyYaw.current;
     character.move(motion);
     // For the footsteps: what the keys asked for and what came of it.
     const push = still || seat || current === 'free' ? 0 : steps * stepper.dt;
@@ -719,8 +724,6 @@ export function PlayerRig() {
     playerMove.grounded = s.player.grounded;
     playerMove.phase =
       current === 'first' ? undefined : character.motion?.phase;
-    character.group.position.set(feet[0], feet[1], feet[2]);
-    character.group.rotation.y = bodyYaw.current;
     // First person: hidden-body policy.
     character.group.visible = current !== 'first' && (!ride || ride.walks);
 

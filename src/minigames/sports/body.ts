@@ -112,6 +112,9 @@ export interface Feet {
   /** Turn of the foot (yaw) and heel lift (pitch down). */
   yaw: [number, number];
   pitch: [number, number];
+  /** Free hands from their shoulders, in the axes of the chest (share of the arm), as far as `free` says. */
+  arms?: [Vector3, Vector3];
+  free?: number;
 }
 
 const UP = new Vector3(0, 1, 0);
@@ -450,9 +453,10 @@ export class BodySolver {
         out * (0.075 + 0.02 * run) * k,
         -len * (0.965 - 0.3 * run) + Math.abs(go) * 0.12 * len,
         -(go * 0.62 + 0.05 + 0.22 * run) * len,
-      )
-        .applyQuaternion(chest.q)
-        .add(l.a.at);
+      );
+      if (feet.arms && feet.free)
+        V0.lerp(V1.copy(feet.arms[s]).multiplyScalar(len), feet.free);
+      V0.applyQuaternion(chest.q).add(l.a.at);
       const held = s === 1 ? p.hold : p.both;
       const gripQ = GRIPS[s];
       if (held > 0) {

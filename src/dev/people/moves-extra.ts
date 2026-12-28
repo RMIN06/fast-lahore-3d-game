@@ -1,8 +1,15 @@
-import { BoxGeometry, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import {
+  BoxGeometry,
+  Mesh,
+  MeshStandardMaterial,
+  SphereGeometry,
+  Vector3,
+} from 'three';
 import type { Scene } from 'three';
 import { knockAt, newMoment } from '../../systems/bodies/knock';
 import type { KnockPlan } from '../../systems/bodies/knock';
 import type { Athlete } from '../../minigames/sports/athlete';
+import { SHOT_LACES } from '../../minigames/sports/motion-futsal';
 import type { MotionInput } from '../../realism/people-motion';
 import type { CharacterRig } from '../../world/character-mesh';
 
@@ -57,6 +64,36 @@ export function prepare(
       rig.group.position.x += m.x;
       rig.group.position.z += m.z;
       input.state = 'idle';
+    };
+  }
+  if ('steps' in who && !('group' in who)) {
+    // strike=x,z,at,in  shove=vx,vz,at  hand
+    const ball = new Mesh(
+      new SphereGeometry(0.105),
+      new MeshStandardMaterial({ color: 0xeeeeee }),
+    );
+    const [bx, bz, from, within] =
+      params.get('strike')?.split(',').map(Number) ?? [];
+    const [sx, sz, when] = params.get('shove')?.split(',').map(Number) ?? [];
+    let hit = Infinity,
+      shoved = false;
+    if (bx !== undefined) {
+      ball.position.set(bx, 0.105, bz!);
+      scene.add(ball);
+    }
+    const rail = new Vector3();
+    extra.athlete = (a, t, dt) => {
+      if (bx !== undefined && hit === Infinity && t >= from!) {
+        hit = t + within!;
+        a.strike(SHOT_LACES, within!, ball.position);
+      }
+      if (t > hit) ball.position.z -= 9 * dt;
+      if (sx !== undefined && !shoved && t >= when!) {
+        shoved = true;
+        a.shove(sx, sz!);
+      }
+      if (params.has('hand') && t > 1.2 && t < 2.2)
+        a.reachFor('handR', a.world(rail.set(0.3, 1.4, -0.45), rail));
     };
   }
   if (params.has('hand') && 'group' in who) {

@@ -180,6 +180,7 @@ export class Shooting implements Session {
   ) {
     const court = basketballCourt(ctx.venue);
     const stage = (this.stage = new Stage(ctx, court, 8, true));
+    stage.feel = 'plain';
     const { shop } = stage;
     this.state = newShooting(mode);
     stage.watch('basketball');
