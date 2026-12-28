@@ -470,6 +470,8 @@ export interface Score {
   left: string;
   right?: string;
   line?: string;
+  /** Above the two numbers; for somebody who plays: YOU and THEM. */
+  names?: readonly [string, string];
 }
 const BOARDS = {
   /** On a tripod beside a court, with cards that are turned over. */
@@ -566,8 +568,8 @@ export class ScoreBoard {
 
   /** Draws again when the score has changed; the first time once the game runs. */
   refresh() {
-    const { left, right, line } = this.read();
-    const key = `${left}|${right}|${line}`;
+    const { left, right, line, names = ['YOU', 'THEM'] } = this.read();
+    const key = `${left}|${right}|${line}|${names.join('|')}`;
     if (key === this.shown) return;
     this.shown = key;
     const { width: w, height: h } = this.canvas;
@@ -595,8 +597,8 @@ export class ScoreBoard {
       write(line ?? '', w / 2, h * 0.82, h * 0.2, w * 0.92, '#e9f2ea');
     } else {
       for (const [k, value, name] of [
-        [0, left, 'YOU'],
-        [1, right, 'THEM'],
+        [0, left, names[0]],
+        [1, right, names[1]],
       ] as const) {
         const x = w * (0.27 + 0.46 * k);
         c.fillStyle = k ? '#7c2a22' : '#1f4f86';
