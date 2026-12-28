@@ -1268,7 +1268,7 @@ export class SharedDuel extends Duel {
     stage.p(hoop.a - 5 + (seat.a - hoop.a + 4.5) * 0.4, -half + 0.2, 2.7, at);
     inside(stage.court, at, 0.35);
     stage.p(seat.a, seat.b, 1.35, look);
-    return 50;
+    return 56;
   }
 
   override hud(): MiniGameHud {

@@ -15,6 +15,7 @@ import { loadCampus } from '../src/world/campus-loader';
 export interface Moment {
   t: number;
   men: [number, number][];
+  phase?: string;
 }
 
 /** What the test needs of a friend; a page has all of it. */

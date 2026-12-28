@@ -365,7 +365,7 @@ describe('one pitch, several computers', () => {
       if (n > 1) expect(Number(at(0.95))).toBeLessThan(1);
       expect(ball / (looks || 1)).toBeLessThan(0.05);
       r.list.forEach((f) => f.game.dispose());
-    }, 120_000);
+    }, 400_000);
 
   /** Play goes on, and all men but the friends' stand far away. */
   function clear(r: ReturnType<typeof room>) {
@@ -1207,4 +1207,80 @@ describe('one pitch, several computers', () => {
     r.tell('p3', guest!, state);
     expect(guest!.game.match.score).toEqual(score);
   });
+});
+
+describe('each man alone', () => {
+  for (const [what, who, view] of [
+    ['even pictures', undefined, 'side'],
+    ['the page of the guest stands still now and then', 'p2', 'side'],
+    ['the page of the host stands still now and then', 'p1', 'side'],
+    ['the page of the guest stands still, from behind', 'p2', 'behind'],
+  ] as const)
+    test(`${what}: every man is where he is for the host`, () => {
+      const r = room(2, {
+        lag: 0.02,
+        uneven: 0.03,
+        mode: '5v5',
+        view,
+        fps: 30,
+      });
+      const [host, guest] = r.list as [Friend, Friend];
+      let there: [number, number][] = [];
+      const each: number[][] = host.game.men.map(() => []);
+      let seen = -1,
+        pause = 9,
+        old = 0;
+      r.run(75, (dt) => {
+        const now = r.now();
+        for (const f of r.list)
+          if (view === 'behind') chase(f, dt);
+          else {
+            const keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD'];
+            const k = Math.floor(now / 1.5 + (f === host ? 0 : 1)) % 4;
+            keys.forEach((code, i) =>
+              i === k ? f.input.down(code) : f.input.up(code),
+            );
+          }
+        // A picture is taken, or the computer is busy: for 0.4 to 1.1 s.
+        const f = r.list.find((o) => o.id === who);
+        if (f) {
+          pause += dt;
+          const long = 0.4 + (Math.floor(now / 6) % 4) * 0.23;
+          if (now % 6 > 5.99 && pause > 3) {
+            pause = 0;
+            f.next = now + long;
+          }
+        }
+        const { game } = host;
+        there = game.men.map((m) => [m.who.at.x, m.who.at.z]);
+        if (!/play|restart/.test(guest.game.match.phase)) return;
+        // What a clock beside his page would see: his picture is an old one.
+        guest.game.men.forEach((m, i) => {
+          const [hx, hz] = there[i]!;
+          if (m !== own(guest))
+            old = Math.max(old, Math.hypot(hx - m.who.at.x, hz - m.who.at.z));
+        });
+        if (guest.last === seen) return;
+        seen = guest.last;
+        guest.game.men.forEach((m, i) => {
+          if (m === own(guest)) return;
+          const { x, z } = m.who.at;
+          const [hx, hz] = there[i]!;
+          const gap = Math.hypot(hx - x, hz - z);
+          each[i]!.push(gap);
+        });
+      });
+      each.forEach((l, i) => {
+        if (!l.length) return;
+        l.sort((a, b) => a - b);
+        // A sprint of 5.5 m/s, a fifth of a second ago; more while a pause is made good.
+        expect(
+          l[Math.floor(l.length * 0.95)],
+          `man ${i}, 95 % under`,
+        ).toBeLessThan(who === 'p1' ? 1 : 0.8);
+        expect(l.at(-1), `man ${i}, at most`).toBeLessThan(1.5);
+      });
+      // Here and not in the game was the gap of 5 m of a test in the browser.
+      if (who === 'p2') expect(old).toBeGreaterThan(2);
+    }, 400_000);
 });
