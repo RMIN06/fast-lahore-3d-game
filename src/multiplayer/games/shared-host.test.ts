@@ -162,3 +162,22 @@ it('two who watch do not stand in one another afterwards, nor in a player', () =
   });
   expect(places).toEqual([2, 3]);
 });
+
+it('says why a game ended when the room is gone, and when it was ended for all', () => {
+  const told = () => useMiniGameStore.getState().last?.summary;
+  useSideStore.getState().playSolo('cricket', 'match');
+  frames();
+  expect(plays()).toBe(true);
+  useRoomStore.getState().leave();
+  frames();
+  expect(plays()).toBe(false);
+  expect(told()).toBe('You are no longer in the room, so the game ended.');
+
+  useRoomStore.setState({ status: 'in', you: 'p1', peers: [peer('p2')] });
+  settings(1);
+  useRoomStore.setState({ match: match(1, 'p1', 'p2') });
+  frames();
+  useRoomStore.setState({ match: undefined });
+  frames();
+  expect(told()).toBe('The game is over for everybody.');
+});

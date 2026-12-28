@@ -29,6 +29,8 @@ const CHAT_GAP_MS = 400;
 export interface ChatLine {
   key: string;
   from: string;
+  /** As he was called then: he may have left. */
+  name: string;
   text: string;
   /** performance.now() */
   at: number;
@@ -252,11 +254,10 @@ function addLine(from: string, n: number | string, text: string) {
   if (heardChat.has(key)) return;
   heardChat.add(key);
   const { chat } = useSideStore.getState();
-  useSideStore.setState({
-    chat: [...chat, { key, from, text, at: performance.now() }].slice(
-      -CHAT_KEPT,
-    ),
-  });
+  const { peers } = useRoomStore.getState();
+  const name = peers.find((p) => p.id === from)?.name ?? 'Somebody';
+  const line = { key, from, name, text, at: performance.now() };
+  useSideStore.setState({ chat: [...chat, line].slice(-CHAT_KEPT) });
 }
 
 /** Whom you watch may have stopped: his next game is a new question. */
@@ -381,7 +382,11 @@ function onTimer() {
   unview([...viewed].flatMap(([id, at]) => (now - at >= FORGET_MS ? id : [])));
 }
 
-let timer: ReturnType<typeof setInterval> | undefined;
+// Also when this is fetched in the middle of a room in which nothing changes.
+let timer =
+  useRoomStore.getState().status === 'off'
+    ? undefined
+    : setInterval(onTimer, SAY_AGAIN_MS);
 
 useRoomStore.subscribe((s, was) => {
   const side = useSideStore.getState();
