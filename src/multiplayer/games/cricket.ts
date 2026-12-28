@@ -96,7 +96,7 @@ const NO_BALL = 1.5;
 /** Nothing heard from a friend for so long: the computer plays for him. */
 const SILENT = 15;
 /** A fielder walks to his place (m/s). */
-const WALK = 7;
+const WALK = 5.5;
 const HERE = 2;
 /** Clicks and calls that one ball can need. */
 const INPUTS = 60;
@@ -403,6 +403,9 @@ export class SharedCricket extends Cricket {
     };
     super.lamps();
   }
+  override get glides() {
+    return true;
+  }
   /** No questions: the seed has tossed, and the first ball is in the constructor. */
   protected override begin() {}
 
@@ -518,20 +521,18 @@ export class SharedCricket extends Cricket {
     if (!parsed.success || !this.friends().includes(id)) return;
     this.heard.set(id, this.time);
     const e = parsed.data;
-    const { you, match } = this.room;
+    const { you } = this.room;
     const chief = this.chief();
     // After a pause the chief himself has to hear what happened without him.
     const trusted = id === chief || (chief === you && id === this.chief(you));
     if (e.k === 'stand') {
       this.stands.set(id, e.at);
+      this.moves(id, e.at);
       return;
     }
     if (e.k === 'field') {
-      const team = match.teams[this.fielding];
-      const i = team.findIndex((m) => 'id' in m && m.id === id);
-      const { bowl } = this.roles;
-      if (i < 0 || !this.decides || e.b !== this.at) return;
-      const man = i === bowl ? this.play.bowler : i < bowl ? i : i - 1;
+      const man = this.manOf(id);
+      if (man === undefined || !this.decides || e.b !== this.at) return;
       this.play.field(this.play.t, man, e.said);
       return;
     }
@@ -732,12 +733,22 @@ export class SharedCricket extends Cricket {
   }
   /** Number of your own man in the field, if your team fields. */
   private get myMan(): number | undefined {
+    return this.manOf(this.room.you);
+  }
+  /** Number of a friend among the men in the field, if his team fields. */
+  private manOf(id: string): number | undefined {
     const { bowl } = this.roles;
-    const i = this.room.match.teams[this.fielding].findIndex((m) =>
-      this.isYou(m),
+    const i = this.room.match.teams[this.fielding].findIndex(
+      (m) => 'id' in m && m.id === id,
     );
     if (i < 0) return undefined;
     return i === bowl ? this.play.bowler : i < bowl ? i : i - 1;
+  }
+  /** He has gone to another place, and is seen walking there. */
+  private moves(id: string, at: Spot) {
+    const k = this.manOf(id);
+    if (k === undefined || k === this.play.bowler || this.own) return;
+    if (this.phase === 'ready') this.play.stand(k, ...this.fit(at));
   }
   /** Before the ball you walk to where you want to stand. */
   private walk(dt: number) {
@@ -751,13 +762,13 @@ export class SharedCricket extends Cricket {
         man.x - forward * WALK * dt,
         man.z - right * WALK * dt,
       ]);
-      [man.x, man.z] = [man.tx, man.tz] = to;
+      this.play.stand(k, ...to);
       this.stands.set(this.room.you, to);
       this.walked = true;
     }
     if (!this.walked || this.time < this.nextStand) return;
     this.walked = false;
-    this.nextStand = this.time + 0.25;
+    this.nextStand = this.time + 0.1;
     this.send({ k: 'stand', at: this.stands.get(this.room.you)! });
   }
   /** Your man runs for the ball: a click in time makes his hands sure and quick. */
@@ -925,7 +936,7 @@ export class SharedCricket extends Cricket {
       this.phase = 'ready';
       this.wait = 0.25;
       this.clock = -RUNUP;
-      this.place();
+      this.place(true);
       return;
     }
     if (this.clock < b.slip) return;

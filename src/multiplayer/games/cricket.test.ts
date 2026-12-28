@@ -308,6 +308,73 @@ describe('the start screen', () => {
   });
 });
 
+/** Metres that somebody has jumped from one picture to the next, by phase. */
+function jumps(r: Room, seconds: number, act?: (f: Friend) => void) {
+  const was = new Map<
+    string,
+    { t: number; phase: string; x: number; z: number }
+  >();
+  const far: string[] = [];
+  r.run(seconds, (f) => {
+    act?.(f);
+    const { game: g, robot } = f;
+    // A repeat, a review and the first ball of an innings are cuts.
+    const cuts = ['replay', 'review', 'walk', 'toss', 'break'];
+    const phase = cuts.includes(g.phase) || g.taking ? 'cut' : 'on';
+    g.stage.athletes.forEach((who, n) => {
+      const key = `${f.id} ${n}`;
+      const old = was.get(key);
+      const now = {
+        t: robot.now,
+        phase: who.root.visible ? phase : 'cut',
+        x: who.at.x,
+        z: who.at.z,
+      };
+      was.set(key, now);
+      if (!old || old.phase === 'cut' || now.phase === 'cut') return;
+      const d = Math.hypot(now.x - old.x, now.z - old.z);
+      if (d > 0.12 + 13 * (now.t - old.t))
+        far.push(`${key} ball ${g.at} ${g.phase}: ${d.toFixed(1)} m`);
+    });
+  });
+  return far;
+}
+
+describe('smooth', () => {
+  test('nobody jumps from one ball to the next', () => {
+    const r = room(4, { seed: 3 });
+    expect(jumps(r, 110)).toEqual([]);
+    expect(r.list[0]!.game.at).toBeGreaterThan(4);
+    r.dispose();
+  }, 100_000);
+
+  test('a friend who takes another place is seen walking there', () => {
+    const r = room(4, { seed: 2 });
+    r.run(0.5);
+    const here = r.list[0]!.game;
+    const field = here['fielding'];
+    const i = here['roles'].bowl === 0 ? 1 : 0;
+    const m = r.match().teams[field][i]!;
+    const f = r.list.find((x) => 'id' in m && x.id === m.id)!;
+    // Nobody bowls before he is there.
+    for (const x of r.list) x.idle = true;
+    const other = r.list.find((x) => x !== f)!;
+    const man = () => {
+      const { at } = other.game['figures'][field][i]!;
+      return [at.x, at.z] as const;
+    };
+    r.run(3.5);
+    const from = man();
+    f.robot.walk(0, 1);
+    const far = jumps(r, 1.6);
+    f.robot.walk(0, 0);
+    const to = man();
+    expect(Math.hypot(to[0] - from[0], to[1] - from[1])).toBeGreaterThan(4);
+    expect(far).toEqual([]);
+    r.dispose();
+  }, 100_000);
+});
+
 describe('cricket together', () => {
   let reviews = 0;
   for (const n of [1, 2, 3, 4, 5, 6, 7, 8])

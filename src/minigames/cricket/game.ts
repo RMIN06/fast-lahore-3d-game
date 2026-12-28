@@ -990,7 +990,7 @@ export class Cricket implements Session {
     this.home = this.stage.yaw + (this.batting ? Math.PI : 0);
     stagePlayer(this);
     this.forget();
-    this.place();
+    this.place(this.glides && !this.taking);
   }
 
   /** Seconds before he may run in. */
@@ -1014,8 +1014,8 @@ export class Cricket implements Session {
     return bat - way * clamp(0.28 - up * 0.3, -0.01, 0.56);
   }
 
-  /** Everybody to his place for the ball. */
-  protected place() {
+  /** Everybody to his place for the ball; `soft`: whoever is seen walks there. */
+  protected place(soft = false) {
     const { stage, ground, play } = this;
     const { half, crease } = ground;
     const away = stage.yaw,
@@ -1029,9 +1029,14 @@ export class Cricket implements Session {
     ) => {
       stage.p(a, b, 0, p);
       who.stand(stance);
-      who.place(p.x, stage.court.y, p.z, yaw);
       who.root.visible = true;
+      if (seen?.has(who)) return this.bodies.setsOff(who);
+      who.place(p.x, stage.court.y, p.z, yaw);
+      this.bodies.arrived(who);
     };
+    const seen = soft
+      ? new Set(stage.athletes.filter((who) => who.root.visible))
+      : undefined;
     for (const who of stage.athletes) who.root.visible = false;
     this.seat();
     // Side-on: the bat's side (−x of the body) towards the bowler.
@@ -1106,6 +1111,10 @@ export class Cricket implements Session {
   }
   /** Nobody on this side of the screen plays: they only look on. */
   get looksOn() {
+    return false;
+  }
+  /** Friends look on: nobody jumps to his place, everybody walks. */
+  get glides() {
     return false;
   }
   /** Said while an innings begins. */
@@ -1380,7 +1389,7 @@ export class Cricket implements Session {
     this.taking = false;
     this.told = undefined;
     this.wait = skip ? Math.min(QUICK, this.pauseBefore) : this.pauseBefore;
-    this.place();
+    this.place(this.glides);
     return false;
   }
 
@@ -1389,7 +1398,7 @@ export class Cricket implements Session {
     if (this.taking && this.takesField()) return;
     if (this.batting) {
       const striker = this.bodies.pair[0]!;
-      if (this.wait < 1.2 && !this.tapped) {
+      if (this.wait < 1.2 && !this.tapped && !this.bodies.far(striker)) {
         this.tapped = true;
         striker.play(TAP);
       }
@@ -1443,7 +1452,7 @@ export class Cricket implements Session {
       this.phase = 'ready';
       this.wait = 0.25;
       this.clock = -RUNUP;
-      this.place();
+      this.place(this.glides);
       this.word = KEEP_HOLDING;
       return;
     }

@@ -38,7 +38,7 @@ export interface Fielder {
   z: number;
   vx: number;
   vz: number;
-  readonly home: readonly [number, number];
+  home: readonly [number, number];
   job: Job;
   /** Where he runs to. */
   tx: number;
@@ -294,6 +294,14 @@ export class Play {
   /** Somebody is not at home. */
   get away() {
     return this.running || this.home;
+  }
+  /** Before the ball: a fielder stands somewhere else now. */
+  stand(k: number, x: number, z: number) {
+    const m = this.men[k];
+    if (!m || this.phase !== 'flight') return;
+    m.x = m.tx = x;
+    m.z = m.tz = z;
+    m.home = [x, z];
   }
   /** Runs that both have completed. */
   get legs() {
