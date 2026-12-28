@@ -430,6 +430,7 @@ export class RallyGame implements Session {
     };
     this.rules = { ...sport.rules, target };
     const stage = (this.stage = new Stage(ctx, sport.court(ctx), 5));
+    stage.feel = 'plain';
     stage.hidePlayer();
     stage.watch(sport.name);
     stage.equip(sport.name, () => ({

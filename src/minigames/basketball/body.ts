@@ -22,6 +22,7 @@ export function bodyOf(
     stage.players.figure({ id, body: 'male', person, shirt, bib, pants }),
     stance,
   );
+  who.feel = stage.feel;
   stage.athletes.push(who);
   stage.root.add(who.root);
   return who;
