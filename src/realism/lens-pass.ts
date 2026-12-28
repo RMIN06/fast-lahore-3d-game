@@ -203,7 +203,7 @@ export class LensPass extends Pass {
       : Math.min(1, facing) *
         clear *
         air.uDay.value *
-        (0.16 + 0.3 * Math.max(0, 1 - dir.y / 0.6));
+        (0.07 + 0.39 * Math.max(0, 1 - dir.y / 0.6));
     const shaft = u.uShaft!.value as Vector3;
     if (power < 0.01) shaft.set(0, 0, 0);
     else {
