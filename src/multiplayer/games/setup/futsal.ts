@@ -1,10 +1,5 @@
 import { z } from 'zod';
-import {
-  LEVEL_NAMES,
-  TIMES,
-  VIEW_NAMES,
-  savedSetup,
-} from '../../../minigames/futsal/saved';
+import { TIMES, VIEW_NAMES, savedSetup } from '../../../minigames/futsal/saved';
 import { readKept } from '../../../systems/keep';
 import type { SetupRow } from '../../contract';
 
@@ -19,7 +14,12 @@ const kept = <T extends string>(name: string, all: readonly T[], first: T) =>
 
 export const setup: readonly SetupRow[] = [
   { id: 'time', label: 'Time', options: TIMES, first: 1 },
-  { id: 'level', label: 'Computer players', options: LEVEL_NAMES, first: 1 },
+  {
+    id: 'level',
+    label: 'Computer players',
+    options: ['Easy', 'Medium', 'Hard'],
+    first: 1,
+  },
   {
     id: 'view',
     label: 'View',

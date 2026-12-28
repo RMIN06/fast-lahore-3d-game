@@ -4,7 +4,7 @@ import { DEFAULT_AVATAR, OUTFIT_COLORS } from '../../systems/save';
 import type { Avatar } from '../../systems/save';
 import type { SharedContext } from '../contract';
 import type { Match, Member, PeerLook } from '../protocol';
-import { hiddenFriends } from '../scene/hidden';
+import { Hiding } from '../scene/hidden';
 import { other } from './rally-rules';
 import type { Team } from './rally-rules';
 import { teamName } from './table';
@@ -56,9 +56,6 @@ export interface TurnRules<W> {
   hear: (p: number, word: W, from: string) => void;
 }
 
-/** Whoever leaves first steps aside, then he is seen again (s). */
-const ASIDE = 1;
-
 export class Turns<W> {
   log = '';
   /** Decided once by the chief, for games that need more than the seed. */
@@ -71,8 +68,7 @@ export class Turns<W> {
   private readonly heard = new Map<string, number>();
   private readonly logs = new Map<string, string>();
   private readonly answered = new Set<string>();
-  /** When each was last in the match (s): who has left is drawn again. */
-  private readonly lastHere = new Map<string, number>();
+  private readonly hiding: Hiding;
   private nextHere = 0;
   private cut = false;
   private begun = false;
@@ -86,7 +82,7 @@ export class Turns<W> {
     this.roster = [[...teams[0]], [...teams[1]]];
     this.team = teams[1].some((m) => this.isYou(m)) ? 1 : 0;
     this.ids = teams.flat().flatMap((m) => ('id' in m ? [m.id] : []));
-    for (const id of this.ids) if (id !== room.you) hiddenFriends.add(id);
+    this.hiding = new Hiding(this.ids.filter((id) => id !== room.you));
   }
   /** Not in the constructor: words that waited are heard at once. */
   listen() {
@@ -207,14 +203,7 @@ export class Turns<W> {
 
   tick(dt: number) {
     this.time += dt;
-    const here = this.room.present();
-    for (const id of this.ids)
-      if (id === this.room.you) continue;
-      else if (here.has(id)) {
-        hiddenFriends.add(id);
-        this.lastHere.set(id, this.time);
-      } else if (this.time > (this.lastHere.get(id) ?? 0) + ASIDE)
-        hiddenFriends.delete(id);
+    this.hiding.update(this.room.present(), this.time);
     if (this.fullAt === undefined && this.rules.over(this.log))
       this.fullAt = this.time;
     if (this.time < this.nextHere) return;
@@ -288,7 +277,7 @@ export class Turns<W> {
   }
 
   dispose() {
-    for (const id of this.ids) hiddenFriends.delete(id);
+    this.hiding.end();
   }
 }
 

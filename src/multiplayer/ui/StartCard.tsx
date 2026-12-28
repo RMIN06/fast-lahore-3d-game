@@ -53,7 +53,7 @@ export function StartCard({ game, mode }: { game: MiniGameId; mode: string }) {
         ]
       : []),
     {
-      label: shared?.alone ? 'Practice alone' : 'Play alone',
+      label: shared?.alone ? 'Practise alone' : 'Play alone',
       act: () => playAlone(game, mode),
     },
   ];

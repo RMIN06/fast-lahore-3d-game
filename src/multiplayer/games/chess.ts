@@ -253,7 +253,7 @@ export class SharedChess extends ChessSession {
 
   override update(dt: number) {
     if (this.phase === 'done') return;
-    this.crew.time += dt;
+    this.crew.tick(dt);
     this.turns.update();
     super.update(dt);
     const next = this.sitters[this.opponent]!;

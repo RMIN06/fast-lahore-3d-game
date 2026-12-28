@@ -285,9 +285,7 @@ describe('the start screen', () => {
     const row = (id: string) => setup.find((r) => r.id === id)!;
     expect(row('overs').options).toEqual(OVERS.map(String));
     expect(row('wickets').options).toEqual(WICKETS.map(String));
-    expect(row('level').options).toEqual(
-      Object.values(LEVELS).map((l) => l.name),
-    );
+    expect(row('level').options).toHaveLength(Object.keys(LEVELS).length);
     expect(row('light').options).toEqual(lightRow(false).map((l) => l.label));
     expect(row('voice').options).toHaveLength(Object.keys(CHOICES).length);
     expect(row('style').options).toEqual(

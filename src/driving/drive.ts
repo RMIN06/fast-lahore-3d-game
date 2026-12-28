@@ -25,16 +25,13 @@ import { interiorLayouts } from '../world/interiors';
 import { gamePeople, letDrive, mayDrive, mayUseKey } from './api';
 import type { Lent, PlacedVehicle, VehicleNow } from './api';
 import {
-  besideDoor,
-  doorTowards,
-  facingDoor,
-  outOf,
+  DoorWalk,
   partsIn,
   partsOut,
   secondsIn,
   secondsOut,
   Walk,
-  wayRound,
+  wayFrom,
 } from './approach';
 import { Around } from './around';
 import { HURRY_OUT, isBurning, isDead } from './burn';
@@ -46,7 +43,7 @@ import { dashOff } from './dash';
 import { Crowd, safeSpeed } from './dodge';
 import type { Walker } from './dodge';
 import { DriveEffects } from './effects';
-import { exitPlace, wayOut } from './exit';
+import { exitPlace, nearestOf, wayOut } from './exit';
 import { Fleet } from './fleet';
 import type { Vehicle } from './fleet';
 import { driver } from './hook';
@@ -130,9 +127,10 @@ export class Drive {
   };
   /** The feet on the way to the door and away from it. */
   private walk = new Walk(this.seat.at, 0);
-  private exit: Vec3 | undefined;
-  /** The door one gets out of: that of the driver, or the one on the other side. */
-  private outSpec: VehicleSpec | undefined;
+  private toDoor: DoorWalk | undefined;
+  private leaves: ReturnType<typeof wayFrom> | undefined;
+  /** The door one gets in or out of: that of the driver, or the one on the other side. */
+  private doorSpec: VehicleSpec | undefined;
   private publish = 0;
   private seconds = 0;
   private readonly eye = new Vector3();
@@ -262,24 +260,40 @@ export class Drive {
   }
   /** Vehicles friends have left here that have no parking place on this computer. */
   private readonly left = new Set<Vehicle>();
-  takeAlong(kind: VehicleKind, [x, y, z]: Vec3): Lent | undefined {
-    const here = (p: { x: number; y: number; z: number }) =>
-      Math.hypot(p.x - x, p.z - z) < 1.5 && Math.abs(p.y - y) < 1.5;
-    // Never what a game has placed, nor the one the player sits in.
-    const v = this.fleet.real.find(
+  takeAlong(
+    kind: VehicleKind,
+    [x, y, z]: Vec3,
+    first: boolean,
+  ): Lent | undefined {
+    const at = { x, y, z };
+    // Never what a game has placed.
+    const v = nearestOf(
+      this.fleet.real,
       (r) =>
-        r !== this.vehicle &&
-        r.spec.kind === kind &&
-        (r.home !== undefined || this.left.has(r)) &&
-        here(r.motion),
+        r.spec.kind === kind && (r.home !== undefined || this.left.has(r))
+          ? r.motion
+          : undefined,
+      at,
     );
-    if (v) {
+    const p = nearestOf(
+      this.fleet.parked,
+      (q) => (!q.gone && q.kind === kind ? q : undefined),
+      at,
+    );
+    const far = (o: { x: number; z: number }) => Math.hypot(o.x - x, o.z - z);
+    if (v && (!p || far(v.motion) <= far(p))) {
+      if (v === this.vehicle) {
+        // Both want the same one: whoever only walks to it is late.
+        if (this.phase !== 'walk' && !first) return undefined;
+        if (this.phase === 'walk')
+          this.finish([...this.seat.at], this.seat.yaw);
+        else this.leave(true);
+        useTaskStore.getState().notify('Your friend was faster.');
+      }
+      const { home } = v;
       this.takeOut(v);
-      return { home: v.home };
+      return { home };
     }
-    const p = this.fleet.parked.find(
-      (q) => !q.gone && q.kind === kind && here(q),
-    );
     if (!p) return undefined;
     this.takeOut(this.fleet.take(p));
     return { home: p.id };
@@ -428,10 +442,7 @@ export class Drive {
     this.seat.walks = true;
     this.seat.out = undefined;
     this.walk = new Walk(this.seat.at, this.seat.yaw);
-    this.walk.go(
-      this.way(v, outOf(m, besideDoor(v.spec))),
-      m.yaw + facingDoor(v.spec),
-    );
+    this.toDoor = new DoorWalk(this.walk, v.spec, m, this.around);
     driver.seat = this.seat;
     this.eyes.begin(m.yaw, feet[1]);
     this.effects.lift();
@@ -460,13 +471,6 @@ export class Drive {
     }
   }
 
-  /** Round the vehicle, never through it, and past its neighbours if that goes. */
-  private way(v: Vehicle, goal: readonly [number, number]) {
-    const [x, y, z] = this.seat.at;
-    return wayRound(v.spec, v.motion, [x, z], goal, (a, b) =>
-      this.around.open({ x: a[0], y, z: a[1] }, { x: b[0], y, z: b[1] }),
-    );
-  }
   /** What the feet stand on there. */
   readonly floor = (x: number, z: number, y: number) =>
     this.around.floor(x, z, y);
@@ -477,15 +481,9 @@ export class Drive {
 
   /** The feet will stand beside the door, or go on from there to the free place. */
   private stepOut(v: Vehicle, at: Vec3): void {
-    const { motion: m } = v;
-    this.outSpec = doorTowards(v.spec, m, at[0], at[2]);
-    const [x, z] = outOf(m, besideDoor(this.outSpec));
-    const near = Math.hypot(x - at[0], z - at[2]) < 0.6;
-    this.exit = near && this.around.free(x, at[1], z) ? [x, at[1], z] : at;
-    this.seat.out = {
-      at: [x, at[1], z],
-      yaw: m.yaw + facingDoor(this.outSpec),
-    };
+    this.leaves = wayFrom(v.spec, v.motion, at, this.around);
+    this.doorSpec = this.leaves.door;
+    this.seat.out = this.leaves;
   }
 
   private ignite(v: Vehicle): void {
@@ -664,7 +662,7 @@ export class Drive {
     }
 
     if (this.phase === 'walk') {
-      this.toDoor(v, dt);
+      this.goToDoor(v, dt);
       sits = 0;
     } else if (this.phase === 'in') {
       const long = secondsIn(spec);
@@ -751,7 +749,7 @@ export class Drive {
         if (!bike) fxPlay('fx-drive-door-shut', { at: [m.x, m.y + 0.8, m.z] });
         const { out } = this.seat;
         if (isBurning(m) || !out) {
-          this.finish(this.exit);
+          this.finish(this.leaves?.to);
           this.draw(v, dt, 0);
           return;
         }
@@ -763,16 +761,14 @@ export class Drive {
         this.seat.walks = true;
         this.seat.out = undefined;
         this.walk = new Walk(this.seat.at, out.yaw);
-        const [x, , z] = this.exit ?? out.at;
-        if (Math.hypot(x - out.at[0], z - out.at[2]) > 0.05)
-          this.walk.go(this.way(v, [x, z]));
+        this.walk.go(this.leaves!.way);
       }
     } else {
       sits = 0;
       const there = this.walk.step(dt, this.floor);
       this.seat.yaw = this.walk.yaw;
       if (there || this.t > 6) {
-        this.finish([...this.seat.at], this.seat.yaw);
+        this.finish(this.leaves!.to, this.seat.yaw);
         this.draw(v, dt, 0);
         return;
       }
@@ -825,12 +821,13 @@ export class Drive {
   }
 
   /** On foot to the door; the walking body of the player goes there itself. */
-  private toDoor(v: Vehicle, dt: number): void {
-    const there = this.walk.step(dt, this.floor);
+  private goToDoor(v: Vehicle, dt: number): void {
+    const there = this.toDoor!.step(dt, v.motion, this.floor);
     this.seat.yaw = this.walk.yaw;
     // The model may still be on its way: wait at the door.
     if (there && (v.model || this.t > 6)) {
       this.phase = 'in';
+      this.doorSpec = this.toDoor!.door;
       this.t = 0;
       this.seat.walks = false;
     }
@@ -926,9 +923,9 @@ export class Drive {
         const look = wrap(driver.rig!.look().yaw - (m.yaw - Math.PI / 2));
         const back = m.reversing && m.ahead < -0.3 && !first ? 1.1 : 0;
         rider.update(
-          this.phase === 'out' || this.phase === 'away'
-            ? (this.outSpec ?? spec)
-            : spec,
+          this.phase === 'drive' || this.phase === 'stop'
+            ? spec
+            : (this.doorSpec ?? spec),
           m,
           sits,
           v.stand,

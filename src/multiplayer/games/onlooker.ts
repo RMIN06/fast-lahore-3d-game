@@ -11,7 +11,7 @@ export class Onlooker implements Session {
     return {
       score: 'Your friends play',
       status: 'This game cannot be watched. You hear how it ended.',
-      help: 'Esc leaves',
+      help: 'Esc: stop watching',
       keys: [],
     };
   }

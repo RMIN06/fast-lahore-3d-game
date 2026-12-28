@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { CHAT_LENGTH } from '../net/notes';
 import { useFriendsStore } from '../open';
 import { useSideStore } from '../side';
+import { useRoomStore } from '../store';
 import { useVoiceStore } from '../voice/store';
 import { useFreeMouse } from './mouse';
-import { useNameOf } from './names';
 import { LINE_MS, linesShown } from './talk-rules';
 import { written } from './typing';
 
@@ -15,7 +15,7 @@ export function Talk() {
   const chat = useSideStore((s) => s.chat);
   const muted = useVoiceStore((s) => s.muted);
   const typing = useFriendsStore((s) => s.typing);
-  const nameOf = useNameOf();
+  const you = useRoomStore((s) => s.you);
   const list = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => performance.now());
   const lines = linesShown(chat, muted, now, typing);
@@ -44,7 +44,7 @@ export function Talk() {
       >
         {lines.map((l) => (
           <p className="friends-line" key={l.key}>
-            <b>{nameOf(l.from)}:</b> {l.text}
+            <b>{l.from === you ? 'You' : l.name}:</b> {l.text}
           </p>
         ))}
       </div>

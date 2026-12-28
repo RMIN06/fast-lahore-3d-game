@@ -250,6 +250,41 @@ describe('watching', () => {
     side().playSolo('cricket', 'match', s);
     expect(side().solo?.settings).toEqual(s);
   });
+  it('keeps the name of a friend with what he said, also when he has left', () => {
+    welcome();
+    note(2, { k: 'chat', n: 1, text: 'Bye' });
+    hear({ t: 'gone', id: 'p2', why: 'left' });
+    expect(side().chat).toMatchObject([
+      { from: 'p2', name: 'p2', text: 'Bye' },
+    ]);
+  });
+  it('says everything again also when it is fetched in the middle of a room', async () => {
+    vi.resetModules();
+    const { useRoomStore: room } = await import('./store');
+    const { useAppStore: app } = await import('../state/app-store');
+    app.setState({ profile: useAppStore.getState().profile });
+    room.getState().join('KAAAA', 'Ali');
+    vi.advanceTimersByTime(1);
+    welcome();
+    const { useSideStore: late } = await import('./side');
+    late.getState().playSolo('cricket', 'match');
+    const before = notes('solo').length;
+    vi.advanceTimersByTime(6000);
+    expect(notes('solo').length).toBeGreaterThan(before);
+    room.getState().leave();
+  });
+  it('forgets who looks on when nothing is heard of him', () => {
+    welcome();
+    side().playSolo('cricket', 'match');
+    const { id } = side().solo!.match;
+    for (let i = 0; i < 4; i += 1) {
+      note(2, { k: 'view', id });
+      vi.advanceTimersByTime(2500);
+    }
+    expect(side().viewers).toEqual(['p2']);
+    vi.advanceTimersByTime(12_000);
+    expect(side().viewers).toEqual([]);
+  });
   it('who stops watching is not counted any more, and is new when he comes back', () => {
     welcome();
     side().playSolo('cricket', 'match');

@@ -22,7 +22,7 @@ import { DEFAULT_AVATAR, OUTFIT_COLORS } from '../../systems/save';
 import type { Avatar } from '../../systems/save';
 import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
-import { hiddenFriends } from '../scene/hidden';
+import { Hiding } from '../scene/hidden';
 import { Names } from './names';
 import {
   TEAM,
@@ -161,7 +161,7 @@ export class SharedRally extends RallyGame {
   private readonly allMen: boolean;
   private readonly heard = new Map<string, number>();
   private readonly lags = new Map<string, number>();
-  private readonly hidden: string[];
+  private readonly hiding: Hiding;
   private time = 0;
   /** When the last stroke was made here, or the point began. */
   private struckAt = 0;
@@ -274,8 +274,7 @@ export class SharedRally extends RallyGame {
     // Team A serves first, and that may be the far side.
     this.come(true);
     this.walkIn();
-    this.hidden = this.friends().filter((id) => id !== room.you);
-    this.hidden.forEach((id) => hiddenFriends.add(id));
+    this.hiding = new Hiding(this.friends().filter((id) => id !== room.you));
     room.onEvent((id, event) => this.hear(id, event));
   }
 
@@ -454,6 +453,10 @@ export class SharedRally extends RallyGame {
   private named(team: Team) {
     const name = this.room.teamNames?.[team];
     return name && name !== TEAM[team] ? name : undefined;
+  }
+  private inScore(team: Team) {
+    const name = this.named(team) ?? 'AB'[team]!;
+    return team === this.team && !this.looksOn ? `${name} (you)` : name;
   }
   protected override sideName(side: Side) {
     const name = this.named(this.teamOf(side));
@@ -816,6 +819,7 @@ export class SharedRally extends RallyGame {
   override update(dt: number) {
     if (this.done) return;
     this.time += dt;
+    this.hiding.update(this.room.present(), this.time);
     if (this.time >= this.nextHere) this.hello();
     super.update(dt);
     if (this.held && this.up < this.at && super.placed && !this.stroke)
@@ -856,16 +860,19 @@ export class SharedRally extends RallyGame {
     const base = super.hud();
     return {
       ...base,
-      score: `${this.named(0) ?? 'A'} ${a} – ${b} ${this.named(1) ?? 'B'}`,
+      score: `${this.inScore(0)} ${a} – ${b} ${this.inScore(1)}`,
       status: this.prompt() || base.status,
       ...(this.looksOn
-        ? { keys: [['Esc', 'stop watching']], help: 'You watch. Esc: stop' }
+        ? {
+            keys: [['Esc', 'stop watching']],
+            help: 'You watch · Esc: stop watching',
+          }
         : { keys: KEYS, help: HELP }),
     };
   }
 
   override dispose() {
-    this.hidden.forEach((id) => hiddenFriends.delete(id));
+    this.hiding.end();
     this.names.dispose();
     super.dispose();
   }

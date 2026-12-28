@@ -296,20 +296,20 @@ export class SharedEach implements Session {
       return {
         score: 'Your friends play',
         status: 'You look on: the table shows how far each of them is.',
-        help: 'Esc leaves',
+        help: 'Esc: stop watching',
         keys: [],
       };
     if (mine.over)
       return {
         score: inner?.hud().score ?? '',
         status: `You are done. Waiting for ${waitsFor(this.rows, this.ctx.you).map(this.nameOf).join(', ') || 'the table'}…`,
-        help: 'Esc leaves',
+        help: 'Esc: leave',
       };
     return (
       inner?.hud() ?? {
         score: 'One moment…',
         status: 'Waiting until everybody is there',
-        help: 'Esc leaves',
+        help: 'Esc: leave',
       }
     );
   }

@@ -14,8 +14,8 @@ export const FIRST = { level: 1, points: 1, balls: 1, time: 1 } as const;
 export const setup: readonly SetupRow[] = [
   {
     id: 'level',
-    label: 'Level',
-    options: ['Easy', 'Normal', 'Hard'],
+    label: 'Computer players',
+    options: ['Easy', 'Medium', 'Hard'],
     first: FIRST.level,
   },
   {
