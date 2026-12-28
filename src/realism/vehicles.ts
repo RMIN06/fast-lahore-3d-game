@@ -140,6 +140,18 @@ function bodyMaterial(): THREE.MeshStandardMaterial {
       .replace(
         '#include <metalnessmap_fragment>',
         'float metalnessFactor = vLook.y * (1.0 - vDust);',
+      )
+      // The clear coat: a sharp mirror of sky and horizon over the soft shine of the paint.
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        #ifdef USE_ENVMAP
+        {
+          float coat = vLook.z * (1.0 - min(1.0, vDust * 2.5)) * (0.045 + 0.75 * pow(1.0 - saturate(dot(normal, geometryViewDir)), 5.0));
+          reflectedLight.indirectDiffuse *= 1.0 - coat;
+          reflectedLight.indirectSpecular += coat * getIBLRadiance(geometryViewDir, normal, 0.05);
+        }
+        #endif`,
       );
   });
   return m;
