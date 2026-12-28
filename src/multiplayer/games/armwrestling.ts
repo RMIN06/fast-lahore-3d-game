@@ -26,6 +26,7 @@ import { LEVEL, ROUNDS } from './setup/armwrestling';
 import { Bench } from './bench';
 import type { Seat } from './bench';
 import type { TurnSign } from './order';
+import { sideName } from './table';
 import { other } from './rally-rules';
 import type { Team } from './rally-rules';
 import { Turns } from './turns';
@@ -399,6 +400,8 @@ export class SharedArm extends ArmSession {
   bouts: Bout[] = [];
   private plan = '';
   private seated = -1;
+  /** Which of the others are here: one bit for each. */
+  private around = 0;
   private hits: [number[], number[]] = [[], []];
   /** What came about rounds this screen has not reached. */
   private readonly rows = new Map<number, number[]>();
@@ -520,11 +523,15 @@ export class SharedArm extends ArmSession {
   /** The others stand at the table and look on. */
   private wait(bout: Bout) {
     const guests = new Map<string, { look: PeerLook; seat: Seat }>();
+    const { turns } = this;
+    const here = this.room.present();
     for (const t of [this.near, other(this.near)])
-      this.turns.roster[t].forEach((m, i) => {
+      turns.roster[t].forEach((m, i) => {
         const look = this.room.lookOf(m);
         const place = WAIT[guests.size];
         if (i === bout.sides[t] || !look || !('id' in m) || !place) return;
+        // Who has left walks about on the campus again.
+        if (!turns.isYou(m) && !here.has(m.id)) return;
         const [x, z] = place;
         guests.set(m.id, {
           look,
@@ -532,6 +539,22 @@ export class SharedArm extends ArmSession {
         });
       });
     this.bench.put(guests);
+  }
+
+  private watchBench() {
+    const { roster } = this.turns;
+    const here = this.room.present();
+    let around = 0,
+      bit = 1;
+    for (const team of roster)
+      for (const m of team) {
+        if ('id' in m && here.has(m.id)) around |= bit;
+        bit <<= 1;
+      }
+    if (around === this.around) return;
+    this.around = around;
+    const bout = this.bouts[this.seated];
+    if (bout) this.wait(bout);
   }
 
   /** Who meets whom is said by one, because somebody may have left already. */
@@ -802,6 +825,7 @@ export class SharedArm extends ArmSession {
     if (this.end) return;
     turns.tick(dt);
     this.arrange();
+    this.watchBench();
     if (
       turns.ended &&
       // Hands are shaken after the last round.
@@ -891,7 +915,8 @@ export class SharedArm extends ArmSession {
           ? 'You are next.'
           : `You wrestle in pair ${mine + 1}.`
         : 'You have wrestled. Watch your team.';
-    const [nameA, nameB] = [turns.teamName(0), turns.teamName(1)];
+    const nameA = sideName(this.room, 0, near),
+      nameB = sideName(this.room, 1, near);
     const pairs =
       bouts.length > 1
         ? `${nameA} ${score[0]} – ${score[1]} ${nameB} · pair ${Math.min(now.bout + 1, bouts.length)} of ${bouts.length} · `
@@ -907,10 +932,10 @@ export class SharedArm extends ArmSession {
         ? [...KEYS, ['Esc', 'leave']]
         : [['Esc', watching ? 'stop watching' : 'leave']],
       help: yours
-        ? 'Left click (Space) pushes when the ring closes round the hands. Right button (F) holds while the other one pushes; let go in between, holding makes tired. Esc leaves.'
+        ? 'Left click (Space) pushes when the ring closes round the hands. Right button (F) holds while the other one pushes; let go in between, holding makes tired. Esc: leave'
         : watching
-          ? 'You watch. Esc leaves.'
-          : `${place} You are in ${turns.teamName(near)}, on the near side. Esc leaves.`,
+          ? 'You watch · Esc: stop watching'
+          : `${place} You are in ${turns.teamName(near)}, on the near side. Esc: leave`,
       ...(bouts.length ? { board: this.table(status) } : {}),
     };
   }

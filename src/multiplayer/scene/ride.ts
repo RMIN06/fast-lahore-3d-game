@@ -12,6 +12,7 @@ import type { VehicleKind } from '../../realism/manifest';
 import type { Avatar } from '../../systems/save';
 import { useMiniGameStore } from '../../state/minigame-store';
 import type { TrackPoint } from '../net/track';
+import { useRoomStore } from '../store';
 import { atDoor, Boarding } from './boarding';
 
 // The car or motorbike of a friend. Only place, direction, kind and colour come
@@ -34,7 +35,10 @@ class Ride {
   private fresh = true;
   /** How far he has got in or out. */
   readonly boarding: Boarding;
-  private outSpec: VehicleSpec | undefined;
+  /** The door he uses. */
+  private doorSpec: VehicleSpec;
+  /** Where he sat down in it: it may roll before its picture is there. */
+  private from: [number, number, number] | undefined;
   /** What stood here before he took it. */
   private lent: Lent | undefined;
   private asked = false;
@@ -47,11 +51,14 @@ class Ride {
     readonly colour: number,
     look: Avatar,
     name: string,
-    /** @param onFoot he was seen beside the door. */
-    onFoot: boolean,
+    /** Where he was seen on foot beside the door. */
+    private readonly foot: Readonly<TrackPoint> | undefined,
+    /** He came to the room before you: he keeps what both get into. */
+    private readonly first: boolean,
   ) {
     this.motion = new Motion(SPECS[kind]);
-    this.boarding = new Boarding(SPECS[kind], onFoot);
+    this.boarding = new Boarding(SPECS[kind], Boolean(foot));
+    this.doorSpec = SPECS[kind];
     this.rider = new Rider(look);
     garage.make(kind, colour).then(
       (model) => {
@@ -76,6 +83,11 @@ class Ride {
     if (this.fresh || far > 4) {
       this.fresh = false;
       m.put(p);
+      if (!this.from) {
+        this.from = [p.x, p.y, p.z];
+        const { foot } = this;
+        if (foot) this.doorSpec = doorTowards(spec, m, foot.x, foot.z);
+      }
     } else if (dt > 0) {
       const soft = Math.min(1, dt * 8);
       const ahead = (dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw)) / dt;
@@ -115,12 +127,16 @@ class Ride {
       this.asked = true;
       // The cars of a small game are its own.
       if (!useMiniGameStore.getState().active)
-        this.lent = driving.takeAlong(this.kind, [p.x, p.y, p.z]);
+        this.lent = driving.takeAlong(this.kind, this.from!, this.first);
     }
     this.boarding.step(dt, m.ahead);
     lamps.head = lamps.tail = air.uDay.value < 0.45 || p.y < -1 ? 1 : 0;
     lamps.back = m.reversing ? 1 : 0;
-    this.draw(spec, m.steer * 0.7, dt);
+    this.draw(
+      this.boarding.way === 'sits' ? spec : this.doorSpec,
+      m.steer * 0.7,
+      dt,
+    );
     return true;
   }
 
@@ -131,7 +147,7 @@ class Ride {
     if (boarding.way !== 'out') {
       if (!atDoor(foot, m)) return false;
       boarding.out();
-      this.outSpec = doorTowards(m.spec, m, foot.x, foot.z);
+      this.doorSpec = doorTowards(m.spec, m, foot.x, foot.z);
       m.ahead = m.vx = m.vz = m.spin = m.steer = 0;
       m.lean = 0;
       m.reversing = false;
@@ -139,7 +155,7 @@ class Ride {
     }
     boarding.step(dt);
     if (boarding.over) return false;
-    this.draw(this.outSpec!, 0, dt);
+    this.draw(this.doorSpec, 0, dt);
     return true;
   }
   private draw(spec: VehicleSpec, glance: number, dt: number) {
@@ -208,7 +224,9 @@ export class Rides {
         p.colour ?? 0,
         look,
         `ride:${id}`,
-        atDoor(foot, p),
+        atDoor(foot, p) ? { ...foot } : undefined,
+        Number(id.slice(1)) <
+          Number(useRoomStore.getState().you?.slice(1) ?? Infinity),
       );
       this.list.set(id, ride);
     }
