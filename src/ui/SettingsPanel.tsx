@@ -5,6 +5,7 @@ import type { Detail, Settings } from '../systems/save';
 import { advice, STEP_NAMES, TARGETS } from '../systems/quality';
 import { stepOf } from '../systems/presets';
 import { ClockChoice } from './ClockChoice';
+import { useSide } from './side';
 import { useFps } from './use-fps';
 
 const MIX = [
@@ -61,9 +62,11 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
     else delete next[key];
     setSettings({ detail: Object.keys(next).length ? next : undefined });
   };
+  const side = useSide<HTMLElement>();
   return (
-    <section className="panel" role="dialog" aria-label="Settings">
+    <section ref={side} className="panel" role="dialog" aria-label="Settings">
       <h2>Settings</h2>
+      <h3>Picture</h3>
       <fieldset>
         <legend>Picture quality</legend>
         {GRAPHICS.map((preset) => (
@@ -134,6 +137,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           Reset fine-tuning
         </button>
       </details>
+      <h3>Controls</h3>
       <label className="check">
         <input
           type="checkbox"

@@ -10,6 +10,7 @@ import { useTaskStore } from '../state/task-store';
 import { keepsBest } from '../systems/best-results';
 import { KeysBar } from './KeysBar';
 import { MatchBoard } from './MatchBoard';
+import { useSide } from './side';
 import './minigame-hud.css';
 
 const ClassHud = lazy(() => import('./ClassHud'));
@@ -135,8 +136,19 @@ function GameHud() {
       </section>
     );
   if (!last || wasted || accident) return null;
+  return <Result last={last} />;
+}
+
+/** What came of the game: a band out of the left edge. */
+function Result({
+  last,
+}: {
+  last: NonNullable<ReturnType<typeof useMiniGameStore.getState>['last']>;
+}) {
+  const band = useSide<HTMLElement>('left');
   return (
     <section
+      ref={band}
       className="minigame-hud minigame-hud--result"
       role="status"
       data-testid="mg-result"
@@ -157,6 +169,7 @@ function GameHud() {
       )}
       {last.mode !== undefined && (
         <button
+          className="primary"
           data-testid="mg-again"
           onClick={() => useMiniGameStore.getState().start(last.id, last.mode!)}
         >

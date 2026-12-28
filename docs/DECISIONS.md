@@ -889,3 +889,13 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Voices go before notes.** The server lets only three speakers through at a time, so a watched match is sent less often while two talk and waits while three talk. A chat line that did not get through within 8 seconds says "not sent". When three talk without any pause, chat waits; only a change of the server could help there.
 - **Who walked away is not kept in the room by notes:** after 8 minutes without a key or the mouse, or with a hidden page, nothing is said again and watching ends.
 - **Basketball between friends: a ball may be kept for 20 seconds,** then the other side gets it, and who stands with it for 1.5 seconds dribbles, so that it can be stolen. Before, a match could stand still for ever. Both numbers are a guess (`LIMIT` and `STANDS` in `basketball-duel.ts`); alone against the computer nothing changed.
+
+## Feel: one front from the title to play — 2026-12-29
+
+- **One form everywhere: "the side".** The blue of the ground games' start screen with its stitched red seam stands at the left edge of every page: title, registration, loading, pause, settings, map, time, start card and Esc menu. A page that follows a page only changes its words; the blue stays. Tiles, arches, signs on chains and enamel plates in the menus are gone. The key signs of the single games keep their own materials, because they belong to those games.
+- **Yellow means one thing: the next step.** At most one action is yellow, and it comes first. What cannot be used yet is not shown (Continue without a save).
+- **Times:** a press 0.05 s, a change 0.14 s, a page 0.28 s. A page that leaves is a copy without focus or names (`src/ui/side.ts`), so the next page and play never wait for it. With reduced motion there is none.
+- **The picture behind the menus is one camera** that walks nearer from page to page and is not built anew.
+- **Colours, times and slabs are variables** at the head of `src/app/styles.css`. The old names point to the new ones, so that signs in other areas fit without a change there.
+- **The first keys come in three steps** (look and walk, then E and V, then phone and Esc), and the display steps back while a page is open.
+- **The last night, second cut:** the same story and texts, about ten seconds shorter. The camera has a weight (a spring without swinging) and is in the movement right after a cut. The messages are on a phone. The film ends in the eyes of the player and its bars open into play, without black.

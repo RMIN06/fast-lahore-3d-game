@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { cardOf } from '../minigames/cards';
 import { MINIGAMES } from '../minigames/registry';
 import type { MiniGameId } from '../minigames/schema';
@@ -12,6 +12,7 @@ import { TutorialButton } from '../tutorials/TutorialButton';
 import { throughRows } from './ground-rows';
 import type { GroundRow } from './ground-rows';
 import { Keys } from './StartCard';
+import { useSide } from './side';
 import './ground-menu.css';
 
 // The menus of a match (cricket, futsal and the other sports). Before it: one screen with everything that
@@ -84,7 +85,7 @@ export function Rows({
 function Setup({ setup, help }: { setup: SetupHud; help: string }) {
   const act = useMiniGameStore((s) => s.act);
   const game = useMiniGameStore((s) => s.active?.id);
-  const box = useRef<HTMLElement>(null);
+  const box = useSide<HTMLElement>();
   const { rows } = setup;
 
   // Arrows go through the rows and their values, Enter begins.
@@ -100,7 +101,7 @@ function Setup({ setup, help }: { setup: SetupHud; help: string }) {
     };
     window.addEventListener('keydown', press, true);
     return () => window.removeEventListener('keydown', press, true);
-  }, [act, rows]);
+  }, [act, rows, box]);
 
   return (
     <section
@@ -143,8 +144,10 @@ function Setup({ setup, help }: { setup: SetupHud; help: string }) {
 function Asked({ hud }: { hud: MiniGameHud }) {
   const choose = useMiniGameStore((s) => s.choose);
   const { text, options, menu, low } = hud.question!;
+  const side = useSide<HTMLElement>(low ? 'left' : 'side');
   return (
     <section
+      ref={side}
       className={low ? 'ground ground--low' : 'ground'}
       aria-label={menu}
       data-testid="minigame-hud"

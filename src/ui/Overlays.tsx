@@ -6,6 +6,7 @@ import { DialogueBox } from './DialogueBox';
 import { ControlsPanel } from './ReleaseScreens';
 import { GameChooser } from './GuideCard';
 import { Phone } from './phone/Phone';
+import { useSide } from './side';
 import { useFriendsStore } from '../multiplayer/open';
 
 const MysteryPanel = lazy(() => import('../mystery/MysteryPanel'));
@@ -16,8 +17,14 @@ function PauseMenu() {
   const saveNow = useAppStore((s) => s.saveNow);
   const exitToTitle = useAppStore((s) => s.exitToTitle);
   const message = useAppStore((s) => s.saveMessage);
+  const side = useSide<HTMLElement>();
   return (
-    <section className="panel pause" role="dialog" aria-label="Pause menu">
+    <section
+      ref={side}
+      className="panel pause"
+      role="dialog"
+      aria-label="Pause menu"
+    >
       <h2>Paused</h2>
       <div className="menu">
         <button className="primary" onClick={() => setOverlay(null)}>
@@ -48,8 +55,10 @@ function PauseMenu() {
 
 /** Full-screen campus map (M). */
 function MapOverlay() {
+  const side = useSide<HTMLElement>();
   return (
     <section
+      ref={side}
       className="map-overlay"
       role="dialog"
       aria-label="Campus map overlay"

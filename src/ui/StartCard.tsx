@@ -12,13 +12,12 @@ import { TutorialButton } from '../tutorials/TutorialButton';
 import { useTutorialStore } from '../tutorials/store';
 import { CapRow } from './Keycaps';
 import { rowsOf } from './keys-parse';
+import { useSide } from './side';
 import './start-card.css';
 
-// Everything a small game says before and around the play hangs from the top of
-// the picture on two chains, like the signs of the campus: the start card, the
-// Esc menu and the line that says what to do now.
-
-const LIFT_MS = 260;
+// Everything a small game says before and around the play stands on the one side
+// of the game (side.ts): the start card and the Esc menu. The line that says what to
+// do now stands at the top of the picture.
 
 const TutorialPlayer = lazy(() => import('../tutorials/TutorialPlayer'));
 /** The film of a game, over everything; fetched when somebody wants to see it. */
@@ -63,55 +62,36 @@ function Picture({ src }: { src: string }) {
   );
 }
 
-/** Keeps what was shown for a moment, so that the sign can be pulled up. */
-function useLifted<T>(now: T | undefined): { seen?: T; lifted: boolean } {
-  const [seen, setSeen] = useState(now);
-  useEffect(() => {
-    if (now !== undefined) {
-      setSeen(now);
-      return;
-    }
-    const timer = window.setTimeout(() => setSeen(undefined), LIFT_MS);
-    return () => window.clearTimeout(timer);
-  }, [now]);
-  const shown = now ?? seen;
-  return {
-    ...(shown === undefined ? {} : { seen: shown }),
-    lifted: now === undefined,
-  };
-}
-
 function Sign({
   title,
   label,
-  lifted,
   testId,
   small = false,
   children,
 }: {
   title: string;
   label: string;
-  lifted: boolean;
   testId: string;
   small?: boolean;
   children: ReactNode;
 }) {
+  const side = useSide<HTMLElement>();
   useEffect(() => {
-    if (lifted) return;
     freeMouse();
     fxWant('ui');
     fxPlay('fx-ui-sign');
-    // Its chains hang where the clock is.
+    // It stands where the clock is.
     const page = document.documentElement;
     page.classList.add('has-sign');
     return () => page.classList.remove('has-sign');
-  }, [lifted]);
+  }, []);
   return (
     <section
-      className={`start-card${small ? ' start-card--menu' : ''}${lifted ? ' is-lifted' : ''}`}
-      {...(lifted
-        ? { 'aria-hidden': true }
-        : { role: 'dialog', 'aria-label': label, 'data-testid': testId })}
+      ref={side}
+      className={`start-card${small ? ' start-card--menu' : ''}`}
+      role="dialog"
+      aria-label={label}
+      data-testid={testId}
     >
       <div className="start-card__plate">
         <h2>{title}</h2>
@@ -136,34 +116,24 @@ function Card() {
   const id = useMiniGameStore((s) => s.active?.id);
   const card = useMiniGameStore((s) => s.card);
   const name = useMiniGameStore((s) => s.active?.title);
-  const [title, setTitle] = useState(name ?? '');
   const wasted = useAppStore(
     (s) => s.overlay === 'wasted' || s.overlay === 'accident',
   );
-  const { seen, lifted } = useLifted(card);
-  useEffect(() => {
-    if (card && name) setTitle(name);
-  }, [card, name]);
-  if (!seen || wasted) return null;
+  if (!card || !name || wasted) return null;
   const { begin, exit } = useMiniGameStore.getState();
   // Started with E at its place: how to play is asked here, not on one more screen.
   const session = sessionRef.current;
-  const ways = session instanceof LazySession && !lifted ? session.asks : [];
+  const ways = session instanceof LazySession ? session.asks : [];
   const pick = (i: number) => {
     if (session instanceof LazySession) session.pick(i);
     begin();
   };
   return (
-    <Sign
-      title={name ?? title}
-      label={name ?? title}
-      lifted={lifted}
-      testId="start-card"
-    >
-      {seen.picture && <Picture src={seen.picture} />}
-      <p data-testid={ways.length ? 'mg-question' : undefined}>{seen.goal}</p>
-      <Keys keys={seen.keys} />
-      {id && !lifted && <TutorialButton id={id} />}
+    <Sign title={name} label={name} testId="start-card">
+      {card.picture && <Picture src={card.picture} />}
+      <p data-testid={ways.length ? 'mg-question' : undefined}>{card.goal}</p>
+      <Keys keys={card.keys} />
+      {id && <TutorialButton id={id} />}
       {ways.length > 1 && (
         <div className="menu start-card__ways">
           {ways.map((way, i) => (
@@ -185,7 +155,6 @@ function Card() {
           <button
             className="primary"
             data-testid="card-start"
-            disabled={lifted}
             onClick={() => pick(0)}
           >
             Start <kbd>E</kbd>
@@ -193,7 +162,6 @@ function Card() {
         )}
         <button
           data-testid="card-leave"
-          disabled={lifted}
           onClick={exit}
           className="start-card__leave"
         >
@@ -220,7 +188,6 @@ export function GameEscMenu() {
     <Sign
       title={active.title}
       label={`${active.title}: paused`}
-      lifted={false}
       testId="game-esc"
       small
     >

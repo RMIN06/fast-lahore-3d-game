@@ -1,7 +1,6 @@
 import { Component, lazy, Suspense, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Avatar } from '../systems/save';
-import portal from './assets/portal.webp';
 import { webglAvailable } from './release-helpers';
 
 const AvatarScene = lazy(() => import('./AvatarScene'));
@@ -37,7 +36,7 @@ function Figure({ avatar }: { avatar: Avatar }) {
   );
 }
 
-/** The player's character standing in the arch of Block B, with its height. */
+/** The player's character standing in front of Block B, with its height. */
 export function AvatarView({
   avatar,
   height,
@@ -60,7 +59,6 @@ export function AvatarView({
           drawn
         )}
       </div>
-      <img src={portal} alt="" draggable={false} />
       <span className="avatar-stage__height">{height.toFixed(2)} m</span>
     </div>
   );

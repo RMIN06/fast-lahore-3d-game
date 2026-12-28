@@ -15,8 +15,7 @@ import type { Avatar } from '../systems/save';
 import { playerConfigFor } from '../systems/player-controller';
 import { AvatarView } from './AvatarView';
 import { ClockChoice } from './ClockChoice';
-import { useTilt } from './motion';
-import { Backdrop } from './title/Backdrop';
+import { useSide } from './side';
 
 const HAIR_NAME: Record<Avatar['hair'], string> = {
   short: 'Short',
@@ -41,7 +40,7 @@ export function RegisterScreen() {
   const [displayName, setDisplayName] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [avatar, setAvatar] = useState<Avatar>(DEFAULT_AVATAR);
-  const tilt = useTilt<HTMLDivElement>();
+  const side = useSide<HTMLDivElement>();
   const warning = rollNumber.trim() ? rollNumberWarning(rollNumber) : undefined;
   const ready = rollNumber.trim().length > 0 && departmentId !== '';
   const woman = avatar.body === 'female';
@@ -62,10 +61,9 @@ export function RegisterScreen() {
     setAvatar((a) => ({ ...a, [key]: value }));
 
   return (
-    <div className="screen register-screen" ref={tilt}>
-      <Backdrop zoom={1.5} />
+    <div className="screen register-screen">
       <form className="register" onSubmit={submit}>
-        <div className="title-card register__desk">
+        <div className="side register__desk" ref={side}>
           <h1>Register</h1>
           <div className="register__who">
             <label>
@@ -176,11 +174,11 @@ export function RegisterScreen() {
           </fieldset>
           <ClockChoice name="clock-register" />
           <div className="menu menu--row">
-            <button type="button" onClick={() => setScreen('title')}>
-              Back
-            </button>
             <button type="submit" className="primary" disabled={!ready}>
               Start
+            </button>
+            <button type="button" onClick={() => setScreen('title')}>
+              Back
             </button>
           </div>
           <p className="panel__hint">

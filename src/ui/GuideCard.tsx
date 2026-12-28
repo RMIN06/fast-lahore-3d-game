@@ -7,6 +7,7 @@ import { useDriveStore } from '../driving/store';
 import { MINIGAMES } from '../minigames/registry';
 import type { MiniGameId } from '../minigames/schema';
 import { metresText } from '../systems/guide';
+import { useSide } from './side';
 import './guide.css';
 
 /** Where to turn and how far it still is; X puts the guide away. */
@@ -87,9 +88,11 @@ export function GameChooser() {
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [here]);
+  const side = useSide<HTMLElement>();
   let n = 0;
   return (
     <section
+      ref={side}
       className="panel game-chooser"
       role="dialog"
       aria-label="Play here"
@@ -105,7 +108,7 @@ export function GameChooser() {
               return (
                 <button
                   key={m.id}
-                  className="primary"
+                  className={n === 1 ? 'primary' : ''}
                   data-testid={`choose-${id}-${m.id}`}
                   onClick={() => start(id, m.id)}
                 >
