@@ -361,6 +361,12 @@ const overlaps = (page: Page) =>
           found.push(`${a.where} on ${b.where}`);
       }
     }
+    // An answer of the start screen that is cut off at the side.
+    for (const el of document.querySelectorAll('.lobby .ground__row button')) {
+      const room = el.closest('.ground__rows')!.getBoundingClientRect();
+      if (el.getBoundingClientRect().right > room.right + 1)
+        found.push(`the answer "${el.textContent}" is cut off`);
+    }
     return found;
   });
 const SIZES = [

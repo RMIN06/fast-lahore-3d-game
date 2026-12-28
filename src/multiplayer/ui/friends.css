@@ -464,6 +464,8 @@ html:has(.lobby) .friends-side {
   font-style: normal;
 }
 .lobby .ground__rows {
+  /* One long answer must not push the last answers of all rows out of the screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin: 22px 0 18px;
   /* The slant of the buttons and the ring of the focus need some room. */
@@ -480,9 +482,8 @@ html:has(.lobby) .friends-side {
   color: var(--lamp);
   font: 600 15px/1.2 var(--sign, sans-serif);
 }
-/* Many or long answers: two beside each other, in as many lines as they need. */
-.lobby .ground__row:has(button:nth-child(5)) > div,
-.lobby [aria-labelledby='ground-MODE'] {
+/* Many or long answers stand in as many lines as they need. */
+.lobby .ground__row > div {
   flex-wrap: wrap;
   gap: 3px 0;
 }
