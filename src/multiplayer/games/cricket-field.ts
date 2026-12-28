@@ -120,8 +120,8 @@ export function walkOnMap(
   const long = Math.hypot(up, right);
   if (!long) return [x, z];
   return inside(GROUND, [
-    x + (up / long) * metres,
-    z + (right / long) * metres,
+    x - (up / long) * metres,
+    z - (right / long) * metres,
   ]);
 }
 
@@ -131,17 +131,21 @@ export function placeText(x: number, z: number): string {
   return `${placeName(spot).plain} · ${Math.round(spot[1])} m`;
 }
 
-/** The part of the ground the map shows, in metres: z to the right, x upwards. */
+/**
+ * The part of the ground the map shows, in metres. Up is towards the bowler,
+ * as the fielder sees the ground before the ball: x goes down, z to the left.
+ */
 export const VIEW = (() => {
-  const zs = GROUND.edge.map((p) => p[1]),
-    ys = GROUND.edge.map((p) => -p[0]);
+  const zs = GROUND.edge.map((p) => -p[1]),
+    ys = GROUND.edge.map((p) => p[0]);
   const left = Math.min(...zs) - 2,
-    top = Math.min(...ys, -atOf(GROUND, [180, RULES.bat])[0]) - 2;
+    top = Math.min(...ys) - 2;
+  const low = Math.max(...ys, atOf(GROUND, [180, RULES.bat])[0]) + 2;
   return {
     left,
     top,
     width: Math.max(...zs) + 2 - left,
-    height: Math.max(...ys) + 2 - top,
+    height: low - top,
   };
 })();
 /** From a point on the page to the ground; `box` is where the map is drawn. */
@@ -153,7 +157,7 @@ export function underPointer(
   const k = Math.min(box.width / VIEW.width, box.height / VIEW.height);
   const z = (px - box.left - box.width / 2) / k + VIEW.left + VIEW.width / 2;
   const y = (py - box.top - box.height / 2) / k + VIEW.top + VIEW.height / 2;
-  return [-y, z];
+  return [y, -z];
 }
 
 // ------------------------------------------------------------------- roles

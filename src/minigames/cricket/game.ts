@@ -1030,9 +1030,7 @@ export class Cricket implements Session {
       stage.p(a, b, 0, p);
       who.stand(stance);
       who.root.visible = true;
-      // From the bench it is too far to run: he is there.
-      const far = Math.hypot(p.x - who.at.x, p.z - who.at.z) > 28;
-      if (seen?.has(who) && !far) return this.bodies.setsOff(who);
+      if (seen?.has(who)) return this.bodies.setsOff(who);
       who.place(p.x, stage.court.y, p.z, yaw);
       this.bodies.arrived(who);
     };

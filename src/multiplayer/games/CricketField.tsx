@@ -146,8 +146,9 @@ function useArrows(arrows: Arrows) {
   }, []);
 }
 
-const across = (z: number) => z.toFixed(2);
-const down = (x: number) => (-x).toFixed(2);
+/** Up is towards the bowler, as he sees the ground before the ball. */
+const across = (z: number) => (-z).toFixed(2);
+const down = (x: number) => x.toFixed(2);
 const LINE = GROUND.edge.map((p) => `${across(p[1])},${down(p[0])}`).join(' ');
 const FIXED: readonly { name: string; at: At }[] = [
   { name: 'Batter', at: [GROUND.crease, 0] },
@@ -170,7 +171,7 @@ function Ground() {
         <circle {...bat} r={RULES.deep} className="is-near" />
         <rect
           x={-RULES.lane}
-          y={-half}
+          y={-half - RULES.run}
           width={RULES.lane * 2}
           height={half * 2 + RULES.run}
           className="is-shut"
@@ -318,8 +319,8 @@ function FieldMap() {
               (o) =>
                 o !== p &&
                 Math.abs(o.z - p.z) < 12 &&
-                o.x < p.x &&
-                p.x - o.x < 6,
+                o.x > p.x &&
+                o.x - p.x < 6,
             );
             return (
               <g

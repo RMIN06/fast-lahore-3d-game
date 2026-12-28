@@ -16,7 +16,11 @@ import {
   RUNUP,
 } from '../../minigames/cricket/bowling';
 import type { Delivery } from '../../minigames/cricket/bowling';
-import { loadOwn, spotsOf } from '../../minigames/cricket/fields';
+import {
+  FIELDS as LAYOUTS,
+  loadOwn,
+  spotsOf,
+} from '../../minigames/cricket/fields';
 import { SITS, bench, seatsOf } from '../../minigames/cricket/bench';
 import type { Seat } from '../../minigames/cricket/bench';
 import { Cricket } from '../../minigames/cricket/game';
@@ -53,6 +57,7 @@ import {
   isOver,
   keeperOf,
   merge,
+  partsOf,
   resultOf,
   rolesOf,
   rulesFor,
@@ -66,6 +71,8 @@ import {
 } from './cricket-rules';
 import type { Role, Roles, Rules, View, Wishes } from './cricket-rules';
 import { Names } from './names';
+import { nearestAllowed, useCricketField } from './cricket-field';
+import type { CricketFieldState } from './cricket-field';
 import { does, useTurnStore } from './order';
 import type { TurnSign } from './order';
 
@@ -112,6 +119,10 @@ const HERE = 2;
 const CALLED = 0.7;
 /** The same when a computer player bats. */
 const THINKS = 0.9;
+/** A batter from the bench is seen from here on (m from his crease). */
+const ON_HIS_WAY = 26;
+/** How often the map and the list of roles hear what is new (s). */
+const DRAWN = 0.2;
 /** Pressed twice in the hurry: that is one run, not two (s). */
 const TWICE = 0.35;
 /** So long a captain can say yes when somebody asks to bat or to bowl (s). */
@@ -277,7 +288,12 @@ interface Told {
 }
 const LEAVES = ['Esc', 'leave'] as const;
 const WATCHES: Keys = [LEAVES];
-const WALKS: Keys = [['W A S D', 'walk to your place']];
+const WALKS: Keys = [
+  ['W A S D', 'walk to your place'],
+  ['F', 'map of the field'],
+  ['L', 'who does what'],
+];
+const LIST: Keys = [['L', 'who does what']];
 const RUNS: Keys = [
   ['W', 'run'],
   ['S', 'stay, or go back'],
@@ -735,6 +751,111 @@ export class SharedCricket extends Cricket {
     }
   }
 
+  // ------------------------------------------- the map and the list of roles
+
+  private nextDraw = 0;
+  /** What stands in the store of the screen (cricket-field.ts) now. */
+  private drawn = '';
+  /** Keys that open them, what was wished there, and what they show. */
+  private desk() {
+    const own = this.seatOfYou;
+    if (!own || this.looksOn || !this.match) return;
+    const { input } = this.ctx;
+    const { open, wantPlace, wantLayout, wantRole } =
+      useCricketField.getState();
+    if (wantPlace || wantLayout || wantRole)
+      useCricketField.setState({
+        wantPlace: undefined,
+        wantLayout: undefined,
+        wantRole: undefined,
+      });
+    if (wantRole) {
+      const who = this.room.match.teams[own[0]].findIndex(
+        (m, i) => this.keyOf(m, own[0], i) === wantRole.id,
+      );
+      if (who >= 0) this.wish(who, wantRole.role);
+    }
+    if (wantPlace) this.goTo([wantPlace.x, wantPlace.z]);
+    const layout = LAYOUTS.find((l) => l.id === wantLayout);
+    const k = this.myMan;
+    if (layout && this.free(k)) {
+      const at = placeField(this.ground, spotsOf(layout.id, this.ground))[k];
+      if (at) this.goTo([at[0], at[1]]);
+      this.layout = layout.id;
+    }
+    // While the ball is on its way nobody looks at a map.
+    const calm = this.phase === 'ready' && !this.taking;
+    const mayPlace = calm && this.free(k);
+    let next = open;
+    if (input.consume('swap')) next = open === 'roles' ? undefined : 'roles';
+    if (!this.youBowl && input.consume('tackle'))
+      next = open === 'map' || !mayPlace ? undefined : 'map';
+    if (next === 'map' && !mayPlace) next = undefined;
+    if (next === 'roles' && this.phase === 'play') next = undefined;
+    if (next !== open) useCricketField.setState({ open: next });
+    if (this.time < this.nextDraw) return;
+    this.nextDraw = this.time + DRAWN;
+    const shown = this.onDesk(own);
+    const text = JSON.stringify(shown);
+    if (text === this.drawn) return;
+    this.drawn = text;
+    useCricketField.setState(shown);
+  }
+  /** The ready layout that you took last. */
+  private layout: string | undefined;
+  private keyOf(m: Member, team: 0 | 1, i: number) {
+    return 'id' in m ? m.id : `bot-${team}-${i}`;
+  }
+  /** You have chosen another place: your man walks there, the others see it. */
+  private goTo(to: Spot) {
+    const k = this.myMan;
+    if (this.phase !== 'ready' || !this.free(k)) return;
+    const at = this.fit(to, this.besides(k));
+    this.stands.set(this.room.you, at);
+    this.play.stand(k, ...at);
+    this.walked = true;
+  }
+  private onDesk([team]: Place) {
+    const { teams } = this.room.match;
+    const { roles, play } = this;
+    const bats = team === roles.side;
+    const first = bats ? roles.bat : roles.bowl,
+      second = bats ? this.runner : this.keep;
+    const parts = partsOf(teams[team], first, second, bats);
+    const men = teams[this.fielding].map((m, i) => ({ m, i }));
+    const friend = (k: number) => {
+      const seat = men.find(({ i }) => this.seatMan(i) === k);
+      return (
+        seat && { ...seat, key: this.keyOf(seat.m, this.fielding, seat.i) }
+      );
+    };
+    return {
+      places: play.men.map((at, k) => {
+        const f = friend(k);
+        return {
+          id: f?.key ?? `man-${k}`,
+          name: f && 'id' in f.m ? this.room.nameOf(f.m) : 'Computer',
+          x: short(at.x),
+          z: short(at.z),
+          mine: f !== undefined && this.isYou(f.m),
+          bot: !f || 'bot' in f.m,
+        };
+      }),
+      // "Own" is the drawing of the bowler alone.
+      layouts: this.free(this.myMan)
+        ? LAYOUTS.filter((l) => l.id !== 'own')
+        : [],
+      layout: this.layout,
+      roles: teams[team].map((m, i) => ({
+        id: this.keyOf(m, team, i),
+        name: this.room.nameOf(m),
+        role: parts[i]!,
+      })),
+      free: bats ? BATTING : POSTS,
+      mayDecide: this.leads(this.room.you, team),
+    } satisfies Partial<CricketFieldState>;
+  }
+
   /** You call: as the one who runs it counts, as the batter he hears it. */
   protected override call(t: number, what: 'run' | 'back') {
     const { play, at } = this;
@@ -1001,6 +1122,7 @@ export class SharedCricket extends Cricket {
     this.bodies.pair = [team[bat]!, team[mate] ?? this.spare];
   }
   protected override place(soft = false) {
+    if (soft) this.comesIn();
     super.place(soft);
     const { pair } = this.bodies;
     const before = new Set(this.waiting);
@@ -1019,6 +1141,27 @@ export class SharedCricket extends Cricket {
     }
     this.wasIn.clear();
     for (const who of pair) this.wasIn.add(who);
+  }
+  /**
+   * From the bench it is too far to run between two balls: the next batter
+   * comes into the picture already on his way.
+   */
+  private comesIn() {
+    const { stage, ground } = this;
+    this.seat();
+    this.bodies.pair.forEach((who, i) => {
+      if (!this.waiting.has(who)) return;
+      stage.p(i ? -ground.crease : ground.crease, 0, 0, facing);
+      const x = who.at.x - facing.x,
+        z = who.at.z - facing.z;
+      const near = Math.min(1, ON_HIS_WAY / Math.hypot(x, z));
+      who.place(
+        facing.x + x * near,
+        stage.court.y,
+        facing.z + z * near,
+        who.yaw,
+      );
+    });
   }
   /** Who has batted or run in the ball before. */
   private readonly wasIn = new Set<Athlete>();
@@ -1069,20 +1212,19 @@ export class SharedCricket extends Cricket {
       (m) => ('id' in m && this.stands.get(m.id)) || null,
     );
   }
-  /** Inside the ground, and not in the way of those on the pitch. */
-  private fit([x, z]: Spot): Spot {
-    const { ground } = this;
-    const dx = ground.crease - x,
-      dz = -z;
-    const angle = Math.atan2(dz, dx);
-    const d = clamp(Math.hypot(dx, dz), 9, reachOf(ground, angle) - 1.5);
-    const to: Spot = [
-      ground.crease - Math.cos(angle) * d,
-      -Math.sin(angle) * d,
-    ];
-    if (Math.abs(to[0]) < ground.half + 2 && Math.abs(to[1]) < 5)
-      to[1] = to[1] < 0 ? -5 : 5;
-    return to;
+  /**
+   * Where a friend may stand: the rules of the map (cricket-field.ts). Only
+   * his own computer keeps him off the others too; what it says is then right
+   * everywhere, wherever the others stand by then.
+   */
+  private fit([x, z]: Spot, others?: readonly Spot[]): Spot {
+    const to = nearestAllowed(x, z, others);
+    return [to.x, to.z];
+  }
+  private besides(k: number): Spot[] {
+    return this.play.men
+      .slice(0, this.play.keeper)
+      .flatMap((m, i): Spot[] => (i === k ? [] : [[m.x, m.z]]));
   }
   /** Number of your own man in the field, if your team fields. */
   private get myMan(): number | undefined {
@@ -1090,11 +1232,14 @@ export class SharedCricket extends Cricket {
   }
   /** Number of a friend among the men in the field, if his team fields. */
   private manOf(id: string): number | undefined {
-    const { bowl } = this.roles;
     const i = this.room.match.teams[this.fielding].findIndex(
       (m) => 'id' in m && m.id === id,
     );
-    if (i < 0) return undefined;
+    return i < 0 ? undefined : this.seatMan(i);
+  }
+  /** The same by his place in the team. */
+  private seatMan(i: number): number {
+    const { bowl } = this.roles;
     if (i === bowl) return this.play.bowler;
     const { keep = Infinity } = this;
     if (i === keep) return this.play.keeper;
@@ -1130,10 +1275,10 @@ export class SharedCricket extends Cricket {
     const man = this.play.men[k]!;
     if (forward || right) {
       // Seen from behind the bat: forward is towards the bowler.
-      const to = this.fit([
-        man.x - forward * WALK * dt,
-        man.z - right * WALK * dt,
-      ]);
+      const to = this.fit(
+        [man.x - forward * WALK * dt, man.z - right * WALK * dt],
+        this.besides(k),
+      );
       this.play.stand(k, ...to);
       this.stands.set(this.room.you, to);
       this.walked = true;
@@ -1701,13 +1846,17 @@ export class SharedCricket extends Cricket {
     }
     this.ownVoices();
     this.grants();
+    this.desk();
     this.draws(dt);
     this.correct();
     this.heed();
     this.hurries();
     // The others are a whole ball further, or it was over before it came here.
+    // Who looks on is a little late and sees a short ball to its end all the same.
+    const sees = this.looksOn && this.deliveries.has(this.at);
     const waits =
-      this.phase === 'ready' || this.phase === 'runup' || !this.match;
+      !this.match ||
+      (!sees && (this.phase === 'ready' || this.phase === 'runup'));
     if (
       this.phase !== 'end' &&
       (this.log.length > this.at + 1 ||
@@ -1819,7 +1968,7 @@ export class SharedCricket extends Cricket {
     if (phase === 'play' && this.batting && !this.yours) return [];
     if ((phase === 'ready' || phase === 'runup') && !this.taking) {
       if (this.yours) return super.keys();
-      if (this.batting) return this.myMan === undefined ? [] : WALKS;
+      if (this.batting) return this.free(this.myMan) ? WALKS : LIST;
     }
     return super.keys().map((k) => (k[0] === 'Esc' ? LEAVES : k));
   }
@@ -1901,6 +2050,7 @@ export class SharedCricket extends Cricket {
 
   override dispose() {
     this.hidden.forEach((id) => hiddenFriends.delete(id));
+    useCricketField.setState(useCricketField.getInitialState(), true);
     this.labels.dispose();
     this.ringOfBall.material.dispose();
     super.dispose();

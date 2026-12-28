@@ -79,14 +79,17 @@ describe('the nearest allowed place', () => {
 
 test('the keys walk over the pitch, and not over the boundary', () => {
   let at: At = [-4, 6];
-  for (let i = 0; i < 12; i += 1) at = walkOnMap(at, 0, -1, 1);
+  for (let i = 0; i < 12; i += 1) at = walkOnMap(at, 0, 1, 1);
   expect(at).toEqual([-4, -6]);
-  for (let i = 0; i < 100; i += 1) at = walkOnMap(at, -1, 0, 1);
+  for (let i = 0; i < 100; i += 1) at = walkOnMap(at, 1, 0, 1);
   expect(placeAllowed(...at)).toBe(true);
   expect(at[0]).toBeLessThan(-40);
   // No faster at an angle, and nothing without a key.
   const [x, z] = walkOnMap([-20, 10], 1, 1, 1);
   expect(Math.hypot(x + 20, z - 10)).toBeCloseTo(1);
+  // Up is where W goes on the ground: towards the bowler.
+  expect(x).toBeLessThan(-20);
+  expect(z).toBeLessThan(10);
   expect(walkOnMap([-20, 10], 0, 0, 1)).toEqual([-20, 10]);
 });
 
@@ -101,16 +104,16 @@ test('a click finds the ground, also when the map has room at its sides', () => 
   const px = 100 + 30 + (12 - VIEW.left) * k,
     py = 50 + (20 - VIEW.top) * k;
   const [x, z] = underPointer(px, py, box);
-  expect(x).toBeCloseTo(-20);
-  expect(z).toBeCloseTo(12);
+  expect(x).toBeCloseTo(20);
+  expect(z).toBeCloseTo(-12);
 });
 
 test('the whole ground is on the map', () => {
   for (const [x, z] of GROUND.edge) {
-    expect(z).toBeGreaterThan(VIEW.left);
-    expect(z).toBeLessThan(VIEW.left + VIEW.width);
-    expect(-x).toBeGreaterThan(VIEW.top);
-    expect(-x).toBeLessThan(VIEW.top + VIEW.height);
+    expect(-z).toBeGreaterThan(VIEW.left);
+    expect(-z).toBeLessThan(VIEW.left + VIEW.width);
+    expect(x).toBeGreaterThan(VIEW.top);
+    expect(x).toBeLessThan(VIEW.top + VIEW.height);
   }
 });
 
