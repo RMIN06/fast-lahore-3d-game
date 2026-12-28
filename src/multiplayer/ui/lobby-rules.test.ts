@@ -4,6 +4,7 @@ import type { Match, Offer, Peer } from '../protocol';
 import {
   advice,
   doingOf,
+  escStops,
   goOf,
   hurry,
   inside,
@@ -76,6 +77,14 @@ describe('the big button', () => {
     expect(ready.does).toBeUndefined();
     expect(ready.note).toBe('Ali starts the game.');
   });
+  it('of a friend who became leader says Ready first, also after a no', () => {
+    for (const o of [offer(['p3']), offer(['p3', 'p4'], ['p1'])]) {
+      const now = go(true, o, ['Omar']);
+      expect(now).toMatchObject({ label: 'Ready', does: 'ready' });
+      expect(now.note).toContain('You are the leader now');
+    }
+    expect(go(true, offer(['p3', 'p1']))).toMatchObject({ does: 'begin' });
+  });
   it('tells the time only at the end', () => {
     expect(hurry(90_000)).toBe('');
     expect(hurry(12_300)).toContain('13 s');
@@ -114,6 +123,20 @@ describe('the line at the edge', () => {
       yes: 'Join',
     });
     expect(line(offer(['p1'], ['p2']))).toBeUndefined();
+  });
+  it('never tells a new leader his own name, and finds him also after his no', () => {
+    const leads = { leads: true, leader: 'Bilal' };
+    const said = {
+      text: 'Cricket: you are the leader now',
+      yes: 'Start screen',
+      no: 'Call it off',
+    };
+    expect(line(offer(['p3']), leads)).toEqual(said);
+    expect(line(offer(['p3'], ['p2']), leads)).toEqual(said);
+    expect(line(offer(['p3']), { ...leads, playing: true })).toEqual({
+      text: said.text,
+      yes: 'Start screen (your game ends)',
+    });
   });
   it('says who is waited for while one walks about', () => {
     expect(line(offer(['p1', 'p2']), { waits: ['Sara'] })?.text).toBe(
@@ -224,6 +247,16 @@ describe('the match', () => {
       { whom: 'p7', text: 'Watch Np7’s table tennis game' },
     ]);
     expect(watch('p1').map((w) => w.whom)).toEqual(['p7']);
+    for (const game of ['afterdark', 'bombfblock', 'fogfriend'])
+      expect(
+        toWatch({
+          you: 'p9',
+          match: { ...m, game },
+          solos: { p7: { match: { ...m, game } } },
+          nameOf,
+          titleOf: () => 'x',
+        }),
+      ).toEqual([]);
     expect(inside('Bomb F Block')).toBe('Bomb F Block');
     expect(inside('Final-year project demo')).toBe('Final-year project demo');
     expect([0, 1, 2].map(viewersLine)).toEqual([
@@ -234,10 +267,18 @@ describe('the match', () => {
   });
 });
 
+it('Esc closes what lies over the game first, and only then stops watching', () => {
+  expect(escStops(undefined, false)).toBe(true);
+  expect(escStops('panel', false)).toBe(false);
+  expect(escStops('phrases', false)).toBe(false);
+  expect(escStops(undefined, true)).toBe(false);
+});
+
 describe('the talk', () => {
   const said = (from: string, at: number) => ({
     key: `${from}${at}`,
     from,
+    name: from,
     text: 'x',
     at,
   });

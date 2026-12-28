@@ -1,11 +1,19 @@
 import { useEffect, useState } from 'react';
+import { useAppStore } from '../../state/app-store';
 import { useMiniGameStore } from '../../state/minigame-store';
 import { keepsKey } from '../../ui/arrow-focus';
 import { isIn } from '../games/court';
+import { useFriendsStore } from '../open';
 import type { Match, Offer } from '../protocol';
 import { useSideStore } from '../side';
 import { useRoomStore } from '../store';
-import { offerLine, teamsLine, viewersLine, waitsFor } from './lobby-rules';
+import {
+  escStops,
+  offerLine,
+  teamsLine,
+  viewersLine,
+  waitsFor,
+} from './lobby-rules';
 import { useLeaderName, useNameOf } from './names';
 import { openLobby } from './start';
 import { stopWatching, useWatchable } from './watching';
@@ -97,7 +105,11 @@ export function WatchLine({ keys }: { keys: boolean }) {
 export function WatchSign() {
   const watching = useSideStore((s) => s.watching);
   const nameOf = useNameOf();
-  useAnswers(watching ? { Escape: stopWatching } : {});
+  const view = useFriendsStore((s) => s.view);
+  const overlay = useAppStore((s) => s.overlay !== null);
+  useAnswers(
+    watching && escStops(view, overlay) ? { Escape: stopWatching } : {},
+  );
   if (!watching) return null;
   return (
     <div

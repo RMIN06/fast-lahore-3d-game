@@ -63,6 +63,13 @@ export function goOf(p: {
   const { offer, waits } = p;
   const waiting = `Waiting for ${listed(waits)}`;
   if (p.leads) {
+    // The first leader has left: whoever leads now has not said anything yet, or no.
+    if (!offer.joined.includes(p.you))
+      return {
+        label: 'Ready',
+        does: 'ready',
+        note: 'You are the leader now. Say Ready, then you can start.',
+      };
     if (offer.joined.length < 2)
       return {
         label: 'Start',
@@ -108,6 +115,16 @@ export function offerLine(p: {
   watching: boolean;
 }): { text: string; yes: string; no?: string } | undefined {
   const { offer, you, waits } = p;
+  // The first leader has left, and the others wait for you: also after your no.
+  if (p.leads && !offer.joined.includes(you))
+    return {
+      text: `${p.title}: you are the leader now`,
+      yes:
+        p.playing && !p.watching
+          ? 'Start screen (your game ends)'
+          : 'Start screen',
+      ...(!p.playing && { no: 'Call it off' }),
+    };
   if (offer.declined.includes(you)) return undefined;
   if (offer.joined.includes(you))
     return {
@@ -232,6 +249,17 @@ export const inside = (title: string): string =>
     ? title[0]!.toLowerCase() + title.slice(1)
     : title;
 
+/** Games that show nothing to somebody who is not in them. */
+const UNSEEN: ReadonlySet<string> = new Set([
+  'afterdark',
+  'bombfblock',
+  'fogfriend',
+]);
+
+/** Esc does one thing: what lies over the game closes first. */
+export const escStops = (view: string | undefined, overlay: boolean) =>
+  !view && !overlay;
+
 export interface Watchable {
   /** For `watch`: a player, or 'room'. */
   whom: string;
@@ -248,13 +276,15 @@ export function toWatch(p: {
   const { match, you } = p;
   const game = (m: Match) => inside(p.titleOf(m.game));
   return [
-    ...(match && !isIn(match, you)
+    ...(match && !isIn(match, you) && !UNSEEN.has(match.game)
       ? [{ whom: 'room', text: `Watch the ${game(match)} game` }]
       : []),
-    ...Object.entries(p.solos).map(([id, s]) => ({
-      whom: id,
-      text: `Watch ${p.nameOf(id)}’s ${game(s.match)} game`,
-    })),
+    ...Object.entries(p.solos)
+      .filter(([, s]) => !UNSEEN.has(s.match.game))
+      .map(([id, s]) => ({
+        whom: id,
+        text: `Watch ${p.nameOf(id)}’s ${game(s.match)} game`,
+      })),
   ];
 }
 
