@@ -116,7 +116,9 @@ function Screen(p: ScreenProps) {
           <button
             className="ground__go"
             data-testid="lobby-go"
-            disabled={!p.go.does}
+            // Not `disabled`: the first button gets the focus (first-focus.ts),
+            // and Enter on the next one calls the game off.
+            aria-disabled={!p.go.does}
             onClick={p.act}
           >
             <span>{p.go.label}</span>

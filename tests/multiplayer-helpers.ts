@@ -18,6 +18,8 @@ import type { NewGame } from './helpers';
 const WRANGLER =
   process.env.WRANGLER ??
   '../tools/wrangler/node_modules/wrangler/bin/wrangler.js';
+/** Without wrangler the plain server runs: the same rooms, but it takes every page. */
+export const CLOUDFLARE = existsSync(WRANGLER);
 const SERVER = 'src/multiplayer/server';
 const PORT = 8787;
 export const ROOMS = `ws://127.0.0.1:${PORT}`;

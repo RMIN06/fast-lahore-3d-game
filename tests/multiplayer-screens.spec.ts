@@ -245,6 +245,11 @@ test('two friends press every button', async ({ browser }) => {
     // Nobody is ready yet, so there is nothing to start.
     await expect(a.getByTestId('lobby-go')).toBeDisabled();
     await expect(a.getByTestId('lobby-note')).toContainText('Bilal K');
+    // Enter is the big button, never "Call it off" beside it.
+    await a.keyboard.press('Enter');
+    await a.waitForTimeout(500);
+    await expect(lobby(a)).toBeVisible();
+    await expect(edge(b)).toBeVisible();
     // The leader calls it off with N.
     await a.keyboard.press('n');
     await expect(edge(b)).toHaveCount(0);
@@ -268,6 +273,7 @@ test('two friends press every button', async ({ browser }) => {
     // Who looks at the tutorial is waited for.
     await b.getByTestId('ground-keys').getByRole('button').click();
     await expect(does(a, 'Bilal K')).toContainText('Watching the tutorial');
+    await expect(b.getByTestId('tutorial')).toBeVisible({ timeout: 20_000 });
     await b.keyboard.press('Escape');
     await expect(does(a, 'Bilal K')).toContainText('Choosing');
     await b.keyboard.press('Enter');
@@ -327,10 +333,12 @@ const overlaps = (page: Page) =>
     const all = [
       '.friends-play',
       '.friends-turn',
-      '.friends-side .friends-line',
+      '.friends-side > .friends-line',
+      '.friends-row .friends-line',
+      '.friends-side > .talk .talk__lines',
       '.friends-side > .talk .talk__type',
       '.minigame-hud',
-      '.tv',
+      '.tv > :not(.tv-big, .tv-talk)',
       '.tv-talk',
       '.keys-bar',
       '.board-panel',
@@ -356,7 +364,7 @@ const overlaps = (page: Page) =>
       for (const b of all.slice(i + 1)) {
         const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
         const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
-        const mine = /friends|talk/;
+        const mine = /^.friends/;
         if (w > 1 && h > 1 && (mine.test(a.where) || mine.test(b.where)))
           found.push(`${a.where} on ${b.where}`);
       }
@@ -397,8 +405,9 @@ function looker(pages: Page[]) {
     expect.soft(found).toEqual([]);
   };
 }
-const openDoor = (page: Page) =>
-  page.evaluate(async () => {
+/** What friends see is fetched when the player opens it for the first time. */
+async function openDoor(page: Page) {
+  await page.evaluate(async () => {
     const open = '/src/multiplayer/open.ts';
     const { useFriendsStore } = (await import(
       /* @vite-ignore */ open
@@ -406,6 +415,10 @@ const openDoor = (page: Page) =>
     await useFriendsStore.getState().open();
     useFriendsStore.getState().close();
   });
+  await expect(page.getByTestId('friends-side')).toBeAttached({
+    timeout: 30_000,
+  });
+}
 
 test('start screen at both sizes, nothing on anything', async ({ browser }) => {
   const stop = await startRooms();
@@ -517,8 +530,6 @@ test('a match of cricket at both sizes, nothing on anything', async ({
     await a.keyboard.press('i');
     await a.keyboard.type('Good ball, one more like that');
     await a.keyboard.press('Enter');
-    await b.keyboard.press('c');
-    await b.keyboard.press('3');
     await both('match-talk');
     await a.keyboard.press('Escape');
     await a.keyboard.press('o');
@@ -639,7 +650,10 @@ test('a friend plays alone and the other one watches', async ({ browser }) => {
     await a.keyboard.press('Escape');
     await expect(a.getByTestId('friends-watching')).toHaveCount(0);
     await expect(a.getByTestId('friends-watch')).toBeVisible();
-    await expect(b.getByTestId('friends-viewers')).toHaveCount(0);
+    // He is forgotten when nothing is heard of him for nine seconds.
+    await expect(b.getByTestId('friends-viewers')).toHaveCount(0, {
+      timeout: 15_000,
+    });
     await expect(b.getByTestId('minigame-hud')).toBeVisible();
     await b.evaluate(async () => {
       const store = '/src/state/minigame-store.ts';

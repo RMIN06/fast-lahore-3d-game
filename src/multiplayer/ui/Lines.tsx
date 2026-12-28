@@ -93,35 +93,39 @@ export function WatchLine({ keys }: { keys: boolean }) {
   );
 }
 
-/** You look on; or others look at you. */
+/** You look on. */
 export function WatchSign() {
   const watching = useSideStore((s) => s.watching);
+  const nameOf = useNameOf();
+  useAnswers(watching ? { Escape: stopWatching } : {});
+  if (!watching) return null;
+  return (
+    <div
+      className="friends-line friends-line--do"
+      role="status"
+      data-testid="friends-watching"
+    >
+      <span>
+        You are watching{' '}
+        {watching === 'room' ? 'your friends' : nameOf(watching)}
+      </span>
+      <button onClick={stopWatching}>
+        <kbd>Esc</kbd> Stop
+      </button>
+    </div>
+  );
+}
+
+/** Others look at you; it stands beside the Friends button. */
+export function Viewers() {
   const viewers = useSideStore((s) => s.viewers.length);
   const plays = useSideStore((s) => Boolean(s.solo));
   const inMatch = useRoomStore((s) => Boolean(s.match && isIn(s.match, s.you)));
-  const nameOf = useNameOf();
-  useAnswers(watching ? { Escape: stopWatching } : {});
-  if (watching)
-    return (
-      <div
-        className="friends-line friends-line--do"
-        role="status"
-        data-testid="friends-watching"
-      >
-        <span>
-          You are watching{' '}
-          {watching === 'room' ? 'your friends' : nameOf(watching)}
-        </span>
-        <button onClick={stopWatching}>
-          <kbd>Esc</kbd> Stop
-        </button>
-      </div>
-    );
   if (!viewers || !(plays || inMatch)) return null;
   return (
-    <p className="friends-line" data-testid="friends-viewers">
+    <small className="friends-line" data-testid="friends-viewers">
       {viewersLine(viewers)}
-    </p>
+    </small>
   );
 }
 
