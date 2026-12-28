@@ -58,6 +58,32 @@ describe('Bomb F Block: places', () => {
     }
     expect(wrong).toEqual([]);
   });
+  test('so can those of a group of friends, and none is an old place', () => {
+    const f = placesOf(campus, query, bombData.friendHides);
+    const wrong: string[] = [];
+    for (const h of f.hides) {
+      const beside = (q: readonly number[]) =>
+        Math.hypot(q[0]! - h.at[0], q[2]! - h.at[2]);
+      const want = bombData.friendHides.find((b) => b.id === h.id)!.at;
+      if (!walk(query, f.start, h.stand)) wrong.push(`${h.id}: no way`);
+      if (beside(h.stand) > 2.6) wrong.push(`${h.id}: out of reach`);
+      if (!walk(query, h.area, h.stand)) wrong.push(`${h.id}: cut off`);
+      if (beside(placeAt(campus, want)) > 4)
+        wrong.push(
+          `${h.id}: pushed ${beside(placeAt(campus, want)).toFixed(1)} m`,
+        );
+      if (
+        holy.some(
+          (a) => a.polygon && pointInPolygon([h.at[0], h.at[2]], a.polygon),
+        )
+      )
+        wrong.push(`${h.id}: place of prayer`);
+      for (const o of [...f.hides, ...p.hides])
+        if (o !== h && beside(o.at) < 12)
+          wrong.push(`${h.id} lies beside ${o.id}`);
+    }
+    expect(wrong).toEqual([]);
+  });
   test('most boxes lie a few steps beside the end of the arrow', () => {
     const aside = p.hides.filter(
       (h) => Math.hypot(h.area[0] - h.at[0], h.area[2] - h.at[2]) > 3,

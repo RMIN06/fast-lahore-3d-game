@@ -24,6 +24,18 @@ export class Air {
   private spare = 0;
   private moment: { cue: Cue; at: number; tried: number } | undefined;
 
+  /** Right buttons (even) and slips (odd), for friends in the same show. */
+  readonly facts: number[] = [];
+  private tell(good: boolean) {
+    this.facts.push(this.facts.length * 2 + (good ? 0 : 1));
+  }
+  /** One audience: it hears the friends too, only less. True: that was good. */
+  friend(fact: number): boolean {
+    const good = fact % 2 === 0;
+    this.move(good ? 0.02 : -0.015);
+    return good;
+  }
+
   private move(by: number) {
     // Never empty: somebody always listens. Never quite full before the end.
     this.meter = Math.min(1, Math.max(0.08, this.meter + by));
@@ -55,11 +67,13 @@ export class Air {
       m.tried += 1;
       this.combo = 0;
       this.move(-0.04);
+      this.tell(false);
       return 'wrong';
     }
     this.moment = undefined;
     this.spare = 0;
     this.hits += 1;
+    this.tell(true);
     this.combo += 1;
     this.bestCombo = Math.max(this.bestCombo, this.combo);
     const sharp = t >= m.at - 0.2 && t <= m.at + SHARP && !m.tried;
@@ -74,6 +88,7 @@ export class Air {
     this.moment = undefined;
     this.combo = 0;
     this.misses += 1;
+    this.tell(false);
     this.move(-0.045);
     return true;
   }
@@ -88,6 +103,7 @@ export class Air {
   }
   forbidden(): void {
     this.combo = 0;
+    this.tell(false);
     this.move(-0.18);
   }
 

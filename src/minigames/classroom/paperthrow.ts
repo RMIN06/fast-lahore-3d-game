@@ -116,6 +116,7 @@ export class PaperThrow implements Session {
   private phase: Phase = 'wait';
   private t = 0;
   private sheets = SHEETS;
+  private block = SHEETS;
   private thrownAll = 0;
   private caught = 0;
   /** Seconds the button has been held; below 0 nothing is held. */
@@ -144,6 +145,10 @@ export class PaperThrow implements Session {
     fxWant('paper');
     this.fright.ticking = false;
     this.fright.air(0.5, 0);
+    // Friends share one block of paper: twenty sheets, and at least five for each.
+    const { count = 1 } = ctx.friends ?? {};
+    if (count > 1)
+      this.sheets = this.block = Math.max(5, Math.ceil(20 / count));
     this.bin = binPlace(room);
     const { seat, set } = throwPlace(room, this.bin);
     this.seat = seat;
@@ -258,6 +263,20 @@ export class PaperThrow implements Session {
       eyes: () => ({ ...this.eyes(), ...stage.view }),
     };
     this.out = () => (this.scare ? carried(thrower) : shown(thrower));
+  }
+
+  /** Friends share one block of paper and one list of targets. */
+  forFriends() {
+    return this.targets.flatMap((t, i) => (t.hit ? [i] : []));
+  }
+  fromFriend(fact: number, name: string) {
+    const t = this.targets[fact];
+    if (!t || t.hit || this.phase === 'end' || this.phase === 'carried')
+      return true;
+    if (this.phase !== 'play') return false;
+    this.scored(t);
+    this.stage.talk.cheer(`${name} hit the ${t.id}!`);
+    return true;
   }
 
   private get next(): Target | undefined {
@@ -421,7 +440,7 @@ export class PaperThrow implements Session {
 
   private decide() {
     const { teacher } = this;
-    const step = (this.step = this.mind.next(1 - this.sheets / SHEETS));
+    const step = (this.step = this.mind.next(1 - this.sheets / this.block));
     const { turn } = teacher.who.habits;
     if (step.do === 'write') teacher.write(step.seconds * 1.2);
     else if (step.do === 'tell') teacher.tell(step.tell, step.seconds);

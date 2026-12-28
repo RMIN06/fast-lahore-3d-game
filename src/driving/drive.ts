@@ -215,6 +215,9 @@ export class Drive {
   now(): VehicleNow | undefined {
     return this.vehicle && this.describe(this.vehicle);
   }
+  cabin(): Vehicle | undefined {
+    return this.vehicle;
+  }
   place(
     kind: VehicleKind,
     at: Vec3,

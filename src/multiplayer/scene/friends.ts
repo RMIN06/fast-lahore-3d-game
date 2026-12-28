@@ -19,7 +19,8 @@ import * as driving from '../../driving/api';
 import { SPECS } from '../../driving/specs';
 import { motionOf, vehicleOf } from './gait';
 import { hiddenFriends } from './hidden';
-import type { Rides } from './ride';
+import type { Passengers, Rides } from './ride';
+import { takenAlong } from './taken';
 import { driverSample, ownSample } from './sample';
 import { givesWay, SAME_CHAIR } from './seat';
 import { Sign } from './sign';
@@ -67,6 +68,8 @@ export class Friends {
   private arriving = true;
   /** The vehicles of friends; their code comes with the first one. */
   private rides: Rides | 'comes' | undefined;
+  /** Who sits in the vehicles of others, you too. */
+  private along: Passengers | undefined;
   private body: Object3D | undefined;
   private readonly stops: (() => void)[];
 
@@ -110,13 +113,22 @@ export class Friends {
         continue;
       }
       this.move(f, dt);
-      const drives = this.ride(f, dt);
+      const taken = takenAlong(f.point);
+      const drives = this.ride(f, dt, camera);
       if (drives) group.visible = false;
       // Doors open for friends, and their chairs are taken: the game asks this
       // list, which the crowd (src/game/Npcs.tsx) writes anew in every frame.
-      if (!npcFeet.includes(f.feet)) npcFeet.push(f.feet);
-      if (f.point.state === 'sit' || f.point.state === 'pray') sits = true;
-      if (seated && you && givesWay(you, f.peer.id, seated, f.point)) {
+      // Not those in a car: it would brake for its own passengers.
+      if (taken) this.forget(f);
+      else if (!npcFeet.includes(f.feet)) npcFeet.push(f.feet);
+      if ((f.point.state === 'sit' && !taken) || f.point.state === 'pray')
+        sits = true;
+      if (
+        seated &&
+        you &&
+        !taken &&
+        givesWay(you, f.peer.id, seated, f.point)
+      ) {
         // The way the game itself stands somebody up beside the furniture.
         usePlayerStore
           .getState()
@@ -143,11 +155,13 @@ export class Friends {
       const eye = camera.position;
       if (
         !drives &&
+        !taken &&
         Math.hypot(eye.x - x, eye.z - z) < IN_THE_EYE &&
         Math.abs(eye.y - y - 1) < 1.2
       )
         group.visible = f.sign.sprite.visible = false;
     }
+    this.along?.update(dt, this.list);
     if (this.arriving) this.arrive(now);
     // Everybody has an own crowd: somebody of yours may sit where a friend sits down.
     // A game that keeps the crowd out of its place goes first.
@@ -172,6 +186,7 @@ export class Friends {
   dispose(): void {
     for (const stop of this.stops) stop();
     while (this.list.length) this.drop(this.list.length - 1);
+    this.along?.dispose();
     if (this.rides instanceof Object) this.rides.dispose();
     this.rides = undefined;
     this.openCurtain();
@@ -210,13 +225,14 @@ export class Friends {
     const bundle = this.bundler.add(
       wheel
         ? driverSample(now - this.joined, wheel)
-        : ownSample(
-            now - this.joined,
-            this.body.position,
-            this.body.rotation.y,
-            usePlayerStore.getState().animation,
-            useTaskStore.getState().seated,
-          ),
+        : (this.along?.sample(now - this.joined) ??
+            ownSample(
+              now - this.joined,
+              this.body.position,
+              this.body.rotation.y,
+              usePlayerStore.getState().animation,
+              useTaskStore.getState().seated,
+            )),
     );
     if (bundle) wire.sendMoves(bundle);
   }
@@ -267,15 +283,21 @@ export class Friends {
   }
 
   /** At the wheel the vehicle is drawn, with the friend in it. */
-  private ride(f: Friend, dt: number): boolean {
+  private ride(f: Friend, dt: number, camera: Camera): boolean {
     const kind = vehicleOf(f.point.state);
     const { id, look } = f.peer;
     if (!kind) {
       if (this.rides instanceof Object) this.rides.leave(id);
+      // He sits in your car, or in that of another friend.
+      else if (takenAlong(f.point)) this.fetchRides(camera);
       return false;
     }
     if (this.rides instanceof Object)
       return this.rides.move(id, look, kind, f.point, dt);
+    this.fetchRides(camera);
+    return false;
+  }
+  private fetchRides(camera: Camera): void {
     if (!this.rides) {
       this.rides = 'comes';
       import('./ride').then(
@@ -283,11 +305,11 @@ export class Friends {
           if (this.rides !== 'comes') return;
           this.rides = new m.Rides();
           this.scene.add(this.rides.garage.root);
+          this.along = new m.Passengers(this.rides, camera);
         },
         () => (this.rides = undefined),
       );
     }
-    return false;
   }
 
   private move(f: Friend, dt: number): void {
@@ -343,6 +365,7 @@ export class Friends {
     if (!f) return;
     this.forget(f);
     if (this.rides instanceof Object) this.rides.leave(f.peer.id);
+    this.along?.forget(f.peer.id);
     f.rig.group.removeFromParent();
     f.rig.dispose();
     f.sign.dispose();

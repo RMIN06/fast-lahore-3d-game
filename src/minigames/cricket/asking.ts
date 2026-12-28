@@ -3,7 +3,7 @@ import type { Slot } from './commentary-lines';
 import type { Cricket } from './game';
 import type { Side } from './match';
 import type { Play } from './play';
-import { asks, decide, judge, lose, reviews, umpire } from './review';
+import { ASK, asks, decide, judge, lose, reviews, umpire } from './review';
 import type { Appeal, ReviewResult } from './review';
 import { ReviewAsk, ReviewShow } from './review-show';
 import type { Part } from './review-show';
@@ -19,7 +19,10 @@ const THEY = 1.3;
 /** Your batter or bowler makes the sign (s). */
 const SIGNS = 0.7;
 
-type Step = 'none' | 'think' | 'ask' | 'sign' | 'show';
+/** `wait`: a friend may ask, on his own computer. */
+type Step = 'none' | 'think' | 'ask' | 'wait' | 'sign' | 'show';
+/** So much longer his word may take (s). */
+const LINE = 2;
 
 export class Asking {
   step: Step = 'none';
@@ -47,7 +50,7 @@ export class Asking {
 
   /** They ask the umpire about this ball. */
   open(play: Play, appeal: Appeal) {
-    const { random } = this.g.ctx;
+    const random = () => this.g.chance();
     this.old = play;
     this.appeal = appeal;
     this.result = undefined;
@@ -66,8 +69,16 @@ export class Asking {
     if (this.step === 'ask') {
       if (this.g.ctx.input.consume('interact')) {
         this.ask!.open(this.onField, undefined, 'You ask for a review');
+        this.g.says(true);
         this.sign(SIGNS);
-      } else if (!this.ask!.update(dt) || click) this.settle();
+      } else if (!this.ask!.update(dt) || click) {
+        this.g.says(false);
+        this.settle();
+      }
+    } else if (this.step === 'wait') {
+      const asked = this.g.asked();
+      if (asked) this.others(SIGNS);
+      else if (asked === false || this.wait < 0) this.settle();
     } else if (this.wait < 0 || click)
       if (this.step === 'think') this.decides();
       else this.starts();
@@ -75,12 +86,23 @@ export class Asking {
   private decides() {
     const { g, appeal, onField, old } = this;
     if (onField) g.bodies.umpire.play(SIGNAL_OUT);
-    const bats: Side = g.batting ? 'you' : 'them';
+    const bats: Side = g.weBat ? 'you' : 'them';
     // Whoever lost the decision may ask.
     this.who = onField ? bats : bats === 'you' ? 'them' : 'you';
     const left = this.left[this.who];
-    if (this.who === 'you') {
+    const asker = g.asker(this.who, onField);
+    if (asker === 'nobody') return this.settle();
+    if (asker === 'friend') {
       if (left <= 0) return this.settle();
+      this.step = 'wait';
+      this.wait = ASK + LINE;
+      return;
+    }
+    if (asker === 'you') {
+      if (left <= 0) {
+        g.says(false);
+        return this.settle();
+      }
       this.step = 'ask';
       g.ctx.input.consume('interact');
       this.ask ??= new ReviewAsk();
@@ -89,9 +111,17 @@ export class Asking {
     }
     if (!asks(appeal, old.plan, onField, left, this.nerve, this.eye))
       return this.settle();
+    this.others(THEY);
+  }
+  private others(seconds: number) {
+    const { g } = this;
     this.ask ??= new ReviewAsk();
-    this.ask.open(onField, undefined, 'They ask for a review');
-    this.sign(THEY);
+    this.ask.open(
+      this.onField,
+      undefined,
+      `${g.askerName(this.onField)} for a review`,
+    );
+    this.sign(seconds);
   }
   private sign(seconds: number) {
     this.step = 'sign';

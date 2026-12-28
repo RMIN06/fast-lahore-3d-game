@@ -7,11 +7,13 @@ import { bestOf, noteBest, stars } from '../best';
 import { WorldGame } from '../flow';
 import {
   chooseSpots,
+  FOR_ALL,
   closeness,
   HINT_COST,
   LENS,
   newRound,
   next,
+  photoOfFriend,
   photoScore,
   PICTURES,
   screenLens,
@@ -43,6 +45,9 @@ class PhotoHunt extends WorldGame {
   private match: Match = { distance: 99, turn: 3, zoom: 1 };
   /** After the last photograph the result waits a moment. */
   private leaving = 0;
+  /** The pictures as all friends have them, and your good photographs for the others. */
+  private readonly album: readonly Spot[];
+  private readonly facts: number[] = [];
 
   constructor(ctx: MiniGameContext) {
     const best = bestOf(KEY);
@@ -78,6 +83,11 @@ class PhotoHunt extends WorldGame {
       ctx.from ?? ctx.player.feet(),
       ctx.random,
     );
+    this.album = [...this.spots];
+    // Friends share one album: everybody begins with another picture.
+    const { count, index } = ctx.friends ?? { count: 1, index: 0 };
+    const first = Math.floor((index * this.spots.length) / count);
+    this.spots.push(...this.spots.splice(0, first));
     ctx.listen(window, 'wheel', (e) => {
       if (this.phase !== 'play') return;
       this.zoom = Math.max(
@@ -143,12 +153,35 @@ class PhotoHunt extends WorldGame {
       2.4,
     );
     if (score >= 70) playSound('checkpoint', { delay: 0.2 });
-    if (on) this.after();
+    if (!on) return;
+    const got = this.round.scores.at(-1)!;
+    if (got >= FOR_ALL) this.facts.push(this.album.indexOf(spot) * 1000 + got);
+    this.after();
   }
   private after(text?: string) {
     this.zoom = 1;
     if (text) this.say(text);
     if (!this.spot) this.leaving = 1.4;
+  }
+
+  forFriends() {
+    return this.facts;
+  }
+  fromFriend(fact: number, name: string) {
+    if (this.phase === 'brief') return false;
+    const spot = this.album[Math.floor(fact / 1000)];
+    if (!spot || !this.spot) return true;
+    const score = fact % 1000;
+    const now = photoOfFriend(
+      this.round,
+      this.spots,
+      this.spots.indexOf(spot),
+      score,
+    );
+    if (now) this.zoom = 1;
+    this.say(`${name} took ${spot.title}: ${score} for all`, 'good', 2.4);
+    if (!this.spot) this.leaving = 1.4;
+    return true;
   }
 
   private end() {

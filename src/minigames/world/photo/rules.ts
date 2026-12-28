@@ -139,3 +139,29 @@ export function chooseSpots<T extends { at: readonly number[] }>(
   }
   return out;
 }
+
+/** From here on a photograph of a friend counts for all. */
+export const FOR_ALL = 70;
+/**
+ * A friend has a good photograph of picture `i` of `spots`. Pictures still to
+ * be taken lose this one, a worse photograph gets better. True: it was yours just now.
+ */
+export function photoOfFriend<T>(
+  r: Round,
+  spots: T[],
+  i: number,
+  score: number,
+): boolean {
+  const at = r.scores.length;
+  if (i < at) {
+    r.scores[i] = Math.max(r.scores[i]!, score);
+    return false;
+  }
+  spots.splice(at, 0, ...spots.splice(i, 1));
+  r.scores.push(score);
+  if (i !== at) return false;
+  r.tries = 0;
+  r.best = 0;
+  r.hint = false;
+  return true;
+}

@@ -215,6 +215,10 @@ export class RepairSession implements Session {
   job: Job;
   bike: Bike;
   round = 0;
+  /** Which bike of the row this is, and those that run (of all friends). */
+  private number = 0;
+  private readonly ran = new Set<number>();
+  private readonly facts: number[] = [];
   /** Things touched and kicks. */
   work = 0;
   hints = 0;
@@ -452,9 +456,36 @@ export class RepairSession implements Session {
   }
 
   private next(): Job {
+    this.number = this.pick();
     return this.mode === 'mystery'
-      ? mystery(this.ctx.luck?.(`bike ${this.round}`) ?? this.ctx.random)
-      : JOBS[this.round % JOBS.length]!;
+      ? mystery(this.ctx.luck?.(`bike ${this.number}`) ?? this.ctx.random)
+      : JOBS[this.number % JOBS.length]!;
+  }
+  /** Friends share one row of bikes: everybody takes one that nobody has done. */
+  private pick(): number {
+    const { count, index } = this.ctx.friends ?? { count: 1, index: 0 };
+    if (count === 1) return this.round;
+    if (this.mode === 'mystery') return this.round * count + index;
+    const first = Math.floor((index * JOBS.length) / count) + this.round;
+    for (let i = 0; i < JOBS.length; i += 1)
+      if (!this.ran.has((first + i) % JOBS.length))
+        return (first + i) % JOBS.length;
+    return first % JOBS.length;
+  }
+  forFriends() {
+    return this.facts;
+  }
+  fromFriend(bike: number, name: string) {
+    this.ran.add(bike);
+    this.say(`${name} has one running: ${this.ran.size} together.`);
+    return true;
+  }
+  private get allRun() {
+    return (
+      this.ctx.friends !== undefined &&
+      this.mode === 'friends' &&
+      this.ran.size >= JOBS.length
+    );
   }
   get name() {
     return this.body === 'female' ? this.job.her : this.job.friend;
@@ -1061,6 +1092,10 @@ export class RepairSession implements Session {
       this.said = this.said.filter((s) => s.left > 0);
     if (this.phase === 'end') {
       if (input.consume('choice1')) {
+        if (this.allRun) {
+          this.phase = 'done';
+          return;
+        }
         this.round += 1;
         this.begin(this.next());
       } else if (input.consume('choice2')) this.phase = 'done';
@@ -1393,6 +1428,8 @@ export class RepairSession implements Session {
   }
   private over() {
     this.setHorn(false);
+    if (!this.facts.includes(this.number)) this.facts.push(this.number);
+    this.ran.add(this.number);
     this.phase = 'end';
     this.t = 0;
     this.model.parked = true;
@@ -1735,9 +1772,14 @@ export class RepairSession implements Session {
           ? 'It runs.'
           : this.bike.honks
             ? 'The horn is stuck: hit it!'
-            : `Bike ${this.round + 1}${total}`;
+            : this.ctx.friends
+              ? `${this.ran.size}${total} run, all friends together`
+              : `Bike ${this.round + 1}${total}`;
     if (this.phase === 'end') {
-      const last = this.mode === 'friends' && this.round === JOBS.length - 1;
+      const last =
+        !this.ctx.friends &&
+        this.mode === 'friends' &&
+        this.round === JOBS.length - 1;
       return {
         score,
         status,

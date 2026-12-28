@@ -24,12 +24,19 @@ const KEYS: Readonly<Record<View, GameCard['keys']>> = {
 
 let view: View = 'side';
 /** The view that is chosen on the setup screen: its keys stand beside it. */
-export const showKeysOf = (chosen: View): void => void (view = chosen);
+export const showKeysOf = (chosen: View, alone = true): void => {
+  view = chosen;
+  changes = alone;
+};
+/** Among friends everybody is his own man all the time. */
+let changes = true;
 
 /** Beside the setup screen and the pause menu. */
 export const card: GameCard = {
   goal: 'Futsal on the campus court. Pass to your friends, get past the others and score more goals than they do.',
   get keys() {
-    return KEYS[view];
+    return changes
+      ? KEYS[view]
+      : KEYS[view].filter(([, what]) => what !== 'change player');
   },
 };

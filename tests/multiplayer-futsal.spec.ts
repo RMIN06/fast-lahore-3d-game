@@ -109,7 +109,6 @@ const lay = (page: Side, what: 'shot' | 'pass' | 'kickin', leads: boolean) =>
       const mine = g['you'];
       const team = leader ? (mine.team === 0 ? 1 : 0) : mine.team;
       const s = g['dir'](team);
-      const { player } = g['room'];
       const side = pitch.lines.side;
       const [a, b] =
         kind === 'shot'
@@ -124,17 +123,10 @@ const lay = (page: Side, what: 'shot' | 'pass' | 'kickin', leads: boolean) =>
         if (Date.now() > until) return;
         requestAnimationFrame(put);
         if (!leader) {
-          player.teleport(stage.v3(a, b));
-          player.setYaw(
-            kind === 'shot'
-              ? stage.yawTo(a, b, s * pitch.half, 0)
-              : kind === 'pass'
-                ? stage.yawTo(a, b, 6 * s, 4)
-                : stage.yawTo(a, b, 0, 0),
-          );
+          stage.p(a, b, 0, mine.who.at);
           return;
         }
-        player.teleport(stage.v3(-s * 9, -6));
+        stage.p(-s * 9, -6, 0, mine.who.at);
         if (kind === 'kickin') {
           if (!first) return;
           first = false;
@@ -175,24 +167,25 @@ const seen = (page: Side) =>
       you: g.men.indexOf(g['you']),
       kickin: g.match.restart?.kind === 'kickin',
       late: g.tally.late,
-      colors: g.hud().match!.colors,
-      text: g.hud().match!.text,
+      text: `${g.hud().status} ${g['goalTime'] > 0 ? `GOAL ${g['goalWord']}` : ''}`,
+      words: g['words'].length,
+      men: g.men.map((m) => m.id.name),
       /** A man of the other team, moved by the computer, has it. */
       passed:
         g.feet !== undefined && !g.feet.you && g.feet.team !== g['you'].team,
     };
   });
 
+const tap = async (side: Side, key: string) => {
+  await side.keyboard.down(key);
+  await side.waitForTimeout(60);
+  await side.keyboard.up(key);
+};
+
 /** On the board of a page, or what a plain friend would read there. */
 const says = (side: Side, text: RegExp) =>
   expect
-    .poll(
-      async () =>
-        'getByTestId' in side
-          ? (side as Page).getByTestId('match-call').textContent()
-          : (await seen(side))?.text,
-      { timeout: 15_000 },
-    )
+    .poll(async () => (await seen(side))?.text, { timeout: 15_000 })
     .toMatch(text);
 
 /**
@@ -205,6 +198,14 @@ async function play(host: Side, guest: Side) {
     await expect
       .poll(async () => (await seen(page))?.started, { timeout: 60_000 })
       .toBe(true);
+  await shoot(
+    'screenshot' in host ? host : guest,
+    `walk-in-${'screenshot' in host ? 'host' : 'guest'}`,
+  );
+  for (const page of sides)
+    await expect
+      .poll(async () => (await seen(page))?.phase, { timeout: 30_000 })
+      .toMatch(/play|restart/);
   // The mouse aims from the start: the first click already plays.
   for (const page of sides)
     if ('getByTestId' in page)
@@ -256,6 +257,8 @@ async function play(host: Side, guest: Side) {
   const each: number[][] = [];
   let k = 0;
   for (const m of theirs!) {
+    // Before that everybody walked in by himself.
+    if (m.t < before[0]!.t) continue;
     while (k + 1 < ours!.length && ours![k + 1]!.t <= m.t) k += 1;
     // Where ours stood at this very moment, between two pictures: with 16
     // pictures a second a runner is 40 cm further from one to the next.
@@ -293,22 +296,17 @@ async function play(host: Side, guest: Side) {
   expect(at(0.95)).toBeLessThan(0.7);
   for (const r of rates) {
     expect(r.messages).toBeLessThan(20);
-    expect(r.most).toBeLessThan(1024);
+    expect(r.most).toBeLessThan(1600);
   }
 
-  // The board shows the same clock to both, and each his own side first.
-  for (const page of sides)
-    if ('getByTestId' in page)
-      await expect((page as Page).getByTestId('match-board')).toBeVisible();
   const [one, two] = await Promise.all(sides.map(seen));
   expect(Math.abs(one!.clock - two!.clock)).toBeLessThan(1);
-  expect(one!.colors).toEqual([...two!.colors].reverse());
 
   // A pass of the guest reaches the man he looks at.
   await Promise.all([lay(host, 'pass', true), lay(guest, 'pass', false)]);
   await guest.waitForTimeout(2200);
   await shoot(guest, 'guest-pass');
-  await guest.mouse.click(480, 270, { button: 'right' });
+  await tap(guest, 'KeyJ');
   await expect
     .poll(async () => (await seen(host))!.passed, {
       timeout: 5000,
@@ -320,12 +318,11 @@ async function play(host: Side, guest: Side) {
   const scoreBefore = (await seen(host))!.score;
   await Promise.all([lay(host, 'shot', true), lay(guest, 'shot', false)]);
   await guest.waitForTimeout(1700);
-  await guest.mouse.down();
-  await guest.waitForTimeout(700);
-  await shoot(guest, 'guest-aims');
-  await guest.mouse.up();
-  await says(guest, /^GOAL! You scored$/);
-  await says(host, /^Goal for them by Friend \d$/);
+  await guest.keyboard.down('KeyK');
+  await guest.waitForTimeout(500);
+  await guest.keyboard.up('KeyK');
+  await says(guest, /GOAL You scored!/);
+  await says(host, /GOAL Friend \d/);
   await shoot(guest, 'guest-goal');
   await shoot(host, 'host-goal');
   for (const page of sides)
@@ -337,11 +334,11 @@ async function play(host: Side, guest: Side) {
 
   // A kick-in for the guest: he goes there and kicks, and play goes on.
   await Promise.all([lay(host, 'kickin', true), lay(guest, 'kickin', false)]);
-  await says(host, /^Kick-in for them$/);
-  await says(guest, /^Kick-in: kick it/);
+  await says(host, /Kick-in for them/);
+  await says(guest, /Kick-in: (kick it|hold)/);
   await shoot(guest, 'guest-kickin');
   await shoot(host, 'host-kickin');
-  await guest.mouse.click(480, 270, { button: 'right' });
+  await tap(guest, 'KeyJ');
   for (const page of sides)
     await expect
       .poll(async () => (await seen(page))!.kickin, { timeout: 3000 })

@@ -135,12 +135,20 @@ const Z = new THREE.Vector3(0, 0, 1),
 const STEAM = 0.62,
   WARM = 0.3;
 
+/** Facts for friends: money below, lost guests from here on. */
+const LOST = 50_000;
+
 export class RushSession implements Session {
   readonly freeMovement = false;
   readonly ownsCamera = true;
   phase: Phase = 'morning';
   day: number;
   counter: Counter;
+  private readonly facts: number[] = [];
+  /** Money of the friends, own money they know of, and own guests lost. */
+  private till = 0;
+  private noted = 0;
+  private gone = 0;
   readonly week: Week = { day: 0, total: 0, served: 0, lost: 0, bestRow: 0 };
   readonly root = new THREE.Group();
   private readonly stall = new Stall();
@@ -948,7 +956,38 @@ export class RushSession implements Session {
     return from[Math.floor(this.ctx.random() * from.length)] ?? '';
   }
 
+  // One till for all friends: who is served anywhere fills it, and who leaves
+  // hungry anywhere makes the others at the counter impatient.
+  forFriends() {
+    return this.facts;
+  }
+  fromFriend(fact: number, name: string) {
+    if (this.phase !== 'open') return this.phase !== 'morning';
+    if (fact < LOST) {
+      this.till += fact % 1000;
+      return true;
+    }
+    this.counter.mood(-3);
+    this.tell(`Somebody left ${name} hungry. The others here have heard it.`);
+    return true;
+  }
+  private get income() {
+    return this.counter.income + this.till;
+  }
+  private get goal() {
+    return this.counter.day.goal * (this.ctx.friends?.count ?? 1);
+  }
+  private note() {
+    const { facts, counter: c } = this;
+    const more = c.income - this.noted;
+    // The number in front makes each of them another one.
+    if (more > 0) facts.push((facts.length % 50) * 1000 + Math.min(999, more));
+    this.noted = c.income;
+    for (; this.gone < c.lost; this.gone += 1) facts.push(LOST + facts.length);
+  }
+
   private news() {
+    if (this.ctx.friends) this.note();
     for (const e of this.counter.take()) this.hear(e);
     if (this.giving.length)
       this.hand(
@@ -1282,7 +1321,7 @@ export class RushSession implements Session {
   private close() {
     const c = this.counter;
     this.phase = 'evening';
-    this.goalMet = c.income >= c.day.goal;
+    this.goalMet = this.income >= this.goal;
     const w = this.week;
     w.served += c.served;
     w.lost += c.lost;
@@ -1579,14 +1618,14 @@ export class RushSession implements Session {
     let question: MiniGameHud['question'];
     if (this.phase === 'morning')
       question = {
-        text: `${day.name}. ${calm ? 'Nobody is in a hurry today.' : `Earn ${day.goal} rupees before the counter closes.`}\n${day.tip}`,
+        text: `${day.name}. ${calm ? 'Nobody is in a hurry today.' : `Earn ${this.goal} rupees${this.ctx.friends ? ' together' : ''} before the counter closes.`}\n${day.tip}`,
         options: ['Open the counter', 'Leave'],
       };
     else if (this.phase === 'evening') {
       const last = this.day === DAYS.length - 1;
       const on = this.goalMet || calm;
       question = {
-        text: `${c.served} served, ${c.lost} left hungry, ${c.tips} rupees tips.\n${on ? 'Well done!' : c.income >= day.goal * 0.75 ? `The goal was ${day.goal}. So close!` : `The goal was ${day.goal}. Tomorrow you know the kitchen better.`}`,
+        text: `${c.served} served, ${c.lost} left hungry, ${c.tips} rupees tips.\n${on ? 'Well done!' : this.income >= this.goal * 0.75 ? `The goal was ${this.goal}. So close!` : `The goal was ${this.goal}. Tomorrow you know the kitchen better.`}`,
         options: [
           on
             ? last
@@ -1601,7 +1640,7 @@ export class RushSession implements Session {
       score:
         this.phase === 'morning'
           ? `${day.name} morning`
-          : `Rs ${c.income}${calm ? '' : ` of ${day.goal}`}`,
+          : `Rs ${this.income}${calm ? '' : ` of ${this.goal}`}`,
       status:
         this.phase === 'open'
           ? this.time < this.until

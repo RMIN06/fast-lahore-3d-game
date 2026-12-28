@@ -182,6 +182,10 @@ export function aisleSeat(room: Classroom): {
   return { seat, aisle, side: aisle < seat.x ? -1 : 1 };
 }
 
+/** A question keeps the teacher so long, and one may ask so often (s). */
+const ASKED = 4.5,
+  ASK_EVERY = 18;
+
 export class SneakGame implements Session {
   readonly freeMovement = false;
   readonly ownsCamera = true;
@@ -201,7 +205,10 @@ export class SneakGame implements Session {
   private readonly side: number;
   private readonly teacher: TeacherActor;
   private readonly victim: Victim;
-  readonly page = new Registration();
+  readonly page: Registration;
+  /** For friends: courses 0…, 100… caught, 200… a question for the teacher. */
+  private readonly facts: number[] = [];
+  private askedAt = -ASK_EVERY;
   private mind: Heard;
   /** The first teacher: always warned by the class, and never for nothing. */
   private readonly calm: boolean;
@@ -287,6 +294,7 @@ export class SneakGame implements Session {
         ? LONG_CLASS
         : SHORT_CLASS;
     this.habits = who.habits;
+    this.page = new Registration(1 + 0.6 * ((ctx.friends?.count ?? 1) - 1));
     this.mind = this.plan();
     this.you = stage.athlete(
       'you',
@@ -408,6 +416,7 @@ export class SneakGame implements Session {
   private wasCaught() {
     const { stage, victim, director } = this;
     this.caught += 1;
+    this.facts.push(100 + this.facts.length);
     this.odd.cut();
     this.lost = this.page.done ? COURSES[this.page.done - 1] : undefined;
     this.page.lose();
@@ -558,6 +567,7 @@ export class SneakGame implements Session {
       this.bell();
       return;
     }
+    this.question();
     // ---- the player's thumb
     const { input } = ctx;
     const hold =
@@ -572,12 +582,8 @@ export class SneakGame implements Session {
       this.phone.saved();
       stage.sound('phone-tap', undefined, 0, 0, 0.5);
       stage.talk.cheer(`${COURSES[page.done - 1]!} saved`);
-      if (page.complete) {
-        this.odd.cut();
-        this.lit(0.3);
-        this.go('safe');
-        return;
-      }
+      this.facts.push(page.done - 1);
+      if (page.complete) return this.allSaved();
     }
     // ---- the teacher
     this.outFor = watch.phone > 0.5 ? this.outFor + dt : 0;
@@ -605,6 +611,61 @@ export class SneakGame implements Session {
     }
     this.fear(dt);
     this.rings(dt);
+  }
+
+  private allSaved() {
+    this.odd.cut();
+    this.lit(0.3);
+    this.go('safe');
+  }
+
+  /** Your question keeps the teacher at your desk, and away from your friends. */
+  private question() {
+    const { stage, teacher, ctx } = this;
+    const played = this.length - this.left;
+    if (!ctx.friends || !stage.pressed('KeyF') || this.odd.busy) return;
+    if (played - this.askedAt < ASK_EVERY) return;
+    this.askedAt = played;
+    this.facts.push(200 + this.facts.length);
+    stage.talk.say('You', 'Sir, I have a question!', 'top', 'say', 2);
+    stage.talk.cheer(
+      'The teacher talks to you: your friends can type',
+      true,
+      2.4,
+    );
+    this.falseIn = Infinity;
+    this.step = { do: 'look', seconds: ASKED, quick: true };
+    teacher.look(ASKED, this.habits.turn, true);
+  }
+  forFriends() {
+    return this.facts;
+  }
+  fromFriend(fact: number, name: string) {
+    const { stage, page, teacher, watch } = this;
+    if (this.phase === 'safe' || this.phase === 'bell') return true;
+    if (this.phase !== 'class') return fact >= 100;
+    if (fact < 100) {
+      // One registration for all: what you have typed counts for the next course.
+      if (page.done > fact) return true;
+      page.done = fact + 1;
+      stage.sound('phone-tap', undefined, 0, 0, 0.5);
+      stage.talk.cheer(`${name}: ${COURSES[fact]!} saved`);
+      if (page.complete) this.allSaved();
+    } else if (fact < 200) {
+      stage.talk.cheer(
+        `${name} was caught! Now everybody is watched`,
+        false,
+        2.4,
+      );
+      watch.suspicion = Math.min(0.8, watch.suspicion + 0.3);
+      this.stiff();
+    } else if (!this.odd.busy) {
+      stage.talk.cheer(`${name} asks a question: now!`, true, 2);
+      this.falseIn = Infinity;
+      this.step = { do: 'write', seconds: ASKED };
+      teacher.write(ASKED);
+    }
+    return true;
   }
 
   /** Breath and heart: how much has been noticed, never how near anybody is. */
@@ -947,6 +1008,9 @@ export class SneakGame implements Session {
     return [
       { key: 'Hold Space', label: 'save a course' },
       { key: 'Let go of Space', label: 'hide the phone' },
+      ...(this.ctx.friends
+        ? [{ key: 'F', label: 'ask the teacher: helps your friends' }]
+        : []),
       look,
     ];
   }

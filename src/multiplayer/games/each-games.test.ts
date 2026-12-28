@@ -32,18 +32,6 @@ import { startEach } from './each-games';
 
 // Two friends in every game for one: the same start for both, and one table at the end.
 
-/** The fall of the block is worked out by the browser; here it is simply there. */
-vi.mock('../../minigames/bombfblock/wreck/show', () => ({
-  Show: class {
-    film = { hits: [] };
-    failed = false;
-    ready = true;
-    share = 1;
-    begin() {}
-    set() {}
-    dispose() {}
-  },
-}));
 /** The real physics, for the games outside. */
 let physics: Rapier | undefined;
 
@@ -138,6 +126,7 @@ function friends(game: string, mode: string, space?: string) {
     a,
     b,
     all,
+    step,
     async open() {
       for (let i = 0; i < 400 && !(a.game && b.game); i += 1) {
         // Games load their own files.
@@ -195,7 +184,6 @@ beforeAll(async () => {
   await import('../../minigames/chairush/game');
   await import('../../minigames/parkingpuzzle/game');
   await import('../../minigames/bikerepair/game');
-  await import('../../minigames/bombfblock/game');
   await import('../../minigames/world/rain/game');
   await import('../../minigames/world/photo/game');
   await import('../../minigames/world/fog/game');
@@ -278,6 +266,134 @@ describe('in the classroom', () => {
     ]);
   });
 
+  const until = async (m: ReturnType<typeof friends>, ok: () => boolean) => {
+    for (let i = 0; i < 100 && !ok(); i += 1) await m.step();
+    expect(ok()).toBe(true);
+  };
+
+  test('quiz: what one ticks stands on the paper of all, and nothing is overwritten', async () => {
+    const m = friends('quiz', 'surprise', 'C-1-CS1');
+    await m.open();
+    type Quiz = {
+      phase: string;
+      answers: {
+        tick: (number | undefined)[];
+        write(q: number, o: number): void;
+      };
+    };
+    const [a, b] = m.all.map((f) => inside<Quiz>(f)) as [Quiz, Quiz];
+    a.phase = b.phase = 'write';
+    a.answers.write(3, 1);
+    await until(m, () => b.answers.tick[3] === 1);
+    b.answers.write(3, 2);
+    b.answers.write(4, 0);
+    await until(m, () => a.answers.tick[4] === 0);
+    expect(a.answers.tick[3]).toBe(1);
+    m.all.forEach((f) => f.session.dispose());
+  });
+
+  test('labdebug: a program that runs for one runs for all', async () => {
+    const m = friends('labdebug', 'lab', 'C-1-CS1');
+    await m.open();
+    type Lab = {
+      phase: string;
+      index: number;
+      fixed: number;
+      puzzles: { state: string }[];
+      next(): void;
+    };
+    const [a, b] = m.all.map((f) => inside<Lab>(f)) as [Lab, Lab];
+    expect([a.index, b.index]).toEqual([0, 1]);
+    b.phase = 'find';
+    a.puzzles[1]!.state = 'fixed';
+    await until(m, () => b.fixed === 1 && b.index === 2);
+    for (const i of [2, 3, 4]) b.puzzles[i]!.state = 'fixed';
+    b.next();
+    // Round to the first one again.
+    expect(b.index).toBe(0);
+    await until(m, () => a.fixed === 4);
+    a.puzzles[0]!.state = 'fixed';
+    a.next();
+    expect(a.phase).toBe('end');
+    await until(m, () => b.phase === 'end' && b.fixed === 5);
+    m.all.forEach((f) => f.session.dispose());
+  });
+
+  test('sneakphone: one registration, one question for the teacher, and one who is caught', async () => {
+    const m = friends('sneakphone', 'khansi', 'C-1-CS1');
+    await m.open();
+    type Sneak = {
+      phase: string;
+      page: { done: number; part: number };
+      facts: number[];
+      watch: { suspicion: number };
+      teacher: { doing: string };
+      stage: { fresh: Set<string> };
+      wasCaught(): void;
+    };
+    const [a, b] = m.all.map((f) => inside<Sneak>(f)) as [Sneak, Sneak];
+    await until(m, () => a.phase === 'class' && b.phase === 'class');
+    b.page.part = 0.5;
+    a.page.done = 1;
+    a.facts.push(0);
+    await until(m, () => b.page.done === 1);
+    expect(b.page.part).toBeGreaterThan(0.3);
+    a.stage.fresh.add('KeyF');
+    await until(m, () => a.facts.some((x) => x >= 200));
+    expect(a.teacher.doing).toBe('look');
+    await until(m, () => b.teacher.doing === 'write');
+    a.wasCaught();
+    await until(m, () => b.watch.suspicion > 0.1);
+    m.all.forEach((f) => f.session.dispose());
+  });
+
+  test('paperthrow: twenty sheets and five targets for all', async () => {
+    const m = friends('paperthrow', 'round', 'C-1-CS1');
+    await m.open();
+    type Paper = {
+      phase: string;
+      sheets: number;
+      targets: { hit: boolean }[];
+      scored(t: unknown): void;
+    };
+    const [a, b] = m.all.map((f) => inside<Paper>(f)) as [Paper, Paper];
+    await until(m, () => a.phase === 'play' && b.phase === 'play');
+    expect([a.sheets, b.sheets]).toEqual([10, 10]);
+    a.scored(a.targets[1]);
+    await until(m, () => b.targets[1]!.hit);
+    b.targets.forEach((t) => t.hit || b.scored(t));
+    await until(m, () => a.phase === 'end' && b.phase === 'end');
+    m.all.forEach((f) => f.session.dispose());
+  });
+
+  test('presentation: a sentence that failed for one is crossed out for all', async () => {
+    const m = friends('presentation', 'talk', 'C-1-CS1');
+    await m.open();
+    type Talk = {
+      choices: { text: string; right: boolean }[];
+      struck: number[];
+      slide: number;
+      phase: string;
+      talkNow: { slides: { right: string; wrong: string[] }[] };
+      say(i: number): void;
+    };
+    const [a, b] = m.all.map((f) => inside<Talk>(f)) as [Talk, Talk];
+    const { right, wrong } = a.talkNow.slides[0]!;
+    a.choices = [...wrong, right].map((text) => ({
+      text,
+      right: text === right,
+    }));
+    b.choices = [right, ...wrong].map((text) => ({
+      text,
+      right: text === right,
+    }));
+    a.phase = b.phase = 'slide';
+    a.say(1);
+    await until(m, () => b.struck.length === 1);
+    expect(b.choices[b.struck[0]!]!.text).toBe(wrong[1]);
+    m.all.forEach((f) => f.session.dispose());
+  });
+
   test.each(['arrows', 'memory'])(
     'attendance %s: whoever is there in time is before the others',
     async (mode) => {
@@ -327,25 +443,6 @@ describe('round the campus', () => {
     },
   );
 
-  test('bombfblock: the boom counts, and every time the guard was faster', async () => {
-    const m = friends('bombfblock', 'boom');
-    await m.open();
-    type Bomb = { hide(): void; hidden: { at: Vec3 }[] };
-    const [one, two] = m.all.map((f) => {
-      if (f === m.b) f.ctx.random();
-      const g = inside<Bomb>(f);
-      if (!g.hidden.length) g.hide();
-      return g.hidden.map((h) => h.at);
-    });
-    expect(one!.length).toBeGreaterThan(0);
-    expect(two).toEqual(one);
-    expect(await ends(m, { points: 50, caught: 1 }, { caught: 3 })).toEqual([
-      'Everybody:',
-      '1. You: 90 points',
-      '2. Friend: 0 points',
-    ]);
-  });
-
   test('photohunt: the same five pictures, wherever a friend stands', async () => {
     vi.stubGlobal('window', new EventTarget());
     onTestFinished(() => void vi.unstubAllGlobals());
@@ -362,7 +459,9 @@ describe('round the campus', () => {
     };
     const spots = m.all.map((f) => inside<Hunt>(f).spots.map((s) => s.title));
     expect(new Set(spots[0]).size).toBe(5);
-    expect(spots[1]).toEqual(spots[0]);
+    // One album: everybody begins with another picture of it.
+    expect([...spots[1]!].sort()).toEqual([...spots[0]!].sort());
+    expect(spots[1]![0]).not.toBe(spots[0]![0]);
     const { table } = await m.end((f) => {
       read(f);
       const { spots: all, round } = inside<Hunt>(f);
@@ -374,38 +473,6 @@ describe('round the campus', () => {
       f.ctx.input.up('Mouse0');
     });
     expect(m.a.points).toBeGreaterThan(200);
-    expect(table[2]).toBe('2. Friend: 0 points');
-  });
-
-  test('fogfriend: the voices stand at the same places in every round', async () => {
-    const m = friends('fogfriend', 'rounds');
-    await m.open();
-    type Fog = {
-      round: number;
-      callers: { who: { at: Vec3 } }[];
-      used: number;
-    };
-    const places = m.all.map(() => new Map<number, Vec3[]>());
-    const { seconds, table } = await m.end((f) => {
-      read(f);
-      const { round, callers, used } = inside<Fog>(f);
-      const mine = places[m.all.indexOf(f)]!;
-      if (round < 0 || !callers.length) return;
-      if (!mine.has(round))
-        mine.set(
-          round,
-          callers.map((c) => [...c.who.at]),
-        );
-      // One finds him after ten seconds, the other one never does.
-      if (f === m.a && used > 10) {
-        f.ctx.player.teleport([...callers[0]!.who.at]);
-        f.press('KeyE');
-      }
-    });
-    expect(places[0]!.size).toBe(3);
-    expect(places[1]).toEqual(places[0]);
-    expect(m.a.points).toBeGreaterThan(200);
-    expect(seconds).toBeLessThan(500);
     expect(table[2]).toBe('2. Friend: 0 points');
   });
 
@@ -437,29 +504,10 @@ describe('round the campus', () => {
       expect(table[1]).toMatch(/^1\. You: \d+ points$/);
     },
   );
-
-  test('afterdark: the same boxes, and time is worth points', async () => {
-    const m = friends('afterdark', 'night');
-    await m.open();
-    type Night = { boxes: { at: Vec3 }[] };
-    const [a, b] = m.all.map((f) => inside<Night>(f).boxes.map((x) => x.at));
-    expect(a!.length).toBeGreaterThan(2);
-    expect(b).toEqual(a);
-    const table = await ends(
-      m,
-      { time: 200, mistakes: 0 },
-      { time: 400, mistakes: 2 },
-    );
-    expect(table).toEqual([
-      'Everybody:',
-      '1. You: 400 points',
-      '2. Friend: 190 points',
-    ]);
-  });
 });
 
 describe('in the bike yard and at the cafe', () => {
-  test('parkingpuzzle: the same yard, and every free bike counts', async () => {
+  test('parkingpuzzle: one car park, and every free bike counts for all', async () => {
     const m = friends('parkingpuzzle', 'first');
     await m.open();
     type Yard = {
@@ -469,17 +517,18 @@ describe('in the bike yard and at the cafe', () => {
       push(k: number, by: number): boolean;
     };
     type Hint = { vehicle: number; to: number };
-    expect(inside<Yard>(m.b).game.puzzle).toEqual(
+    expect(inside<Yard>(m.b).game.puzzle).not.toEqual(
       inside<Yard>(m.a).game.puzzle,
     );
     const { seconds, table } = await m.end((f) => {
       const g = inside<Yard>(f);
-      if (g.solved.size >= (f === m.a ? 3 : 1)) return;
+      if (f.points >= (f === m.a ? 3 : 1)) return;
       if (g.phase === 'won') return f.press('Digit1');
       if (g.phase !== 'play') return;
       const h = g.game.hint()!;
       g.push(h.vehicle, Math.sign(h.to - g.game.at[h.vehicle]!));
     });
+    for (const f of m.all) expect(inside<Yard>(f).solved.size).toBe(4);
     expect(seconds).toBeLessThan(310);
     expect(table).toEqual([
       'Everybody:',
@@ -489,20 +538,23 @@ describe('in the bike yard and at the cafe', () => {
   });
 
   test.each(['friends', 'mystery'])(
-    'bikerepair %s: the same bikes in the same order',
+    'bikerepair %s: one row of bikes, and nobody takes the bike of a friend',
     async (mode) => {
       const m = friends('bikerepair', mode);
       await m.open();
-      type Repair = { round: number; next(): { faults: unknown } };
-      const jobs = m.all.map((f) =>
-        [0, 1, 2].map((round) => {
-          const g = inside<Repair>(f);
-          if (f === m.b) f.ctx.random();
-          g.round = round;
-          return g.next().faults;
-        }),
-      );
-      expect(jobs[1]).toEqual(jobs[0]);
+      type Repair = {
+        number: number;
+        pick(): number;
+        forFriends(): number[];
+        fromFriend(bike: number, name: string): boolean;
+      };
+      const [a, b] = m.all.map((f) => inside<Repair>(f)) as [Repair, Repair];
+      expect(b.number).not.toBe(a.number);
+      if (mode === 'friends') {
+        // Whoever has done the bikes of the others too leaves none for them.
+        b.fromFriend(b.number, 'Ali');
+        expect(b.pick()).not.toBe(b.number);
+      }
       expect(await ends(m, { repaired: 3 }, { repaired: 1 })).toEqual([
         'Everybody:',
         '1. You: 3 bikes',

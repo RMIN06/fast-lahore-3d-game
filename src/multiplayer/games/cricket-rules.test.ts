@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { now, verdict } from '../match/cricket/match';
-import type { BallResult } from '../match/cricket/match';
+import { now, verdict } from '../../minigames/cricket/match';
+import type { BallResult } from '../../minigames/cricket/match';
 import { rng } from '../../systems/npc';
 import type { Match, Member } from '../protocol';
 import {

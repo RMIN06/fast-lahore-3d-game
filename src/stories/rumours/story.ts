@@ -737,6 +737,17 @@ class Whisperer {
       for (const a of ['interact', 'primary'] as const) input.consume(a);
     }
   }
+  fromFriend(fact: number, name: string): boolean {
+    const news = this.case_.friend(fact);
+    if (!news) return news === undefined;
+    this.live.say(
+      name,
+      news.right
+        ? 'I have found it! Look where it shimmers.'
+        : `Not this: ${this.case_.label(news.id)}. It was there before.`,
+    );
+    return true;
+  }
   /** Somebody of the scene in the middle of the picture. */
   private pointed(): Person | undefined {
     const { camera } = this.s.ctx;
@@ -1173,9 +1184,15 @@ export const start: StoryStart = (ctx, mode) => {
     ctx.luck?.('rumour') ?? ctx.random,
   );
   const rumour = asked ?? rumours[i]!;
-  return new LiveSession(ctx, (s, live) => {
-    now.it = new Whisperer(s, live, rumour);
+  let mine: Whisperer | undefined;
+  const session = new LiveSession(ctx, (s, live) => {
+    mine = now.it = new Whisperer(s, live, rumour);
     s.onEnd(() => (now.it = undefined));
     return now.it.play(Number(skip) || 0);
+  });
+  return Object.assign(session, {
+    forFriends: () => mine?.case_.facts ?? [],
+    fromFriend: (fact: number, name: string) =>
+      mine?.fromFriend(fact, name) ?? false,
   });
 };

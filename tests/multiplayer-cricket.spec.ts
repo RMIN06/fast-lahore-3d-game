@@ -27,6 +27,14 @@ import {
 // once need more memory than a small laptop has left: so the friends of the page
 // have none, and two real pages play only with TWO_CAMPUSES=1.
 
+/** Five men, in degrees and metres as the batter sees them. */
+const FIELD: [number, number][] = [
+  [25, 30],
+  [60, 22],
+  [100, 20],
+  [-40, 25],
+  [-80, 24],
+];
 const SHOTS = '.superpowers/shots';
 
 declare global {
@@ -65,10 +73,11 @@ async function prepare(page: Page) {
     await useFriendsStore.getState().open();
     useFriendsStore.getState().close();
 
+    const count = await at('/src/minigames/cricket/match.ts');
     const { sessionRef } = await at('/src/state/minigame-store.ts');
     const game = () => {
       const g = sessionRef.current?.inner as SharedCricket | undefined;
-      return g?.play ? g : undefined;
+      return g?.play && g.match ? g : undefined;
     };
     const mine: NonNullable<typeof window.__cricket> = {
       game,
@@ -96,8 +105,10 @@ async function prepare(page: Page) {
       const g = game();
       if (!g) return;
       const { phase, play, clock, at: ball } = g;
-      const title = document.querySelector('[data-testid="cricket-title"]');
-      if (phase === 'result' && title) mine.scores[ball] = title.textContent!;
+      const i = g.match?.innings.at(-1);
+      if (phase === 'result' && i)
+        mine.scores[ball] =
+          `${i.side === 'you' ? 'You' : 'They'} ${count.scoreOf(i)} · ${count.overs(i.balls)}`;
       stands = phase === 'play' && play.steps === step ? stands + dt : 0;
       step = play.steps;
       mine.stood = Math.max(mine.stood, stands);
@@ -113,7 +124,7 @@ async function prepare(page: Page) {
         return;
       }
       if (!g['yours'] || phase !== 'play') return;
-      if (clicked !== ball && clock > play.plan.bat + wish) {
+      if (clicked !== ball && clock > play.moment + wish) {
         clicked = ball;
         wish = (Math.random() - 0.5) * 0.12;
         mouse('mousedown');
@@ -334,17 +345,19 @@ class Plain {
     ) {
       this.play({ k: 'up', b });
       this.later(1500, () =>
-        this.play({ k: 'run', b, on: true, field: 'normal' }),
+        this.play({ k: 'run', b, on: true, field: FIELD }),
       );
       this.later(3400, () => {
         this.play({
           k: 'bowl',
           b,
-          field: 'normal',
+          field: FIELD,
           kind: 'fast',
           x: 4,
           z: -0.15,
           time: 0.74,
+          swing: 0,
+          turn: 0,
           noball: false,
           hits: [],
           own: [],

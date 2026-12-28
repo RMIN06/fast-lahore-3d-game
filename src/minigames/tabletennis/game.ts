@@ -254,7 +254,7 @@ function meetAt(
 
 const pants = (color: string, stripe: string) => ({ color, stripe });
 
-const sport: RallySport = {
+export const sport: RallySport = {
   name: 'tabletennis',
   title: 'Table tennis',
   lead: 'One against one in the C block basement. Watch the spin and choose your stroke.',
@@ -440,10 +440,10 @@ const sport: RallySport = {
     return meetAt(g, to, probe, coming, TAKE[coming]!, 0);
   },
   // A ball with backspin never comes so far: the lob is played at the table.
-  retreat: (g, meet, now) =>
+  retreat: (g, side, meet, now) =>
     meet.coming === 'high' || meet.coming === 'back' || meet.time - now < 0.2
       ? undefined
-      : { ...meetAt(g, 0, g.flight, meet.coming, FAR, now) },
+      : { ...meetAt(g, side, g.flight, meet.coming, FAR, now) },
   fault(g, from, aim, kind, out) {
     const s = -signOf(from);
     const { stage } = g;
@@ -526,7 +526,7 @@ const sport: RallySport = {
     },
     play(g, eye, look) {
       const { stage } = g;
-      const { x, z } = g.players[0].root.position;
+      const { x, z } = g.viewer.root.position;
       const a = stage.a(x, z),
         b = stage.b(x, z);
       // Over the right shoulder: your own body never stands before the ball.

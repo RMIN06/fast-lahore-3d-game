@@ -141,40 +141,40 @@ interface Caller {
 
 type Film = { kind: 'opening' | 'found'; t: number; from: number; way: number };
 
-class FogFriend extends WorldGame {
+export class FogFriend extends WorldGame {
   override freeMovement = true;
   override ownsCamera = false;
   private readonly from: Vec3;
   private readonly spots: Vec3[];
   /** Those with a lamp close by: whoever stands there is a dark shape before its light. */
   private readonly lit: Vec3[];
-  private readonly evening: Evening;
+  protected readonly evening: Evening;
   private readonly arc = new SideArc();
-  private readonly signs: Signs;
+  protected readonly signs: Signs;
   private readonly pointers: Pointers;
-  private callers: Caller[] = [];
-  private round = -1;
+  protected callers: Caller[] = [];
+  protected round = -1;
   /** Where Zain began the last round: from there friends all measure the next. */
-  private zain: Vec3 | undefined;
-  private used = 0;
-  private found = 0;
-  private total = 0;
-  private things = 0;
-  private shout = 0;
+  protected zain: Vec3 | undefined;
+  protected used = 0;
+  protected found = 0;
+  protected total = 0;
+  protected things = 0;
+  protected shout = 0;
   private strolled = false;
-  private pause = 0;
+  protected pause = 0;
   private lesson = 0;
   /** What the player chose with key 1; before that the first round has captions. */
   private chosen = readKept('fog-captions', captionsKept.optional(), undefined);
   private lines: NonNullable<WorldHud['captions']> = [];
   private lineKey = 0;
   private lineEnds: number[] = [];
-  private wrong = 0;
-  private film: Film | undefined;
+  protected wrong = 0;
+  protected film: Film | undefined;
   private readonly view0: number;
   private lights = 0;
   /** The next call shows exactly where. */
-  private exact = false;
+  protected exact = false;
   /** The light leads round a hedge now; and when it looks for the way again (s). */
   private guide = false;
   private guideT = 0;
@@ -390,7 +390,7 @@ class FogFriend extends WorldGame {
     if (film.t >= FOUND_S) this.endFilm();
   }
 
-  private newRound() {
+  protected newRound() {
     this.clear();
     this.round += 1;
     this.used = 0;
@@ -628,7 +628,7 @@ class FogFriend extends WorldGame {
     friend.who.goto(part, 3.9);
   }
   /** One of his things is close: it is picked up with the eyes. */
-  private look() {
+  protected look() {
     const i = this.signs.beside(this.ctx.player.feet());
     if (i < 0) return;
     const s = this.signs.list[i]!;
@@ -685,7 +685,7 @@ class FogFriend extends WorldGame {
     if (way && wayLength(way) < 45) friend.who.goto(way, 1.35);
   }
 
-  private nearest(): Caller | undefined {
+  protected nearest(): Caller | undefined {
     let best: Caller | undefined,
       least = NEAR;
     for (const c of this.callers) {
@@ -698,7 +698,7 @@ class FogFriend extends WorldGame {
     return best;
   }
   /** Close by, the player says the name; nobody is touched. */
-  private ask() {
+  protected ask() {
     const c = this.nearest();
     if (!c) return;
     c.who.goto(undefined);

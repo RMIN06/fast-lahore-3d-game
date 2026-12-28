@@ -23,6 +23,7 @@ interface Track {
 
 export class Replay {
   private tracks: Track[] = [];
+  private you: Athlete | undefined;
   private them: Athlete | undefined;
   private readonly ball = new Float32Array(N * BALL);
   private count = 0;
@@ -32,12 +33,10 @@ export class Replay {
   /** Speed of the ball in the picture shown last. */
   readonly speed = new Vector3();
 
-  constructor(private readonly you: Athlete) {}
-
   /** Bodies come late: the bones are listed when everybody is there. */
   private list() {
     const { you, them } = this;
-    if (this.tracks.length || !them || !you.here || !them.here) return;
+    if (this.tracks.length || !you || !them || !you.here || !them.here) return;
     for (const who of [you, them]) {
       const bones = [...who.solver.joints.values()].map((j) => j.bone);
       const row = 8 + bones.length * 4;
@@ -45,10 +44,11 @@ export class Replay {
     }
   }
 
-  /** A new ball; `them` is the opponent of this match. */
-  clear(them: Athlete) {
+  /** A new ball for these two. */
+  clear(you: Athlete, them: Athlete) {
     this.count = 0;
-    if (them !== this.them) this.tracks = [];
+    if (you !== this.you || them !== this.them) this.tracks = [];
+    this.you = you;
     this.them = them;
   }
 

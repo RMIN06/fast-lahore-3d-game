@@ -112,7 +112,11 @@ function hideOf(
   };
 }
 
-export function placesOf(campus: Campus, query: NavMeshQuery): Places {
+export function placesOf(
+  campus: Campus,
+  query: NavMeshQuery,
+  hides = bombData.hides,
+): Places {
   const block = blockOf(campus, bombData.block),
     [x0, x1, z0, z1] = block.plan.room;
   const spot = (x: number, z: number, reach = 6) =>
@@ -167,7 +171,7 @@ export function placesOf(campus: Campus, query: NavMeshQuery): Places {
   return {
     block,
     start,
-    hides: bombData.hides.map((h, n) => hideOf(campus, query, start, h, n)),
+    hides: hides.map((h, n) => hideOf(campus, query, start, h, n)),
     corners,
     round,
     line,

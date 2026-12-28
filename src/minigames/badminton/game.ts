@@ -197,7 +197,7 @@ function over(
   return t;
 }
 
-const sport: RallySport = {
+export const sport: RallySport = {
   name: 'badminton',
   title: 'Badminton',
   lead: 'One against one on the badminton court. Three strokes, and the right moment.',
@@ -429,7 +429,7 @@ const sport: RallySport = {
     },
     play(g, eye, look) {
       const { stage } = g;
-      const { x, z } = g.players[0].root.position;
+      const { x, z } = g.viewer.root.position;
       const a = stage.a(x, z),
         b = stage.b(x, z);
       // A long lens from further back keeps the other one large; it looks up
