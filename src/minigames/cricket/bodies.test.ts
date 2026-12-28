@@ -172,11 +172,13 @@ describe('a whole match with these bodies', () => {
       const { runners } = g.play;
       if (g.balls % 2 && g.play.running && runners[0].v > 5)
         r.once('two', g.balls, () => r.press(r.now, 'KeyW'));
-    } else if (g.phase === 'ready' && !g.taking)
-      r.once('bowl', g.balls, () => {
-        r.press(r.now, `Digit${1 + (g.balls % 4)}`);
-        r.charge(r.now + 0.7, 1.9);
-      });
+    } else if (g.phase === 'ready' && !g.taking) {
+      r.once('choose', g.balls, () =>
+        r.press(r.now, `Digit${1 + (g.balls % 4)}`),
+      );
+      if (g['wait'] < -0.4 && !g['holdsUp']())
+        r.once('bowl', g.balls, () => r.charge(r.now, 1.9));
+    }
   };
   const play = (mode: string, seed: number, on: boolean) => {
     JOINED.bodies = on;

@@ -208,6 +208,14 @@ export function thisOver(i: Innings): string[] {
   return list;
 }
 
+/** Runs of these balls, with their extras. */
+export const runsOf = (marks: readonly string[]): number =>
+  marks.reduce(
+    (sum, m) =>
+      sum + (/^(nb|wd)/.test(m) ? 1 : 0) + Number(/\d+$/.exec(m)?.[0] ?? 0),
+    0,
+  );
+
 const s = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** "14 needed from 8 balls", or how the first innings stands. */

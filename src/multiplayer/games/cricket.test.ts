@@ -71,12 +71,13 @@ function hands(f: Friend) {
     r.once('review', g.at, () => r.press(r.now + 0.5, 'KeyE'));
   if (!g.batting) {
     if (g.phase !== 'ready' || g['wait'] > 0) return;
-    // Again when he had to stop.
-    r.once('bowl', `${g.at}`, () => {
+    r.once('choose', g.at, () => {
       r.press(r.now, `Digit${1 + (g.at % 8)}`);
       r.look(...g.viewFor(batPlane(g.ground) - 5, -0.05));
-      r.charge(r.now + 0.7, 1.9);
     });
+    // Like a person he looks whether the field stands before he holds.
+    if (g['wait'] < -0.5 && !g['holdsUp']())
+      r.once('bowl', g.at, () => r.charge(r.now + 0.1, 1.9));
     return;
   }
   if (!g['yours']) return;
@@ -1057,6 +1058,184 @@ describe('your own man in the field', () => {
     expect(most).toBe(0);
     r.dispose();
   }, 240_000);
+});
+
+describe('the field is locked before the run-up', () => {
+  /** Where the field has everybody, on this screen. */
+  const homes = (g: SharedCricket) =>
+    g.play.men.map((m) => m.home.map((n) => Math.round(n * 10) / 10));
+  /**
+   * From the first step until the ball is dead nobody gets another place and
+   * nobody still walks to his own; gives back the places by ball and friend.
+   */
+  function locks(r: Room) {
+    const seen = new Map<string, Map<string, string>>();
+    const wrong: string[] = [];
+    const each = ({ id, game: g }: Friend) => {
+      // He has stopped on the way: the next run-up is a new one.
+      if (g.phase === 'ready') seen.get(`${g.at}`)?.delete(id);
+      if (g.phase !== 'runup' && g.phase !== 'play') return;
+      const key = `${g.at}`;
+      const all = seen.get(key) ?? new Map<string, string>();
+      seen.set(key, all);
+      const now = JSON.stringify([homes(g), g['keep'] ?? null]);
+      const was = all.get(id);
+      if (was === undefined) {
+        all.set(id, now);
+        if (!g.bodies.settled) wrong.push(`${id} ${key}: still walking`);
+      } else if (was !== now) {
+        all.set(id, now);
+        wrong.push(`${id} ${key} ${g.phase}: ${was} is now ${now}`);
+      }
+    };
+    const differ = () =>
+      [...seen].filter(([, all]) => new Set(all.values()).size > 1);
+    return { each, wrong, differ, seen, r };
+  }
+
+  // The host bowls first with one seed, his guest with the other.
+  test.each([
+    ['the host', 5],
+    ['a guest', 6],
+  ] as const)(
+    '%s changes the field for every ball: all see it before he runs in',
+    (who, seed) => {
+      const r = room(2, { seed, lag: [0.05, 0.3] });
+      const l = locks(r);
+      const bowler = r.list[who === 'the host' ? 0 : 1]!;
+      const early = new Map<number, string>();
+      r.run(110, (f) => {
+        l.each(f);
+        const { game: g, robot } = f;
+        if (f !== bowler || !g['youBowl']) return;
+        if (g.phase === 'ready' && !g.taking)
+          robot.once('nine', g.at, () => robot.press(robot.now, 'Digit9'));
+        // And in the middle of the run-up, when it is too late.
+        if (g.phase === 'runup')
+          robot.once('late', g.at, () => {
+            early.set(g.at, g['field']);
+            robot.press(robot.now, 'Digit9');
+          });
+        if (g.phase === 'play' && early.has(g.at))
+          expect(g['field']).toBe(early.get(g.at));
+      });
+      expect(bowler.game.at).toBeGreaterThan(3);
+      expect(early.size).toBeGreaterThan(2);
+      expect(l.wrong).toEqual([]);
+      expect(l.differ()).toEqual([]);
+      r.dispose();
+    },
+    200_000,
+  );
+
+  test('friends who still walk when he runs in: their late words are for the next ball', () => {
+    const r = room(6, { seed: 5, lag: [0.1, 0.4] });
+    const l = locks(r);
+    r.run(90, (f) => {
+      l.each(f);
+      const { game: g, robot } = f;
+      const k = g['myMan'];
+      // Always on the move before the ball, up to the last moment.
+      if (k !== undefined && k < g.play.keeper && g.phase === 'ready')
+        robot.walk(Math.sin(robot.now) > 0 ? 1 : -1, 1);
+      else robot.walk();
+    });
+    expect(r.list[0]!.game.at).toBeGreaterThan(3);
+    expect(l.wrong).toEqual([]);
+    expect(l.differ()).toEqual([]);
+    r.dispose();
+  }, 240_000);
+
+  test('a late word in the middle of the run-up moves nobody and changes no keeper', () => {
+    const r = room(6, { seed: 5 });
+    const l = locks(r);
+    const said = new Set<string>();
+    r.run(60, (f) => {
+      const { game: g } = f;
+      l.each(f);
+      if (g.phase !== 'runup' && g.phase !== 'play') return;
+      const key = `${f.id} ${g.at} ${g.phase}`;
+      if (said.has(key)) return;
+      said.add(key);
+      const who = r.list.find((x) => {
+        const k = x.game['myMan'];
+        return x !== f && k !== undefined && k < g.play.keeper;
+      });
+      if (!who) return;
+      r.tell(who.id, f, { k: 'stand', at: [-20, 8] });
+      r.tell(who.id, f, {
+        k: 'wish',
+        who: who.game['seatOfYou']![1],
+        role: 'keep',
+      });
+    });
+    expect(said.size).toBeGreaterThan(12);
+    expect(l.wrong).toEqual([]);
+    r.dispose();
+  }, 240_000);
+
+  test('the computer bowls: its field stands before it runs in, too', () => {
+    const r = room(3, { seed: 79, lag: [0.05, 0.3] });
+    const l = locks(r);
+    let bots = 0;
+    // The computer has its turn in the second over.
+    for (let i = 0; i < 5 && bots < 100; i += 1)
+      r.run(50, (f) => {
+        l.each(f);
+        if (f.game.phase === 'runup' && 'bot' in f.game['roles'].bowler)
+          bots += 1;
+      });
+    expect(bots).toBeGreaterThan(50);
+    expect(l.wrong).toEqual([]);
+    expect(l.differ()).toEqual([]);
+    r.dispose();
+  }, 240_000);
+
+  test('the bowler waits for a friend at his map, but not longer than his time', () => {
+    const r = room(6, { seed: 5 });
+    for (let i = 0; i < 400; i += 1) {
+      const { phase, taking } = r.list[0]!.game;
+      if (phase === 'ready' && !taking) break;
+      r.run(0.1);
+    }
+    const b = r.list.find((f) => f.game['youBowl'])!;
+    const f = r.list.find((x) => {
+      const k = x.game['myMan'];
+      return k !== undefined && k < x.game.play.keeper;
+    })!;
+    for (const o of r.list)
+      if (o !== b) r.tell(f.id, o, { k: 'sets', b: 0, on: true });
+    r.tell(f.id, b, { k: 'sets', b: 0, on: true });
+    r.run(6);
+    expect(b.game.phase).toBe('ready');
+    expect(b.game['word']).toBe(`${f.id} still chooses a place…`);
+    // Everybody sees the same time.
+    const left = r.list.map((x) => x.game['clockFor']!.left);
+    expect(Math.max(...left) - Math.min(...left)).toBeLessThan(0.3);
+    r.run(Math.max(...left) + 1.5);
+    expect(b.game.phase).not.toBe('ready');
+    r.dispose();
+  }, 60_000);
+
+  test('nobody clicks: at zero the ball is bowled, and the host has the clock', () => {
+    const r = room(2, { seed: 6 });
+    const bowler = r.list[1]!;
+    bowler.idle = true;
+    let fair = 0;
+    const most = new Map<number, number>();
+    r.run(100, ({ game: g }) => {
+      if (g !== bowler.game || !g['youBowl']) return;
+      const left = g['clockFor']?.left;
+      if (left !== undefined)
+        most.set(g.at, Math.max(most.get(g.at) ?? 0, left));
+      if (g.phase === 'play' && !g.play.setup.delivery.noball) fair += 1;
+      if (g.phase === 'play') expect(g.play.setup.delivery.noball).toBe(false);
+    });
+    expect(fair).toBeGreaterThan(10);
+    expect(most.get(0)).toBeGreaterThan(18);
+    expect(most.get(1)).toBeLessThanOrEqual(8.1);
+    r.dispose();
+  }, 200_000);
 });
 
 describe('smooth', () => {

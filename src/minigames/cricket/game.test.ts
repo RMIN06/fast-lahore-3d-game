@@ -13,6 +13,7 @@ import { JOINED } from './joined';
 import { target } from './match';
 import { Play } from './play';
 import { judge } from './review';
+import { LIMITS } from './time-limit';
 import type { ReviewReason } from './review';
 
 const joined = { ...JOINED };
@@ -53,13 +54,15 @@ const player =
         r.once('run', `${g.balls}:${g.play.legs}`, () =>
           r.press(r.now, 'KeyW'),
         );
-    } else if (g.phase === 'ready' && !g.taking)
-      r.once('bowl', g.balls, () => {
+    } else if (g.phase === 'ready' && !g.taking) {
+      r.once('choose', g.balls, () => {
         r.press(r.now, `Digit${1 + (g.balls % KINDS.length)}`);
         r.look(...g.viewFor(batPlane(g.ground) - 5, -0.05));
-        const from = r.now + 0.7;
-        r.charge(from, 1.9);
       });
+      // Like a person he looks whether the field stands before he holds.
+      if (g['wait'] < -0.4 && !g['holdsUp']())
+        r.once('bowl', g.balls, () => r.charge(r.now, 1.9));
+    }
   };
 
 const run = (
@@ -282,7 +285,7 @@ describe('a cricket match from the first question to the last ball', () => {
     ]);
   }, 30_000);
 
-  test('the match stands still while the field is set; Esc keeps the old one', () => {
+  test('the ball waits while the field is set; Esc keeps the old one', () => {
     JOINED.field = true;
     let answer: 'open' | 'saved' | 'left' = 'open';
     const spies = [
@@ -315,9 +318,12 @@ describe('a cricket match from the first question to the last ball', () => {
         go(0.3, (r) => r.once('field', n, () => r.press(r.now, 'KeyF')));
       open(1);
       expect(inner.editor.open).toBe(true);
-      const at = game.wait;
+      const at = game.wait,
+        { left } = game.limit;
       go(2);
       expect(game.wait).toBe(at);
+      // Only the time for it goes on.
+      expect(game.limit.left).toBeCloseTo(left - 2, 1);
       expect(game.escape()).toBe(true);
       go(2);
       expect([inner.editor.open, inner.field]).toEqual([false, 'normal']);
@@ -651,6 +657,100 @@ describe('a cricket match from the first question to the last ball', () => {
   }, 30_000);
 });
 
+/** A match in which you bowl, just before the first ball. */
+const bowls = (seed = 3) => {
+  const robot = new Robot({ seed, fps: 60, timing: 0, reaction: 0 });
+  const game = cricket.start(robot.context(venue), 'bowling') as Cricket;
+  game.act('go');
+  const go = (seconds: number, brain: Brain<Cricket> = () => {}) =>
+    robot.play(game, brain, seconds);
+  /** Until the first ball can be bowled. */
+  for (let i = 0; i < 200 && !(game.phase === 'ready' && !game.taking); i += 1)
+    go(0.1);
+  go(0.4);
+  return { robot, game, go };
+};
+
+describe('the field is locked before the run-up', () => {
+  const men = (g: Cricket) => g.play.men.map((m) => [...m.home]);
+
+  test('he waits at his mark until everybody stands, then nothing moves', () => {
+    const { game, go } = bowls();
+    let from: number[][] | undefined,
+      waited = 0;
+    const before = men(game);
+    robot(game, go);
+    function robot(g: Cricket, play: typeof go) {
+      play(14, (r) => {
+        r.once('nine', 1, () => {
+          r.press(r.now, 'Digit9');
+          // Holds the button at once, and tries to change it on the way.
+          r.charge(r.now + 0.1, 9);
+        });
+        if (g.phase === 'ready' && !from) waited += 1;
+        if (g.phase === 'runup' || g.phase === 'play') {
+          if (!from) {
+            from = men(g);
+            expect(g.bodies.settled).toBe(true);
+            expect(g.locked).toBe(true);
+          }
+          r.once('late', g.phase, () => {
+            r.press(r.now, 'Digit9');
+            r.press(r.now, 'KeyF');
+          });
+          expect(men(g)).toEqual(from);
+          expect(g['editor'].open).toBe(false);
+        }
+      });
+    }
+    expect(from).toBeDefined();
+    expect(from).not.toEqual(before);
+    expect(waited).toBeGreaterThan(30);
+    game.dispose();
+  }, 30_000);
+
+  test('the pause in the run-up offers no field', () => {
+    JOINED.field = true;
+    const { game, go } = bowls();
+    const offers = () => {
+      game.escape();
+      const { options } = game.hud().question!;
+      game.escape();
+      return options.includes('Set the field');
+    };
+    expect(offers()).toBe(true);
+    go(4, (r, g) => {
+      r.once('go', 1, () => r.charge(r.now, 1.9));
+      if (g.phase === 'play')
+        r.once('stop', 1, () => expect(offers()).toBe(false));
+    });
+    game.dispose();
+  }, 30_000);
+
+  test('nobody clicks: at zero he runs in and bowls a fair ball; the pause stops the clock', () => {
+    const { game, go } = bowls();
+    expect(game.limit.limit).toBe(LIMITS.over);
+    const { left } = game.limit;
+    game.escape();
+    go(60);
+    expect(game.limit.left).toBe(left);
+    game.escape();
+    go(left + 0.5);
+    expect(['ready', 'runup']).toContain(game.phase);
+    go(5);
+    expect(game.limit.over).toBe(true);
+    expect(game.play.setup.delivery.noball).toBe(false);
+    expect(['play', 'result', 'replay', 'appeal', 'review']).toContain(
+      game.phase,
+    );
+    // Every ball after it, too, and soon.
+    const { balls } = game;
+    go(60);
+    expect(game.balls).toBeGreaterThan(balls + 2);
+    game.dispose();
+  }, 30_000);
+});
+
 // Last in this file: the field stays kept for all matches after it.
 test('a field of his own stands from the first ball, when he bowls', () => {
   const fieldOf = (mode: string) => {
@@ -669,4 +769,21 @@ test('a field of his own stands from the first ball, when he bowls', () => {
   expect(fieldOf('bowling').field).toBe('own');
   // When he bats, their captain chooses.
   expect(fieldOf('batting').field).not.toBe('own');
+}, 30_000);
+
+test('the time is up while the plan is open: the field stands as it is', () => {
+  JOINED.field = true;
+  const { game, go } = bowls();
+  const inner = game as unknown as { editor: FieldEditor; field: string };
+  go(0.4, (r) => r.once('field', 1, () => r.press(r.now, 'KeyF')));
+  expect(inner.editor.open).toBe(true);
+  inner.editor.take(3);
+  const want = JSON.stringify(inner.editor.field);
+  go(LIMITS.plan + 1);
+  expect(inner.editor.open).toBe(false);
+  expect(inner.field).toBe('own');
+  expect(JSON.stringify(spotsOf('own', game.ground))).toBe(want);
+  go(9);
+  expect(game.phase).not.toBe('ready');
+  game.dispose();
 }, 30_000);
