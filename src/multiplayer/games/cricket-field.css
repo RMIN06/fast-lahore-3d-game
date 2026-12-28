@@ -13,6 +13,8 @@
   right: var(--edge);
   bottom: var(--above);
   display: grid;
+  /* A long name is cut, it does not make the card wider. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   width: 316px;
   padding: 12px;
@@ -128,14 +130,13 @@
 .friends-field__card .friends-field__word.is-bad {
   background: var(--leather);
 }
+/* The keys of the whole game, smaller. */
 .friends-field__card kbd {
   flex: none;
-  padding: 0 6px;
-  border-radius: 4px;
-  background: #ffffff26;
-  color: inherit;
-  font: 600 13px/21px var(--sign, sans-serif);
-  text-align: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px 2px;
+  font-size: 12px;
 }
 .friends-field__card button {
   display: flex;
@@ -150,6 +151,7 @@
   color: var(--chalk);
   font: 600 15px var(--sign, sans-serif);
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
 .friends-field__card button:hover {
@@ -161,7 +163,7 @@
 }
 .friends-field__layouts {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 5px;
 }
 .friends-field__card .friends-field__help {
@@ -175,6 +177,7 @@
 }
 .is-roles ul {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 3px;
   margin: 0;
   padding: 0;
@@ -222,6 +225,7 @@
   .friends-field__card button {
     min-height: 26px;
     gap: 5px;
+    padding: 0 4px 0 3px;
     font-size: 13px;
   }
   .friends-field__card .friends-field__word,
