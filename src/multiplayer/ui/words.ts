@@ -1,7 +1,8 @@
+import { cardOf } from '../../minigames/cards';
 import { MINIGAMES } from '../../minigames/registry';
 import type { MiniGameId } from '../../minigames/schema';
 import type { GameCard } from '../../minigames/types';
-import { SHARED_GAMES, titleOf } from '../games';
+import { titleOf } from '../games';
 import type { Member } from '../protocol';
 import { NAME_LENGTH, nameSchema, PHRASE_IDS } from '../protocol';
 import type { PhraseId } from '../protocol';
@@ -16,6 +17,9 @@ export const firstName = (displayName: string | undefined): string =>
   displayName && !ROLL.test(displayName)
     ? displayName.trim().slice(0, NAME_LENGTH).trim()
     : '';
+
+/** Your name in the room; it stays the same until the page is closed. */
+export const me: { name?: string } = {};
 
 /** Why this name cannot be used, in words. */
 export function nameProblem(name: string): string | undefined {
@@ -46,23 +50,27 @@ const FRIENDS: Partial<Record<string, string>> = {
   'streetcricket three': 'Two teams, one innings each, a friend bowls',
   'carrom two': 'Two teams at one table',
   'armwrestling medium': 'Team against team, pair by pair',
-  'futsal 3v3': 'Only friends (2 x 2 minutes)',
-  'futsal quick': 'Only friends, quick (2 x 45 seconds)',
-  'futsal 5v5': '5 v 5, filled up with computer players',
+  'futsal 3v3': 'Only friends',
+  'futsal quick': 'Quick',
+  'futsal 5v5': '5 v 5',
 };
 export const modeLabel = (id: MiniGameId, mode: string): string =>
   FRIENDS[`${id} ${mode}`] ??
   MINIGAMES[id].modes.find((m) => m.id === mode)?.label ??
   '';
 
-/**
- * What the start card of the game says. Friends begin at the same moment and
- * so never see that card. Not for teams: their match has its own rules and help.
- */
+/** Keys of the game for one that friends do not have: nothing is taken back, nobody helps. */
+const NOT_HERE: Partial<Record<string, readonly string[]>> = {
+  chess: ['H', 'U'],
+  carrom: ['H', 'U'],
+};
+/** The aim of the game and its keys, for the start screen with friends. */
 export function howTo(id: MiniGameId, mode: string): GameCard | undefined {
-  if (SHARED_GAMES.find((g) => g.id === id)?.sides !== 'each') return undefined;
-  const { card } = MINIGAMES[id];
-  return typeof card === 'function' ? card(mode) : card;
+  const card = cardOf(MINIGAMES[id], mode);
+  const not = NOT_HERE[id];
+  return card && not
+    ? { ...card, keys: card.keys.filter(([key]) => !not.includes(key)) }
+    : card;
 }
 
 /** Title and mode of a game that came over the line; it may be unknown here. */

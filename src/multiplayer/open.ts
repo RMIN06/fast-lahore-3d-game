@@ -15,8 +15,12 @@ import { keepsKey } from '../ui/arrow-focus';
 interface FriendsState {
   /** The player opened it once: the rest is there and mounted. */
   on: boolean;
-  view: 'panel' | 'phrases' | 'start' | undefined;
-  /** The game of the view 'start'. */
+  view: 'panel' | 'phrases' | 'start' | 'solo' | undefined;
+  /** The start screen of the offered game is open; closed, a small line stands for it. */
+  lobby: boolean;
+  /** The line for typed talk is open: every key is a letter. */
+  typing: boolean;
+  /** The game of the views 'start' and 'solo'. */
   wish: { game: MiniGameId; mode: string } | undefined;
   /** Room code of an invite link that has not been used yet. */
   invited: string | undefined;
@@ -40,6 +44,8 @@ function cleanAddress() {
 export const useFriendsStore = create<FriendsState>((set, get) => ({
   on: false,
   view: undefined,
+  lobby: false,
+  typing: false,
   wish: undefined,
   invited: invited(),
   there: 0,
@@ -59,7 +65,8 @@ export const useFriendsStore = create<FriendsState>((set, get) => ({
       return;
     }
     // The player may have gone back to the title or into a game meanwhile.
-    if (mayOpen()) set({ on: true, view: 'panel' });
+    if (mayOpen() || (get().there && inGame()))
+      set({ on: true, view: 'panel', typing: false });
   },
   close: () => set({ view: undefined }),
 }));
@@ -71,6 +78,12 @@ export const mayOpen = () =>
   !useMiniGameStore.getState().active &&
   !useCameraStore.getState().up &&
   !document.querySelector('.group-photo, .group-photo-look');
+
+/** In a game, and nothing lies over it. */
+const inGame = () =>
+  useAppStore.getState().screen === 'game' &&
+  useAppStore.getState().overlay === null &&
+  Boolean(useMiniGameStore.getState().active);
 
 const place: CSSProperties = {
   top: 196,
@@ -88,7 +101,10 @@ const word: CSSProperties = { fontSize: 15 };
 export function FriendsButton() {
   const there = useFriendsStore((s) => s.there);
   const code = useFriendsStore((s) => s.invited);
-  const panel = useFriendsStore((s) => s.view === 'panel');
+  // The start screens and the panel have the whole left side.
+  const panel = useFriendsStore(
+    (s) => s.view === 'panel' || s.view === 'solo' || s.lobby,
+  );
   const busy = useAppStore((s) => s.overlay !== null);
   const playing = useMiniGameStore((s) => Boolean(s.active));
   const standing = usePlayerStore((s) => s.ready);
@@ -111,6 +127,7 @@ export function FriendsButton() {
     void useFriendsStore.getState().open();
   }, [code, standing]);
 
+  // In a game the friends have their own small button (MultiplayerHud.tsx).
   if (!standing || busy || playing || panel) return null;
   return createElement(
     'button',

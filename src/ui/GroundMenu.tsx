@@ -1,9 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { cardOf } from '../minigames/cards';
 import { MINIGAMES } from '../minigames/registry';
-import type { MiniGameHud, SetupHud } from '../minigames/types';
+import type { MiniGameId } from '../minigames/schema';
+import type {
+  GameCard as Card,
+  MiniGameHud,
+  SetupHud,
+} from '../minigames/types';
 import { useMiniGameStore } from '../state/minigame-store';
 import { TutorialButton } from '../tutorials/TutorialButton';
+import { throughRows } from './ground-rows';
+import type { GroundRow } from './ground-rows';
 import { Keys } from './StartCard';
 import './ground-menu.css';
 
@@ -21,14 +28,57 @@ function Controls() {
   const id = useMiniGameStore((s) => s.active?.id);
   const mode = useMiniGameStore((s) => s.active?.mode);
   const card = id && cardOf(MINIGAMES[id], mode ?? '');
-  if (!card) return null;
+  return card ? <KeysBoard id={id} keys={card.keys} /> : null;
+}
+
+/** Also beside the start screen with friends (src/multiplayer/ui/Lobby.tsx). */
+export function KeysBoard({
+  id,
+  keys,
+}: {
+  id: MiniGameId;
+  keys: Card['keys'];
+}) {
   return (
     <aside className="ground__keys" data-testid="ground-keys">
       <h3>How you play</h3>
-      <Keys keys={card.keys} />
+      {keys.length > 0 && <Keys keys={keys} />}
       <TutorialButton id={id} />
     </aside>
   );
+}
+
+/** What can be set, one row for each question. */
+export function Rows({
+  rows,
+  choose,
+}: {
+  rows: readonly GroundRow[];
+  choose: (row: string, option: number) => void;
+}) {
+  return rows.map((r) => (
+    <div key={r.id} className="ground__row">
+      <span id={`ground-${r.id}`}>{r.label}</span>
+      <div
+        role="radiogroup"
+        aria-labelledby={`ground-${r.id}`}
+        aria-disabled={r.locked}
+      >
+        {r.options.map((o, i) => (
+          <button
+            key={o}
+            role="radio"
+            aria-checked={i === r.at}
+            tabIndex={i === r.at ? 0 : -1}
+            data-testid={`set-${r.id}-${i}`}
+            onClick={() => !r.locked && choose(r.id, i)}
+          >
+            <span>{o}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  ));
 }
 
 function Setup({ setup, help }: { setup: SetupHud; help: string }) {
@@ -40,24 +90,11 @@ function Setup({ setup, help }: { setup: SetupHud; help: string }) {
   // Arrows go through the rows and their values, Enter begins.
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
-      const list = [
-        ...box.current!.querySelectorAll<HTMLElement>('[role=radiogroup]'),
-      ];
-      const row = list.findIndex((r) => r.contains(document.activeElement));
-      const chosen = (r: number) =>
-        list[r]?.querySelector<HTMLElement>('[aria-checked=true]');
       if (e.code === 'Enter' || e.code === 'NumpadEnter') act('go');
-      else if (e.code === 'ArrowDown')
-        chosen(Math.min(list.length - 1, row + 1))?.focus();
-      else if (e.code === 'ArrowUp') chosen(Math.max(0, row - 1))?.focus();
-      else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
-        const r = Math.max(0, row);
-        const { id, at, options } = rows[r]!;
-        const to = at + (e.code === 'ArrowLeft' ? -1 : 1);
-        if (!options[to]) return;
-        act(`${id}:${to}`);
-        list[r]!.querySelectorAll('button')[to]!.focus();
-      } else return;
+      else if (
+        !throughRows(box.current!, e.code, rows, (id, to) => act(`${id}:${to}`))
+      )
+        return;
       e.preventDefault();
       e.stopPropagation();
     };
@@ -76,25 +113,7 @@ function Setup({ setup, help }: { setup: SetupHud; help: string }) {
         <h2>{setup.title}</h2>
         <p className="ground__lead">{setup.lead}</p>
         <div className="ground__rows">
-          {rows.map((r) => (
-            <div key={r.id} className="ground__row">
-              <span id={`ground-${r.id}`}>{r.label}</span>
-              <div role="radiogroup" aria-labelledby={`ground-${r.id}`}>
-                {r.options.map((o, i) => (
-                  <button
-                    key={o}
-                    role="radio"
-                    aria-checked={i === r.at}
-                    tabIndex={i === r.at ? 0 : -1}
-                    data-testid={`set-${r.id}-${i}`}
-                    onClick={() => act(`${r.id}:${i}`)}
-                  >
-                    <span>{o}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
+          <Rows rows={rows} choose={(id, to) => act(`${id}:${to}`)} />
         </div>
         <button
           className="ground__go"

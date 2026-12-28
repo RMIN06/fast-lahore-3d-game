@@ -6,6 +6,7 @@ import { isIn } from './games/court';
 import { SHARED_GAMES } from './games';
 import { CHAT_LENGTH, plain, TEAM_NAME_LENGTH } from './net/notes';
 import type { Note, Settings } from './net/notes';
+import { PHRASES } from './protocol';
 import type { Match, Offer } from './protocol';
 import { useRoomStore, wire } from './store';
 
@@ -64,8 +65,8 @@ export interface SideState {
   chooseOwn: (game: string, row: string, option: number) => void;
   film: (on: boolean) => void;
   say: (text: string) => boolean;
-  /** The settings of your own game are those you chose last. */
-  playSolo: (game: string, mode: string) => void;
+  /** Without `settings` your own game has those you chose last. */
+  playSolo: (game: string, mode: string, settings?: Settings) => void;
   changeSolo: (settings: Settings) => void;
   endSolo: () => void;
   watch: (whom: string) => void;
@@ -182,7 +183,7 @@ export const useSideStore = create<SideState>((set, get) => {
       addLine(you, said, line);
       return true;
     },
-    playSolo: (game, mode) => {
+    playSolo: (game, mode, settings = firstSettings(game)) => {
       const { you, match } = useRoomStore.getState();
       const g = gameOf(game);
       if (!you || !g?.alone || (match && isIn(match, you))) return;
@@ -202,10 +203,12 @@ export const useSideStore = create<SideState>((set, get) => {
             captains: [you, null],
             host: you,
           },
-          settings: firstSettings(game),
+          settings,
         },
       });
       viewed.clear();
+      // The names of two teams are for games with friends.
+      keep(game, { ...settings, names: firstSettings(game).names });
       tellSolo();
     },
     changeSolo: (settings) => {
@@ -232,7 +235,7 @@ export const useSideStore = create<SideState>((set, get) => {
 const keep = (game: string, s: Settings) =>
   writeKept(SETUP_KEY, { ...readKept(SETUP_KEY, keptSetup, {}), [game]: s });
 
-function addLine(from: string, n: number, text: string) {
+function addLine(from: string, n: number | string, text: string) {
   const key = `${from}:${n}`;
   if (heardChat.has(key)) return;
   heardChat.add(key);
@@ -242,6 +245,13 @@ function addLine(from: string, n: number, text: string) {
       -CHAT_KEPT,
     ),
   });
+}
+
+/** Whom you watch may have stopped: his next game is a new question. */
+function setSolos(solos: SideState['solos']) {
+  const { watching } = useSideStore.getState();
+  const over = watching && watching !== 'room' && !solos[watching];
+  useSideStore.setState({ solos, ...(over && { watching: undefined }) });
 }
 
 /** The match that you watch, as far as it is known now. */
@@ -299,7 +309,7 @@ function hear(from: string, note: Note) {
           heard: Date.now(),
         };
       else delete solos[from];
-      return useSideStore.setState({ solos });
+      return setSolos(solos);
     }
     case 'view': {
       const mine = side.solo?.match.id ?? room.match?.id;
@@ -315,8 +325,8 @@ function hear(from: string, note: Note) {
 
 let renewed = 0;
 let runsOut = Infinity;
-/** You were ready for this game, and its offer was only made again. */
-let ready: string | undefined;
+/** What you said to the offer of this game, which may only be made again. */
+let answered: { game: string; yes: boolean } | undefined;
 
 function renew(offer: Offer) {
   const { you, leader, peers, offerGame } = useRoomStore.getState();
@@ -353,7 +363,7 @@ function onTimer() {
     ([, s]) => now - s.heard < FORGET_MS,
   );
   if (alive.length !== Object.keys(side.solos).length)
-    useSideStore.setState({ solos: Object.fromEntries(alive) });
+    setSolos(Object.fromEntries(alive));
   let gone = false;
   for (const [who, at] of viewed)
     if (now - at >= FORGET_MS) gone = viewed.delete(who) || gone;
@@ -370,7 +380,7 @@ useRoomStore.subscribe((s, was) => {
     timer = undefined;
     viewed.clear();
     heardChat.clear();
-    ready = undefined;
+    answered = undefined;
     return useSideStore.setState(NOTHING);
   }
   timer ??= setInterval(onTimer, SAY_AGAIN_MS);
@@ -389,15 +399,22 @@ useRoomStore.subscribe((s, was) => {
           : before && { id: offer.id, s: before },
       });
       if (own) tellSettings();
-      else if (again && ready === offer.game && !offer.joined.includes(s.you!))
-        s.answer(true);
+      else if (
+        again &&
+        answered?.game === offer.game &&
+        !offer.joined.includes(s.you!)
+      )
+        s.answer(answered.yes);
     }
-    ready = offer.joined.includes(s.you!)
-      ? offer.game
-      : offer.id === was.offer?.id
-        ? undefined
-        : ready;
+    const yes = offer.joined.includes(s.you!);
+    if (yes || offer.declined.includes(s.you!))
+      answered = { game: offer.game, yes };
+    else if (offer.id === was.offer?.id) answered = undefined;
   }
+  if (s.said !== was.said)
+    for (const [id, said] of Object.entries(s.said))
+      if (said && said !== was.said[id] && !ears.muted(id))
+        addLine(id, `said${said.at}`, PHRASES[said.phrase]);
   if (s.match !== was.match) {
     const { match } = s;
     if (match?.id !== was.match?.id) {
@@ -414,7 +431,7 @@ useRoomStore.subscribe((s, was) => {
     const here = new Set(s.peers.map((p) => p.id));
     const solos = Object.entries(side.solos).filter(([id]) => here.has(id));
     if (solos.length !== Object.keys(side.solos).length)
-      useSideStore.setState({ solos: Object.fromEntries(solos) });
+      setSolos(Object.fromEntries(solos));
   }
 });
 wire.onNote(hear);

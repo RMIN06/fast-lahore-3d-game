@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { useAppStore } from '../../state/app-store';
 import { useGuideStore } from '../../state/guide-store';
 import type { MiniGameId } from '../../minigames/schema';
-import { MINIGAMES } from '../../minigames/registry';
 import { keepsKey } from '../../ui/arrow-focus';
 import type { SharedGame } from '../contract';
-import { placesOf, SHARED_GAMES, titleOf } from '../games';
+import { SHARED_GAMES, titleOf } from '../games';
+import { isIn } from '../games/court';
 import { useFriendsStore } from '../open';
 import { CODE_LENGTH, codeSchema, GROUP_SIZES, NAME_LENGTH } from '../protocol';
 import type { GroupSize } from '../protocol';
+import { useSideStore } from '../side';
 import { useRoomStore } from '../store';
 import { useVoiceStore } from '../voice/store';
 import { useFreeMouse } from './mouse';
 import { useVenue } from './venue';
-import { firstName, inviteLink, modeLabel, nameProblem } from './words';
+import { useWatchable } from './watching';
+import { offerToAll, openLobby } from './start';
+import { firstName, gameWords, inviteLink, me, nameProblem } from './words';
 
 const close = () => useFriendsStore.getState().close();
 
@@ -57,16 +60,13 @@ export function Panel() {
   );
 }
 
-/** The name for the room stays the same until the page is closed. */
-let lastName: string | undefined;
-
 /** No room yet: make one or join one. */
 function Door() {
   const joining = useRoomStore((s) => s.status === 'joining');
   const problem = useRoomStore((s) => s.problem);
   const { create, join, leave } = useRoomStore.getState();
   const [name, setName] = useState(
-    () => lastName ?? firstName(useAppStore.getState().profile?.displayName),
+    () => me.name ?? firstName(useAppStore.getState().profile?.displayName),
   );
   const [code, setCode] = useState(
     () => useFriendsStore.getState().invited ?? '',
@@ -80,7 +80,7 @@ function Door() {
     const why = nameProblem(name);
     setWrong(why);
     if (why) return;
-    lastName = name;
+    me.name = name;
     enter(name.trim());
   };
   const submit = (e: FormEvent) => {
@@ -195,6 +195,21 @@ function Room() {
   const { mute } = useVoiceStore.getState();
   const { remove, lead, leave } = useRoomStore.getState();
   const leads = leader === you;
+  const watchable = useWatchable();
+  const plays = useSideStore((s) => Boolean(s.solo));
+  const busy = useRoomStore((s) => Boolean(s.match && isIn(s.match, s.you)));
+  const watch = (whom: string, name: string) =>
+    plays || busy || !watchable.some((w) => w.whom === whom) ? null : (
+      <button
+        aria-label={`Watch ${name}`}
+        onClick={() => {
+          useSideStore.getState().watch(whom);
+          close();
+        }}
+      >
+        Watch
+      </button>
+    );
   return (
     <>
       <Code code={code ?? ''} />
@@ -209,7 +224,7 @@ function Room() {
       </h3>
       <ul className="friends__people">
         <li>
-          <b>{lastName?.trim() || 'You'}</b>
+          <b>{me.name?.trim() || 'You'}</b>
           <small>
             {['you', leads && 'leader', talking && 'speaking']
               .filter(Boolean)
@@ -223,11 +238,13 @@ function Room() {
               {[
                 p.id === leader && 'leader',
                 p.away && 'away',
+                watchable.some((w) => w.whom === p.id) && 'plays alone',
                 speaking[p.id] && !muted[p.id] && 'speaking',
               ]
                 .filter(Boolean)
                 .join(' · ')}
             </small>
+            {watch(p.id, p.name)}
             <button
               aria-pressed={Boolean(muted[p.id])}
               aria-label={`Mute ${p.name}`}
@@ -251,13 +268,24 @@ function Room() {
       {peers.length === 0 && (
         <p>Nobody else is here yet. Send the link to your friends.</p>
       )}
-      <Together leads={leads} />
-      <Voice />
-      <div className="friends__part">
+      <Now leads={leads} watch={watch('room', 'the game')} />
+      <div className="friends__part friends__line">
+        <Microphone />
         <button className="leave" onClick={leave}>
           Leave the room
         </button>
       </div>
+      <details className="friends__part">
+        <summary>
+          More <small>games, voice, keys</small>
+        </summary>
+        <Together leads={leads} />
+        <VoiceMode />
+        <p className="panel__hint">
+          <kbd>I</kbd> write to your friends · <kbd>C</kbd> ready phrases ·{' '}
+          <kbd>Z</kbd> talk
+        </p>
+      </details>
     </>
   );
 }
@@ -299,13 +327,11 @@ function Code({ code }: { code: string }) {
   );
 }
 
-function Voice() {
+function Microphone() {
   const mic = useVoiceStore((s) => s.mic);
-  const mode = useVoiceStore((s) => s.mode);
-  const { turnOn, turnOff, setMode } = useVoiceStore.getState();
+  const { turnOn, turnOff } = useVoiceStore.getState();
   return (
-    <div className="friends__part">
-      <h3>Voice</h3>
+    <>
       {mic === 'blocked' && (
         <p role="alert" className="friends__problem">
           The browser does not give the microphone to the game. Allow it at the
@@ -319,30 +345,7 @@ function Voice() {
         </p>
       )}
       {mic === 'on' ? (
-        <>
-          <fieldset>
-            <legend className="gone">When your friends hear you</legend>
-            <label>
-              <input
-                type="radio"
-                name="voice-mode"
-                checked={mode === 'hold'}
-                onChange={() => setMode('hold')}
-              />
-              Hold Z to talk
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="voice-mode"
-                checked={mode === 'open'}
-                onChange={() => setMode('open')}
-              />
-              Always open
-            </label>
-          </fieldset>
-          <button onClick={() => turnOff()}>Turn microphone off</button>
-        </>
+        <button onClick={() => turnOff()}>Turn microphone off</button>
       ) : (
         <button disabled={mic === 'asking'} onClick={() => turnOn()}>
           {mic === 'asking'
@@ -350,21 +353,56 @@ function Voice() {
             : 'Turn microphone on'}
         </button>
       )}
-    </div>
+    </>
   );
 }
 
-function Together({ leads }: { leads: boolean }) {
+function VoiceMode() {
+  const mode = useVoiceStore((s) => s.mode);
+  const { setMode } = useVoiceStore.getState();
+  return (
+    <>
+      <h3>When your friends hear you</h3>
+      <fieldset>
+        <legend className="gone">When your friends hear you</legend>
+        <label>
+          <input
+            type="radio"
+            name="voice-mode"
+            checked={mode === 'hold'}
+            onChange={() => setMode('hold')}
+          />
+          Hold Z to talk
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="voice-mode"
+            checked={mode === 'open'}
+            onChange={() => setMode('open')}
+          />
+          Always open
+        </label>
+      </fieldset>
+    </>
+  );
+}
+
+/** What all do at the moment: a game that is on, or one that is offered. */
+function Now({ leads, watch }: { leads: boolean; watch: ReactNode }) {
   const match = useRoomStore((s) => s.match);
   const offer = useRoomStore((s) => s.offer);
-  const lost = useRoomStore((s) => s.status === 'lost');
-  const friends = useRoomStore((s) => s.peers.some((p) => !p.away));
+  const now = match ?? offer;
+  const words = now && gameWords(now.game, now.mode);
+  if (!words) return null;
   return (
-    <div className="friends__part">
-      <h3>Play together</h3>
+    <div className="friends__part friends__line" data-testid="friends-now">
+      <b>
+        {words.title} {match ? 'is on' : 'is about to start'}
+      </b>
       {match ? (
         <>
-          <p>A game is on. The next one can start after it.</p>
+          {watch}
           {leads && (
             <Twice
               label="End the game"
@@ -373,10 +411,26 @@ function Together({ leads }: { leads: boolean }) {
             />
           )}
         </>
-      ) : offer ? (
-        <p>A game is offered. See the card beside this.</p>
+      ) : (
+        <button className="primary" onClick={() => openLobby(words.id)}>
+          Open the start screen
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Together({ leads }: { leads: boolean }) {
+  const busy = useRoomStore((s) => Boolean(s.match ?? s.offer));
+  const lost = useRoomStore((s) => s.status === 'lost');
+  const friends = useRoomStore((s) => s.peers.some((p) => !p.away));
+  return (
+    <>
+      <h3>Play together</h3>
+      {busy ? (
+        <p>The next game can start after this one.</p>
       ) : !leads ? (
-        <p>The leader chooses the game. You get a card to join.</p>
+        <p>The leader chooses the game. You get a line to join.</p>
       ) : !friends ? (
         <p>You choose the games here as soon as a friend is in the room.</p>
       ) : (
@@ -384,19 +438,15 @@ function Together({ leads }: { leads: boolean }) {
           {SHARED_GAMES.map((g) => (
             <Game key={g.id} game={g} off={lost} />
           ))}
-          {SHARED_GAMES.length === 0 && (
-            <p>There is no game for friends yet.</p>
-          )}
         </ul>
       )}
-    </div>
+    </>
   );
 }
 
 function Game({ game, off }: { game: SharedGame; off: boolean }) {
   const { here, place } = useVenue(game.id);
   const [stuck, setStuck] = useState(false);
-  const { modes } = MINIGAMES[game.id];
   const title = titleOf(game.id);
   const go = (how: (id: MiniGameId) => boolean) => {
     if (how(game.id)) close();
@@ -408,23 +458,13 @@ function Game({ game, off }: { game: SharedGame; off: boolean }) {
       <b>{title}</b>
       <small>{place}</small>
       <div className="friends__line">
-        {modes
-          .filter((m) => game.modes.includes(m.id))
-          .map((m) => (
-            <button
-              key={m.id}
-              className="primary"
-              disabled={off}
-              onClick={() => {
-                useRoomStore
-                  .getState()
-                  .offerGame(game.id, m.id, game.sides, placesOf(game.id));
-                close();
-              }}
-            >
-              Offer: {modeLabel(game.id, m.id)}
-            </button>
-          ))}
+        <button
+          className="primary"
+          disabled={off}
+          onClick={() => offerToAll(game.id, game.modes[0]!)}
+        >
+          Start with friends
+        </button>
         {!here && <button onClick={() => go(showWay)}>Show the way</button>}
       </div>
       {stuck && (

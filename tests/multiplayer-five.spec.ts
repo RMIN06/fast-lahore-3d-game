@@ -144,6 +144,8 @@ test('five friends: a car, badminton with a second court, cricket with a captain
     await b.waitForFunction(() => window.__room!.store.getState().offer);
     await expect(b.getByTestId('friends-offer')).toBeVisible();
     await b.keyboard.press('y');
+    await expect(b.getByTestId('friends-lobby')).toBeVisible();
+    await b.keyboard.press('Enter');
     await a.waitForFunction(
       () => window.__room!.store.getState().offer?.joined.length === 5,
       undefined,
@@ -151,7 +153,7 @@ test('five friends: a car, badminton with a second court, cricket with a captain
     );
     await a.waitForTimeout(700);
     await shot([a, b], `${game}-teams`);
-    await a.getByRole('button', { name: /Start with these teams/ }).click();
+    await a.getByTestId('lobby-go').click();
     await expect(a.getByTestId('minigame-hud')).toBeVisible({
       timeout: 60_000,
     });
