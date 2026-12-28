@@ -7,6 +7,7 @@ import {
 } from '../../minigames/cricket/fields';
 import {
   byRole,
+  closeField,
   GROUND,
   nearestAllowed,
   placeAllowed,
@@ -169,4 +170,18 @@ test('nothing is open and nothing is wanted at first', () => {
   const s = useCricketField.getState();
   expect(s.open).toBeUndefined();
   expect(s.wantPlace ?? s.wantLayout ?? s.wantRole).toBeUndefined();
+});
+
+test('closed by the player it is closed for the match too, and his wish stays', () => {
+  const wantRole = { id: 'p1', role: 'bowl' } as const;
+  useCricketField.setState({ open: 'roles', wantRole });
+  closeField();
+  expect(useCricketField.getState()).toMatchObject({
+    open: undefined,
+    wantRole,
+  });
+  // One press is enough to open it again.
+  useCricketField.setState({ open: 'map' });
+  expect(useCricketField.getState().open).toBe('map');
+  useCricketField.setState({ open: undefined, wantRole: undefined });
 });
