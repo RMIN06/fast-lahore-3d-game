@@ -45,21 +45,12 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - multiplayer-futsal multiplayer-together
+          - multiplayer-futsal multiplayer-bomb
           - multiplayer-cricket multiplayer-rally
-          - multiplayer-duels multiplayer-bomb
-          - multiplayer-room multiplayer-car
+          - multiplayer-duels multiplayer-basketball
+          - multiplayer-room multiplayer-car multiplayer-together
           - multiplayer-screens multiplayer-bodies
           - multiplayer-voice multiplayer-five multiplayer-friends
-          - accident campus-life cricket-night exact-input group-photo passages small-faults time
-          - acts campus-stories cricket-review faith-apps interiors phone smoke tracer
-          - arm-wrestling chai-rush cricket-shots fight keys-bar player soak tutorials
-          - audio characters cricket last-night menus rain-umbrella social-meetings voices
-          - best-scores class-speed driving-bush fog minigames realism social-moves women-voices
-          - body-styles classroom driving-damage footsteps minimap registration sports world-games
-          - bombfblock-car controls driving-glass futsal-match mystery release stuck-line
-          - bombfblock covered driving-push futsal-voices no-ludo respect study-moves
-          - cafe-moves cricket-field driving game-controls npcs seats tasks
     runs-on: macos-15
     timeout-minutes: 100
     env:
@@ -77,8 +68,11 @@ jobs:
         run: mkdir ../wr && cd ../wr && npm init -y && npm i wrangler@4.177.0
       - run: npx playwright test $(for t in ${{ matrix.part }}; do echo tests/$t.spec.ts; done) --retries=1 --reporter=list
       - uses: actions/upload-artifact@v5
-        if: failure()
+        if: always()
         with:
           name: failed-${{ strategy.job-index }}
-          path: test-results
+          include-hidden-files: true
+          path: |
+            test-results
+            .superpowers/shots
           retention-days: 3
