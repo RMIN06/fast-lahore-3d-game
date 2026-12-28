@@ -244,7 +244,7 @@ test('basketball: one against one is the same on both screens', async ({
       expect(seen.away).toBeLessThan(1.2);
     }
     await expect(a.getByTestId('mg-score')).toHaveText(
-      /^Team A \d+ – \d+ Team B$/,
+      /^Team A \(you\) \d+ – \d+ Team B$/,
     );
   });
   expect(errors).toEqual([]);

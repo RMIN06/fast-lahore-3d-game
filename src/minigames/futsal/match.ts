@@ -945,6 +945,9 @@ export class FutsalMatch implements Session {
   protected get sides(): readonly [string, string] {
     return ['Your team', 'Others'];
   }
+  protected get strip(): readonly [string, string] {
+    return this.sides;
+  }
   /** Close to the fence the camera behind you goes up, so that you stay in the picture (0..1). */
   protected get lifts() {
     return 0;
@@ -4303,13 +4306,13 @@ export class FutsalMatch implements Session {
     const r = m.restart;
     screen.duel({
       us: {
-        name: this.sides[0],
+        name: this.strip[0],
         score: ours[0],
         note: has?.team === our ? has.id.name : '',
         on: (has ?? r)?.team === our,
       },
       them: {
-        name: this.sides[1],
+        name: this.strip[1],
         score: ours[1],
         note: has?.team === other(our) ? has.id.name : '',
         on: (has ?? r)?.team === other(our),

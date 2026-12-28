@@ -15,12 +15,14 @@ import { rng } from '../../systems/npc';
 import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
 import { SharedDuel } from './basketball-duel';
+import { CLICK, MouseAsk } from './futsal-mouse';
 import { Names } from './names';
 import { does, placeFor } from './order';
 import type { TurnSign } from './order';
 import { other } from './rally-rules';
 import type { Team } from './rally-rules';
 import { BALLS, FIRST, SECONDS } from './setup/basketball';
+import { sideName } from './table';
 import { Turns, fair } from './turns';
 
 // Basketball for two teams at one hoop. The teams take turns: one throw each,
@@ -109,6 +111,7 @@ export class SharedShooting extends Shooting {
   private toldAims: Omit<AimWord, 'k'> = NOBODY;
   private nextAims = 0;
   private readonly labels: Names;
+  private mouse: MouseAsk | undefined;
 
   constructor(
     readonly room: SharedContext,
@@ -194,6 +197,7 @@ export class SharedShooting extends Shooting {
     this.men = [men[0]!, men[1]!];
     this.chosen = { level: choice?.('level') ?? FIRST.level, shots: 1 };
     this.come();
+    this.mouse = new MouseAsk(room);
     turns.listen();
   }
 
@@ -556,7 +560,7 @@ export class SharedShooting extends Shooting {
     const score = this.score();
     const up = this.teamAt(turn);
     const side = (t: Team) => ({
-      name: turns.teamName(t),
+      name: sideName(this.room, t, turns.team),
       score: score[t],
       on: t === up,
       note: t === up ? this.room.nameOf(this.member ?? { bot: 1 }) : '',
@@ -584,6 +588,12 @@ export class SharedShooting extends Shooting {
     return { left: `${a} – ${b}`, line: names.join(' – ') };
   }
 
+  protected override words() {
+    super.words();
+    if (this.phase === 'play')
+      this.screen.keys(this.mine && this.mouse?.missing ? [CLICK] : []);
+  }
+
   override hud(): MiniGameHud {
     const { turns, room, mode, turn, total } = this;
     const [a, b] = this.score();
@@ -609,7 +619,7 @@ export class SharedShooting extends Shooting {
       keys: yours
         ? [['Mouse', 'aim, hold, let go in the green'], LEAVE]
         : [watching ? ['Esc', 'stop watching'] : LEAVE],
-      score: `${turns.teamName(0)} ${a} – ${b} ${turns.teamName(1)}`,
+      score: `${sideName(room, 0, turns.team)} ${a} – ${b} ${sideName(room, 1, turns.team)}`,
       status:
         `${now} · ${mode === 'shootout' ? 'turn' : 'throw'} ${turn + 1} of ${total}` +
         (this.news ? ` · ${this.news}` : ''),
@@ -632,6 +642,7 @@ export class SharedShooting extends Shooting {
 
   override dispose() {
     this.turns.dispose();
+    this.mouse?.dispose();
     this.labels.dispose();
     super.dispose();
   }

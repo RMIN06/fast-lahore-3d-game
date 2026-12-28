@@ -279,7 +279,7 @@ async function play(host: Side, guest: Side) {
     const from = ours![k]!,
       to = ours![k + 1];
     if (!to || from.t > m.t || to.t - from.t > 120) continue;
-    const old = pause > 120;
+    const old = pause > 120 || (m.behind ?? 0) > 60;
     const part = (m.t - from.t) / (to.t - from.t || 1);
     m.men.forEach(([x, z], i) => {
       const [ax, az] = from.men[i]!,

@@ -31,6 +31,7 @@ import type { Avatar } from '../../systems/save';
 import type { SharedContext } from '../contract';
 import { hiddenFriends } from '../scene/hidden';
 import { useSideStore } from '../side';
+import { CLICK, MouseAsk } from './futsal-mouse';
 import { Line, Track, newMark, stride } from './futsal-smooth';
 import type { Mark } from './futsal-smooth';
 import {
@@ -234,6 +235,7 @@ export class SharedFutsal extends FutsalMatch {
   private readonly words: WireTold[] = [];
   /** Who has just fallen for your trick; -1: nobody. */
   private fooled = -1;
+  private mouse: MouseAsk | undefined;
   private readonly cards = new Map<readonly Key[], readonly Key[]>();
   /** So far the ball on the screen is from where it should be; soon it is there. */
   private readonly off = new Vector3();
@@ -319,6 +321,7 @@ export class SharedFutsal extends FutsalMatch {
     this.voices();
     this.see(this.mode);
     globalThis.document?.addEventListener('keydown', this.onKey);
+    this.mouse = new MouseAsk(room);
   }
 
   // ------------------------------------------------- what everybody has alone
@@ -1638,6 +1641,13 @@ export class SharedFutsal extends FutsalMatch {
     if (!teamNames) return this.watches ? ['Team A', 'Team B'] : super.sides;
     return this.our ? [teamNames[1], teamNames[0]] : teamNames;
   }
+  /** On the strip everybody sees which team is his. */
+  protected override get strip(): readonly [string, string] {
+    const { sides } = this;
+    return this.watches || !(this.ctx as SharedContext).teamNames
+      ? sides
+      : [`${sides[0]} (you)`, sides[1]];
+  }
   protected override whose(team: Team) {
     return this.watches ? `for ${this.sides[team]}` : super.whose(team);
   }
@@ -1685,16 +1695,18 @@ export class SharedFutsal extends FutsalMatch {
       ];
       this.cards.set(all, own);
     }
+    // From the side line the keys do it all.
+    if (!this.side && this.mouse?.missing) return [CLICK, ...own];
     return own;
   }
 
   override hud(): MiniGameHud {
     const hud = super.hud();
-    const { you, started, ours, sides, watches } = this;
+    const { you, started, ours, strip, watches } = this;
     const status = started ? hud.status : WAITING;
     const score =
       watches || this.room.teamNames
-        ? `${sides[0]} ${ours[0]} – ${ours[1]} ${sides[1]}`
+        ? `${strip[0]} ${ours[0]} – ${ours[1]} ${strip[1]}`
         : hud.score;
     if (watches)
       return {
@@ -1718,6 +1730,7 @@ export class SharedFutsal extends FutsalMatch {
 
   override dispose() {
     globalThis.document?.removeEventListener('keydown', this.onKey);
+    this.mouse?.dispose();
     this.hidden.forEach((id) => hiddenFriends.delete(id));
     super.dispose();
   }

@@ -27,12 +27,14 @@ import type { Member } from '../protocol';
 import { hiddenFriends } from '../scene/hidden';
 import { BodyTrack, Clock, turned } from './basketball-line';
 import type { Shown } from './basketball-line';
+import { CLICK, MouseAsk } from './futsal-mouse';
 import { Names } from './names';
 import { placeFor } from './order';
 import type { TurnSign } from './order';
 import { TEAM } from './rally-rules';
 import type { Team } from './rally-rules';
 import { FIRST, LEVELS as LEVEL_IDS, POINTS } from './setup/basketball';
+import { sideName } from './table';
 
 // One against one for friends, on the match of the game for one. With more
 // friends the next two come on after every basket. Everybody moves his own body
@@ -245,6 +247,7 @@ export class SharedDuel extends Duel {
   /** Your hand is on the loose ball; its keeper has not said yet that it is yours. */
   private wish: { m: Man; until: number } | undefined;
   private readonly labels: Names;
+  private mouse: MouseAsk | undefined;
   private time = 0;
   private nextBody = 0;
   /** Who had the ball in the last picture, and how. */
@@ -313,6 +316,7 @@ export class SharedDuel extends Duel {
     );
     room.onEvent((id, e) => this.listen(id, e));
     if (!room.watching) aimWithMouse(room);
+    this.mouse = new MouseAsk(room);
   }
   // Called by the constructor of the match for one, before the fields are here.
   protected override people(): [Man, readonly Man[]] {
@@ -390,6 +394,10 @@ export class SharedDuel extends Duel {
   }
   private teamName(t: Team) {
     return this.room.teamNames?.[t] ?? TEAM[t];
+  }
+  /** Everybody sees which side is his own. */
+  private inScore(t: Team) {
+    return sideName(this.room, t, this.own);
   }
   /** One alone has his own name, more of them that of the team. */
   private called(t: Team) {
@@ -1232,7 +1240,7 @@ export class SharedDuel extends Duel {
     const { own } = this;
     const far = own ? 0 : 1;
     return [
-      [this.teamName(own), this.nameAt(own)],
+      [this.inScore(own), this.nameAt(own)],
       [this.teamName(far), this.nameAt(far)],
     ];
   }
@@ -1244,8 +1252,9 @@ export class SharedDuel extends Duel {
   }
   protected override words() {
     super.words();
-    if (this.active || this.phase === 'walk') return;
-    this.screen.keys([]);
+    if (this.phase === 'walk') return;
+    if (!this.active) this.screen.keys([]);
+    else if (this.mouse?.missing) this.screen.keys([CLICK]);
   }
 
   private readonly seat = { a: 0, b: 0, set: false };
@@ -1280,7 +1289,7 @@ export class SharedDuel extends Duel {
     const ball = this.nameAt(this.teamOf(this.man(this.attack)));
     return {
       ...hud,
-      score: `${this.teamName(0)} ${a} – ${b} ${this.teamName(1)}`,
+      score: `${this.inScore(0)} ${a} – ${b} ${this.inScore(1)}`,
       ...(this.active
         ? {}
         : { status: `First to ${to} · ${ball} has the ball` }),
@@ -1312,6 +1321,7 @@ export class SharedDuel extends Duel {
     for (const m of this.roster.flat())
       if ('id' in m) hiddenFriends.delete(m.id);
     this.labels.dispose();
+    this.mouse?.dispose();
     super.dispose();
   }
 }

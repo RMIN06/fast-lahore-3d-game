@@ -892,8 +892,8 @@ describe('one pitch, several computers', () => {
       expect(f.game.talk.choice).toBe('off');
       expect(f.game.men.every((m) => m.skill === SKILLS.hard)).toBe(true);
     }
-    expect(host!.game.hud().score).toMatch(/^Lions 0 . 0 Eagles$/);
-    expect(guest!.game.hud().score).toMatch(/^Eagles 0 . 0 Lions$/);
+    expect(host!.game.hud().score).toMatch(/^Lions \(you\) 0 . 0 Eagles$/);
+    expect(guest!.game.hud().score).toMatch(/^Eagles \(you\) 0 . 0 Lions$/);
     // The own rows may change at any moment.
     own_.view = 0;
     own_.voice = 1;
