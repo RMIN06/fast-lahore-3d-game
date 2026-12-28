@@ -46,17 +46,17 @@ jobs:
       matrix:
         include:
           - part: multiplayer-futsal multiplayer-bomb
-            os: macos-14
+            os: macos-15
           - part: multiplayer-cricket multiplayer-rally
             os: macos-26
           - part: multiplayer-duels multiplayer-basketball
-            os: macos-14
+            os: macos-26
           - part: multiplayer-room multiplayer-car multiplayer-together
             os: macos-15
           - part: multiplayer-screens multiplayer-bodies
             os: macos-26
           - part: multiplayer-voice multiplayer-five multiplayer-friends
-            os: macos-14
+            os: macos-15
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     env:
