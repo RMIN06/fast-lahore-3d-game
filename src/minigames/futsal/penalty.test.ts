@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { rng } from '../../systems/npc';
 import { Robot } from '../sports/robot';
 import type { RobotOptions } from '../sports/robot';
+import { FUTSAL_GOAL } from '../sports/courts';
 import type { Venue } from '../venue';
 import { Penalties } from './penalties';
 import { airTime, lookAt, saves, shotAt, theirShot } from './penalty';
@@ -186,7 +187,7 @@ describe('with the keys alone', () => {
           r.walk(-1, n % 4 ? -1 : 1);
         } else r.walk();
         if (phase === 'flight') {
-          expect(Math.abs(mark.b)).toBeLessThan(1.4);
+          expect(Math.abs(mark.b)).toBeLessThan(FUTSAL_GOAL.width / 2 - 0.2);
           expect(Math.abs(mark.b)).toBeGreaterThan(1);
         }
         if (phase === 'their-flight')

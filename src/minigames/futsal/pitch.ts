@@ -1,9 +1,12 @@
-import { Vector3 } from 'three';
+import { BufferAttribute, Color, MeshStandardMaterial, Vector3 } from 'three';
+import type { BufferGeometry } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import south from '../../../data/details/south.json';
 import { FUTSAL_GOAL } from '../sports/courts';
 import { BALLS, STEP } from '../sports/flight';
 import type { Flight } from '../sports/flight';
 import { netLook } from '../sports/look';
+import { rod } from '../sports/props';
 import { catchBall } from '../sports/net';
 import type { Net, Sheet } from '../sports/net';
 import type { Stage } from '../sports/stage';
@@ -27,6 +30,66 @@ interface Goal {
 
 const p = new Vector3();
 
+/** Posts and bar have bands as on the campus: so many, white and dark. */
+const BANDS = { post: 8, bar: 12 };
+const WHITE = 0xe9e8e2,
+  DARK = 0x2f3336,
+  STEEL = 0xa9adaf;
+
+/** Both goals in one piece: posts, bars, and the pipes that hold the nets. */
+function frames(stage: Stage, half: number): BufferGeometry {
+  const parts: BufferGeometry[] = [];
+  const tint = new Color();
+  const at = (a: number, b: number, h: number) => {
+    stage.p(a, b, h, p);
+    return [p.x, p.y, p.z] as const;
+  };
+  const bar = (
+    from: readonly [number, number, number],
+    to: readonly [number, number, number],
+    r: number,
+    color: number,
+    around = 10,
+  ) => {
+    const g = rod(from, to, r, around);
+    const n = g.getAttribute('position').count;
+    const colors = new Float32Array(n * 3);
+    tint.set(color);
+    for (let i = 0; i < n; i += 1) tint.toArray(colors, i * 3);
+    g.setAttribute('color', new BufferAttribute(colors, 3));
+    parts.push(g);
+  };
+  for (const s of [-1, 1]) {
+    const e = s * half;
+    const out = SIDE + POST,
+      top = H + POST;
+    for (const q of [-1, 1]) {
+      const b = q * out;
+      for (let i = 0; i < BANDS.post; i += 1)
+        bar(
+          at(e, b, (top * i) / BANDS.post),
+          at(e, b, (top * (i + 1)) / BANDS.post),
+          POST,
+          i % 2 ? WHITE : DARK,
+        );
+      bar(at(e, b, top), at(e + s * R, b, H), 0.018, STEEL, 6);
+      bar(at(e + s * R, b, H), at(e + s * D, b, 0.04), 0.018, STEEL, 6);
+      bar(at(e + s * D, b, 0.04), at(e, b, 0.04), 0.018, STEEL, 6);
+    }
+    for (let i = 0; i < BANDS.bar; i += 1)
+      bar(
+        at(e, -out + (2 * out * i) / BANDS.bar, top),
+        at(e, -out + (2 * out * (i + 1)) / BANDS.bar, top),
+        POST,
+        i % 2 ? WHITE : DARK,
+      );
+    bar(at(e + s * D, -out, 0.04), at(e + s * D, out, 0.04), 0.02, STEEL, 6);
+  }
+  const whole = mergeGeometries(parts)!;
+  for (const g of parts) g.dispose();
+  return whole;
+}
+
 export class Pitch {
   readonly half: number;
   /** The painted lines, up to their outer edges. */
@@ -48,10 +111,11 @@ export class Pitch {
       post: SIDE,
       bar: H,
     };
-    // The still nets of the campus make room for nets that move.
+    // The still goals of the campus make room for bigger ones with nets that
+    // move. Paint without a picture is joined to one mesh there, `plain`.
     stage.cut(
       'south',
-      ['goal_net'],
+      ['goal_net', 'galv', 'white', 'frame', 'plain'],
       [-1, 1].map((s) =>
         stage.box(s * (this.half + D / 2), 0, court.y + H / 2, [
           D / 2 + 0.25,
@@ -65,6 +129,18 @@ export class Pitch {
       netLook('goal', 0.1, 0.0046, 0xe4e4de),
     );
     for (const s of [-1, 1] as const) this.goals.push(this.goal(s, look));
+    const goals = shop.mesh(
+      frames(stage, this.half),
+      'goal-frame',
+      () =>
+        new MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.45,
+          metalness: 0.1,
+        }),
+    );
+    goals.name = 'goals';
+    stage.root.add(goals);
   }
 
   private goal(s: -1 | 1, look: Parameters<Stage['net']>[1]): Goal {
