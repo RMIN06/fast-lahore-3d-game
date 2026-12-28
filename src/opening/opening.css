@@ -37,22 +37,21 @@
   padding: 0;
   list-style: none;
 }
+/* Only opacity and transform move here, and never by a share of the own size: then the
+   browser moves them by itself, also while the page is busy with the campus. */
 .opening-hits li {
   position: absolute;
-  top: 50%;
-  right: 7vw;
-  left: 7vw;
+  inset: 0 7vw;
+  display: grid;
+  align-content: center;
   font: 700 clamp(38px, 5.4vw, 104px) / 1.04 var(--sign);
   text-wrap: balance;
-  opacity: calc(1 - var(--back) * 0.62);
-  filter: blur(calc(var(--back) * 3px));
-  transform: translateY(calc(-50% - var(--back) * 25vh))
-    scale(calc(1 - var(--back) * 0.42));
   transform-origin: left;
-  transition:
-    transform 0.32s var(--out),
-    opacity 0.32s,
-    filter 0.32s;
+  animation:
+    opening-come 0.12s var(--at) backwards,
+    opening-back 0.32s var(--next) var(--out) forwards,
+    opening-far 0.32s var(--later) var(--out) forwards,
+    opening-gone 0.2s var(--vow) forwards;
 }
 .opening-hits li.is-mine {
   color: #7fe0c8;
@@ -61,51 +60,49 @@
 }
 .opening-hits span {
   display: block;
-  animation: opening-hit 0.42s cubic-bezier(0.1, 0.9, 0.2, 1) both;
+  animation: opening-hit 0.42s var(--at) cubic-bezier(0.1, 0.9, 0.2, 1)
+    backwards;
 }
 .opening-hits small {
   display: block;
   margin-top: 0.5em;
   font: 400 clamp(17px, 1.5vw, 28px) / 1.2 var(--sign);
   color: #ffffffb8;
-  animation: opening-in 0.3s 0.16s both;
+  animation: opening-in 0.3s calc(var(--at) + 0.16s) backwards;
 }
 /* The light of the phone in a face that is not there. */
 .opening-hits i {
-  position: fixed;
-  inset: -40vh -10vw;
+  position: absolute;
+  inset: -10vh -17vw;
   z-index: -1;
   background: radial-gradient(
-    ellipse at 50% 72%,
+    ellipse at 50% 66%,
     #2b567d,
     #0a1826 38%,
     #0000 64%
   );
-  animation: opening-light 1.5s ease-out both;
+  animation: opening-light 1.5s var(--at) ease-out both;
 }
-.opening-hits .is-vow {
+.opening-hits li.is-vow {
   font-size: clamp(56px, 9vw, 176px);
   line-height: 0.96;
   text-align: center;
   transform-origin: center;
+  animation:
+    opening-come 0.12s var(--at) backwards,
+    opening-near 2.2s var(--at) linear forwards;
 }
 .opening-hits .is-vow span {
   color: #ff4b36;
-  animation:
-    opening-hit 0.5s cubic-bezier(0.1, 0.9, 0.2, 1) both,
-    opening-near 2.2s linear both;
+  animation-duration: 0.5s;
 }
 .opening-hits .is-vow i {
   background: radial-gradient(
-    ellipse at 50% 60%,
+    ellipse at 50% 56%,
     #6d1409,
     #1d0503 40%,
     #0000 66%
   );
-}
-/* What was said before is gone when it is about F Block. */
-.opening-hits:has(.is-vow) li:not(.is-vow) {
-  opacity: 0;
 }
 
 .opening-call {
@@ -295,12 +292,10 @@
   from {
     opacity: 0;
     transform: scale(1.7);
-    filter: blur(14px);
   }
   45% {
     opacity: 1;
     transform: translate(-7px, 4px) scale(0.985);
-    filter: none;
   }
   60% {
     transform: translate(6px, -3px);
@@ -311,7 +306,29 @@
 }
 @keyframes opening-near {
   to {
-    letter-spacing: 0.035em;
+    transform: scale(1.06);
+  }
+}
+@keyframes opening-come {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes opening-back {
+  to {
+    opacity: 0.38;
+    transform: translateY(-25vh) scale(0.58);
+  }
+}
+@keyframes opening-far {
+  to {
+    opacity: 0;
+    transform: translateY(-42vh) scale(0.4);
+  }
+}
+@keyframes opening-gone {
+  to {
+    opacity: 0;
   }
 }
 @keyframes opening-light {

@@ -33,6 +33,12 @@ export interface OpeningState {
   end: () => void;
 }
 
+/** The messages are on: the campus gets ready quietly, or they would stand still. */
+export const messagesOn = (): boolean => {
+  const { on, read } = useOpeningStore.getState();
+  return on && !read;
+};
+
 const NOTHING = {
   stage: 'load',
   read: false,

@@ -7,6 +7,7 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { messagesOn } from '../opening/store';
 import { curtainOpen } from '../state/curtain';
 import { useAppStore } from '../state/app-store';
 import { useSceneStore } from '../state/scene-store';
@@ -161,7 +162,9 @@ export function RealWorld({ visible }: { visible: boolean }) {
     let unpacked = false;
     const ask = shaderQueue(gl, scene, camera, filmOn, () =>
       // All of the processor once nothing else is left to do.
-      unpacked && useAppStore.getState().screen === 'game' ? Infinity : BESIDE,
+      unpacked && useAppStore.getState().screen === 'game' && !messagesOn()
+        ? Infinity
+        : BESIDE,
     );
     const aniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
     // The driver builds the shaders of rooms, people and walls while the campus is on its way.

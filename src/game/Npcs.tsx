@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { presetOf } from '../systems/presets';
+import { messagesOn } from '../opening/store';
 import { curtainOpen } from '../state/curtain';
 import { useAppStore } from '../state/app-store';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -296,7 +297,7 @@ export function Npcs() {
           sim.sim.prepare(() => gameClock),
           () => !disposed,
           // Who comes late is planned while the player already walks.
-          () => (curtainOpen() ? BESIDE : undefined),
+          () => (curtainOpen() || messagesOn() ? BESIDE : undefined),
         );
         if (disposed) {
           sim.crowd.destroy();

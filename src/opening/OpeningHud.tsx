@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { clearFx, heartbeat } from '../fx/screen';
 import { fxPlay, fxWant } from '../fx/sound';
@@ -15,9 +15,14 @@ import './opening.css';
 // The opening over the picture: messages that hit on black, a call that rings while
 // the campus loads, black bars, words below. The film is src/opening/game.ts.
 
-/** When each message hits, and how long the last one stays (ms). */
-const HITS_MS = [450, 1150, 1650, 1200],
-  VOW_MS = 1900,
+/**
+ * When each message hits, and when all is said (ms). The browser moves them on its own
+ * (opening.css), so they keep their time while the campus loads and the page stands still.
+ */
+const HITS_MS = [450, 1600, 3250, 4450],
+  SAID_MS = 6350,
+  /** So far ahead the sounds are ordered: longer than the page ever stands still. */
+  AHEAD_MS = 2500,
   /** Under the name of whoever calls, the words change. */
   WAIT_MS = 2600;
 /** Without a way for the guard there is no last night: the first day begins at once. */
@@ -30,30 +35,49 @@ const useBody = () =>
 function Messages() {
   const body = useBody(),
     chat = useMemo(() => [...chatOf(body), VOW], [body]);
-  const [n, setN] = useState(0);
+  const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
-    const next = window.setTimeout(
-      () => {
-        if (n === chat.length) return useOpeningStore.setState({ read: true });
-        if (!chat[n]!.mine) playSound('phone-buzz');
-        const last = n === chat.length - 1;
-        fxPlay('fx-societyweek-dum', {
-          gain: last ? 1.5 : 0.9 + 0.1 * n,
-          rate: last ? 0.42 : 0.6,
-        });
-        setN(n + 1);
-      },
-      n === chat.length ? VOW_MS : HITS_MS[n],
-    );
-    return () => window.clearTimeout(next);
-  }, [n, chat]);
+    let heard = 0;
+    const timer = window.setInterval(() => {
+      // The clock of the pictures: the first one can come late.
+      const since = list.current?.firstElementChild?.getAnimations()[0]
+        ?.startTime as number | null | undefined;
+      if (since == null) return;
+      const now = performance.now() - since;
+      if (now > SAID_MS) return useOpeningStore.setState({ read: true });
+      while (heard < chat.length && HITS_MS[heard]! - now < AHEAD_MS) {
+        const wait = HITS_MS[heard]! - now,
+          last = heard === chat.length - 1,
+          delay = Math.max(0, wait) / 1000;
+        // Too late is silent; not computed yet is asked again.
+        if (wait > -200) {
+          const there = fxPlay('fx-societyweek-dum', {
+            gain: last ? 1.5 : 0.9 + 0.1 * heard,
+            rate: last ? 0.42 : 0.6,
+            delay,
+          });
+          if (!there) return;
+          if (!chat[heard]!.mine) fxPlay('phone-buzz', { delay });
+        }
+        heard += 1;
+      }
+    }, 50);
+    return () => window.clearInterval(timer);
+  }, [chat]);
   return (
-    <ol className="opening-hits" aria-live="polite" data-n={n}>
-      {chat.slice(0, n).map((m, i) => (
+    <ol className="opening-hits" ref={list}>
+      {chat.map((m, i) => (
         <li
           key={m.ur}
           className={`${m.mine ? 'is-mine' : ''}${m === VOW ? ' is-vow' : ''}`}
-          style={{ '--back': n - 1 - i } as CSSProperties}
+          style={
+            {
+              '--at': `${HITS_MS[i]}ms`,
+              '--next': `${HITS_MS[i + 1] ?? SAID_MS}ms`,
+              '--later': `${HITS_MS[i + 2] ?? SAID_MS}ms`,
+              '--vow': `${HITS_MS.at(-1)}ms`,
+            } as CSSProperties
+          }
         >
           <i aria-hidden />
           <span lang="ur-Latn">{m.ur}</span>
