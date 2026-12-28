@@ -1,10 +1,8 @@
+import type { Vector3 } from 'three';
 import { z } from 'zod';
 import type { Man } from '../../minigames/basketball/man';
-import {
-  FREE_THROWS,
-  SHOOTOUT_SECONDS,
-  newShooting,
-} from '../../minigames/basketball/rules';
+import type { Moment } from '../../minigames/basketball/moments';
+import { FREE_THROWS, newShooting } from '../../minigames/basketball/rules';
 import type { ShootingState } from '../../minigames/basketball/rules';
 import { Shooting } from '../../minigames/basketball/shooting';
 import type { Shot } from '../../minigames/kit';
@@ -17,15 +15,18 @@ import { rng } from '../../systems/npc';
 import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
 import { SharedDuel } from './basketball-duel';
+import { Names } from './names';
 import { does, placeFor } from './order';
 import type { TurnSign } from './order';
-import { TEAM, other } from './rally-rules';
+import { other } from './rally-rules';
 import type { Team } from './rally-rules';
+import { BALLS, FIRST, SECONDS } from './setup/basketball';
 import { Turns, fair } from './turns';
 
 // Basketball for two teams at one hoop. The teams take turns: one throw each,
 // or in the shootout some seconds each. Everybody runs the game for one; a shot
 // is one word with power and direction, so the same ball flies on every screen.
+// Before it the others hear where he aims and that he goes down for the shot.
 
 /** Time to shoot when the ball is in the hands (s); then the computer shoots. */
 const PATIENCE = 12,
@@ -48,6 +49,28 @@ const shotWord = z.strictObject({
   points: z.number().int().min(0).max(74),
 });
 type ShotWord = z.infer<typeof shotWord>;
+
+/** Between the shots: only the newest one counts. */
+const aimWord = z.strictObject({
+  k: z.literal('me'),
+  /** Turn and number of the shot. */
+  p: z.number().int().min(0).max(400),
+  n: z.number().int().min(0).max(99),
+  yaw: z.number().min(-1000).max(1000),
+  up: z.number().min(-2).max(2),
+  /** How full the bar is. */
+  power: z.number().min(0).max(1),
+  /** Seconds that are left of a turn in the shootout. */
+  left: z.number().min(0).max(999),
+});
+type AimWord = z.infer<typeof aimWord>;
+/** Not more often than this (s), and only what one can see (rad). */
+const AIMS = 0.12,
+  SEEN = 0.012;
+/** Nobody has aimed like this. */
+const NOBODY = { p: -1, n: -1, yaw: 0, up: 0, power: 0, left: 0 };
+/** How far the computer's players are off on each level. */
+const SPREAD = [0.11, 0.07, 0.045] as const;
 
 /** Points of a turn as one letter. */
 const letterOf = (points: number) =>
@@ -80,16 +103,33 @@ export class SharedShooting extends Shooting {
   private news = '';
   private readonly luck: () => number;
   /** Direction of whoever shoots; your own eyes only when it is your turn. */
-  private readonly eyes: { yours: boolean; yaw: number };
+  private readonly eyes: { yours: boolean; yaw: number; pitch: number };
+  /** What the shooter of another computer does before his shot. */
+  private aims: Omit<AimWord, 'k'> = NOBODY;
+  private toldAims: Omit<AimWord, 'k'> = NOBODY;
+  private nextAims = 0;
+  private readonly labels: Names;
 
   constructor(
     readonly room: SharedContext,
     mode: ShootingState['mode'],
   ) {
     const { player } = room;
-    const eyes = { yours: false, yaw: 0 };
+    const eyes = { yours: false, yaw: 0, pitch: 0 };
     const { teams } = room.match;
-    const turns = new Turns<ShotWord>(room, {
+    // The same room (its match changes), but the aims do not reach the turns.
+    const line = Object.create(room, {
+      onEvent: {
+        value: (fn: (from: string, event: unknown) => void) =>
+          room.onEvent((from, event) => {
+            const aims = aimWord.safeParse(event);
+            if (!aims.success) fn(from, event);
+            else if (turns.speaks(from, this.memberAt(aims.data.p)))
+              this.aims = aims.data;
+          }),
+      },
+    }) as SharedContext;
+    const turns = new Turns<ShotWord>(line, {
       words: shotWord,
       letters: /^[0-z]*$/,
       over: (log) => log.length >= this.total,
@@ -107,7 +147,7 @@ export class SharedShooting extends Shooting {
           // The walking player stays where he is: many play here at once.
           teleport: nothing,
           yaw: () => (eyes.yours ? player.yaw() : eyes.yaw),
-          pitch: () => (eyes.yours ? player.pitch() : 0),
+          pitch: () => (eyes.yours ? player.pitch() : eyes.pitch),
           setYaw: (yaw) => {
             eyes.yaw = yaw;
             if (eyes.yours) player.setYaw(yaw);
@@ -127,9 +167,13 @@ export class SharedShooting extends Shooting {
     this.eyes = eyes;
     this.luck = rng(room.match.seed + turns.team);
     const size = Math.max(teams[0].length, teams[1].length);
-    this.seconds = Math.max(SHORTEST, Math.round(SHOOTOUT_SECONDS / size));
-    this.total = 2 * (mode === 'freethrows' ? fair(size, FREE_THROWS) : size);
+    const { choice } = room;
+    const time = SECONDS[choice?.('time') ?? FIRST.time] ?? 60,
+      balls = BALLS[choice?.('balls') ?? FIRST.balls] ?? 10;
+    this.seconds = Math.max(SHORTEST, Math.round(time / size));
+    this.total = 2 * (mode === 'freethrows' ? fair(size, balls) : size);
     const { stage } = this;
+    this.labels = new Names(stage.root);
     const men = ([0, 1] as const).map((t) =>
       turns.roster[t].map((m, i) => {
         if (!t && !i) return this.man;
@@ -148,7 +192,7 @@ export class SharedShooting extends Shooting {
       }),
     );
     this.men = [men[0]!, men[1]!];
-    this.chosen = { level: 1, shots: 1 };
+    this.chosen = { level: choice?.('level') ?? FIRST.level, shots: 1 };
     this.come();
     turns.listen();
   }
@@ -157,10 +201,15 @@ export class SharedShooting extends Shooting {
   protected override menu() {
     this.fresh();
     this.phase = 'play';
-    aimWithMouse(this.ctx);
+    if (!(this.ctx as SharedContext).watching) aimWithMouse(this.ctx);
   }
   override escape() {
     return false;
+  }
+  protected override get power() {
+    if (this.mine) return super.power;
+    const { p, n, power } = this.aims;
+    return p === this.turn && n === this.spot ? power : 0;
   }
   protected override get mine() {
     return this.eyes?.yours ?? false;
@@ -241,6 +290,8 @@ export class SharedShooting extends Shooting {
     this.toSpot(false, true);
   }
   protected override toSpot(first = false, turn = first) {
+    // Not there yet when the match for one begins it.
+    if (this.eyes) this.eyes.pitch = 0;
     super.toSpot(first, turn);
     this.level = this.up();
   }
@@ -261,12 +312,11 @@ export class SharedShooting extends Shooting {
   }
   /** The next shot that somebody else has made. */
   private waiting() {
-    for (let n = this.spot; n < 100; n += 1) {
-      const shot = this.shots.get(key(this.turn, n));
-      if (shot) return shot;
-      if (n > this.spot + 3) break;
-    }
-    return undefined;
+    let next: { w: ShotWord; at: number } | undefined;
+    for (const [k, shot] of this.shots)
+      if (k >= key(this.turn, this.spot) && k < key(this.turn + 1, 0))
+        if (!next || shot.w.n < next.w.n) next = shot;
+    return next;
   }
 
   private nextTurn() {
@@ -275,9 +325,12 @@ export class SharedShooting extends Shooting {
     const n = pointsOf(turns.log[turn]!);
     const who = m ? room.nameOf(m) : 'Computer player';
     this.news =
-      mode === 'shootout'
-        ? `${who}: ${n} points`
-        : `${who} ${n ? 'scored' : 'missed'}`;
+      turns.log.length > turn + 1 && !turn
+        ? // Whoever comes in the middle has not seen it.
+          ''
+        : mode === 'shootout'
+          ? `${who}: ${n} points`
+          : `${who} ${n ? 'scored' : 'missed'}`;
     this.come();
   }
 
@@ -299,6 +352,7 @@ export class SharedShooting extends Shooting {
     else if (yours) shot = super.aimed(can);
     if (!shot) return undefined;
     this.ready = undefined;
+    this.toldAims = NOBODY;
     turns.say(turn, {
       n: spot,
       power: Math.min(1, shot.power),
@@ -327,6 +381,7 @@ export class SharedShooting extends Shooting {
     this.shots.delete(key(this.turn, w.n));
     this.state.points = w.points;
     this.eyes.yaw = w.yaw;
+    this.eyes.pitch = w.up - this.lift;
     return { power: w.power, yaw: w.yaw, pitch: w.up - this.lift, ago: 0 };
   }
   private hurry() {
@@ -346,11 +401,50 @@ export class SharedShooting extends Shooting {
     this.zones(yaw, pitch);
     const [from, to] = this.zone.green;
     const best = to > from ? (from + to) / 2 : 0.95;
-    const power = best + (luck() + luck() - 1) * 0.07;
+    const power = best + (luck() + luck() - 1) * SPREAD[this.chosen.level]!;
     return { power: Math.max(0.15, Math.min(1, power)), yaw, pitch, ago: 0 };
   }
 
   // ------------------------------------------------------------------- frame
+
+  /** The others see where you look, and how you go down for the shot. */
+  private tellAims() {
+    const { turns, turn, spot: n, eyes, toldAims: old, state } = this;
+    if (!turns.isYou(this.member) || !turns.started || this.fired) return;
+    if (this.decided || turns.log.length > turn) return;
+    const power = Math.round(Math.min(1, this.charger.value) * 100) / 100;
+    const now = {
+      p: turn,
+      n,
+      yaw: this.ctx.player.yaw(),
+      up: this.up(),
+      power,
+      left: Math.max(0, Math.round(state.clock * 10) / 10),
+    };
+    const pressed = power > 0 !== old.power > 0 || n !== old.n;
+    const moved =
+      Math.abs(now.yaw - old.yaw) + Math.abs(now.up - old.up) > SEEN;
+    if (!pressed && !(moved && turns.time > this.nextAims)) return;
+    this.nextAims = turns.time + AIMS;
+    this.toldAims = now;
+    eyes.yaw = now.yaw;
+    this.room.send({ k: 'me', ...now });
+  }
+  /** He turns to where he aims, softly. */
+  private seeAims(dt: number) {
+    const { aims, eyes, state, turn } = this;
+    if (eyes.yours || aims.p !== turn) return;
+    if (this.mode === 'shootout' && this.running && aims !== this.counted) {
+      this.counted = aims;
+      state.clock = Math.max(dt + 0.01, aims.left);
+    }
+    if (aims.n !== this.spot || this.fired) return;
+    const k = 1 - Math.exp(-9 * dt);
+    const d = aims.yaw - eyes.yaw;
+    eyes.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * k;
+    eyes.pitch += (aims.up - this.lift - eyes.pitch) * k;
+  }
+  private counted: Omit<AimWord, 'k'> | undefined;
 
   /** Beside the court, each team on its side. */
   private benchOf(t: Team, i: number) {
@@ -383,10 +477,40 @@ export class SharedShooting extends Shooting {
       }
   }
 
+  /** His team at the side is glad about a basket. */
+  protected override moment(m: Moment) {
+    super.moment(m);
+    if (m.what !== 'throw' || !m.made || !this.men) return;
+    for (const man of this.men[this.teamAt(this.turn)])
+      if (man !== this.man && !man.who.busy) man.joy();
+  }
+  /** Whoever does not throw sees the shooter and the ring from the side. */
+  protected override aside(at: Vector3, look: Vector3) {
+    if (!this.eyes || this.eyes.yours) return undefined;
+    const { stage, hoop, goal } = this;
+    const a = stage.a(goal.x, goal.z) - hoop.a,
+      b = stage.b(goal.x, goal.z),
+      d = Math.hypot(a, b);
+    // Across his line to the ring, from the middle of the court, a little behind him.
+    const angle = Math.asin(b / d),
+      back = 0.61 + 0.46 * Math.abs(angle),
+      away = 3.2 + d * 0.5;
+    stage.p(
+      hoop.a + a / 2 - Math.sin(back) * away,
+      b / 2 + (angle > 0.1 ? -1 : 1) * Math.cos(back) * away,
+      2.35,
+      at,
+    );
+    stage.p(hoop.a + a * 0.52, b * 0.52, 1.85, look);
+    return 50;
+  }
+
   override update(dt: number) {
     const { turns, state } = this;
     if (this.done) return;
     turns.tick(dt);
+    this.seeAims(dt);
+    this.tellAims();
     if (!turns.started) this.began = turns.time;
     const over = turns.log.length >= this.total;
     if (this.shown && !over) this.nextTurn();
@@ -406,6 +530,13 @@ export class SharedShooting extends Shooting {
     }
     this.rest(dt);
     super.update(dt);
+    ([0, 1] as const).forEach((t) =>
+      this.men[t].forEach((man, i) => {
+        const m = turns.roster[t][i]!;
+        this.labels.put(man.who.root, this.room.nameOf(m));
+      }),
+    );
+    this.labels.update(this.ctx.camera);
   }
 
   // --------------------------------------------------------------------- hud
@@ -425,7 +556,7 @@ export class SharedShooting extends Shooting {
     const score = this.score();
     const up = this.teamAt(turn);
     const side = (t: Team) => ({
-      name: TEAM[t],
+      name: turns.teamName(t),
       score: score[t],
       on: t === up,
       note: t === up ? this.room.nameOf(this.member ?? { bot: 1 }) : '',
@@ -449,7 +580,8 @@ export class SharedShooting extends Shooting {
   protected override sign(): Score {
     // The board is built before the turns.
     const [a, b] = this.turns ? this.score() : [0, 0];
-    return { left: `${a} – ${b}`, line: 'Team A – Team B' };
+    const names = ([0, 1] as const).map((t) => this.turns?.teamName(t) ?? '');
+    return { left: `${a} – ${b}`, line: names.join(' – ') };
   }
 
   override hud(): MiniGameHud {
@@ -469,26 +601,29 @@ export class SharedShooting extends Shooting {
         ? 'The match is over'
         : yours
           ? `Your turn: ${left} s`
-          : `${m ? room.nameOf(m) : 'Computer player'} (${TEAM[this.teamAt(turn)]}) plays` +
+          : `${m ? room.nameOf(m) : 'Computer player'} (${turns.teamName(this.teamAt(turn))}) plays` +
             (mode === 'shootout' ? `: ${left} s` : '');
+    const { watching } = room;
     return {
       own: true,
       keys: yours
         ? [['Mouse', 'aim, hold, let go in the green'], LEAVE]
-        : [LEAVE],
-      score: `A ${a} – ${b} B`,
+        : [watching ? ['Esc', 'stop watching'] : LEAVE],
+      score: `${turns.teamName(0)} ${a} – ${b} ${turns.teamName(1)}`,
       status:
         `${now} · ${mode === 'shootout' ? 'turn' : 'throw'} ${turn + 1} of ${total}` +
         (this.news ? ` · ${this.news}` : ''),
       help: yours
         ? 'Mouse aims · hold left mouse for power, let go in the green · Esc exit'
-        : `You are in ${TEAM[turns.team]} · ${
-            next >= total
-              ? 'You have played all your turns'
-              : next === turn + 1
-                ? 'You play next'
-                : `You play in ${next - turn} turns`
-          } · Esc exit`,
+        : watching
+          ? 'You watch · Esc exit'
+          : `You are in ${turns.teamName(turns.team)} · ${
+              next >= total
+                ? 'You have played all your turns'
+                : next === turn + 1
+                  ? 'You play next'
+                  : `You play in ${next - turn} turns`
+            } · Esc exit`,
       ...(yours && this.charger.value > 0
         ? { charge: this.charger.value }
         : {}),
@@ -497,6 +632,7 @@ export class SharedShooting extends Shooting {
 
   override dispose() {
     this.turns.dispose();
+    this.labels.dispose();
     super.dispose();
   }
 }
