@@ -45,11 +45,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: multiplayer-car multiplayer-together
+          - part: multiplayer-cricket
             os: macos-26
-          - part: multiplayer-room multiplayer-bomb
+          - part: multiplayer-together
             os: macos-26
-          - part: multiplayer-voice multiplayer-five multiplayer-friends
+          - part: multiplayer-voice multiplayer-friends
+            os: macos-26
+          - part: multiplayer-five
             os: macos-26
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
