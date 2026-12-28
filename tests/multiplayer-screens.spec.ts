@@ -386,6 +386,8 @@ function looker(pages: Page[]) {
           found.push(`${name} ${who} ${size.width}: ${o}`);
       }
     }
+    // Said at once: a run that is cut off has told it already.
+    if (found.length) console.log(found.join('\n'));
     expect.soft(found).toEqual([]);
   };
 }
@@ -399,9 +401,7 @@ const openDoor = (page: Page) =>
     useFriendsStore.getState().close();
   });
 
-test('start screen, match and watching at both sizes, nothing on anything', async ({
-  browser,
-}) => {
+test('start screen at both sizes, nothing on anything', async ({ browser }) => {
   const stop = await startRooms();
   try {
     const { pages, close } = await openFriends(browser, 2);
@@ -479,8 +479,29 @@ test('start screen, match and watching at both sizes, nothing on anything', asyn
     await b.keyboard.press('Enter');
     await b.keyboard.press('Escape');
     await both('lobby');
+    await close();
+  } finally {
+    await stop();
+  }
+});
 
+test('a match of cricket at both sizes, nothing on anything', async ({
+  browser,
+}) => {
+  const stop = await startRooms();
+  try {
+    const { pages, close } = await openFriends(browser, 2);
+    const [a, b] = pages as [Page, Page];
+    const both = looker(pages);
+    for (const page of pages) await openDoor(page);
+    await a.evaluate(() =>
+      window.__room!.store.getState().offerGame('cricket', 'match', 'two', 8),
+    );
+    await b.waitForFunction(() => window.__room!.store.getState().offer);
+    await b.evaluate(() => window.__room!.store.getState().answer(true));
+    await expect(a.getByTestId('lobby-note')).toHaveText('Everybody is ready.');
     await a.keyboard.press('Enter');
+    await expect(a.getByTestId('friends-teams')).toContainText('Friend 2');
     for (const page of pages)
       await expect(page.getByTestId('minigame-hud')).toBeVisible({
         timeout: 60_000,

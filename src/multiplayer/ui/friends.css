@@ -386,6 +386,15 @@ html:is([data-photo], [data-camera]) .friends-side {
 html:has(.tv) .friends-side[data-playing='true'] {
   top: 96px;
 }
+/* In a narrow window the commentary is under the clock, and the choices of the bowler are close. */
+@media (max-width: 1000px) {
+  html:has(.tv) .friends-side[data-playing='true'] {
+    top: 240px;
+  }
+  html:has(.tv) .friends-side[data-playing='true'] > .talk {
+    width: 225px;
+  }
+}
 /* The start screen of the game is blue there. */
 html:has(.ground:not(.lobby)) .friends-side[data-playing='true'] {
   display: none;
