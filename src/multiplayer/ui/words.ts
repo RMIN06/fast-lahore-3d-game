@@ -1,4 +1,6 @@
 import { cardOf } from '../../minigames/cards';
+import { keysWithFriends } from '../../minigames/futsal/card';
+import { VIEWS } from '../../minigames/futsal/control';
 import { MINIGAMES } from '../../minigames/registry';
 import type { MiniGameId } from '../../minigames/schema';
 import type { GameCard } from '../../minigames/types';
@@ -64,9 +66,16 @@ const NOT_HERE: Partial<Record<string, readonly string[]>> = {
   chess: ['H', 'U'],
   carrom: ['H', 'U'],
 };
-/** The aim of the game and its keys, for the start screen with friends. */
-export function howTo(id: MiniGameId, mode: string): GameCard | undefined {
+/** The aim of the game and its keys, for the start screen with friends. `view`: the option of that row. */
+export function howTo(
+  id: MiniGameId,
+  mode: string,
+  view = 0,
+): GameCard | undefined {
   const card = cardOf(MINIGAMES[id], mode);
+  // The card itself follows the last match that ran here.
+  if (card && id === 'futsal')
+    return { ...card, keys: keysWithFriends(VIEWS[view] ?? 'side') };
   const not = NOT_HERE[id];
   return card && not
     ? { ...card, keys: card.keys.filter(([key]) => !not.includes(key)) }
