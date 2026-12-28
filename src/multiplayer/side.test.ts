@@ -4,7 +4,7 @@ import { DEFAULT_AVATAR } from '../systems/save';
 import { NoteReader, packNote } from './net/notes';
 import type { Note } from './net/notes';
 import type { Match, Offer } from './protocol';
-import { ears, firstSettings, useSideStore } from './side';
+import { ears, firstSettings, HOLD_ON_MS, useSideStore } from './side';
 import { useRoomStore } from './store';
 
 class FakeSocket {
@@ -375,6 +375,20 @@ describe('chat', () => {
   });
 });
 
+it('a new room does not wait for what was sent in the one before', () => {
+  welcome();
+  hear({ t: 'offer', offer: offer(1, ['p1']) });
+  for (let i = 0; i < 100; i += 1) side().nameTeam(0, `T${i}`);
+  useRoomStore.getState().leave();
+  // Whatever the clock does in between.
+  vi.setSystemTime(Date.now() - 60_000);
+  useRoomStore.getState().create(5, 'Ali');
+  vi.advanceTimersByTime(1);
+  welcome();
+  side().playSolo('cricket', 'match');
+  expect(notes('solo')).toHaveLength(1);
+});
+
 describe('watching', () => {
   it('a friend who plays alone can be watched until nothing is heard of him', () => {
     welcome();
@@ -384,8 +398,72 @@ describe('watching', () => {
     side().watch('p2');
     expect(notes('view')).toEqual([{ k: 'view', id: -5 }]);
     vi.advanceTimersByTime(12_000);
+    expect(side().watching).toBe('p2');
+    vi.advanceTimersByTime(25_000);
     expect(side().solos.p2).toBeUndefined();
     expect(side().watching).toBeUndefined();
+  });
+  /** Friend 2 plays alone and says so every 2.5 s, as well as the line lets him. */
+  const goesOn = (ms: number, comes: () => number | undefined) => {
+    for (let t = 0; t < ms; t += 2500) {
+      const late = comes();
+      if (late !== undefined)
+        setTimeout(
+          () =>
+            note(2, {
+              k: 'solo',
+              match: match(-5, 'p2', 'p2'),
+              s: firstSettings('cricket'),
+            }),
+          late,
+        );
+      vi.advanceTimersByTime(2500);
+    }
+  };
+  it('lasts for minutes on a bad line', () => {
+    welcome();
+    goesOn(2500, () => 0);
+    side().watch('p2');
+    // Four of five are lost, the others are up to 2 s late.
+    let i = 0;
+    goesOn(5 * 60_000, () => ((i += 1) % 5 ? undefined : (i * 397) % 2000));
+    expect(side().watching).toBe('p2');
+  });
+  it('goes on after the page stood still, before it has read what came meanwhile', () => {
+    welcome();
+    goesOn(2500, () => 0);
+    side().watch('p2');
+    for (const still of [9700, 40_000]) {
+      vi.setSystemTime(Date.now() + still);
+      vi.advanceTimersByTime(2600);
+      expect(side().watching).toBe('p2');
+      goesOn(5000, () => 0);
+    }
+    expect(side().watching).toBe('p2');
+  });
+  it('goes on while three talk and nothing else gets through, and after a lost line', () => {
+    welcome();
+    hear({ t: 'peer', peer: peer('p4') });
+    goesOn(2500, () => 0);
+    side().watch('p2');
+    allTalk(60_000);
+    expect(side().watching).toBe('p2');
+    goesOn(5000, () => 0);
+    useRoomStore.setState({ status: 'lost' });
+    vi.advanceTimersByTime(40_000);
+    useRoomStore.setState({ status: 'in' });
+    goesOn(5000, () => 0);
+    expect(side().watching).toBe('p2');
+  });
+  it('goes on as long as the game itself is heard', () => {
+    welcome();
+    goesOn(2500, () => 0);
+    side().watch('p2');
+    for (let t = 0; t < 60_000; t += 1000) {
+      note(2, { k: 'play', m: -5, from: 'p2', e: { k: 's' } });
+      vi.advanceTimersByTime(1000);
+    }
+    expect(side().watching).toBe('p2');
   });
   it('is over with the game: the next one does not pull you in again', () => {
     welcome();
@@ -437,7 +515,7 @@ describe('watching', () => {
       vi.advanceTimersByTime(2500);
     }
     expect(side().viewers).toEqual(['p2']);
-    vi.advanceTimersByTime(12_000);
+    vi.advanceTimersByTime(HOLD_ON_MS + 5000);
     expect(side().viewers).toEqual([]);
   });
   it('who stops watching is not counted any more, and is new when he comes back', () => {

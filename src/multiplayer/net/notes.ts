@@ -148,6 +148,9 @@ export class NoteReader {
   }
 }
 
+/** Looked up each time: a test puts its own clock there. */
+const clock = () => Date.now();
+
 /** So many are heard at once in a room: whoever sent something keeps his place for a moment. */
 const PLACES = 3;
 /** The server gives the place on after 400 ms; a little more for an uneven line. */
@@ -160,7 +163,7 @@ export const PLACE_MS = 450;
 export class Places {
   private readonly heard = new Map<string, number>();
   private readonly spoke = new Map<string, number>();
-  constructor(private readonly now: () => number = Date.now) {}
+  constructor(private readonly now: () => number = clock) {}
 
   hear(id: string, voice: boolean) {
     this.heard.set(id, this.now());
@@ -239,7 +242,7 @@ export class NoteSender {
   constructor(
     private readonly out: (packet: Uint8Array) => void,
     private readonly talking: () => boolean,
-    private readonly now: () => number = Date.now,
+    private readonly now: () => number = clock,
     private readonly places = new Places(now),
     /** The line is open. */
     private readonly ready: () => boolean = () => true,
@@ -261,10 +264,13 @@ export class NoteSender {
     this.flush();
   }
 
+  /** For the next room: nothing waits, and the server has counted nothing yet. */
   clear() {
     this.waiting = [];
     this.unsure = [];
     this.burst = -Infinity;
+    this.left = BURST;
+    this.at = 0;
     clearTimeout(this.timer);
     this.timer = undefined;
   }

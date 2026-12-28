@@ -4,7 +4,12 @@ import { readKept, writeKept } from '../systems/keep';
 import type { SharedGame } from './contract';
 import { isIn } from './games/court';
 import { SHARED_GAMES } from './games';
-import { CHAT_LENGTH, plain, TEAM_NAME_LENGTH } from './net/notes';
+import {
+  CHAT_LENGTH,
+  isRollNumber,
+  plain,
+  TEAM_NAME_LENGTH,
+} from './net/notes';
 import type { Note, Settings } from './net/notes';
 import { PHRASES } from './protocol';
 import type { Match, Offer } from './protocol';
@@ -18,13 +23,16 @@ import { useRoomStore, wire } from './store';
 export const SAY_AGAIN_MS = 2500;
 /** Not said for this long: it is over. */
 export const FORGET_MS = 9000;
+/** Between somebody who watches and the one he watches: they wait for each other. */
+export const HOLD_ON_MS = 30_000;
 /** An offer that would run out while somebody still gets ready is made again. */
 const RENEW_MS = 5000;
 const RENEWALS = 5;
 const CHAT_KEPT = 60;
-/** A line of chat goes out twice: one packet may be dropped while three speak. */
-const CHAT_AGAIN_MS = 700;
 const CHAT_GAP_MS = 400;
+/** Without a key or the mouse for this long nobody is there, and nothing is said again. */
+export const WALKED_AWAY_MS = 8 * 60_000;
+const INPUTS = ['keydown', 'pointerdown', 'pointermove', 'wheel'] as const;
 
 export interface ChatLine {
   key: string;
@@ -34,11 +42,14 @@ export interface ChatLine {
   text: string;
   /** performance.now() */
   at: number;
+  /** Your own line that did not get through: nobody has read it. */
+  unsent?: true;
 }
 /** A friend who plays alone. */
 export interface Solo {
   match: Match;
   settings: Settings;
+  /** On the clock of `listened`. */
   heard: number;
 }
 
@@ -78,7 +89,18 @@ export interface SideState {
 /** Whose words you do not want: the store of the voices says it (it needs a browser). */
 export const ears = { muted: (() => false) as (id: string) => boolean };
 
-const FIRST_NAMES: [string, string] = ['Team A', 'Team B'];
+const FIRST_NAMES: Settings['names'] = ['Team A', 'Team B'];
+const nameOrPlain = (name: string | undefined, team: 0 | 1) =>
+  name && !isRollNumber(name) ? name : FIRST_NAMES[team];
+
+/** The names that `from` has given to the teams, as they may be shown here. */
+export const namesOf = (from: string, names: Settings['names']) =>
+  ears.muted(from) ? FIRST_NAMES : names;
+/** Settings from the line, without names that nobody should read. */
+export function tidy(from: string, s: Settings): Settings {
+  const [a, b] = namesOf(from, s.names);
+  return { ...s, names: [nameOrPlain(a, 0), nameOrPlain(b, 1)] };
+}
 const OWN_KEY = 'friends-own-setup';
 const SETUP_KEY = 'friends-setup';
 const numbers = z.record(z.string(), z.number().int().min(0).max(30));
@@ -102,7 +124,7 @@ export function firstSettings(game: string): Settings {
   const names = kept?.names.map((n) => plain(n).slice(0, TEAM_NAME_LENGTH));
   return {
     rows,
-    names: [names?.[0] || FIRST_NAMES[0], names?.[1] || FIRST_NAMES[1]],
+    names: [nameOrPlain(names?.[0], 0), nameOrPlain(names?.[1], 1)],
   };
 }
 
@@ -138,7 +160,36 @@ function unview(gone: readonly string[]) {
   if (gone.filter((id) => viewed.delete(id)).length)
     useSideStore.setState({ viewers: [...viewed.keys()] });
 }
-const heardChat = new Set<string>();
+/** Lines of chat: `most` at once, then one every `every` ms. */
+class Allowance {
+  private left: number;
+  private at = 0;
+  constructor(
+    private readonly most: number,
+    private readonly every: number,
+  ) {
+    this.left = most;
+  }
+  take(): boolean {
+    const now = performance.now();
+    this.left = Math.min(
+      this.most,
+      this.left + Math.max(0, now - this.at) / this.every,
+    );
+    this.at = now;
+    if (this.left < 1) return false;
+    this.left -= 1;
+    return true;
+  }
+}
+/**
+ * Lines that had to wait for a free place come together: these 4 and what is typed
+ * in GIVE_UP_MS are never more than the 12 that the others take at once.
+ */
+const mine = () => new Allowance(4, 1250);
+const theirs = () => new Allowance(12, 1000);
+let mySaying = mine();
+const saying = new Map<string, Allowance>();
 let said = 0;
 let lastSaid = -Infinity;
 let soloCount = 0;
@@ -162,8 +213,10 @@ export const useSideStore = create<SideState>((set, get) => {
     nameTeam: (team, name) =>
       change((s) => {
         const names: [string, string] = [...s.names];
-        names[team] =
-          plain(name).slice(0, TEAM_NAME_LENGTH).trim() || FIRST_NAMES[team];
+        names[team] = nameOrPlain(
+          plain(name).slice(0, TEAM_NAME_LENGTH).trim(),
+          team,
+        );
         return { ...s, names };
       }),
     chooseOwn: (game, row, option) => {
@@ -183,13 +236,17 @@ export const useSideStore = create<SideState>((set, get) => {
       const now = performance.now();
       if (status !== 'in' || !you || !line || now - lastSaid < CHAT_GAP_MS)
         return false;
+      if (!mySaying.take()) return false;
       lastSaid = now;
       // Another number after the page was loaded again, so that nobody takes it for an old one.
       said = Math.max(said + 1, Date.now() % 1e9);
-      const note: Note = { k: 'chat', n: said, text: line };
-      wire.sendNote(note);
-      setTimeout(() => wire.sendNote(note), CHAT_AGAIN_MS);
-      addLine(you, said, line);
+      const n = said;
+      addLine(you, n, line);
+      wire.sendNote({ k: 'chat', n, text: line }, undefined, {
+        done: (sent) => {
+          if (!sent) notSent(keyOf(you, n));
+        },
+      });
       return true;
     },
     playSolo: (game, mode, settings = firstSettings(game)) => {
@@ -249,15 +306,46 @@ export const useSideStore = create<SideState>((set, get) => {
 const keep = (game: string, s: Settings) =>
   writeKept(SETUP_KEY, { ...readKept(SETUP_KEY, keptSetup, {}), [game]: s });
 
+const keyOf = (from: string, n: number | string) => `${from}:${n}`;
 function addLine(from: string, n: number | string, text: string) {
-  const key = `${from}:${n}`;
-  if (heardChat.has(key)) return;
-  heardChat.add(key);
   const { chat } = useSideStore.getState();
   const { peers } = useRoomStore.getState();
   const name = peers.find((p) => p.id === from)?.name ?? 'Somebody';
+  const key = keyOf(from, n);
   const line = { key, from, name, text, at: performance.now() };
   useSideStore.setState({ chat: [...chat, line].slice(-CHAT_KEPT) });
+}
+/** It is shown once more, with this mark. */
+const notSent = (key: string) =>
+  useSideStore.setState(({ chat }) => ({
+    chat: chat.map((l) =>
+      l.key === key ? { ...l, unsent: true, at: performance.now() } : l,
+    ),
+  }));
+
+/** A line of chat from the others: each once, and not more than one can read. */
+function hearLine(from: string, n: number, text: string) {
+  if (ears.muted(from)) return;
+  const { chat } = useSideStore.getState();
+  if (chat.some((l) => l.key === keyOf(from, n))) return;
+  let allowed = saying.get(from);
+  if (!allowed) saying.set(from, (allowed = theirs()));
+  if (allowed.take()) addLine(from, n, text);
+}
+
+/** He was just muted: the names that he gave to teams go as well. */
+export function hush(id: string) {
+  const { settings, solos } = useSideStore.getState();
+  const { leader, match } = useRoomStore.getState();
+  if (settings && (id === leader || id === match?.host))
+    useSideStore.setState({
+      settings: { ...settings, s: tidy(id, settings.s) },
+    });
+  const solo = solos[id];
+  if (solo)
+    useSideStore.setState({
+      solos: { ...solos, [id]: { ...solo, settings: tidy(id, solo.settings) } },
+    });
 }
 
 /** Whom you watch may have stopped: his next game is a new question. */
@@ -278,23 +366,51 @@ export function watchedMatch(): Match | undefined {
 
 // ------------------------------------------------------- what is said again
 
-function tellSettings() {
+/** What is said again does not take a place from a voice (net/notes.ts). */
+const AGAIN = { again: true };
+/**
+ * Time in which nothing could be heard: the page stood still (a game is loaded),
+ * the line was lost, or three others talked. It does not count as silence. After
+ * a standstill this timer even comes before the words that lie waiting.
+ */
+let deaf = 0;
+let ticked = 0;
+const listened = () => Date.now() - deaf;
+function countDeaf(open: boolean) {
+  const passed = Date.now() - ticked;
+  ticked = Date.now();
+  deaf += open && !wire.full() ? Math.max(0, passed - SAY_AGAIN_MS) : passed;
+}
+
+let touched = 0;
+const touch = () => void (touched = Date.now());
+/** Every note is a sign of life for the server: who walked away gives none. */
+const isAway = () =>
+  document.hidden ||
+  Date.now() - Math.max(touched, wire.spoke()) >= WALKED_AWAY_MS;
+
+function tellSettings(how?: typeof AGAIN) {
   const { offer, match, you, leader } = useRoomStore.getState();
   const { settings } = useSideStore.getState();
   if (!settings) return;
   const mine =
     (offer?.id === settings.id && leader === you) ||
     (match?.id === settings.id && match.host === you);
-  if (mine) wire.sendNote({ k: 'set', id: settings.id, s: settings.s }, 'set');
+  if (mine)
+    wire.sendNote({ k: 'set', id: settings.id, s: settings.s }, 'set', how);
 }
-function tellSolo() {
+function tellSolo(how?: typeof AGAIN) {
   const { solo } = useSideStore.getState();
   if (solo)
-    wire.sendNote({ k: 'solo', match: solo.match, s: solo.settings }, 'solo');
+    wire.sendNote(
+      { k: 'solo', match: solo.match, s: solo.settings },
+      'solo',
+      how,
+    );
 }
-function tellView() {
+function tellView(how?: typeof AGAIN) {
   const match = watchedMatch();
-  if (match) wire.sendNote({ k: 'view', id: match.id }, 'view');
+  if (match) wire.sendNote({ k: 'view', id: match.id }, 'view', how);
 }
 
 function hear(from: string, note: Note) {
@@ -304,31 +420,39 @@ function hear(from: string, note: Note) {
     case 'set':
       if (from === room.leader || from === room.match?.host)
         if (note.id === room.offer?.id || note.id === room.match?.id)
-          useSideStore.setState({ settings: { id: note.id, s: note.s } });
+          useSideStore.setState({
+            settings: { id: note.id, s: tidy(from, note.s) },
+          });
       return;
     case 'film':
       if (note.id === room.offer?.id)
         useSideStore.setState({ films: { ...side.films, [from]: note.on } });
       return;
     case 'chat':
-      if (!ears.muted(from)) addLine(from, note.n, note.text);
-      return;
+      return hearLine(from, note.n, note.text);
     case 'solo': {
+      // Only his own game: its events are believed from nobody else.
+      if (note.match && note.match.host !== from) return;
       const solos = { ...side.solos };
       if (note.match && note.s)
         solos[from] = {
           match: note.match,
-          settings: note.s,
-          heard: Date.now(),
+          settings: tidy(from, note.s),
+          heard: listened(),
         };
       else delete solos[from];
       return setSolos(solos);
+    }
+    case 'play': {
+      const solo = side.solos[from];
+      if (solo?.match.id === note.m) solo.heard = listened();
+      return;
     }
     case 'view': {
       const mine = side.solo?.match.id ?? room.match?.id;
       if (note.id !== mine) return unview([from]);
       const fresh = !viewed.has(from);
-      viewed.set(from, Date.now());
+      viewed.set(from, listened());
       if (!fresh) return;
       useSideStore.setState({ viewers: [...viewed.keys()] });
       tellSettings();
@@ -360,33 +484,46 @@ function renew(offer: Offer) {
 
 function onTimer() {
   const { status, offer, peers } = useRoomStore.getState();
+  countDeaf(status === 'in');
   if (status !== 'in' || !peers.length) return;
   const side = useSideStore.getState();
-  tellSettings();
-  tellSolo();
-  tellView();
+  const away = isAway();
+  if (!away) {
+    tellSettings(AGAIN);
+    tellSolo(AGAIN);
+    tellView(AGAIN);
+  } else if (!document.hidden) side.stopWatching();
   if (offer) {
     const { you } = useRoomStore.getState();
     // Also that it is closed: that word may be lost, or came for the offer before.
     const on = side.films[you!];
-    if (on !== undefined)
-      wire.sendNote({ k: 'film', id: offer.id, on }, 'film');
+    if (on !== undefined && !away)
+      wire.sendNote({ k: 'film', id: offer.id, on }, 'film', AGAIN);
     renew(offer);
   }
-  const now = Date.now();
+  const now = listened();
+  const { watching } = useSideStore.getState();
   const alive = Object.entries(side.solos).filter(
-    ([, s]) => now - s.heard < FORGET_MS,
+    ([id, s]) => now - s.heard < (id === watching ? HOLD_ON_MS : FORGET_MS),
   );
   if (alive.length !== Object.keys(side.solos).length)
     setSolos(Object.fromEntries(alive));
-  unview([...viewed].flatMap(([id, at]) => (now - at >= FORGET_MS ? id : [])));
+  unview([...viewed].flatMap(([id, at]) => (now - at >= HOLD_ON_MS ? id : [])));
 }
 
+let timer: ReturnType<typeof setInterval> | undefined;
+function start() {
+  timer = setInterval(onTimer, SAY_AGAIN_MS);
+  ticked = Date.now();
+  touch();
+  for (const kind of INPUTS)
+    globalThis.addEventListener?.(kind, touch, {
+      capture: true,
+      passive: true,
+    });
+}
 // Also when this is fetched in the middle of a room in which nothing changes.
-let timer =
-  useRoomStore.getState().status === 'off'
-    ? undefined
-    : setInterval(onTimer, SAY_AGAIN_MS);
+if (useRoomStore.getState().status !== 'off') start();
 
 useRoomStore.subscribe((s, was) => {
   const side = useSideStore.getState();
@@ -394,12 +531,16 @@ useRoomStore.subscribe((s, was) => {
     if (was.status === 'off') return;
     clearInterval(timer);
     timer = undefined;
+    for (const kind of INPUTS)
+      globalThis.removeEventListener?.(kind, touch, true);
     viewed.clear();
-    heardChat.clear();
+    saying.clear();
+    mySaying = mine();
+    lastSaid = -Infinity;
     answered = undefined;
     return useSideStore.setState(NOTHING);
   }
-  timer ??= setInterval(onTimer, SAY_AGAIN_MS);
+  if (!timer) start();
   if (s.offer !== was.offer && s.offer) {
     const { offer } = s;
     runsOut = Date.now() + offer.left;
@@ -455,6 +596,12 @@ useRoomStore.subscribe((s, was) => {
   }
   if (s.peers !== was.peers) {
     const here = new Set(s.peers.map((p) => p.id));
+    for (const id of saying.keys()) if (!here.has(id)) saying.delete(id);
+    // Somebody new does not wait until it is said again.
+    if (s.peers.some((p) => !was.peers.some((q) => q.id === p.id))) {
+      tellSettings();
+      tellSolo();
+    }
     unview([...viewed.keys()].filter((id) => !here.has(id)));
     const solos = Object.entries(side.solos).filter(([id]) => here.has(id));
     if (solos.length !== Object.keys(side.solos).length)

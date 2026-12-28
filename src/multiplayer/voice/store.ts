@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { ears } from '../side';
+import { ears, hush } from '../side';
 import { useRoomStore, wire } from '../store';
 import { Gate, LEAD_FRAMES } from './gate';
 import { askForMicrophone, canSpeak, release, speak } from './microphone';
@@ -93,7 +93,10 @@ export const useVoiceStore = create<VoiceState>((set, get) => {
       set({ mic: 'off', talking: false });
     },
     setMode: (mode) => set({ mode }),
-    mute: (id, on) => set((s) => ({ muted: { ...s.muted, [id]: on } })),
+    mute: (id, on) => {
+      set((s) => ({ muted: { ...s.muted, [id]: on } }));
+      if (on) hush(id);
+    },
   };
 });
 

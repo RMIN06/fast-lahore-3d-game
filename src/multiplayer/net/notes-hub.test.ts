@@ -64,7 +64,7 @@ class Page {
     this.notes = new NoteSender(
       this.out,
       () => Date.now() - this.spoke < 500,
-      Date.now,
+      () => Date.now(),
       this.places,
     );
     this.turn = new Turn(this.out, this.places.full);
