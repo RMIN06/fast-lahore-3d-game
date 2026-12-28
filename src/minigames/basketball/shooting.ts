@@ -1034,7 +1034,7 @@ export class Shooting implements Session {
       colors: COLORS,
     };
   }
-  private words() {
+  protected words() {
     const { screen, state: s, told } = this;
     if (this.phase === 'menu') {
       screen.duel(undefined);

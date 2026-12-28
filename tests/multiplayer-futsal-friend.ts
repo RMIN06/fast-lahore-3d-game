@@ -15,6 +15,9 @@ import { loadCampus } from '../src/world/campus-loader';
 export interface Moment {
   t: number;
   men: [number, number][];
+  phase?: string;
+  /** Made so much later than it should have been (ms): the news before it was not read yet. */
+  behind?: number;
 }
 
 /** What the test needs of a friend; a page has all of it. */
@@ -182,7 +185,9 @@ export class Plain implements Side {
         robot.frame(game);
         if (!/play|restart/.test(game.match.phase)) continue;
         past.push({
-          t: Date.now(),
+          // Several pictures at once after a pause: each has its own time.
+          t: Date.now() - Math.max(0, now - robot.now) * 1000,
+          behind: Math.max(0, now - robot.now) * 1000,
           men: game.men.map((m) => [m.who.at.x, m.who.at.z]),
         });
       }
