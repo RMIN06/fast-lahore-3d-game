@@ -6,9 +6,10 @@ import { MINIGAMES } from '../../minigames/registry';
 import { MiniGameRunner } from '../../minigames/runner';
 import type { MiniGameId } from '../../minigames/schema';
 import { nearestSpot } from '../../minigames/spots';
-import type { MiniGameContext } from '../../minigames/types';
+import type { MiniGameContext, PlayerHandle } from '../../minigames/types';
 import type { Venue } from '../../minigames/venue';
 import { useAppStore } from '../../state/app-store';
+import { driver } from '../../driving/hook';
 import { useGuideStore } from '../../state/guide-store';
 import {
   gameInput,
@@ -19,8 +20,10 @@ import {
   useMiniGameStore,
   venueHere,
 } from '../../state/minigame-store';
+import { npcFeet } from '../../state/npc-store';
 import { usePlayerStore } from '../../state/player-store';
 import { taskData, useTaskStore } from '../../state/task-store';
+import { useWorldStore } from '../../state/world-store';
 import { gamesTables } from '../../systems/fixtures';
 import { rng } from '../../systems/npc';
 import { DEFAULT_AVATAR } from '../../systems/save';
@@ -46,6 +49,7 @@ import { settingsSchema } from '../net/notes';
 import { useRoomStore, wire } from '../store';
 import { hiddenFriends } from '../scene/hidden';
 import { placeAside } from './aside';
+import type { Ground } from './beside';
 import { courtOf, isIn } from './court';
 import { SHARED_GAMES, titleOf } from './index';
 import { hideTurn, notesOf, showNote, showTurn } from './order';
@@ -65,6 +69,12 @@ const ASIDE_MS = 1000;
 /** Without the settings of the host the game begins with the usual ones. */
 const SETTINGS_MS = 5000;
 const ASK_MS = 1000;
+/** How often it is asked whether you stand on the ground of a match of others (ms). */
+const LOOK_MS = 400;
+/** Nearer than this one stands at his place beside a ground (m). */
+const THERE = 1.5;
+/** The picture goes dark before somebody is put to another place, and comes back (ms). */
+const FADE_MS = 280;
 
 /**
  * Events of the host component itself, before a game hears anything: the
@@ -89,15 +99,35 @@ function current(): { match: Match; part: Part } | undefined {
     : undefined;
 }
 
+/** Your number among those of the room who do not play. */
+const waitingIn = (match: Match, { you, peers }: RoomState) =>
+  [you!, ...peers.map((p) => p.id)]
+    .filter((id) => !isIn(match, id))
+    .sort()
+    .indexOf(you!);
 /** Your number at this game: first those who play, then all the others of the room. */
-function placeIn(match: Match, { you, peers }: RoomState): number {
+function placeIn(match: Match, room: RoomState): number {
   const all = [...match.teams, ...(match.second ?? [])].flat();
-  const at = all.findIndex((m) => 'id' in m && m.id === you);
-  if (at >= 0) return at;
-  const others = [you!, ...peers.map((p) => p.id)].filter(
-    (id) => !isIn(match, id),
-  );
-  return all.length + others.sort().indexOf(you!);
+  const at = all.findIndex((m) => 'id' in m && m.id === room.you);
+  return at >= 0 ? at : all.length + waitingIn(match, room);
+}
+
+/**
+ * For whoever looks on: a game may put "the player" where it wants, but his feet
+ * stay beside the ground, where all the others see him.
+ */
+export function standsStill(player: PlayerHandle): PlayerHandle {
+  let at: ReturnType<PlayerHandle['feet']> | undefined,
+    turned = 0;
+  return {
+    feet: () => at ?? player.feet(),
+    teleport: (feet) => void (at = feet),
+    yaw: () => player.yaw() + turned,
+    pitch: () => player.pitch(),
+    setYaw: (yaw) => void (turned = yaw - player.yaw()),
+    action: () => undefined,
+    collider: player.collider,
+  };
 }
 
 export class Host {
@@ -116,6 +146,8 @@ export class Host {
   /** You are out of the match, and the others play on. */
   private left = false;
   private place = 0;
+  /** You look on from beside the ground. */
+  private stays = false;
   private shy: ReturnType<typeof setTimeout> | undefined;
   private brought = 0;
   private broughtAt = -Infinity;
@@ -130,6 +162,9 @@ export class Host {
   private court: Match | undefined;
   private part: Part = 'in';
   private settings: Settings | undefined;
+  /** The grounds and the places beside them; `null` when they could not be fetched. */
+  private sides: typeof import('./beside') | null | undefined;
+  private looked = 0;
   /** Since when this computer waits for the settings, and when it asked last. */
   private waits = 0;
   private asked = 0;
@@ -139,6 +174,10 @@ export class Host {
     private readonly gl: WebGLRenderer,
   ) {
     this.root.name = 'shared-game';
+    import('./beside').then(
+      (m) => (this.sides = m),
+      () => (this.sides = null),
+    );
   }
 
   hear = (from: string, event: unknown) => {
@@ -262,8 +301,63 @@ export class Host {
     this.runner.stop();
     hideTurn();
     hiddenFriends.clear();
-    if (aside && hidden.length && session && !session.freeMovement)
-      this.stepAside(hidden);
+    if (!aside || !hidden.length || !session || session.freeMovement) return;
+    this.stepAside(hidden);
+  }
+
+  /** The ground of a match of two teams; everybody else plays all over the place. */
+  private groundOf(match: Match): Ground | undefined {
+    return match.sides === 'two'
+      ? this.sides?.ground(match.game as MiniGameId)
+      : undefined;
+  }
+
+  /** To the bench of those who look on or wait. */
+  private goBeside(match: Match, ground: Ground): boolean {
+    const guide = useGuideStore;
+    const { you } = useRoomStore.getState();
+    const me = physicsRef.current?.player.feet();
+    const place = this.sides!.placeBeside(
+      ground,
+      waitingIn(match, useRoomStore.getState()),
+      npcFeet,
+    );
+    if (!place || !you || !me || guide.getState().dark) return false;
+    guide.setState({ dark: true });
+    setTimeout(() => {
+      const task = useTaskStore.getState();
+      if (task.seated) task.setSeated(undefined);
+      usePlayerStore.getState().requestTeleport(place);
+      setTimeout(() => guide.setState({ dark: false }), FADE_MS);
+    }, FADE_MS);
+    return true;
+  }
+
+  /**
+   * Whoever does not play does not stand on the ground of those who do: also when
+   * he was there before the match began, or walks onto it later.
+   */
+  private makeRoom() {
+    const time = performance.now();
+    if (time < this.looked) return;
+    this.looked = time + LOOK_MS;
+    const { match, you } = useRoomStore.getState();
+    const { solos } = useSideStore.getState();
+    const at = physicsRef.current?.player.feet();
+    if (!at || !this.sides || current()?.part === 'solo') return;
+    if (driver.seat || useGuideStore.getState().dark) return;
+    // His own game for one.
+    if (useMiniGameStore.getState().active && !this.runner.session) return;
+    if (match && isIn(match, you)) return;
+    for (const m of [match, ...Object.values(solos).map((s) => s.match)]) {
+      const ground = m && !isIn(m, you) && this.groundOf(m);
+      if (!ground || !ground.on(at)) continue;
+      if (this.goBeside(m, ground))
+        useTaskStore
+          .getState()
+          .notify('Your friends play here. You stand beside the ground.');
+      return;
+    }
   }
 
   /** The game had put everybody on one spot: they would stand in one another. */
@@ -272,7 +366,8 @@ export class Host {
     if (!player) return;
     hidden.forEach((id) => hiddenFriends.add(id));
     this.shy = setTimeout(this.show, ASIDE_MS);
-    if (useTaskStore.getState().seated) return;
+    // Who looked on stands beside the ground already.
+    if (useTaskStore.getState().seated || this.stays) return;
     usePlayerStore.getState().requestTeleport({
       position: placeAside(loadedCampus.campus, player.feet(), this.place),
       yaw: player.yaw(),
@@ -297,6 +392,7 @@ export class Host {
     const match = now?.match;
     const games = useMiniGameStore.getState();
     const { session } = this.runner;
+    if (room.status !== 'off') this.makeRoom();
     if (session) {
       if (!games.active) {
         // Esc: MiniGameHost has taken the game off the screen.
@@ -363,14 +459,34 @@ export class Host {
     const games = useMiniGameStore.getState();
     if (games.active || games.request) return games.exit();
     if (!physicsRef.current || useGuideStore.getState().dark) return;
-    const { venue } = venueHere(game.id);
-    if (venue) return this.start(game, match, venue);
+    const looksOn = this.part === 'watch' && match.sides === 'two';
+    // A moment, until the places beside the grounds are known.
+    if (looksOn && this.sides === undefined) return;
+    const ground = looksOn ? this.groundOf(match) : undefined;
+    const venue = ground ? this.beside(ground) : venueHere(game.id).venue;
+    if (venue) return this.start(game, match, venue, Boolean(ground));
     const now = performance.now();
     if (now - this.broughtAt < BRING_MS) return;
     this.broughtAt = now;
     this.brought += 1;
-    if (this.brought > BRINGS || !useGuideStore.getState().goNow(game.id))
-      this.giveUp('You could not be brought to the game.');
+    const goes =
+      this.brought <= BRINGS &&
+      (ground
+        ? this.goBeside(match, ground)
+        : useGuideStore.getState().goNow(game.id));
+    if (!goes) this.giveUp('You could not be brought to the game.');
+  }
+  /** The venue, once this player stands beside it. */
+  private beside({ venue, places }: Ground): Venue | undefined {
+    const [x, , z] = physicsRef.current!.player.feet();
+    const { location } = useWorldStore.getState();
+    const inside = venue.spaceId
+      ? location.spaceId === venue.spaceId
+      : !location.buildingId;
+    const there = places.some(
+      ({ position: p }) => Math.hypot(p[0] - x, p[2] - z) < THERE,
+    );
+    return inside && there ? venue : undefined;
   }
 
   /** Everybody plays with the settings of the host; false while they are on their way. */
@@ -401,8 +517,10 @@ export class Host {
     return false;
   }
 
-  private start(game: SharedGame, match: Match, venue: Venue) {
-    const { R, world, player } = physicsRef.current!;
+  private start(game: SharedGame, match: Match, venue: Venue, stays: boolean) {
+    const { R, world, player: own } = physicsRef.current!;
+    const player = stays ? standsStill(own) : own;
+    this.stays = stays;
     const def = MINIGAMES[game.id];
     const title = titleOf(game.id);
     if (this.brought)

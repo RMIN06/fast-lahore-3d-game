@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PerspectiveCamera } from 'three';
 import { physicsRef, useMiniGameStore } from '../../state/minigame-store';
+import { usePlayerStore } from '../../state/player-store';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import type { SharedContext } from '../contract';
 import type { Match } from '../protocol';
@@ -33,6 +34,19 @@ vi.mock('./index', () => ({
       },
     },
   ],
+}));
+/** A ground of 20 m; two places beside it. */
+const places = vi.hoisted(() => [
+  { position: [12, 0, 0], yaw: 1 },
+  { position: [12, 0, 1], yaw: 1 },
+]);
+vi.mock('./beside', () => ({
+  ground: () => ({
+    venue: { id: 'ground' },
+    places,
+    on: ([x]: number[]) => Math.abs(x!) < 10,
+  }),
+  placeBeside: (_: unknown, i: number) => places[i],
 }));
 vi.mock('../../state/minigame-store', async (load) => ({
   ...(await load<object>()),
@@ -71,14 +85,24 @@ const esc = () => {
   useMiniGameStore.setState({ active: undefined, hud: undefined });
   frames();
 };
+/** Where this player stands; a game that has started may say so, too. */
+let feet: number[] = [12, 0, 0];
+/** Until the picture is light again. */
+const later = (ms = 700) => {
+  vi.advanceTimersByTime(ms);
+  const { teleport } = usePlayerStore.getState();
+  if (teleport) feet = teleport.position;
+  usePlayerStore.setState({ teleport: undefined });
+};
 const plays = () => Boolean(useMiniGameStore.getState().active);
 
-beforeEach(() => {
+beforeEach(async () => {
   started.length = 0;
+  feet = [12, 0, 0];
   physicsRef.current = {
     R: undefined as never,
     world: undefined as never,
-    player: { feet: () => [0, 0, 0], yaw: () => 0 } as never,
+    player: { feet: () => feet, yaw: () => 0 } as never,
   };
   useRoomStore.setState({
     status: 'in',
@@ -87,8 +111,10 @@ beforeEach(() => {
     peers: [peer('p2'), peer('p3'), peer('p4')],
   });
   host = new Host(new PerspectiveCamera(), undefined as never);
+  await import('./beside');
 });
 afterEach(() => {
+  vi.useRealTimers();
   host.dispose();
   useRoomStore.getState().leave();
   useMiniGameStore.setState({ active: undefined, last: undefined });
@@ -143,9 +169,65 @@ it('the first match of the next room begins, although it has the same number', (
   expect(plays()).toBe(true);
 });
 
-it('two who watch do not stand in one another afterwards, nor in a player', () => {
-  const places = ['p3', 'p4'].map((you) => {
+describe('beside the ground', () => {
+  beforeEach(() => void vi.useFakeTimers());
+
+  it('whoever watches is brought to the bench first, and the game does not move him', () => {
+    feet = [0, 0, 0];
+    settings(1);
+    useRoomStore.setState({ match: match(1, 'p3', 'p2') });
+    useSideStore.getState().watch('room');
+    frames();
+    expect(plays()).toBe(false);
+    later();
+    // p1 and p4 do not play: he is the first of them.
+    expect(feet).toEqual([12, 0, 0]);
+    frames();
+    expect(plays()).toBe(true);
+    const { player } = started.at(-1)!;
+    player.teleport([1, 0, 1]);
+    player.setYaw(2);
+    expect(player.feet()).toEqual([1, 0, 1]);
+    expect(player.yaw()).toBe(2);
+    expect(feet).toEqual([12, 0, 0]);
+    // Afterwards he stays where he is.
+    esc();
+    later();
+    expect(feet).toEqual([12, 0, 0]);
+  });
+
+  it('whoever stands on the ground when a match begins, or walks onto it, is put beside it', () => {
+    feet = [3, 0, 0];
+    frames();
+    later();
+    expect(feet).toEqual([3, 0, 0]);
+    useRoomStore.setState({ match: match(1, 'p3', 'p2') });
+    frames();
+    later();
+    expect(feet).toEqual([12, 0, 0]);
+    expect(plays()).toBe(false);
+    feet = [-5, 0, 0];
+    frames();
+    later();
+    expect(feet).toEqual([12, 0, 0]);
+  });
+
+  it('nobody moves those who play', () => {
+    feet = [3, 0, 0];
+    settings(1);
+    useRoomStore.setState({ match: match(1, 'p1', 'p2') });
+    frames();
+    later();
+    frames();
+    expect(feet).toEqual([3, 0, 0]);
+  });
+});
+
+it('two who watch do not stand in one another, nor in a player', async () => {
+  const numbers = [];
+  for (const you of ['p3', 'p4']) {
     const h = new Host(new PerspectiveCamera(), undefined as never);
+    await import('./beside');
     useMiniGameStore.setState({ active: undefined });
     useRoomStore.setState({
       you,
@@ -158,9 +240,9 @@ it('two who watch do not stand in one another afterwards, nor in a player', () =
     h.frame(0.016);
     const { place } = h as unknown as { place: number };
     h.dispose();
-    return place;
-  });
-  expect(places).toEqual([2, 3]);
+    numbers.push(place);
+  }
+  expect(numbers).toEqual([2, 3]);
 });
 
 it('an event of a watched game is only believed from the one who shows it', () => {
