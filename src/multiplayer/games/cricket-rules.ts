@@ -9,6 +9,7 @@ import {
 import type {
   BallResult,
   Match as Score,
+  MatchRules,
   OutBy,
   Side,
 } from '../../minigames/cricket/match';
@@ -19,12 +20,20 @@ import { placeFor } from './order';
 // (src/minigames/cricket/match.ts). Pure logic. A match is only its log, one
 // letter for every ball; score, turns and target follow from it.
 
-export const RULES = { overs: 2, wickets: 3 } as const;
-const BALLS = RULES.overs * 6;
+export type Rules = Readonly<MatchRules>;
+/** What is played when nobody has chosen anything. */
+export const RULES: Rules = { overs: 2, wickets: 3 };
+/** The rows of the start screen (setup/cricket.ts), in their order. */
+export const OVERS = [2, 5, 10] as const;
+export const WICKETS = [3, 5, 10] as const;
+export const rulesFor = (overs = 0, wickets = 0): Rules => ({
+  overs: OVERS[overs] ?? RULES.overs,
+  wickets: WICKETS[wickets] ?? RULES.wickets,
+});
 /** After so many wides and no-balls in a row the computer bowls one. */
 const EXTRAS = 2;
-/** More balls than this cannot be bowled. */
-export const LONGEST = 2 * BALLS * (EXTRAS + 1);
+/** More balls than this cannot be bowled, in the longest match. */
+export const LONGEST = 2 * Math.max(...OVERS) * 6 * (EXTRAS + 1);
 
 /** Everything a ball can bring; its place in the list is its letter. */
 const RESULTS: BallResult[] = [];
@@ -79,11 +88,14 @@ export interface View {
   /** Who bats ball number `at`; `n` turns of his side are over. */
   bat?: (side: Side, at: number, n: number) => number;
   first: Side;
-  /** At least four each: one batter more than wickets. */
+  /** One batter more than wickets, at least. */
   names: Record<Side, readonly string[]>;
   /** Players of a side; everybody faces the same number of balls. */
   size: Record<Side, number>;
+  /** Left out: `RULES`. */
+  rules?: Rules;
 }
+const rulesOf = (view: View) => view.rules ?? RULES;
 
 /** The team that bats first. */
 export const firstOf = (seed: number): 0 | 1 => (seed % 2 ? 1 : 0);
@@ -93,15 +105,17 @@ export function viewOf(
   mine: 0 | 1,
   nameOf: (m: Member) => string,
   picks: () => Match['picks'] = () => undefined,
+  rules: Rules = RULES,
 ): View {
   const names = (team: readonly Member[]) =>
-    Array.from({ length: Math.max(RULES.wickets + 1, team.length) }, (_, i) =>
+    Array.from({ length: Math.max(rules.wickets + 1, team.length) }, (_, i) =>
       // The other end of the pitch needs somebody; he never faces a ball.
       team[i] ? nameOf(team[i]) : 'Runner',
     );
   const you = match.teams[mine],
     them = match.teams[mine === 0 ? 1 : 0];
   return {
+    rules,
     first: firstOf(match.seed) === mine ? 'you' : 'them',
     names: { you: names(you), them: names(them) },
     size: { you: Math.max(1, you.length), them: Math.max(1, them.length) },
@@ -113,16 +127,23 @@ export function viewOf(
   };
 }
 
-/** Whose turn it is of `size` players: the same number of balls each, in order. */
-export const turn = (size: number, ball: number) =>
-  Math.floor((Math.min(ball, BALLS - 1) * size) / BALLS);
+/**
+ * How many turns of a side of `size` players are over. In the shortest match
+ * everybody has the same number of balls; in a longer one the next player
+ * comes with every over, and the order begins again after the last.
+ */
+export function turn(size: number, ball: number, { overs }: Rules = RULES) {
+  const balls = overs * 6;
+  const at = Math.min(ball, balls - 1);
+  return overs > 2 ? Math.floor(at / 6) : Math.floor((at * size) / balls);
+}
 
 /** Puts the batter of the next ball at the bat. */
 export function face(m: Score, view: View, at: number) {
   const i = now(m);
   const size = view.size[i.side];
-  const n = turn(size, i.balls);
-  i.striker = view.bat?.(i.side, at, n) ?? n;
+  const n = turn(size, i.balls, rulesOf(view));
+  i.striker = view.bat?.(i.side, at, n) ?? n % size;
   i.other = size > 1 ? (i.striker + 1) % size : 1;
 }
 /** Everybody is in the list from the start: nobody "comes in". */
@@ -134,7 +155,7 @@ function open(m: Score, view: View, at: number) {
 
 /** Counts a log; `used` is how many balls of it could have been bowled. */
 function tally(log: string, view: View): { score: Score; used: number } {
-  const score = newMatch(RULES, view.first, view.names);
+  const score = newMatch(rulesOf(view), view.first, view.names);
   open(score, view, 0);
   let used = 0;
   for (const code of log) {
@@ -162,18 +183,52 @@ export function scoreBefore(log: string, view: View): Score {
   return m;
 }
 
-const four = ['', '', '', ''];
-const PLAIN: View = {
-  first: 'you',
-  names: { you: four, them: four },
-  size: { you: 1, them: 1 },
-};
+/** What follows from a log alone, whoever plays. */
+interface Stand {
+  /** Balls of it that could have been bowled. */
+  used: number;
+  over: boolean;
+  /** Before the next ball: is it the second innings, and its legal balls. */
+  second: boolean;
+  balls: number;
+  helped: boolean;
+}
+const stands = new Map<string, Stand>();
+/** Asked many times a second and always about the same few logs: they are kept. */
+function standOf(log: string, rules: Rules): Stand {
+  const key = `${rules.overs}/${rules.wickets}/${log}`;
+  const known = stands.get(key);
+  if (known) return known;
+  const names = Array.from({ length: rules.wickets + 1 }, () => '');
+  const { score, used } = tally(log, {
+    first: 'you',
+    names: { you: names, them: names },
+    size: { you: 1, them: 1 },
+    rules,
+  });
+  const over = matchOver(score);
+  if (!over && inningsOver(score)) nextInnings(score);
+  const i = now(score);
+  const stand = {
+    used,
+    over,
+    second: score.innings.length > 1,
+    balls: i.balls,
+    helped:
+      i.marks.length >= EXTRAS &&
+      i.marks.slice(-EXTRAS).every((x) => /^(nb|wd)/.test(x)),
+  };
+  if (stands.size > 600) stands.clear();
+  stands.set(key, stand);
+  return stand;
+}
 /** Without balls that cannot have been bowled. */
-export const clean = (log: string) => log.slice(0, tally(log, PLAIN).used);
-export const isOver = (log: string) => matchOver(scoreAfter(log, PLAIN));
+export const clean = (log: string, rules = RULES) =>
+  log.slice(0, standOf(log, rules).used);
+export const isOver = (log: string, rules = RULES) => standOf(log, rules).over;
 /** His word counts for the balls he knows; what he has not seen yet stays. */
-export const merge = (mine: string, his: string) =>
-  clean(his + mine.slice(his.length));
+export const merge = (mine: string, his: string, rules = RULES) =>
+  clean(his + mine.slice(his.length), rules);
 
 export interface Roles {
   /** The team that bats, and the places in the teams. */
@@ -189,27 +244,25 @@ export interface Roles {
 export function rolesOf(
   { teams, seed, picks }: Pick<Match, 'teams' | 'seed' | 'picks'>,
   log: string,
+  rules = RULES,
 ): Roles {
-  const m = scoreBefore(log, PLAIN);
-  const i = now(m);
+  const { second, balls, helped } = standOf(log, rules);
   const first = firstOf(seed);
-  const side = m.innings.length === 1 ? first : first === 0 ? 1 : 0;
-  const batters = teams[side],
-    bowlers = teams[side === 0 ? 1 : 0];
+  const side = !second ? first : first === 0 ? 1 : 0;
+  const other = side === 0 ? 1 : 0;
   const place = (team: 0 | 1, role: 'bat' | 'bowl') => {
     const size = Math.max(1, teams[team].length);
-    return placeFor(picks, team, role, log.length, turn(size, i.balls), size);
+    const n = turn(size, balls, rules);
+    return placeFor(picks, team, role, log.length, n, size);
   };
   const bat = place(side, 'bat'),
-    bowl = place(side === 0 ? 1 : 0, 'bowl');
+    bowl = place(other, 'bowl');
   return {
     side,
     bat,
     bowl,
-    batter: batters[bat] ?? { bot: 1 },
-    bowler: bowlers[bowl] ?? { bot: 1 },
-    helped:
-      i.marks.length >= EXTRAS &&
-      i.marks.slice(-EXTRAS).every((x) => /^(nb|wd)/.test(x)),
+    batter: teams[side][bat] ?? { bot: 1 },
+    bowler: teams[other][bowl] ?? { bot: 1 },
+    helped,
   };
 }

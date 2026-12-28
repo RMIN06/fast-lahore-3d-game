@@ -1,6 +1,11 @@
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import campusJson from '../../../data/campus.json';
-import { reachOf } from '../../minigames/cricket/ai';
+import { LEVELS, reachOf } from '../../minigames/cricket/ai';
+import { lightRow } from '../../minigames/cricket/night';
+import { FIELDING } from '../../minigames/cricket/play';
+import { CHOICES, STYLES } from '../../minigames/sports/commentary';
+import { savedVoice } from '../../minigames/sports/commentary-setup';
+import { stylesOf } from '../../world/commentary-voice';
 import { DEG, wrap } from '../../minigames/cricket/batting';
 import { batPlane } from '../../minigames/cricket/bowling';
 import { scoreOf } from '../../minigames/cricket/match';
@@ -12,7 +17,8 @@ import { loadCampus } from '../../world/campus-loader';
 import type { SharedContext } from '../contract';
 import type { Match, Member } from '../protocol';
 import { SharedCricket, cricketEvent } from './cricket';
-import { isOver, rolesOf, scoreAfter } from './cricket-rules';
+import { OVERS, WICKETS, isOver, rolesOf, scoreAfter } from './cricket-rules';
+import { setup } from './setup/cricket';
 import { withoutPlayer } from '../server/teams';
 
 // Whole matches between computers that are only simulated: every friend has a
@@ -39,6 +45,9 @@ interface Options {
   /** Delay of the line, from and to (s). */
   lag?: readonly [number, number];
   seed?: number;
+  /** What was chosen on the start screen. */
+  rows?: Record<string, number>;
+  names?: readonly [string, string];
 }
 
 /** What a person does who has read the help. */
@@ -83,7 +92,10 @@ function hands(f: Friend) {
     r.once('run', `${g.at}:${g.play.legs}`, () => r.press(r.now, 'KeyW'));
 }
 
-function room(friends: number, { lag = [0.06, 0.06], seed }: Options = {}) {
+function room(
+  friends: number,
+  { lag = [0.06, 0.06], seed, rows, names }: Options = {},
+) {
   const all: Member[] = Array.from({ length: friends }, (_, i) => ({
     id: `p${i + 1}`,
   }));
@@ -153,6 +165,8 @@ function room(friends: number, { lag = [0.06, 0.06], seed }: Options = {}) {
       onEvent: (fn: (from: string, e: unknown) => void) => {
         listeners.set(id, fn);
       },
+      ...(rows && { choice: (row: string) => rows[row] }),
+      ...(names && { teamNames: names }),
     } satisfies SharedContext;
     list.push({
       id,
@@ -196,7 +210,7 @@ function room(friends: number, { lag = [0.06, 0.06], seed }: Options = {}) {
           }
           const { phase, match, at } = f.game;
           const sign = f.game.turnSign();
-          if (sign && f.game.log === '' && friends === 2)
+          if (sign && f.game.log === '' && friends === 2 && !rows)
             expect(sign.next).toBe('the teams change sides in 12 balls');
           if (phase === 'result' || phase === 'end')
             f.scores.set(
@@ -215,8 +229,8 @@ type Room = ReturnType<typeof room>;
 
 function same(r: Room) {
   const here = r.list.filter((f) => !f.gone);
-  const { log } = here[0]!.game;
-  expect(isOver(log)).toBe(true);
+  const { log, rules } = here[0]!.game;
+  expect(isOver(log, rules)).toBe(true);
   for (const f of here) {
     const { game } = f;
     expect(game.log).toBe(log);
@@ -240,6 +254,58 @@ function watch(differ: Set<string>) {
 
 beforeAll(() => {
   vi.stubGlobal('window', undefined);
+});
+
+describe('the start screen', () => {
+  test('offers what the game itself has', () => {
+    const row = (id: string) => setup.find((r) => r.id === id)!;
+    expect(row('overs').options).toEqual(OVERS.map(String));
+    expect(row('wickets').options).toEqual(WICKETS.map(String));
+    expect(row('level').options).toEqual(
+      Object.values(LEVELS).map((l) => l.name),
+    );
+    expect(row('light').options).toEqual(lightRow(false).map((l) => l.label));
+    expect(row('voice').options).toHaveLength(Object.keys(CHOICES).length);
+    expect(row('style').options).toEqual(
+      stylesOf('cricket').map((s) => STYLES[s]),
+    );
+    for (const r of setup) expect(r.options[r.first]).toBeDefined();
+  });
+
+  test('five overs, five wickets, hard, and the names of the teams', () => {
+    const rows = { overs: 1, wickets: 1, level: 2, voice: 1, style: 0 };
+    const r = room(2, { rows, names: ['CS', 'EE'], seed: 4 });
+    const [a, b] = r.list as [Friend, Friend];
+    const strip = new Set<string>();
+    r.run(900, ({ game: g, id }) => {
+      expect(g.match!.rules).toEqual({ overs: 5, wickets: 5 });
+      expect(g.level).toBe('hard');
+      expect(g.play.skill).toBe(FIELDING.hard);
+      if (id === 'p1' && g['told']) strip.add(g['told'].word);
+    });
+    const log = same(r);
+    expect(log.length).toBeGreaterThan(12);
+    expect([...strip].join()).toMatch(/CS bat first.*CS made \d+.*EE bat now/);
+    // Both read the same words about it.
+    const [x, y] = [a.game.result()!, b.game.result()!];
+    expect(x.summary.split('. ')[0]).toBe(y.summary.split('. ')[0]);
+    expect(x.summary).toMatch(/^(CS|EE) win|^A tie/);
+    expect(x.score.won! + y.score.won!).toBeLessThanOrEqual(1);
+    expect(a.game.talk.choice).toBe('en');
+    r.dispose();
+  }, 200_000);
+
+  test('the voices change in the middle, without the answers of the game for one', () => {
+    const rows: Record<string, number> = { voice: 0 };
+    const r = room(2, { rows });
+    r.run(1);
+    expect(r.list[0]!.game.talk.choice).toBe('both');
+    rows.voice = 3;
+    r.run(0.2);
+    expect(r.list[0]!.game.talk.choice).toBe('off');
+    expect(savedVoice()).toBe('both');
+    r.dispose();
+  });
 });
 
 describe('cricket together', () => {

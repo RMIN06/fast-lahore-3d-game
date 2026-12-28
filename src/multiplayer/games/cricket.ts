@@ -24,6 +24,7 @@ import type { Side } from '../../minigames/cricket/match';
 import { isNight } from '../../minigames/cricket/night';
 import { BOWLERS, US } from '../../minigames/cricket/people';
 import type { BallKind, Batter } from '../../minigames/cricket/people';
+import type { Light } from '../../minigames/cricket/night';
 import { FIELDING } from '../../minigames/cricket/play';
 import type { Play, Setup } from '../../minigames/cricket/play';
 import { settled } from '../../minigames/cricket/review';
@@ -38,6 +39,7 @@ import { rng } from '../../systems/npc';
 import type { SharedContext } from '../contract';
 import type { Match, Member } from '../protocol';
 import { hiddenFriends } from '../scene/hidden';
+import { setup as ROWS } from './setup/cricket';
 import {
   LOG,
   LONGEST,
@@ -47,13 +49,14 @@ import {
   merge,
   resultOf,
   rolesOf,
+  rulesFor,
   scoreAfter,
   scoreBefore,
   turn,
   viewOf,
   wordOf,
 } from './cricket-rules';
-import type { Roles, View } from './cricket-rules';
+import type { Roles, Rules, View } from './cricket-rules';
 import { Names } from './names';
 import { does } from './order';
 import type { TurnSign } from './order';
@@ -216,6 +219,13 @@ const CATCHES: Keys = [['Left click', 'sure hands, quick throw']];
 
 type Place = [team: 0 | 1, index: number];
 
+const LEVEL_IDS = Object.keys(LEVELS) as (keyof typeof LEVELS)[];
+/** Night with and without lamps; "as outside" goes by the clock. */
+const LIGHTS: readonly (Light | undefined)[] = [undefined, 'dark', 'lit'];
+/** What was chosen on the start screen, or the usual answer. */
+export const chosenOf = (ctx: SharedContext, id: string): number =>
+  ctx.choice?.(id) ?? ROWS.find((r) => r.id === id)!.first;
+
 /** The figures of the game for one, for the friends beside you. */
 const SPARE = ['ours-1', 'ours-2', 'theirs-1', 'theirs-2'];
 const idOf = (i: number) => SPARE[i] ?? `friend-${i}`;
@@ -237,6 +247,9 @@ export class SharedCricket extends Cricket {
   /** The ball on this screen. */
   at = 0;
   roles: Roles;
+  readonly rules: Rules;
+  /** The voices that were wanted last. */
+  private spoken = '';
   private readonly sides: View;
   private time = 0;
   /** When the bowler could begin. */
@@ -306,6 +319,9 @@ export class SharedCricket extends Cricket {
       },
       'match',
     );
+    this.rules = rulesFor(chosenOf(room, 'overs'), chosenOf(room, 'wickets'));
+    this.level = LEVEL_IDS[chosenOf(room, 'level')] ?? 'normal';
+    this.ownVoices();
     const { you, others } = placesOf(room);
     const { bodies } = this;
     const base = [...bodies.ours.slice(1), ...bodies.theirs];
@@ -320,6 +336,7 @@ export class SharedCricket extends Cricket {
       you?.[0] ?? 0,
       room.nameOf,
       () => room.match.picks,
+      this.rules,
     );
     this.labels = new Names(this.stage.root);
     const { shop } = this.stage;
@@ -341,7 +358,7 @@ export class SharedCricket extends Cricket {
     this.stage.root.add(this.ringOfYou);
     this.hidden = this.friends().filter((id) => id !== room.you);
     this.hidden.forEach((id) => hiddenFriends.add(id));
-    this.roles = rolesOf(room.match, '');
+    this.roles = this.rolesAt('');
     if (room.renderer) this.comeIn();
     else this.nextBall();
     room.onEvent((id, event) => this.listen(id, event));
@@ -352,7 +369,11 @@ export class SharedCricket extends Cricket {
     this.next = delivery(this.ground, 'fast', 0, 0);
     this.play = this.newPlay();
     this.place();
-    this.walkIn('2 overs each', () => this.nextBall());
+    const { teams, rules } = this;
+    const each = `${rules.overs} overs each`;
+    this.walkIn(teams ? `${teams.you} v ${teams.them}: ${each}` : each, () =>
+      this.nextBall(),
+    );
   }
   protected override files(): [Athlete[], Athlete[], boolean] {
     const { teams } = this.room.match;
@@ -372,14 +393,54 @@ export class SharedCricket extends Cricket {
     };
     return [file(own, 0), file(own ? 0 : 1, 2), men.every(Boolean)];
   }
-  /** The same light for everybody; at night the lamps are on. */
+  /** The same light for everybody; "as outside" at night has the lamps on. */
   protected override lamps() {
-    this.chosen = { ...this.chosen, light: isNight() ? 'lit' : undefined };
+    // While the game for one is being built, this one has no fields yet.
+    const light = LIGHTS[chosenOf(this.ctx as SharedContext, 'light')];
+    this.chosen = {
+      ...this.chosen,
+      light: light ?? (isNight() ? 'lit' : undefined),
+    };
     super.lamps();
   }
   /** No questions: the seed has tossed, and the first ball is in the constructor. */
   protected override begin() {}
 
+  /** Everybody for himself, and also during the match. */
+  private ownVoices() {
+    const { choice } = this.room;
+    if (!choice) return;
+    const voice = chosenOf(this.room, 'voice'),
+      style = chosenOf(this.room, 'style');
+    const want = `${voice}/${style}`;
+    if (want === this.spoken) return;
+    this.spoken = want;
+    this.speak(voice, style);
+  }
+  protected override get teams() {
+    const names = this.room.teamNames;
+    if (!names) return undefined;
+    const own = this.ownTeam();
+    return { you: names[own], them: names[own ? 0 : 1] };
+  }
+  protected override opening() {
+    const { teams } = this;
+    if (!teams) return super.opening();
+    const team = teams[now(this.match!).side];
+    return this.at
+      ? { word: `${team} bat now`, sub: this.need() }
+      : { word: `${team} bat first`, sub: 'They won the toss' };
+  }
+  private need() {
+    return situation(this.match!);
+  }
+
+  private rolesAt(log: string) {
+    return rolesOf(this.room.match, log, this.rules);
+  }
+  private ends(log: string) {
+    return isOver(log, this.rules);
+  }
   private ownTeam(): 0 | 1 {
     const { teams } = this.room.match;
     return teams[1].some((m) => this.isYou(m)) ? 1 : 0;
@@ -476,7 +537,7 @@ export class SharedCricket extends Cricket {
     }
     // Everybody decides the ball after the last one that is known.
     const next = this.log.length;
-    const roles = isOver(this.log) ? undefined : rolesOf(match, this.log);
+    const roles = this.ends(this.log) ? undefined : this.rolesAt(this.log);
     const his = (m: Member | undefined) => m && 'id' in m && m.id === id;
     if (e.k === 'ask') {
       if (roles && e.b === next && (his(roles.batter) || his(roles.bowler)))
@@ -486,7 +547,9 @@ export class SharedCricket extends Cricket {
     if (e.k === 'here') {
       if (trusted)
         this.log =
-          id === chief ? merge(this.log, e.log) : merge(e.log, this.log);
+          id === chief
+            ? merge(this.log, e.log, this.rules)
+            : merge(e.log, this.log, this.rules);
       // One ball more from its own batter: his word was lost on the way.
       else if (
         his(roles?.batter) &&
@@ -549,7 +612,7 @@ export class SharedCricket extends Cricket {
   /** The first ball that is not decided comes up on this screen. */
   protected override nextBall() {
     const { room, log } = this;
-    if (isOver(log)) {
+    if (this.ends(log)) {
       this.at = log.length - 1;
       this.counted = log;
       this.match = scoreAfter(log, this.sides);
@@ -567,7 +630,7 @@ export class SharedCricket extends Cricket {
       this.hits = [];
       this.asking.innings(this.match.rules.overs);
     }
-    this.roles = rolesOf(room.match, log);
+    this.roles = this.rolesAt(log);
     this.batting = !this.youBowl;
     this.field = this.batting
       ? chooseField(this.state)
@@ -615,12 +678,12 @@ export class SharedCricket extends Cricket {
         ? {
             power: 1,
             aid: {
-              window: LEVELS.normal.window,
+              window: LEVELS[this.level].window,
               luck: rng(this.room.match.seed * 31 + this.at)(),
             },
           }
         : { power: FRIEND.power }),
-      skill: FIELDING.normal,
+      skill: FIELDING[this.level],
     };
   }
   protected override team() {
@@ -1043,7 +1106,7 @@ export class SharedCricket extends Cricket {
       return;
     }
     this.correct();
-    if (isOver(this.log)) this.send({ k: 'here', log: this.log });
+    if (this.ends(this.log)) this.send({ k: 'here', log: this.log });
     super.onwards();
   }
   /** A captain has put somebody in for this very ball: it begins again. */
@@ -1051,8 +1114,8 @@ export class SharedCricket extends Cricket {
     const { picks } = this.room.match;
     if (picks === this.picks || !this.match) return;
     this.picks = picks;
-    if (this.log.length !== this.at || isOver(this.log)) return;
-    const { bat, bowl } = rolesOf(this.room.match, this.log);
+    if (this.log.length !== this.at || this.ends(this.log)) return;
+    const { bat, bowl } = this.rolesAt(this.log);
     if (bat === this.roles.bat && bowl === this.roles.bowl) return;
     this.runs.delete(this.at);
     this.deliveries.delete(this.at);
@@ -1062,7 +1125,7 @@ export class SharedCricket extends Cricket {
   }
   /** Not after the last ball: all see the end together. */
   override skips() {
-    return super.skips() && !isOver(this.log);
+    return super.skips() && !this.ends(this.log);
   }
 
   // ------------------------------------------------------------------- frame
@@ -1074,6 +1137,7 @@ export class SharedCricket extends Cricket {
       this.nextHere = this.time + HERE;
       this.send({ k: 'here', log: this.log });
     }
+    this.ownVoices();
     this.draws(dt);
     this.correct();
     this.heed();
@@ -1130,7 +1194,7 @@ export class SharedCricket extends Cricket {
     return {
       ...base,
       status: [
-        `Over ${overs(now(this.match!).balls)} of 2`,
+        `Over ${overs(now(this.match!).balls)} of ${this.rules.overs}`,
         `${who(roles.batter, 'bat')}, ${roles.helped ? 'the computer bowls' : who(roles.bowler, 'bowl')}`,
         waits
           ? `your ball: ${left} s`
@@ -1168,9 +1232,9 @@ export class SharedCricket extends Cricket {
   /** Who bats and bowls now, and what changes with the next ball. */
   turnSign(): TurnSign | undefined {
     const { log, at, room } = this;
-    if (isOver(log)) return undefined;
+    if (this.ends(log)) return undefined;
     // After a ball the sign is already about the next one.
-    const r = rolesOf(room.match, log);
+    const r = this.rolesAt(log);
     let later = log,
       then: Roles | undefined,
       balls = 0;
@@ -1178,7 +1242,7 @@ export class SharedCricket extends Cricket {
     do {
       later += '0';
       balls += 1;
-      then = isOver(later) ? undefined : rolesOf(room.match, later);
+      then = this.ends(later) ? undefined : this.rolesAt(later);
     } while (
       then?.side === r.side &&
       then.bat === r.bat &&
@@ -1222,7 +1286,7 @@ export class SharedCricket extends Cricket {
           team: own === 1 ? 1 : 0,
           role: bats ? 'bat' : 'bowl',
           from: log.length,
-          n: turn(size, now(m).balls),
+          n: turn(size, now(m).balls, this.rules),
         },
       },
     };
