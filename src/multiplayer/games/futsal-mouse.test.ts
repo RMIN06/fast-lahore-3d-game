@@ -8,8 +8,8 @@ const page = Object.assign(new EventTarget(), {
 });
 const room = (more: Partial<SharedContext> = {}) =>
   ({ renderer: { domElement: { requestPointerLock } }, ...more }) as never;
-const press = (code: string, more = {}) =>
-  page.dispatchEvent(Object.assign(new Event('keydown'), { code, ...more }));
+const press = (code: string, more = {}, type = 'keydown') =>
+  page.dispatchEvent(Object.assign(new Event(type), { code, ...more }));
 
 beforeEach(() => {
   vi.stubGlobal('document', page);
@@ -38,6 +38,21 @@ test('who has no mouse when the match starts gets it with his next key', () => {
   ask.dispose();
   press('KeyW');
   expect(requestPointerLock).toHaveBeenCalledTimes(1);
+});
+
+test('the browser refuses the first key: holding it or letting it go asks again', () => {
+  const ask = new MouseAsk(room());
+  press('KeyW');
+  press('KeyW', { repeat: true });
+  press('KeyW', {}, 'keyup');
+  expect(requestPointerLock).toHaveBeenCalledTimes(3);
+  page.pointerLockElement = {};
+  press('KeyW', {}, 'keyup');
+  expect(requestPointerLock).toHaveBeenCalledTimes(3);
+  page.pointerLockElement = null;
+  ask.dispose();
+  press('KeyW', {}, 'keyup');
+  expect(requestPointerLock).toHaveBeenCalledTimes(3);
 });
 
 test('who watches keeps his mouse', () => {

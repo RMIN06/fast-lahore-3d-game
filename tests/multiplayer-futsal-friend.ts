@@ -18,7 +18,18 @@ export interface Moment {
   phase?: string;
   /** Made so much later than it should have been (ms): the news before it was not read yet. */
   behind?: number;
+  /** What is drawn of the leader: the moment of his clock, the newest news, and how far behind it wants to be (s). */
+  line?: string;
 }
+
+/** Of a guest; the leader has no line that counts. */
+export const lineOf = (g: SharedFutsal): string => {
+  const track = g['ballTrack'];
+  const { line, newest } = track;
+  return line && newest && !g['leading']
+    ? `drawn ${line.at.toFixed(2)} news ${newest.at.toFixed(2)} behind ${line.behind.toFixed(2)} kick-offs ${g['c']}`
+    : '';
+};
 
 /** What the test needs of a friend; a page has all of it. */
 export type Side = Pick<Page, 'evaluate' | 'waitForTimeout'> & {
@@ -189,6 +200,8 @@ export class Plain implements Side {
           t: Date.now() - Math.max(0, now - robot.now) * 1000,
           behind: Math.max(0, now - robot.now) * 1000,
           men: game.men.map((m) => [m.who.at.x, m.who.at.z]),
+          phase: game.match.phase,
+          line: lineOf(game),
         });
       }
   }

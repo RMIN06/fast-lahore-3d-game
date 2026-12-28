@@ -1054,6 +1054,44 @@ describe('one pitch, several computers', () => {
     expect(r.list.every((f) => f.game.result())).toBe(true);
   });
 
+  for (const [from, long, led] of [
+    [0.2, 3.5, false],
+    [0.2, 6, false],
+    [13, 3.5, false],
+    [13, 4.5, true],
+    [13, 6, true],
+  ] as const)
+    test(`from ${from} s on one picture of the host takes ${long} s: ${led ? 'the guest leads meanwhile' : 'he still leads'}, and after it the guest has news at once`, () => {
+      const r = room(2, { lag: 0.02, uneven: 0.03, mode: '5v5', fps: 60 });
+      const [host, guest] = r.list as [Friend, Friend];
+      r.run(from);
+      host.next = r.now() + long;
+      let took = false;
+      r.run(long + 0.1, () => (took ||= guest.game['leading']));
+      expect(took).toBe(led);
+      const back = r.now();
+      let was = guest.game['ballTrack'].newest?.at;
+      let since = back,
+        most = 0;
+      const gaps: number[] = [];
+      r.run(6, () => {
+        const { newest } = guest.game['ballTrack'];
+        if (newest?.at !== was) {
+          most = Math.max(most, r.now() - since);
+          since = r.now();
+          was = newest?.at;
+        }
+        guest.game.men.forEach((m, i) => {
+          if (m === own(guest)) return;
+          const h = host.game.men[i]!.who.at;
+          gaps.push(Math.hypot(h.x - m.who.at.x, h.z - m.who.at.z));
+        });
+      });
+      gaps.sort((x, y) => x - y);
+      expect(most).toBeLessThan(0.3);
+      expect(gaps[Math.floor(gaps.length * 0.95)]).toBeLessThan(0.8);
+    });
+
   // What the server does: a closed line names another host at once, a silent
   // one after ten seconds, and a short loss it may not even see.
   for (const n of [2, 3])
