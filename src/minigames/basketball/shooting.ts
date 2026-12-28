@@ -125,7 +125,7 @@ export class Shooting implements Session {
   private readonly friend: Athlete;
   private readonly path: Path;
   protected readonly racks: Racks | undefined;
-  private readonly screen = new HoopScreen('basketball');
+  protected readonly screen = new HoopScreen('basketball');
   private readonly pause: Pause;
   private readonly arrival = new Arrival();
   private readonly mark: Mesh;

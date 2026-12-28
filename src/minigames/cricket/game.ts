@@ -1138,7 +1138,7 @@ export class Cricket implements Session {
   /** Said while an innings begins. */
   protected opening(): { word: string; sub: string } {
     return {
-      word: this.weBat ? 'Your batsmen walk out' : 'Take the field',
+      word: this.weBat ? 'Your batters walk out' : 'Take the field',
       sub: 'Click to skip',
     };
   }

@@ -48,6 +48,9 @@ interface Friend {
   mute?: boolean;
   /** Hits to the friends in the field, not into the gap. */
   feeds?: boolean;
+  /** When he has said something, for the last second. */
+  said: number[];
+  most: number;
   /** Score on the screen after every ball. */
   scores: Map<number, string>;
 }
@@ -164,6 +167,11 @@ function room(
         const parsed = cricketEvent.safeParse(e);
         expect(parsed.error).toBeUndefined();
         const text = JSON.stringify(e);
+        if (me) {
+          me.said = me.said.filter((t) => t > now - 1);
+          me.said.push(now);
+          me.most = Math.max(me.most, me.said.length);
+        }
         expect(text.length).toBeLessThan(4096);
         for (const to of list)
           if (to !== me && !to.cut && !to.gone) {
@@ -194,6 +202,8 @@ function room(
       gone: false,
       idle: false,
       watching,
+      said: [],
+      most: 0,
       scores: new Map(),
     };
     list.push(friend);
@@ -233,7 +243,7 @@ function room(
           }
           const { phase, match, at } = f.game;
           const sign = f.game.turnSign();
-          if (sign && f.game.log === '' && friends === 2 && !rows)
+          if (sign?.next && f.game.log === '' && friends === 2 && !rows)
             expect(sign.next).toBe('the teams change sides in 12 balls');
           if (phase === 'result' || phase === 'end')
             f.scores.set(
@@ -285,6 +295,7 @@ describe('the start screen', () => {
     const row = (id: string) => setup.find((r) => r.id === id)!;
     expect(row('overs').options).toEqual(OVERS.map(String));
     expect(row('wickets').options).toEqual(WICKETS.map(String));
+    // The words may be others than in the game for one, the steps not.
     expect(row('level').options).toHaveLength(Object.keys(LEVELS).length);
     expect(row('light').options).toEqual(lightRow(false).map((l) => l.label));
     expect(row('voice').options).toHaveLength(Object.keys(CHOICES).length);
@@ -307,11 +318,17 @@ describe('the start screen', () => {
     });
     const log = same(r);
     expect(log.length).toBeGreaterThan(12);
-    expect([...strip].join()).toMatch(/CS bat first.*CS made \d+.*EE bat now/);
-    // Both read the same words about it.
+    expect([...strip].join()).toMatch(
+      /CS \(you\) bat first.*CS \(you\) made \d+.*EE bat now/,
+    );
+    // Both read the same words about it, each with the mark at his own team.
     const [x, y] = [a.game.result()!, b.game.result()!];
-    expect(x.summary.split('. ')[0]).toBe(y.summary.split('. ')[0]);
-    expect(x.summary).toMatch(/^(CS|EE) win|^A tie/);
+    const plain = (s: string) => s.split('. ')[0]!.replace(' (you)', '');
+    expect(plain(x.summary)).toBe(plain(y.summary));
+    expect(x.summary).toContain('CS (you)');
+    expect(x.summary).not.toContain('EE (you)');
+    expect(y.summary).toContain('EE (you)');
+    expect(plain(x.summary)).toMatch(/^(CS|EE) win|^A tie/);
     expect(x.score.won! + y.score.won!).toBeLessThanOrEqual(1);
     expect(a.game.talk.choice).toBe('en');
     r.dispose();
@@ -395,7 +412,10 @@ describe('those who watch', () => {
     expect([...r.list[0]!.scores.keys()]).toEqual([...log].map((_, i) => i));
     expect([...w.scores]).toEqual([...r.list[0]!.scores]);
     for (const n of Object.values(seen)) expect(n).toBeGreaterThan(0);
-    expect(w.game.result()!.summary).toBe(r.list[0]!.game.result()!.summary);
+    // Who looks on has no team of his own, and no mark.
+    expect(w.game.result()!.summary).toBe(
+      r.list[0]!.game.result()!.summary.replaceAll(' (you)', ''),
+    );
     r.dispose();
   }, 200_000);
 
@@ -619,6 +639,277 @@ describe('who does what', () => {
   }, 200_000);
 });
 
+describe('what a critic has found', () => {
+  const ready = (r: Room) => {
+    for (let i = 0; i < 80; i += 1) {
+      const { phase, taking } = r.list[0]!.game;
+      if (phase === 'ready' && !taking) return;
+      r.run(0.25);
+    }
+  };
+  /** The friends of a team, in its order. */
+  const team = (r: Room, side: 0 | 1) =>
+    r
+      .match()
+      .teams[side].map((m) => r.list.find((f) => 'id' in m && m.id === f.id)!);
+  const bats = (r: Room) => r.list[0]!.game['roles'].side;
+
+  test('the one who runs asks to wait: the next friend runs, on all screens', () => {
+    const r = room(6);
+    ready(r);
+    const side = bats(r);
+    const runs = r.list.find((f) => f.game.youRun)!;
+    runs.game.wish(runs.game['seatOfYou']![1], 'wait');
+    r.run(0.4);
+    expect(runs.game.youRun).toBe(false);
+    expect(team(r, side).filter((f) => f.game.youRun)).toHaveLength(1);
+    expect(new Set(r.list.map((f) => f.game['runner'])).size).toBe(1);
+    r.dispose();
+  }, 60_000);
+
+  test('batter and bowler ask for another part: the captain hears who comes in', () => {
+    const r = room(6);
+    r.patch({ captains: ['p1', 'p2'] });
+    ready(r);
+    for (const side of [0, 1] as const) {
+      const { roles } = r.list[0]!.game;
+      const first = side === roles.side ? roles.bat : roles.bowl;
+      const men = team(r, side);
+      const captain = men[0]!,
+        who = men[first]!;
+      useTurnStore.setState({ wanted: undefined });
+      who.game.wish(first, side === roles.side ? 'run' : 'keep');
+      r.run(0.3);
+      const wanted =
+        captain === who
+          ? useTurnStore.getState().wanted
+          : captain.game['request']?.who;
+      expect(wanted).toBeDefined();
+      expect(wanted).not.toBe(first);
+    }
+    useTurnStore.setState({ wanted: undefined });
+    r.dispose();
+  }, 60_000);
+
+  test('an E from long ago is no yes, and nobody is put in to bowl who wanted to bat', () => {
+    const r = room(4);
+    r.patch({ captains: ['p1', 'p2'] });
+    ready(r);
+    const captain = r.list[0]!,
+      asks = r.list[2]!;
+    captain.robot.press(captain.robot.now + 0.05, 'KeyE');
+    r.run(1);
+    const role = captain.game.weBat ? 'bat' : 'bowl';
+    const free = captain.game['roles'][role] === 1 ? 0 : 1;
+    const from = free ? asks : captain;
+    useTurnStore.setState({ wanted: undefined });
+    // It is the captain's own computer that gets the wish.
+    r.tell('p3', captain, { k: 'wish', who: 1, role });
+    if (from === asks) {
+      expect(captain.game['request']).toBeDefined();
+      r.run(0.2);
+      expect(useTurnStore.getState().wanted).toBeUndefined();
+    }
+    // The teams change: the old wish is worth nothing any more.
+    useTurnStore.setState({ wanted: 1 });
+    captain.game['request'] = { who: 1, role, until: 9999 };
+    for (const f of r.list) f.game.log = '111111111111';
+    r.run(0.3);
+    expect(captain.game.weBat).toBe(role === 'bowl');
+    expect(captain.game['request']).toBeUndefined();
+    expect(useTurnStore.getState().wanted).toBeUndefined();
+    r.dispose();
+  }, 60_000);
+
+  test('a wish without a line counts for nobody', () => {
+    const r = room(4);
+    ready(r);
+    const f = r.list.find((x) => {
+      const k = x.game['myMan'];
+      return k !== undefined && k < x.game.play.keeper;
+    })!;
+    const [side, place] = f.game['seatOfYou']!;
+    f.cut = true;
+    f.game.wish(place, 'keep');
+    expect(f.game['wishes'][side][place] ?? undefined).toBeUndefined();
+    r.dispose();
+  }, 60_000);
+
+  test('old keys do nothing in another part: F opens no map, numbers choose no ball', () => {
+    const r = room(4);
+    ready(r);
+    for (const f of r.list)
+      if (f.game['youBowl'] === false) f.game['ctx'].input.down('Digit7');
+    const bowler = r.list.find((f) => f.game['youBowl'])!;
+    r.run(0.1);
+    bowler.game.phase = 'result';
+    bowler.robot.press(bowler.robot.now + 0.02, 'KeyF');
+    bowler.game['wait'] = 9;
+    r.run(0.3);
+    expect(bowler.game['ctx'].input.consume('tackle')).toBe(false);
+    for (const f of r.list) f.game.log = '111111111111';
+    r.run(0.3);
+    const next = r.list.find((f) => f.game['youBowl'])!;
+    expect(next).not.toBe(bowler);
+    expect(next.game['ctx'].input.consume('choice7')).toBe(false);
+    r.dispose();
+  }, 60_000);
+
+  test('nobody of the computer stands in a friend', () => {
+    const r = room(6);
+    ready(r);
+    const { game: g } = r.list[0]!;
+    const k = r.list.find((f) => {
+      const n = f.game['myMan'];
+      return n !== undefined && n < g.play.keeper;
+    })!;
+    const man = k.game['myMan']!;
+    // Where a man of the computer stands in the deep field.
+    const deep = placeField(g.ground, spotsOf('defend', g.ground));
+    const other = deep.findIndex((_, i) => i > 1 && i !== man);
+    for (const f of r.list) f.idle = true;
+    const at = deep[other]!;
+    for (const f of r.list) {
+      f.game['stands'].set(k.id, [at[0], at[1]]);
+      f.game['given'] = spotsOf('defend', g.ground).map(([d, m]) => [d, m]);
+      f.game.play = f.game['newPlay']();
+    }
+    for (const { game } of r.list) {
+      const { men } = game.play;
+      expect(men[man]!.x).toBeCloseTo(at[0], 1);
+      const near = men
+        .slice(0, game.play.keeper)
+        .filter((_, i) => i !== man)
+        .map((m) => Math.hypot(m.x - men[man]!.x, m.z - men[man]!.z));
+      expect(Math.min(...near)).toBeGreaterThan(1.5);
+    }
+    r.dispose();
+  }, 60_000);
+
+  test('the sign: one short line with your own part, less while the ball is in play', () => {
+    useTurnStore.setState({ wanted: undefined });
+    const r = room(8);
+    ready(r);
+    const signs = () => r.list.map((f) => f.game.turnSign()!);
+    const lines = signs().map((s) => s.now);
+    const count = (what: RegExp) => lines.filter((l) => what.test(l)).length;
+    expect(count(/^You wait$/)).toBe(2);
+    expect(lines.filter((l) => /^You field$/.test(l))).toHaveLength(3);
+    expect(lines.filter((l) => /^You run$/.test(l))).toHaveLength(1);
+    expect(lines.filter((l) => /^You bowl$/.test(l))).toHaveLength(1);
+    expect(lines.filter((l) => /^You bat$/.test(l))).toHaveLength(1);
+    const fields = r.list.filter((_, i) => lines[i] === 'You field');
+    for (const f of fields) expect(f.game.turnSign()!.you).toBeUndefined();
+    for (let i = 0; i < 200 && r.list[0]!.game.phase !== 'play'; i += 1)
+      r.run(0.1);
+    expect(r.list[0]!.game.phase).toBe('play');
+    for (const f of r.list)
+      if (f.game.phase === 'play') {
+        expect(f.game.turnSign()!.next).toBeUndefined();
+        expect(f.game.turnSign()!.pick).toBeUndefined();
+      }
+    r.dispose();
+  }, 60_000);
+
+  test('eight friends, four of them run after the ball: the room takes all their words', () => {
+    const r = room(8, { seed: 21, lag: [0.03, 0.09] });
+    for (const f of r.list) f.feeds = true;
+    r.run(70, (f) => {
+      const { game: g, robot } = f;
+      if (g['myMan'] === undefined) return;
+      if (g.phase === 'play' && g.play.phase === 'live')
+        robot.walk(Math.sin(g.at + g.play.t) > 0 ? 1 : -1, 0, true);
+      else robot.walk();
+    });
+    expect(r.list[0]!.game.log.length).toBeGreaterThan(2);
+    // The server lets 30 a second through, and the steps of the walk come on top.
+    expect(Math.max(...r.list.map((f) => f.most))).toBeLessThan(18);
+    r.dispose();
+  }, 240_000);
+
+  test('wild matches: roles, walks, calls, holes in the line and friends who go', () => {
+    for (const [n, seed] of [
+      [4, 1],
+      [6, 2],
+      [8, 3],
+    ] as const) {
+      const r = room(n, { seed, lag: [0.03, 0.35] });
+      r.patch({ captains: ['p1', 'p2'] });
+      const random = rng(seed * 97);
+      const pick = <T>(list: readonly T[]) =>
+        list[Math.floor(random() * list.length)]!;
+      const differ = new Set<string>();
+      const watches = watch(differ);
+      const each = (f: Friend) => {
+        watches(f);
+        const { game: g, robot } = f;
+        if (g['myMan'] !== undefined && !g['youBowl'])
+          robot.once('go', Math.floor(robot.now * 2), () => {
+            if (random() < 0.5)
+              robot.walk(pick([-1, 0, 1]), pick([-1, 0, 1]), true);
+            if (g.phase === 'play')
+              robot.press(robot.now, pick(['Mouse0', 'Digit1', 'Digit2']));
+          });
+        else robot.walk();
+        if (g.youRun && g.phase === 'play')
+          robot.once('call', Math.floor(robot.now * 3), () => {
+            if (random() < 0.3) robot.press(robot.now, pick(['KeyW', 'KeyS']));
+          });
+      };
+      let left = 0,
+        known = 0,
+        since = 0;
+      for (let k = 0; k < 400; k += 1) {
+        r.run(1.5, each);
+        const here = r.list.filter((f) => !f.gone);
+        if (here.every((f) => f.game.result())) break;
+        const log = Math.max(...here.map((f) => f.game.log.length));
+        if (log > known || here.some((f) => f.game.phase === 'end'))
+          [known, since] = [log, r.now()];
+        expect(
+          r.now() - since,
+          `${n}/${seed} stands still at ball ${log}: ${here.map((f) => `${f.id} ${f.game.phase} ${f.game.at}`).join(', ')}`,
+        ).toBeLessThan(60);
+        for (const f of here) f.cut = false;
+        const f = pick(here);
+        const what = random();
+        const seat = f.game['seatOfYou'];
+        if (what < 0.12) f.cut = true;
+        else if (what < 0.4 && seat)
+          f.game.wish(
+            seat[1],
+            pick(['bat', 'run', 'wait', 'bowl', 'field', 'keep'] as const),
+          );
+        else if (what < 0.5) {
+          const sign = f.game.turnSign();
+          if (sign?.pick?.open)
+            r.patch({
+              picks: [
+                ...(r.match().picks ?? []),
+                { ...sign.pick.order, who: Math.floor(random() * (n / 2)) },
+              ],
+            });
+        } else if (what > 0.985 && left < n - 2) {
+          left += 1;
+          f.gone = true;
+          r.patch({
+            teams: withoutPlayer(r.match().teams, f.id, 'two'),
+            host:
+              r.match().host === f.id
+                ? here.find((x) => x !== f)!.id
+                : r.match().host,
+          });
+        }
+      }
+      const log = same(r);
+      console.info(
+        `${n}/${seed}: ${log.length} balls, ${left} left, ${differ.size} corrected, ${Math.round(r.now())} s`,
+      );
+      r.dispose();
+    }
+  }, 900_000);
+});
+
 describe('the bench and the camera', () => {
   test('who waits sits outside the rope and sees the match as on television', () => {
     const r = room(6, { seed: 3 });
@@ -643,22 +934,12 @@ describe('the bench and the camera', () => {
     r.dispose();
   }, 300_000);
 
-  test('the next batter comes from the bench, nobody else jumps', () => {
+  test('the next batter runs in from the bench, nobody jumps', () => {
     const r = room(6, { seed: 3 });
-    const sat = new Map<string, number>();
-    const far = jumps(r, 75, ({ id, game: g, robot }) => {
-      for (const who of g['waiting'])
-        sat.set(`${id} ${g.stage.athletes.indexOf(who)}`, robot.now);
-    });
+    const far = jumps(r, 75);
     // Three bat in turn: somebody has come in by now.
     expect(r.list[0]!.game.at).toBeGreaterThan(4);
-    for (const f of far)
-      expect(
-        [...sat.keys()].some((k) => f.startsWith(`${k} `)),
-        f,
-      ).toBe(true);
-    // Once for each of the six screens and each change, not in every picture.
-    expect(far.length).toBeLessThan(6 * 4);
+    expect(far).toEqual([]);
     r.dispose();
   }, 300_000);
 
