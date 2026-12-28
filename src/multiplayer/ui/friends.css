@@ -104,9 +104,10 @@
   top: 240px;
   left: 22px;
   z-index: 14;
-  display: grid;
-  gap: 8px;
-  justify-items: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
   width: 290px;
   pointer-events: none;
   zoom: var(--ui);
@@ -115,38 +116,23 @@
 html:has(.panel[role='dialog']) .friends-side {
   left: calc(clamp(20px, 5.2vw, 100px) + 490px);
 }
-/* The games have their signs at the upper left. */
-.friends-side[data-playing='true'] {
-  top: auto;
-  bottom: 24px;
+.friends-play {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 7px 3px 10px;
+  border: 1px solid #59e6e05c;
+  border-radius: 999px;
+  background: #0c1130d9;
+  color: #fff;
+  font: 600 14px/1.3 var(--sign);
+  pointer-events: auto;
+  cursor: pointer;
 }
-/* Some games have their keys in that corner: then on the other side. */
-html:has(.keys-bar.at-left):not(:has(.board-panel))
-  .friends-side[data-playing='true'] {
-  right: 22px;
-  left: auto;
-  justify-items: end;
+.friends-play kbd {
+  font-size: 12px;
 }
-/* The sign with the answers stands in the middle, 520px wide: beside it, not over it. */
-@media (max-width: 1160px) {
-  .friends-side[data-playing='true'] {
-    left: 10px;
-    width: clamp(150px, calc(50vw - 280px), 290px);
-  }
-  .friends-side[data-playing='true'] .friends-card {
-    padding: 8px 10px;
-    font-size: 14px;
-    overflow-wrap: anywhere;
-  }
-  .friends-side[data-playing='true'] .friends-teams {
-    gap: 8px;
-  }
-}
-.friends-side > div {
-  display: grid;
-  gap: 6px;
-  justify-items: start;
-}
+
 .friends-card {
   width: 100%;
   /* A low window still reaches the last button. */
@@ -158,22 +144,6 @@ html:has(.keys-bar.at-left):not(:has(.board-panel))
   background: #0c1130ed;
   color: var(--marble);
   pointer-events: auto;
-}
-.friends-how dl {
-  display: grid;
-  gap: 3px;
-  margin: 6px 0;
-  font-size: 14px;
-}
-.friends-how dl > div {
-  display: flex;
-  gap: 8px;
-}
-.friends-how dt {
-  flex: none;
-}
-.friends-how dd {
-  margin: 0;
 }
 .friends-card h2 {
   font-size: 20px;
@@ -216,8 +186,7 @@ html:has(.keys-bar.at-left):not(:has(.board-panel))
   gap: 6px;
   margin-top: 10px;
 }
-.friends-phrases ol,
-.friends-teams ul {
+.friends-phrases ol {
   display: grid;
   gap: 4px;
   margin: 8px 0 0;
@@ -228,76 +197,53 @@ html:has(.keys-bar.at-left):not(:has(.board-panel))
   min-height: 0;
   padding: 1px 6px;
 }
-.friends-teams {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 8px;
-}
-/* Whose turn it is: under the clock. At the right edge are the keys, in the
-   middle the big words of a match. */
+/* Whose turn it is: big for a moment, then a small sign. */
 .friends-turn {
-  position: fixed;
-  top: 160px;
-  left: 22px;
-  z-index: 14;
-  width: 270px;
-  padding: 10px 14px;
-  border: 1px solid var(--keyline);
-  border-radius: 10px;
-  background: #0c1130e0;
+  max-width: 100%;
+  padding: 5px 11px 6px;
+  border-left: 4px solid #5a68b8;
+  border-radius: 0 9px 9px 0;
+  background: #0c1130d9;
   color: var(--marble);
-  font-size: 15px;
-  pointer-events: none;
-  zoom: var(--ui);
+  font-size: 14px;
+  line-height: 1.35;
 }
 .friends-turn p {
-  margin: 3px 0 0;
+  margin: 0;
 }
 .friends-turn b {
   color: var(--sun);
+  font-weight: 600;
 }
 .friends-turn strong {
   display: block;
-  font: 700 22px/1.1 var(--sign);
+  font: 700 30px/1.1 var(--sign);
 }
 .friends-turn[data-you='now'] {
   border-color: #7be495;
-  background: #0d4a35f0;
+  background: #0d4a35e6;
 }
 .friends-turn[data-you='next'] {
   border-color: var(--sun);
+}
+.friends-turn[data-big='true'] {
+  padding: 10px 18px 11px;
+  font-size: 16px;
+  animation: friends-turn 0.3s ease-out;
+}
+@keyframes friends-turn {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
 }
 .friends-turn em {
   color: #7be495;
   font-style: normal;
   font-weight: 700;
 }
-html:is([data-photo], [data-camera]) .friends-turn {
-  display: none;
-}
-/* The teams need more room than an answer. */
-.friends-side:has(.friends-card--teams) {
-  top: 110px;
-  width: 460px;
-}
-.friends-card h3 {
-  margin-top: 12px;
-}
-.friends-moves {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 3px 0 6px;
-}
-.friends-card .friends-moves button {
-  width: auto;
-  min-height: 26px;
-  padding: 1px 7px;
-  font-size: 13px;
-}
-.friends-teams small {
-  color: var(--sun);
+.friends-turn__captain {
+  padding-top: 3px;
 }
 .friends-line {
   margin: 0;
@@ -306,6 +252,28 @@ html:is([data-photo], [data-camera]) .friends-turn {
   background: #0c1130d9;
   color: #dfe3f7;
   font-size: 15px;
+  overflow-wrap: anywhere;
+}
+/* With keys that answer it. */
+.friends-line--do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.friends-line--do button {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: 600 15px/1.3 var(--sign);
+  text-align: left;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.friends-line--do button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .friends-line b {
   color: #fff;
@@ -324,6 +292,403 @@ html:is([data-photo], [data-camera]) .friends-side {
 /* The clock and the task step back behind the plate, as with other menus. */
 :root:has(.panel.friends) .hud-clock {
   opacity: 0;
+}
+/* The rare things of the panel. */
+.friends details > summary {
+  color: var(--glaze-light);
+  font: 600 17px var(--sign);
+  cursor: pointer;
+}
+.friends details h3 {
+  margin-top: 12px;
+}
+
+/* --- The talk ---------------------------------------------------------------- */
+.talk {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+.talk__lines {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.talk[data-open='true'] .talk__lines {
+  max-height: 190px;
+  overflow-y: auto;
+  pointer-events: auto;
+  scrollbar-color: var(--glaze) transparent;
+  scrollbar-width: thin;
+}
+/* Short lines first go up, not off the edge. */
+.talk[data-open='true'] .talk__lines > :first-child {
+  margin-top: auto;
+}
+.talk__type {
+  display: grid;
+  gap: 3px;
+  pointer-events: auto;
+}
+.talk__type input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 2px solid var(--glaze-light);
+  border-radius: 9px;
+  background: #080c26f2;
+  color: #fff;
+  font: 500 16px var(--sign);
+  user-select: text;
+}
+.talk__type input:focus {
+  outline: none;
+}
+.talk__type input::placeholder {
+  color: #a9b2de;
+}
+.talk__type small {
+  color: #fff;
+  font-size: 12px;
+  text-shadow: 0 1px 3px #000;
+}
+/* While one writes, the talk stands at the lower left. */
+.friends-side > .talk[data-open='true'] {
+  position: fixed;
+  bottom: 24px;
+  left: 22px;
+  width: min(400px, 42vw);
+}
+
+/* --- The start screen with friends (Lobby.tsx, ground-menu.css) ---------------- */
+.ground.lobby {
+  z-index: 12;
+}
+/* The campus behind it is only a picture. */
+:root:has(.lobby)
+  :is(
+    .hud-clock,
+    .hud-heading,
+    .hud-location,
+    .hud-task,
+    .conduct,
+    .mini-map,
+    .health,
+    .guide-card,
+    .invite,
+    .interact-prompt,
+    .controls-hint,
+    .greeting,
+    .crosshair,
+    .minigame-hud--result
+  ) {
+  visibility: hidden;
+}
+html:has(.lobby) .friends-side {
+  top: 24px;
+  right: 24px;
+  left: auto;
+}
+.lobby .ground__side {
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+.lobby .ground__lead em {
+  display: block;
+  margin-top: 4px;
+  color: var(--lamp);
+  font-style: normal;
+}
+.lobby .ground__rows {
+  gap: 12px;
+  margin: 22px 0 18px;
+  /* The slant of the buttons and the ring of the focus need some room. */
+  padding: 3px 6px;
+  overflow: hidden auto;
+  scrollbar-color: #5b86e8 transparent;
+  scrollbar-width: thin;
+}
+.lobby .ground__rows:empty {
+  display: none;
+}
+.lobby .ground__rows h3 {
+  margin: 6px 0 -4px;
+  color: var(--lamp);
+  font: 600 15px/1.2 var(--sign, sans-serif);
+}
+/* Many or long answers: two beside each other, in as many lines as they need. */
+.lobby .ground__row:has(button:nth-child(5)) > div,
+.lobby [aria-labelledby='ground-MODE'] {
+  flex-wrap: wrap;
+  gap: 3px 0;
+}
+.lobby [aria-labelledby='ground-MODE'] button {
+  flex: 1 1 auto;
+  padding: 0 12px;
+}
+.lobby [aria-disabled='true'] button {
+  cursor: default;
+}
+.lobby [aria-disabled='true'] button:not([aria-checked='true']) {
+  background: #0d2c7399;
+  color: #c9d7ff99;
+}
+.lobby__note {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+.lobby__do {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 26px;
+}
+.lobby .ground__go {
+  min-width: 0;
+  padding: 0 40px;
+  white-space: nowrap;
+}
+.lobby .ground__go:disabled {
+  background: #0d2c73;
+  color: #c9d7ff;
+  cursor: default;
+}
+.lobby .lobby__no {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 2px;
+  font-size: 18px;
+  white-space: nowrap;
+}
+.lobby .lobby__no:hover > span {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.lobby__beside {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  bottom: 24px;
+  /* Beside the blue side and its seam, which lean to the left. */
+  left: 750px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14px;
+  pointer-events: none;
+}
+.lobby__beside > * {
+  box-sizing: border-box;
+  width: min(100%, 560px);
+}
+.lobby__people,
+.lobby__beside .ground__keys {
+  position: static;
+  padding: 16px 20px;
+  border-left: 6px solid var(--lamp);
+  background: #070c1ae0;
+  pointer-events: auto;
+}
+.lobby__people {
+  flex: none;
+}
+.lobby__beside .ground__keys {
+  min-height: 0;
+  overflow-y: auto;
+  border-color: var(--kit-light);
+  scrollbar-color: #5b86e8 transparent;
+  scrollbar-width: thin;
+}
+.lobby__beside .talk {
+  margin-top: auto;
+}
+.lobby__people h3 {
+  margin: 0 0 10px;
+  font: 700 26px/1 var(--sign, sans-serif);
+}
+.lobby__who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 20px;
+  margin: 0;
+  padding: 0;
+  font-size: 16px;
+  list-style: none;
+}
+.lobby__who li::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 7px;
+  border: 2px solid #c9d7ff;
+  border-radius: 50%;
+}
+.lobby__who li {
+  color: #c9d7ff;
+}
+.lobby__who b {
+  color: var(--chalk);
+  font-weight: 600;
+}
+.lobby__who [data-does='ready']::before {
+  border-color: #5fdc8b;
+  background: #5fdc8b;
+}
+.lobby__who [data-does='film']::before {
+  border-color: var(--lamp);
+}
+.lobby__who [data-does='no'] {
+  opacity: 0.6;
+}
+.lobby__teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  margin-top: 14px;
+}
+.lobby__people h4 {
+  margin: 0;
+  color: var(--lamp);
+  font: 600 20px/1.3 var(--sign, sans-serif);
+  overflow-wrap: anywhere;
+}
+[data-testid='team-second'] h4 {
+  margin-top: 12px;
+  font-size: 16px;
+}
+[data-testid='team-second'] .lobby__teams {
+  margin-top: 0;
+}
+.lobby__teams ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lobby__teams li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 28px;
+  font-size: 16px;
+}
+.lobby__teams li b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.lobby__teams li i {
+  color: #c9d7ff;
+  font-style: normal;
+}
+.lobby__teams small {
+  color: var(--lamp);
+  font-size: 13px;
+}
+.lobby__moves {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.ground .lobby__moves button,
+.ground .lobby__name button {
+  padding: 5px 8px;
+  background: #17409cb3;
+  font-size: 13px;
+}
+.ground .lobby__moves button:hover,
+.ground .lobby__name button:hover {
+  background: var(--kit-light);
+}
+.lobby__name input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 2px solid var(--lamp);
+  background: #0d2c73;
+  color: var(--lamp);
+  font: 600 20px/1 var(--sign, sans-serif);
+  user-select: text;
+}
+.lobby__name > span {
+  display: flex;
+  gap: 2px;
+  margin-top: 3px;
+}
+.lobby__name > span button {
+  flex: 1;
+}
+.ground .lobby__name button[aria-pressed='true'] {
+  background: var(--chalk);
+  color: var(--ink);
+}
+
+@media (max-width: 1280px) {
+  .lobby__beside {
+    left: 645px;
+  }
+}
+@media (max-height: 860px) {
+  .lobby .ground__rows {
+    gap: 9px;
+    margin: 14px 0 12px;
+  }
+}
+/* A low window: the question beside its answers, and everything closer. */
+@media (max-height: 720px) {
+  .lobby .ground__row {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    align-items: center;
+    gap: 10px;
+  }
+  .lobby .ground__row > span {
+    margin: 0;
+    line-height: 1.15;
+  }
+  .lobby__people h3 {
+    margin-bottom: 7px;
+    font-size: 22px;
+  }
+  .lobby__beside {
+    top: 14px;
+    right: 14px;
+    bottom: 14px;
+    gap: 9px;
+  }
+  .lobby__people,
+  .lobby__beside .ground__keys {
+    padding: 11px 15px;
+  }
+  .lobby__teams {
+    margin-top: 8px;
+  }
+  .lobby__teams li {
+    min-height: 25px;
+    font-size: 15px;
+  }
+}
+@media (max-width: 1000px) {
+  .lobby__beside {
+    left: 505px;
+  }
+  .lobby .ground__go {
+    padding: 0 26px;
+  }
+  .lobby__do {
+    gap: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .friends-turn[data-big='true'] {
+    animation: none;
+  }
 }
 
 /* One choice under the other, with its number. */

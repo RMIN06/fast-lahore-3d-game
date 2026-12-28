@@ -3,56 +3,59 @@ import { MINIGAMES } from '../../minigames/registry';
 import type { MiniGameId } from '../../minigames/schema';
 import { useTaskStore } from '../../state/task-store';
 import { keepsKey } from '../../ui/arrow-focus';
-import { placesOf, SHARED_GAMES, titleOf } from '../games';
+import { SHARED_GAMES, titleOf } from '../games';
 import { useFriendsStore } from '../open';
 import { useRoomStore } from '../store';
 import { useFreeMouse } from './mouse';
-import { askFriends, playAlone } from './start';
-import { modeLabel } from './words';
+import { useLeaderName } from './names';
+import { askFriends, offerToAll, playAlone } from './start';
 
 const close = () => useFriendsStore.getState().close();
 
+/** A game was started in a room: with everybody, watched, or alone? */
 export function StartCard({ game, mode }: { game: MiniGameId; mode: string }) {
-  const leader = useRoomStore((s) => s.leader);
-  const you = useRoomStore((s) => s.you);
+  const leads = useRoomStore((s) => s.leader === s.you);
   const busy = useRoomStore((s) => Boolean(s.match ?? s.offer));
-  const name = useRoomStore(
-    (s) => s.peers.find((p) => p.id === s.leader)?.name ?? 'the leader',
-  );
-  const leads = leader === you;
+  const name = useLeaderName();
   const shared = SHARED_GAMES.find((g) => g.id === game);
   useFreeMouse();
 
-  const offers =
-    shared && leads && !busy
-      ? MINIGAMES[game].modes
-          .filter((m) => shared.modes.includes(m.id))
-          // The way that was chosen already stands first.
-          .sort((a, b) => Number(b.id === mode) - Number(a.id === mode))
-          .map((m) => ({
-            label: `With friends: ${modeLabel(game, m.id)}`,
-            act: () =>
-              useRoomStore
-                .getState()
-                .offerGame(game, m.id, shared.sides, placesOf(game)),
-          }))
-      : [];
-  const wish =
-    shared && !leads && !busy
+  const choices = [
+    ...(shared && !busy
+      ? [
+          leads
+            ? {
+                label: 'With friends',
+                act: () =>
+                  offerToAll(
+                    game,
+                    shared.modes.includes(mode) ? mode : shared.modes[0]!,
+                  ),
+              }
+            : {
+                label: `Ask ${name} to start it for all`,
+                act: () => {
+                  useRoomStore.getState().wish(game);
+                  useTaskStore
+                    .getState()
+                    .notify(`${name} knows what you want.`);
+                },
+              },
+        ]
+      : []),
+    ...(shared?.alone
       ? [
           {
-            label: `Ask ${name} to start it for all`,
-            act: () => {
-              useRoomStore.getState().wish(game);
-              useTaskStore.getState().notify(`${name} knows what you want.`);
-            },
+            label: 'Play alone, friends can watch',
+            act: () =>
+              useFriendsStore.setState({ view: 'solo', wish: { game, mode } }),
           },
         ]
-      : [];
-  const choices = [
-    ...offers,
-    ...wish,
-    { label: 'Play alone', act: () => playAlone(game, mode) },
+      : []),
+    {
+      label: shared?.alone ? 'Practice alone' : 'Play alone',
+      act: () => playAlone(game, mode),
+    },
   ];
   const choose = (i: number) => {
     const choice = choices[i];
@@ -89,9 +92,7 @@ export function StartCard({ game, mode }: { game: MiniGameId; mode: string }) {
           : !shared
             ? 'This one is only for one player so far.'
             : leads
-              ? shared.sides === 'two'
-                ? 'Everybody gets a card to join. Then you make the teams.'
-                : 'Everybody in the room gets a card to join.'
+              ? 'With friends: you set the game, everybody says Ready.'
               : `${name} is the leader and starts the games for all.`}
       </p>
       <div className="friends-card__do friends-card__list">

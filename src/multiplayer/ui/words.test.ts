@@ -39,10 +39,13 @@ describe('words of the friends screens', () => {
     expect(phraseOf('KeyW')).toBeUndefined();
   });
 
-  it('tells how a game is played, but not for teams with their own rules', () => {
+  it('tells how a game is played, without the keys that friends do not have', () => {
     expect(howTo('raindash', 'gate-library')?.keys.length).toBeGreaterThan(0);
     expect(howTo('societyweek', 'poems')?.goal).toBeTruthy();
-    expect(howTo('cricket', 'match')).toBeUndefined();
+    expect(howTo('cricket', 'match')?.keys.length).toBeGreaterThan(3);
+    const chess = howTo('chess', 'medium')!.keys.map(([key]) => key);
+    expect(chess).toContain('Drag');
+    expect(chess).not.toContain('H');
   });
 
   it('makes a link and names games and members', () => {
