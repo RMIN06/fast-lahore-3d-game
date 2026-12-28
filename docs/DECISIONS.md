@@ -886,3 +886,5 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **All of this is notes on the line of the voices** (`src/multiplayer/net/notes.ts`): the room server hands those bytes to everybody, so it did not have to change. A note may be lost, so what counts is said again. An old page takes a note for a broken piece of voice and drops it.
 - **The settings of a match come from its host as its first event.** Without them the game begins after five seconds with the usual ones.
 - **The server lets an offer run out after one or three minutes.** While somebody still looks at the tutorial the page of the leader makes it again, and who was ready stays ready.
+- **Voices go before notes.** The server lets only three speakers through at a time, so a watched match is sent less often while two talk and waits while three talk. A chat line that did not get through within 8 seconds says "not sent". When three talk without any pause, chat waits; only a change of the server could help there.
+- **Who walked away is not kept in the room by notes:** after 8 minutes without a key or the mouse, or with a hidden page, nothing is said again and watching ends.

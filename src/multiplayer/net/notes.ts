@@ -23,9 +23,8 @@ export const plain = (text: string) =>
     .replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-/** The same rule as for the names of players (`nameProblem` in ui/words.ts). */
 const ROLL = /\d{2}\s*[a-z]\s*-?\s*\d{4}|[a-z]\s*\d{2}\s*-?\s*\d{4}/i;
-/** Anything that looks like a roll number is no name of a team. */
+/** Anything that looks like a roll number, also as in the e-mail address: never sent as a name. */
 export const isRollNumber = (text: string) => ROLL.test(text);
 const words = (most: number) =>
   z
