@@ -846,7 +846,7 @@ export class FutsalMatch implements Session {
     this.whistle();
   }
   /** The button that went on is still down: letting it go is no shot. */
-  private lift = false;
+  protected lift = false;
   protected skips() {
     const { input } = this.ctx;
     let hit = false;

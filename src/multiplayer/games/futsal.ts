@@ -788,6 +788,7 @@ export class SharedFutsal extends FutsalMatch {
     if (begun === 2 && this.intro) {
       this.intro = false;
       this.shown.visible = true;
+      this.lift = true;
     }
     if (e.c !== this.c) {
       // Everybody is put to his place, and that counts one more.
@@ -822,6 +823,7 @@ export class SharedFutsal extends FutsalMatch {
     if (this.party && (now === 'play' || now === 'restart')) {
       this.party = undefined;
       this.shown.visible = true;
+      this.lift = true;
       this.screen.again(false);
     }
     const r = match.restart;
@@ -1063,6 +1065,8 @@ export class SharedFutsal extends FutsalMatch {
   }
 
   protected override lineUp() {
+    // A button from the time of the joy is still down: letting it go is no shot.
+    if (this.party) this.lift = true;
     this.party = undefined;
     // Only your own man takes you with him to his place.
     for (const m of this.men) m.you = m === this.you;

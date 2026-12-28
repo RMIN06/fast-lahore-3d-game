@@ -811,6 +811,65 @@ describe('one pitch, several computers', () => {
     expect(guest!.game.hud().help).toContain('V: camera');
   });
 
+  test('V of the host: only his camera, and the match he leads goes on', () => {
+    const r = room(2, { mode: '5v5', view: 'side' });
+    r.run(4);
+    const [host, guest] = r.list as [Friend, Friend];
+    const { clock } = host.game.match;
+    host.game.otherCamera();
+    r.run(3, (dt) => chase(host, dt));
+    expect(host.game.side).toBe(false);
+    expect(guest.game.side).toBe(true);
+    expect(host.game['leading']).toBe(true);
+    expect(guest.game.match.clock).toBeLessThan(clock - 1);
+    host.game.otherCamera();
+    r.run(1);
+    expect(host.game.side).toBe(true);
+    host.game.men.forEach((m, i) =>
+      expect(
+        m.who.at.distanceTo(guest.game.men[i]!.who.at),
+        `man ${i}`,
+      ).toBeLessThan(1.2),
+    );
+  });
+
+  for (const view of ['side', 'behind'] as const)
+    test(`${view}: a button that is still down after the joy of a goal is no shot, for nobody`, () => {
+      // The joy and the slow repeat are only there with a picture.
+      const r = room(2, {
+        view,
+        more: { renderer: { domElement: { height: 720 } } as never },
+      });
+      for (let i = 0; i < 60; i += 1)
+        if (r.list.some((f) => f.game['intro'] || !f.game['started'])) r.run(1);
+      r.run(1);
+      const [host] = r.list;
+      resume(host!.game.match);
+      r.run(0.5);
+      host!.game['scored'](0);
+      for (let i = 0; i < 60; i += 1)
+        if (!r.list.every((f) => f.game['party'])) r.run(0.1);
+      r.run(0.3);
+      expect(r.list.every((f) => f.game['party'])).toBe(true);
+      const key = view === 'side' ? 'KeyK' : 'Mouse0';
+      for (const f of r.list) f.input.down(key);
+      const most = r.list.map(() => 0);
+      let after = 0;
+      r.run(14, () => {
+        if (
+          r.list.some((f) => f.game['party'] ?? f.game.match.phase === 'goal')
+        )
+          return;
+        after += 1;
+        r.list.forEach((f, i) => {
+          const c = view === 'side' ? f.game['power'] : f.game['charger'];
+          most[i] = Math.max(most[i]!, c.value);
+        });
+      });
+      expect(after).toBeGreaterThan(60);
+      expect(most).toEqual([0, 0]);
+    });
+
   test('the match is what was chosen on the start screen', () => {
     const own_: Record<string, number> = {
       time: 3,
