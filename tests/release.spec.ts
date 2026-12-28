@@ -42,6 +42,13 @@ test('loading screen, load time within budget, presets, controls in the pause me
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  // Somebody who has been here: a new student reads messages instead (last-night.spec.ts).
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'fast-lahore.settings.v1',
+      JSON.stringify({ graphics: 'auto', volume: 0.8, clock: 'fast' }),
+    ),
+  );
   await page.goto('/');
   await page.getByRole('button', { name: 'New game' }).click();
   await page.getByLabel('Roll number *').fill('23L-1234');

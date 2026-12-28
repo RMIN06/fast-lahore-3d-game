@@ -29,8 +29,16 @@ export async function waitForGame(page: Page) {
   // Somebody who has never been here sees the opening first: Space held skips it.
   const opening = page.getByTestId('opening');
   if (await opening.count()) {
-    await page.keyboard.down('Space');
-    await expect(opening).toHaveCount(0, { timeout: 60_000 });
+    // A key that is held repeats itself; Playwright sends it once.
+    await expect
+      .poll(
+        async () => {
+          await page.keyboard.down('Space');
+          return opening.count();
+        },
+        { timeout: 90_000, intervals: [300] },
+      )
+      .toBe(0);
     await page.keyboard.up('Space');
   }
   // Software WebGL can delay the lazy dev overlay on a cold start.

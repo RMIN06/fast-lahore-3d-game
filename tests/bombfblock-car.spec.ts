@@ -34,7 +34,9 @@ test('a car to the next box, and the campus as before after leaving', async ({
       return new Function('g', 'driving', code)(live.game, driving) as T;
     }, body);
   await expect
-    .poll(() => game<string>('return g ? g.step : "none"'))
+    .poll(() => game<string>('return g ? g.step : "none"'), {
+      timeout: 45_000, // it begins when the walking map of the campus is there
+    })
     .toBe('find');
 
   // Beside the nearest vehicle, looking at it.
