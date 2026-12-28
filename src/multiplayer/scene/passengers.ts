@@ -2,12 +2,11 @@ import type { Camera, PerspectiveCamera } from 'three';
 import * as driving from '../../driving/api';
 import type { Cabin } from '../../driving/api';
 import {
-  besideDoor,
   doorTowards,
-  facingDoor,
+  DoorWalk,
   outOf,
   Walk,
-  wayRound,
+  wayFrom,
 } from '../../driving/approach';
 import { RideCamera } from '../../driving/camera';
 import { exitPlace } from '../../driving/exit';
@@ -42,9 +41,8 @@ import type { Taken } from './taken';
 /** One gets in and out below this speed (m/s), and this near (m). */
 const SLOW = 2.5,
   REACH = 2.6;
-/** The car has moved on, so the way to its door is another one (m, rad). */
-const MOVED = 0.2,
-  TURNED = 0.08;
+/** The car has moved on, so the place to stand is another one (m). */
+const MOVED = 0.2;
 /** Longer than this nobody walks to a door (s). */
 const WALK_MOST = 12;
 
@@ -74,11 +72,12 @@ interface Own extends Taken {
   phase: 'walk' | 'sits' | 'away';
   t: number;
   walk: Walk;
+  toDoor: DoorWalk;
   boarding: Boarding;
-  /** Where the vehicle stood when the way was made. */
-  car: { x: number; z: number; yaw: number };
   other: boolean;
-  exit: Vec3 | undefined;
+  /** The way out, and where the vehicle stood then. */
+  leaves: ReturnType<typeof wayFrom> | undefined;
+  car: { x: number; z: number };
 }
 
 export class Passengers {
@@ -168,6 +167,7 @@ export class Passengers {
     this.seat.yaw = driver.rig?.body?.() ?? player.yaw();
     this.seat.walks = true;
     this.seat.out = undefined;
+    const walk = new Walk(at, this.seat.yaw);
     this.you = {
       by: peer.id,
       seat,
@@ -175,43 +175,24 @@ export class Passengers {
       before: mode,
       phase: 'walk',
       t: 0,
-      walk: new Walk(at, this.seat.yaw),
+      walk,
+      toDoor: new DoorWalk(
+        walk,
+        seatSpec(cabin.spec, seat),
+        cabin.motion,
+        driving.surroundings(),
+      ),
       boarding: new Boarding(cabin.spec, true),
-      car: { x: 0, z: 0, yaw: 0 },
       other: false,
-      exit: undefined,
+      leaves: undefined,
+      car: { x: 0, z: 0 },
     };
-    this.toSeat(this.you, cabin);
     driver.seat = this.seat;
     if (mode !== 'free') setMode('third');
     this.eyes.begin(cabin.motion.yaw, at[1]);
     useTaskStore.getState().setFocus(undefined);
   }
 
-  /** The way to the door of the seat, round the car as it stands now. */
-  private toSeat({ car, walk, seat }: Own, { spec, motion: m }: Cabin) {
-    const own = seatSpec(spec, seat);
-    Object.assign(car, { x: m.x, z: m.z, yaw: m.yaw });
-    walk.go(
-      this.way({ spec, motion: m }, outOf(m, besideDoor(own))),
-      m.yaw + facingDoor(own),
-    );
-  }
-  private way(
-    { spec, motion: m }: Pick<Cabin, 'spec' | 'motion'>,
-    goal: readonly [number, number],
-  ) {
-    const [x, y, z] = this.seat.at;
-    const around = driving.surroundings();
-    return wayRound(
-      spec,
-      m,
-      [x, z],
-      goal,
-      (a, b) =>
-        around?.open({ x: a[0], y, z: a[1] }, { x: b[0], y, z: b[1] }) ?? true,
-    );
-  }
   private readonly floor = (x: number, z: number, y: number) =>
     driving.surroundings()?.floor(x, z, y);
 
@@ -260,17 +241,16 @@ export class Passengers {
         .getState()
         .notify('No room to get out here. Wait a little.');
     }
-    const { spec, motion: m } = cabin;
-    const own = seatSpec(spec, you.seat);
-    const door = doorTowards(own, m, at[0], at[2]);
-    you.other = door !== own;
-    const [x, z] = outOf(m, besideDoor(door));
-    const near = Math.hypot(x - at[0], z - at[2]) < 0.6;
-    you.exit =
-      near && driving.surroundings()!.free(x, at[1], z) ? [x, at[1], z] : at;
+    this.leaveBy(you, cabin, at);
     you.boarding.out();
-    Object.assign(you.car, { x: m.x, z: m.z, yaw: m.yaw });
-    this.seat.out = { at: [x, at[1], z], yaw: m.yaw + facingDoor(door) };
+  }
+  private leaveBy(you: Own, { spec, motion: m }: Cabin, at: Vec3) {
+    const own = seatSpec(spec, you.seat);
+    you.leaves = wayFrom(own, m, at, driving.surroundings()!);
+    you.other = you.leaves.door !== own;
+    you.car.x = m.x;
+    you.car.z = m.z;
+    this.seat.out = you.leaves;
   }
 
   /** After all vehicles have moved. */
@@ -287,16 +267,19 @@ export class Passengers {
     if (t) {
       // The driver may be out a moment before those he took along.
       const cabin = this.cabin(t.by) ?? a?.cabin;
-      if (!cabin) return;
+      // Without its picture there is no place for him in it yet.
+      if (!cabin?.model?.group.parent) return this.forget(id);
       if (!a || a.boarding.way === 'out') {
         this.forget(id);
-        const onFoot = atDoor(f.foot, cabin.motion);
+        const m = cabin.motion;
+        const onFoot = atDoor(f.foot, m);
+        const own = seatSpec(cabin.spec, t.seat);
         a = {
           rider: new Rider(f.peer.look as Avatar),
           cabin,
           seat: t.seat,
           boarding: new Boarding(cabin.spec, onFoot),
-          other: false,
+          other: onFoot && doorTowards(own, m, f.foot!.x, f.foot!.z) !== own,
         };
         this.riders.set(id, a);
       }
@@ -344,6 +327,8 @@ export class Passengers {
   private own(dt: number) {
     const { you, seat } = this;
     if (!you) return;
+    // A game begins: like the wheel, the car lets go of the player.
+    if (useMiniGameStore.getState().active) return this.throwOut();
     const cabin = this.rides.cabin(you.by) ?? (you.t ? this.last : undefined);
     if (!cabin?.model?.group.parent && you.phase !== 'away')
       return this.throwOut();
@@ -361,15 +346,10 @@ export class Passengers {
         return useTaskStore.getState().notify('The car is gone.');
       }
       if (!this.keepSeat(you, this.last!, true)) return;
-      const { car, walk } = you;
-      if (
-        Math.hypot(m.x - car.x, m.z - car.z) > MOVED ||
-        Math.abs(Math.sin(m.yaw - car.yaw)) > TURNED
-      )
-        this.toSeat(you, this.last!);
-      const there = walk.step(dt, this.floor);
-      seat.yaw = walk.yaw;
+      const there = you.toDoor.step(dt, m, this.floor);
+      seat.yaw = you.walk.yaw;
       if (there) {
+        you.other = you.toDoor.other;
         you.phase = 'sits';
         seat.walks = false;
         const name = this.list.find((f) => f.peer.id === you.by)?.peer.name;
@@ -412,7 +392,8 @@ export class Passengers {
       you.rider.show(false, false);
       const there = you.walk.step(dt, this.floor);
       seat.yaw = you.walk.yaw;
-      if (there || you.t > WALK_MOST) return this.stand([...seat.at], seat.yaw);
+      if (there || you.t > WALK_MOST)
+        return this.stand(you.leaves!.to, seat.yaw);
     }
     driver.seat = seat;
     const phase =
@@ -426,30 +407,23 @@ export class Passengers {
 
   /** Out: beside the door, and on from there to the free place. */
   private onFoot(you: Own, cabin: Cabin) {
-    const { spec, motion: m } = cabin;
+    const { motion: m } = cabin;
     const { seat } = this;
-    const { car } = you;
-    const own = seatSpec(spec, you.seat);
-    const door = doorTowards(
-      own,
-      m,
-      ...outOf(m, [0, you.other ? -own.door[1] : own.door[1]]),
-    );
-    const [x, z] = outOf(m, besideDoor(door));
-    // The driver went on while one got out: then the ground beside the door will do.
-    const moved = Math.hypot(m.x - car.x, m.z - car.z) > MOVED;
-    seat.at[0] = x;
-    seat.at[1] = this.floor(x, z, m.y) ?? m.y;
-    seat.at[2] = z;
-    seat.yaw = m.yaw + facingDoor(door);
+    // The driver went on while one got out: what was free there is far now.
+    if (Math.hypot(m.x - you.car.x, m.z - you.car.z) > MOVED) {
+      const at = this.exitFrom(you, cabin);
+      if (!at) return this.throwOut();
+      this.leaveBy(you, cabin, at);
+    }
+    const { at, yaw, way } = you.leaves!;
+    [seat.at[0], seat.at[1], seat.at[2]] = at;
+    seat.yaw = yaw;
     seat.walks = true;
     seat.out = undefined;
     you.phase = 'away';
     you.t = 0.001;
-    you.walk = new Walk(seat.at, seat.yaw);
-    const { exit } = you;
-    if (exit && !moved && Math.hypot(exit[0] - x, exit[2] - z) > 0.05)
-      you.walk.go(this.way(cabin, [exit[0], exit[2]]));
+    you.walk = new Walk(seat.at, yaw);
+    you.walk.go(way);
   }
 
   /**
@@ -469,7 +443,7 @@ export class Passengers {
         return false;
       }
       you.seat = other;
-      if (walks) this.toSeat(you, cabin);
+      if (walks) you.toDoor.to(seatSpec(cabin.spec, other), cabin.motion);
       return true;
     }
     return true;

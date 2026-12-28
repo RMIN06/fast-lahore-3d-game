@@ -67,9 +67,13 @@ export const cabin = (): Cabin | undefined => drive?.cabin();
 /**
  * A friend sits down in a vehicle that stands here as well, and takes it along:
  * what stands here goes. Undefined when nothing of that kind stands there.
+ * @param first he keeps it when you are getting into the same one.
  */
-export const takeAlong = (kind: VehicleKind, at: Vec3): Lent | undefined =>
-  drive?.takeAlong(kind, at);
+export const takeAlong = (
+  kind: VehicleKind,
+  at: Vec3,
+  first: boolean,
+): Lent | undefined => drive?.takeAlong(kind, at, first);
 /** The friend has got out: it stands there, for everybody. True when it is drawn. */
 export const standsHere = (
   kind: VehicleKind,
