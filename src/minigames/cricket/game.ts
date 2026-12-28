@@ -1807,6 +1807,8 @@ export class Cricket implements Session {
           this.bodies.grabs(this.bodies.men[e.man]!, e.air);
         stage.sound('ball-catch', where, { strength: 0.7 });
         if (e.dive) this.scrapes(where, 0.9, GRASS);
+        // A ball out of the air: the whole ground holds its breath.
+        if (live && e.air) this.lens.jolt(0.6);
         break;
       case 'take':
         stage.sound('ball-catch', where, { strength: 0.7 });
@@ -1970,6 +1972,7 @@ export class Cricket implements Session {
       sub = `${sub ? `${sub}. ` : ''}${KINDS.find((k) => k.id === b.kind)!.name} from ${this.bowlerNow.name}`;
     else
       sub = `${sub ? `${sub}, ` : ''}${kindOf(b.kind).name.toLowerCase()} at ${this.speed} km/h`;
+    sub = sub.charAt(0).toUpperCase() + sub.slice(1);
     if (d.out && !real.out)
       sub = free ? 'Free hit: not out' : 'No-ball: not out';
     else if (d.extra === 'noball') sub = 'No-ball: one run and a free hit';

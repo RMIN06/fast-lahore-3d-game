@@ -265,10 +265,11 @@ export class Lens {
         const far = Math.hypot(look.x - at.x, look.z - at.z);
         const high = s.up > 0.3;
         fov = clamp(54 - far * 0.65, high ? 38 : 26, 50);
-        // A high ball stays in the upper half: the ground is never lost.
+        // A high ball stays in the upper half: the ground is never lost, not
+        // even behind the strip with the score.
         look.y = Math.min(
           look.y,
-          at.y + far * Math.tan(((fov / 2 - 5) * Math.PI) / 180),
+          at.y + far * Math.tan(((fov / 2 - 9) * Math.PI) / 180),
         );
         gaze = 6;
         if (this.cutIn < 99 && this.cutIn > 0) {
