@@ -267,40 +267,55 @@ describe('a friend on the other screen', () => {
 
 describe('who watches', () => {
   test('comes in the middle, has the score, and sees every motion', () => {
-    const r = open({ points: 2 });
-    const [a, b] = r.list.map((s) => s.game) as [SharedDuel, SharedDuel];
-    r.run(35, r.play);
-    const w = r.watch().game;
-    r.run(4, r.play);
-    expect(w.phase).not.toBe('walk');
-    const did = [motions(a, 0), motions(b, 1)] as const,
-      shown = [motions(w, 0), motions(w, 1)] as const;
-    const seen = looks(w, 1);
-    let logs = 0;
-    r.run(60, r.play, () => {
-      for (const o of [...did, ...shown, seen]) o.see();
-      if (w.phase === 'live' && a.phase === 'live' && w.n === a.n) {
-        logs += 1;
-        expect(w.log).toBe(a.log);
+    // One match has only some 25 motions of each: one more or less is luck.
+    const count = [0, 0],
+      all = [0, 0],
+      parts = [0, 0],
+      allParts = [0, 0];
+    for (const seed of [1, 2, 3, 4]) {
+      const r = open({ points: 2 }, undefined, seed);
+      const [a, b] = r.list.map((s) => s.game) as [SharedDuel, SharedDuel];
+      r.run(35, r.play);
+      const w = r.watch().game;
+      r.run(4, r.play);
+      expect(w.phase).not.toBe('walk');
+      const did = [motions(a, 0), motions(b, 1)] as const,
+        shown = [motions(w, 0), motions(w, 1)] as const;
+      const seen = looks(w, 1);
+      let logs = 0;
+      r.run(60, r.play, () => {
+        for (const o of [...did, ...shown, seen]) o.see();
+        if (w.phase === 'live' && a.phase === 'live' && w.n === a.n) {
+          logs += 1;
+          expect(w.log).toBe(a.log);
+        }
+      });
+      expect(logs).toBeGreaterThan(200);
+      for (const i of [0, 1] as const) {
+        const [real, now] = [did[i].list, shown[i].list];
+        expect(now.length).toBeLessThanOrEqual(real.length + 1);
+        count[i] += now.length;
+        all[i] += real.length;
+        parts[i] += whole(now);
+        allParts[i] += whole(real);
       }
-    });
-    expect(logs).toBeGreaterThan(200);
-    for (const i of [0, 1] as const) {
-      const [real, now] = [did[i].list, shown[i].list];
-      expect(now.length).toBeGreaterThan(real.length * 0.85);
-      expect(now.length).toBeLessThanOrEqual(real.length + 1);
-      expect(whole(now)).toBeGreaterThan(whole(real) * 0.8);
+      expect(seen.most.step).toBeLessThan(10);
+      expect(seen.most.away).toBeLessThan(1);
+      const hud = w.hud();
+      expect(hud.score).toMatch(/^Lions \d+ – \d+ Eagles$/);
+      expect(hud.help).toContain('You watch');
+      expect(hud.keys).toEqual([['Esc', 'stop watching']]);
+      r.run(400, r.play);
+      expect(a.result()).toBeDefined();
+      expect(a.log.startsWith(w.log)).toBe(true);
+      r.list.forEach((s) => s.game.dispose());
+      last = undefined;
     }
-    expect(seen.most.step).toBeLessThan(10);
-    expect(seen.most.away).toBeLessThan(1);
-    const hud = w.hud();
-    expect(hud.score).toMatch(/^Lions \d+ – \d+ Eagles$/);
-    expect(hud.help).toContain('You watch');
-    expect(hud.keys).toEqual([['Esc', 'stop watching']]);
-    r.run(400, r.play);
-    expect(a.result()).toBeDefined();
-    expect(a.log.startsWith(w.log)).toBe(true);
-  });
+    for (const i of [0, 1] as const) {
+      expect(count[i]).toBeGreaterThan(all[i]! * 0.85);
+      expect(parts[i]).toBeGreaterThan(allParts[i]! * 0.8);
+    }
+  }, 120_000);
 
   for (const level of [0, 2])
     test(`sees one play alone against the computer, level ${level}`, () => {
