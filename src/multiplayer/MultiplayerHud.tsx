@@ -15,7 +15,13 @@ import { isIn } from './games/court';
 import { useSideStore } from './side';
 import { useRoomStore } from './store';
 import { Lobby, SoloScreen } from './ui/Lobby';
-import { OfferLine, TeamsLine, WatchLine, WatchSign } from './ui/Lines';
+import {
+  OfferLine,
+  TeamsLine,
+  Viewers,
+  WatchLine,
+  WatchSign,
+} from './ui/Lines';
 import { Panel } from './ui/Panel';
 import { Phrases } from './ui/Phrases';
 import { TurnCard } from './ui/TurnCard';
@@ -173,7 +179,10 @@ export default function MultiplayerHud() {
         data-testid="friends-side"
       >
         {playing && inside && !overlay && view !== 'panel' && (
-          <PlayButton there={there} />
+          <div className="friends-row">
+            <PlayButton there={there} />
+            <Viewers />
+          </div>
         )}
         {status === 'lost' && (
           <p className="friends-line" role="status">

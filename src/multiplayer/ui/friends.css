@@ -116,6 +116,14 @@
 html:has(.panel[role='dialog']) .friends-side {
   left: calc(clamp(20px, 5.2vw, 100px) + 490px);
 }
+.friends-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.friends-row .friends-line {
+  font-size: 13px;
+}
 .friends-play {
   display: flex;
   align-items: center;
@@ -479,8 +487,13 @@ html:has(.lobby) .friends-side {
   scrollbar-color: #5b86e8 transparent;
   scrollbar-width: thin;
 }
+/* Nothing to set: only some air. */
 .lobby .ground__rows:empty {
-  display: none;
+  margin: 0 0 14px;
+}
+/* The card needs the place of the hint in a low window. */
+html:has(.friends-card) .controls-hint {
+  visibility: hidden;
 }
 .lobby .ground__rows h3 {
   margin: 6px 0 -4px;
@@ -519,7 +532,7 @@ html:has(.lobby) .friends-side {
   padding: 0 40px;
   white-space: nowrap;
 }
-.lobby .ground__go[aria-disabled='true'] {
+.ground.lobby .ground__go[aria-disabled='true'] {
   background: #0d2c73;
   color: #c9d7ff;
   cursor: default;

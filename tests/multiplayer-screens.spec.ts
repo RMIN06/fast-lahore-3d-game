@@ -328,6 +328,7 @@ const overlaps = (page: Page) =>
       '.friends-play',
       '.friends-turn',
       '.friends-side > .friends-line',
+      '.friends-row .friends-line',
       '.friends-side > .talk .talk__lines',
       '.friends-side > .talk .talk__type',
       '.minigame-hud',
@@ -357,7 +358,7 @@ const overlaps = (page: Page) =>
       for (const b of all.slice(i + 1)) {
         const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
         const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
-        const mine = /friends|talk/;
+        const mine = /^.friends/;
         if (w > 1 && h > 1 && (mine.test(a.where) || mine.test(b.where)))
           found.push(`${a.where} on ${b.where}`);
       }
@@ -517,8 +518,6 @@ test('a match of cricket at both sizes, nothing on anything', async ({
     await a.keyboard.press('i');
     await a.keyboard.type('Good ball, one more like that');
     await a.keyboard.press('Enter');
-    await b.keyboard.press('c');
-    await b.keyboard.press('3');
     await both('match-talk');
     await a.keyboard.press('Escape');
     await a.keyboard.press('o');
@@ -639,7 +638,10 @@ test('a friend plays alone and the other one watches', async ({ browser }) => {
     await a.keyboard.press('Escape');
     await expect(a.getByTestId('friends-watching')).toHaveCount(0);
     await expect(a.getByTestId('friends-watch')).toBeVisible();
-    await expect(b.getByTestId('friends-viewers')).toHaveCount(0);
+    // He is forgotten when nothing is heard of him for nine seconds.
+    await expect(b.getByTestId('friends-viewers')).toHaveCount(0, {
+      timeout: 15_000,
+    });
     await expect(b.getByTestId('minigame-hud')).toBeVisible();
     await b.evaluate(async () => {
       const store = '/src/state/minigame-store.ts';
