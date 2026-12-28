@@ -403,6 +403,13 @@ html:has(.tv) .friends-side[data-playing='true'] {
     width: 225px;
   }
 }
+/* Beside the open panel: under the keys of the game at the right. */
+@media (max-width: 1000px) {
+  html:has(.panel[role='dialog'])
+    .friends-side[data-playing='true'][data-view='panel'] {
+    top: 322px;
+  }
+}
 /* The start screen of the game is blue there. */
 html:has(.ground:not(.lobby)) .friends-side[data-playing='true'] {
   display: none;

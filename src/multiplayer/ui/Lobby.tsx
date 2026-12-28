@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { MiniGameId } from '../../minigames/schema';
 import { useAppStore } from '../../state/app-store';
+import { useTutorialStore } from '../../tutorials/store';
 import { keepsKey } from '../../ui/arrow-focus';
 import { throughRows } from '../../ui/ground-rows';
 import { KeysBoard, Rows } from '../../ui/GroundMenu';
@@ -58,7 +59,23 @@ interface ScreenProps {
 function Screen(p: ScreenProps) {
   const { rows, choose } = p;
   const box = useRef<HTMLElement>(null);
+  /** The small buttons were reached with Tab, not with the mouse. */
+  const tabbed = useRef(false);
+  const film = useTutorialStore((s) => Boolean(s.open));
   useFreeMouse();
+  // After the tutorial Enter is the big button again, not the film once more.
+  useEffect(() => {
+    if (!film) return;
+    const screen = box.current;
+    return () => {
+      tabbed.current = false;
+      requestAnimationFrame(() =>
+        screen
+          ?.querySelector<HTMLElement>('.ground__go')
+          ?.focus({ preventScroll: true }),
+      );
+    };
+  }, [film]);
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
       const { view, typing } = useFriendsStore.getState();
@@ -73,10 +90,12 @@ function Screen(p: ScreenProps) {
         if (enter || e.code === 'Escape') (on as HTMLElement).blur();
         return e.stopPropagation();
       }
+      if (e.code === 'Tab') tabbed.current = true;
       if (PASS.test(e.code)) return;
       e.stopPropagation();
       // A button that was chosen with Tab does its own work.
       const own =
+        tabbed.current &&
         on instanceof HTMLButtonElement &&
         box.current!.contains(on) &&
         !on.matches('[role=radio], .ground__go');
@@ -92,11 +111,13 @@ function Screen(p: ScreenProps) {
     return () => window.removeEventListener('keydown', press, true);
   });
   const title = titleOf(p.id);
+  const view = rows.find((r) => r.id === 'view')?.at;
   const part = (mine: boolean) => rows.filter((r) => r.mine === mine);
   const own = part(true);
   return (
     <section
       ref={box}
+      onPointerDown={() => (tabbed.current = false)}
       className="ground lobby"
       aria-label={`Start ${title}`}
       data-testid="friends-lobby"
@@ -131,7 +152,7 @@ function Screen(p: ScreenProps) {
       </div>
       <div className="lobby__beside">
         {p.children}
-        <KeysBoard id={p.id} keys={howTo(p.id, p.mode)?.keys ?? []} />
+        <KeysBoard id={p.id} keys={howTo(p.id, p.mode, view)?.keys ?? []} />
         <Talk />
       </div>
     </section>

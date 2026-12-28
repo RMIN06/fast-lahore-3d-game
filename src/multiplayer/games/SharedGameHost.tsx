@@ -307,7 +307,9 @@ export class Host {
             summary:
               this.part === 'watch'
                 ? 'The game you watched is over.'
-                : 'The game is over for everybody.',
+                : you
+                  ? 'The game is over for everybody.'
+                  : 'You are no longer in the room, so the game ended.',
             finished: !this.left,
           },
         });

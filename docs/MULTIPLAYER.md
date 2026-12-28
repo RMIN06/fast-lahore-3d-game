@@ -32,13 +32,13 @@ A room for 5 or 8 friends on the same campus, by code or invite link. One of the
 - **Turns:** a game with turns says who plays now and who is next (`turnSign`, `ui/TurnCard.tsx`): big for 2.5 seconds when your turn begins, then a small sign. A captain puts in somebody else with B: the message `pick` goes to the room server, which adds it to the match for all (`games/order.ts`).
 - **More keys in a room:** O the panel (also during a game), I writes to the friends, Y opens the start screen of an offered game, J watches a friend who plays alone. O offers a draw in chess, and I and O give change in chai rush; there the friends have no key, only the button.
 - **Keys C and Z** belong to two things. In a room C opens the phrases and Z talks, as before; a fight then starts with R only. While a fight goes on, C kicks and Z jumps aside, and there is no talking by key (`friends` in `fight/hook.ts`). At the wheel C is the view, so there are no phrases there. Outside a room nothing changes.
-- **Vehicles:** the pose of a friend says bike or kind of car; `scene/ride.ts` draws it. The parked car he took still stands there for the others: parking places are not shared.
+- **Vehicles:** the pose of a friend says bike or kind of car; `scene/ride.ts` draws it. The parked car he took goes away for the others too, and stands where he leaves it (`takeAlong` and `standsHere` in `driving/drive.ts`).
 
 ## The start screen with friends
 
 The offer of the room server is the start screen (`ui/Lobby.tsx`, rules in `ui/lobby-rules.ts`). It looks like the blue screen of the game for one and uses its parts (`Rows` and `KeysBoard` of `src/ui/GroundMenu.tsx`).
 
-- `offer.joined` means Ready, `answer(false)` means not now. The leader is in it from the start; his screen opens by itself. The others see one line, "Ali starts Cricket. Y Join", and walk on until they press Y. Esc goes for a walk again while the others get ready.
+- `offer.joined` means Ready, `answer(false)` means not now. The leader is in it from the start; his screen opens by itself. When he leaves, the next leader says Ready first and can then start. The others see one line, "Ali starts Cricket. Y Join", and walk on until they press Y. Esc goes for a walk again while the others get ready.
 - The rows come from `setup` of the shared game (`contract.ts`). The leader changes them and everybody sees it at once; a row with `mine` is for everybody himself. The first row is the way to play, when there is more than one: another way is the same offer made again.
 - Two teams: the leader writes their names (up to 12 letters) and moves people.
 - Everybody is seen as Ready, Watching the tutorial, Choosing or Not playing. The leader is told who is waited for and can start anyway. A game where everybody plays for himself begins when all have answered.
@@ -50,9 +50,9 @@ What the room server does not know (settings, names of teams, who watches a tuto
 
 ## Watching
 
-- A game with `alone` can be played against the computer while friends look on: "Play alone, friends can watch". "Practice alone" is the game for one with everything it has; nobody sees it.
+- A game with `alone` can be played against the computer while friends look on: "Play alone, friends can watch". "Practise alone" is the game for one with everything it has; nobody sees it.
 - Friends get one line, "Watch Ali's cricket game", with J, and a button in the panel. The same goes for the match of the room when you said no or came later.
-- Who watches has no turn and changes nothing. Esc stops. Who is watched reads "2 friends watch".
+- Who watches has no turn and changes nothing. Esc stops, when nothing else is open. "Campus after dark", "Bomb F Block" and "Lost in the fog" cannot be watched. Who is watched reads "2 friends watch".
 
 ## Typed talk
 
