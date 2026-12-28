@@ -76,7 +76,7 @@ async function prepare(page: Page) {
     let motion: unknown;
     let last = performance.now();
     let trick = 0;
-    let since = 0;
+    let blocked = 0;
     let grab = 0;
     const duel = (g: SharedDuel, dt: number, now: number) => {
       const { you, them, f, hoop: ring, stage } = g;
@@ -106,7 +106,7 @@ async function prepare(page: Page) {
         hold('KeyD', tb - b > 0.25);
         hold('KeyA', tb - b < -0.25);
       };
-      if (g.owner !== you || !g.cleared) since = now;
+      if (g.owner !== you || !g.cleared) blocked = now;
       hold('KeyF', now < grab + 60);
       if (g.owner === you) {
         if (you.shot) {
@@ -119,7 +119,7 @@ async function prepare(page: Page) {
         if (now > trick + 1100) trick = now;
         // Whoever does not get past shoots from where he is.
         const d = Math.hypot(ring.a - a, b);
-        if (g.cleared && (d < 4 || (d < 7 && now - since > 4000)))
+        if (g.cleared && (d < 4 || (d < 7 && now - blocked > 4000)))
           hold('Mouse0', true);
       } else if (g.owner === them) {
         go(stage.a(x, z) + 0.9, stage.b(x, z) * 0.85);
