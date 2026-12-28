@@ -185,6 +185,54 @@ describe('who watches', () => {
     w.game.dispose();
   });
 
+  test('comes at any moment of a short game: is never behind, and sees the end', () => {
+    // Who does nothing has lost to the computer after half a minute.
+    const short = () => open({}, [[{ id: 'p1' }], [{ bot: 1 }]], 8);
+    const alone = short();
+    expect(alone.run(60, () => {})).toBe(true);
+    const all = alone.now();
+    alone.list[0]!.game.dispose();
+    /** Rounds and pushes that are known on a screen. */
+    const known = (g: SharedArm) =>
+      100 * g.nth + g['hits'][0].length + g['hits'][1].length;
+    let seen = 0;
+    for (let from = 0.5; from < all - 3; from += 1.5) {
+      const r = short();
+      const { game } = r.list[0]!;
+      r.run(from, () => {});
+      const w = r.watch();
+      // When the player knew it; what he knew before is old by now.
+      const news: { n: number; at: number }[] = [];
+      let had = known(game),
+        behind = 0;
+      const done = r.run(
+        60,
+        () => {},
+        () => {
+          const n = known(game);
+          if (n > had && game.phase === 'play') news.push({ n, at: r.now() });
+          had = n;
+          for (; news[0] && known(w.game) >= news[0].n; seen += 1) {
+            const { at } = news.shift()!;
+            // The score is said every two seconds: so long he may not know the round.
+            const more = at < from + 2.3 ? 2.3 : 0;
+            behind = Math.max(behind, r.now() - at - more);
+          }
+        },
+      );
+      expect(done).toBe(true);
+      expect(news).toEqual([]);
+      expect(behind).toBeLessThan(0.7);
+      expect(w.game.result()?.score).toEqual(game.result()?.score);
+      expect(w.game.result()?.summary).toBe(
+        'p1 lost 0–1 against Computer player',
+      );
+      w.game.dispose();
+      game.dispose();
+    }
+    expect(seen).toBeGreaterThan(100);
+  });
+
   test('a whole game against the computer, and a friend who sees it', () => {
     for (const level of [0, 1, 2]) {
       const r = open({ level }, [[{ id: 'p1' }], [{ bot: 1 }]], level + 3);

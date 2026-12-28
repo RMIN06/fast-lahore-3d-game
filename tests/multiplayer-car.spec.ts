@@ -264,6 +264,14 @@ test('everybody walks round the car to the door, and out on foot', async ({
     const { leave } = await at('/src/driving/api.ts');
     leave(true);
     const { fleet, around } = drive;
+    const { loadedCampus } = await at('/src/world/campus.ts');
+    const { pointInPolygon } = await at('/src/systems/campus-geometry.ts');
+    // The furniture of a block is there only while somebody is inside: a hall
+    // looks free from far away, and then the car stands in a table.
+    const indoors = (x: number, z: number) =>
+      (
+        loadedCampus.campus.buildings as { footprint?: [number, number][] }[]
+      ).some((b) => b.footprint && pointInPolygon([x, z], b.footprint));
     // Seven metres of free road round the car, near the parked ones.
     const roomy = (x: number, y: number, z: number) => {
       for (let dx = -7; dx <= 7; dx += 0.5)
@@ -272,6 +280,7 @@ test('everybody walks round the car to the door, and out on foot', async ({
           if (
             floor === undefined ||
             Math.abs(floor - y) > 0.1 ||
+            indoors(x + dx, z + dz) ||
             !around.free(x + dx, floor, z + dz)
           )
             return false;
