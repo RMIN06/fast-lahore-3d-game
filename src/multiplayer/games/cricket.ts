@@ -405,6 +405,8 @@ export class SharedCricket extends Cricket {
   private sent = 0;
   private sentAt = 0;
   private before = 0;
+  /** For each input the step in which it was heard here. */
+  private readonly steps: number[] = [];
   /** When the ball left the hand here. */
   private leftAt = 0;
   /** The log with this ball, as it was counted on this screen. */
@@ -1770,6 +1772,7 @@ export class SharedCricket extends Cricket {
         slip: this.slip,
       });
     this.sent = this.before = 0;
+    this.steps.length = 0;
     this.sentAt = -1;
     this.leftAt = this.time;
     super.leaves();
@@ -1799,11 +1802,13 @@ export class SharedCricket extends Cricket {
 
   /** Tells the others how far the ball is and what was done until then. */
   private tellBat(always = false) {
-    const { play } = this;
+    const { play, steps } = this;
+    while (steps.length < play.inputs.length) steps.push(this.before);
     // Also when friends in the field have moved: the room takes 30 words a second
     // from one player, and nobody plays further than he has been told anyway.
     if (!always && this.time - this.sentAt < TELL) return;
-    const fresh = play.inputs.slice(this.sent, this.sent + AT_ONCE);
+    const from = this.sent;
+    const fresh = play.inputs.slice(from, from + AT_ONCE);
     this.sent += fresh.length;
     this.sentAt = this.time;
     this.send({
@@ -1811,8 +1816,8 @@ export class SharedCricket extends Cricket {
       b: this.at,
       t: play.t,
       // A call counts from the step in which it was heard here.
-      list: fresh.map((i) =>
-        i.do === 'swing' ? i : { ...i, at: Math.max(i.at, this.before) },
+      list: fresh.map((i, n) =>
+        i.do === 'swing' ? i : { ...i, at: Math.max(i.at, steps[from + n]!) },
       ),
     });
   }

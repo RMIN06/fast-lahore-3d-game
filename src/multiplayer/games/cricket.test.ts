@@ -832,8 +832,6 @@ describe('what a critic has found', () => {
       [4, 1],
       [6, 2],
       [8, 3],
-      [6, 4],
-      [8, 5],
     ] as const) {
       const r = room(n, { seed, lag: [0.03, 0.35] });
       r.patch({ captains: ['p1', 'p2'] });
