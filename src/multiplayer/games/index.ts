@@ -11,7 +11,7 @@ import { setup as basketball } from './setup/basketball';
 import { setup as cricket } from './setup/cricket';
 import { setup as futsal } from './setup/futsal';
 import { setups } from './setup/others';
-import { setup as rackets } from './setup/rally';
+import { setupOf } from './setup/rally';
 
 // The games that friends can play together. SharedGameHost runs them.
 
@@ -72,7 +72,7 @@ const rally = (id: 'badminton' | 'tabletennis'): SharedGame => ({
   modes: ['game', 'quick'],
   sides: 'two',
   most: 2,
-  setup: rackets,
+  setup: setupOf(id),
   alone: true,
   start: later(id, () => import('./rally').then((m) => m.startRally(id))),
 });
