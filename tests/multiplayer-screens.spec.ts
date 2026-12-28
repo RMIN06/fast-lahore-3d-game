@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 import { startNewGame } from './helpers';
-import { startRooms } from './multiplayer-helpers';
+import { openFriends, startRooms } from './multiplayer-helpers';
 
 // Every button and key of "Play with friends", with a real room on this computer.
 
@@ -209,49 +209,84 @@ test('two friends press every button', async ({ browser }) => {
     await expect(a.getByTestId('friends-phrases')).toHaveCount(0);
     await expect(a.getByLabel('Pause menu')).toHaveCount(0);
 
-    // A game: the leader goes there and offers, the friend goes there and joins.
-    await openPanel(a);
-    const cricket = panel(a).getByTestId('shared-cricket');
-    await a.screenshot({ path: `${SHOTS}/screens-together.png` });
-    await cricket.getByRole('button', { name: 'Show the way' }).click();
-    await expect(a.getByTestId('guide')).toBeVisible();
-    await openPanel(a);
-    const offer = () =>
-      cricket
-        .getByRole('button', { name: /^Offer/ })
-        .first()
+    // Typed talk: no letter of it plays, and nothing in it is a link.
+    const line = (page: Page) => page.getByTestId('chat-line');
+    await b.keyboard.press('i');
+    await expect(line(b)).toBeFocused();
+    const stood = await b.getByTestId('player-z').textContent();
+    await b.keyboard.type('two more overs? www.example.com', { delay: 15 });
+    await b.keyboard.press('Enter');
+    await expect(a.getByTestId('friends-said')).toContainText(
+      'Bilal K: two more overs? www.example.com',
+    );
+    await expect(a.getByTestId('friends-said').locator('a')).toHaveCount(0);
+    expect(await b.getByTestId('player-z').textContent()).toBe(stood);
+    await b.screenshot({ path: `${SHOTS}/screens-talk.png` });
+    await b.keyboard.press('Escape');
+    await expect(line(b)).toHaveCount(0);
+    await expect(b.getByLabel('Pause menu')).toHaveCount(0);
+
+    // A game: the leader has the start screen, the friend a small line.
+    const lobby = (page: Page) => page.getByTestId('friends-lobby');
+    const edge = (page: Page) => page.getByTestId('friends-offer');
+    const offer = async () => {
+      await openPanel(a);
+      await panel(a).getByText('More', { exact: true }).click();
+      await panel(a)
+        .getByTestId('shared-cricket')
+        .getByRole('button', { name: 'Start with friends' })
         .click();
+      await expect(lobby(a)).toBeVisible();
+    };
     await offer();
-    const card = (page: Page) => page.getByTestId('friends-offer');
-    await expect(card(b)).toContainText('Joined: Ayesha');
-    await b.screenshot({ path: `${SHOTS}/screens-offer.png` });
-    // The leader takes it back with N.
+    await expect(edge(b)).toContainText('Ayesha starts Cricket');
+    await expect(lobby(b)).toHaveCount(0);
+    await b.screenshot({ path: `${SHOTS}/screens-line.png` });
+    // Nobody is ready yet, so there is nothing to start.
+    await expect(a.getByTestId('lobby-go')).toBeDisabled();
+    await expect(a.getByTestId('lobby-note')).toContainText('Bilal K');
+    // The leader calls it off with N.
     await a.keyboard.press('n');
-    await expect(card(b)).toHaveCount(0);
+    await expect(edge(b)).toHaveCount(0);
+    await expect(lobby(a)).toHaveCount(0);
 
-    await openPanel(a);
     await offer();
-    await card(b).getByRole('button', { name: 'Show the way' }).click();
-    await expect(b.getByTestId('guide')).toBeVisible();
+    await expect(edge(b)).toBeVisible();
     await b.keyboard.press('n');
-    await expect(card(b)).toHaveCount(0);
+    await expect(edge(b)).toHaveCount(0);
     // The only friend does not come: no game against the computer instead.
-    await expect(card(a)).toHaveCount(0);
+    await expect(lobby(a)).toHaveCount(0);
     await expect(a.getByText('Nobody joined').first()).toBeVisible();
-    await expect(a.getByTestId('friends-teams')).toHaveCount(0);
 
-    await openPanel(a);
     await offer();
-    await expect(card(b)).toBeVisible();
+    await expect(edge(b)).toBeVisible();
     await b.keyboard.press('y');
-    // The leader sees both teams on the card and starts.
-    await expect(card(a).getByTestId('team-board')).toContainText('Bilal K');
-    await a.screenshot({ path: `${SHOTS}/screens-teams.png` });
-    await card(a)
-      .getByRole('button', { name: 'Start with these teams' })
-      .click();
+    await expect(lobby(b)).toBeVisible();
+    const does = (page: Page, name: string) =>
+      page.getByTestId('lobby-friend').filter({ hasText: name });
+    await expect(does(a, 'Bilal K')).toContainText('Choosing');
+    // Who looks at the tutorial is waited for.
+    await b.getByTestId('ground-keys').getByRole('button').click();
+    await expect(does(a, 'Bilal K')).toContainText('Watching the tutorial');
+    await b.keyboard.press('Escape');
+    await expect(does(a, 'Bilal K')).toContainText('Choosing');
+    await b.keyboard.press('Enter');
+    await expect(does(a, 'Bilal K')).toContainText('Ready');
+    await expect(a.getByTestId('team-board')).toContainText('Bilal K');
+    // The leader names a team, the friend sees it.
+    await a.getByLabel('Name of team A').fill('Womp XI');
+    await expect(b.getByTestId('team-a')).toContainText('Womp XI');
+    await a.getByRole('button', { name: 'Team B is EE' }).click();
+    await expect(b.getByTestId('team-b')).toContainText('EE');
+    // Esc goes for a walk, Y comes back.
+    await b.keyboard.press('Escape');
+    await expect(edge(b)).toContainText('Ayesha starts it');
+    await b.keyboard.press('y');
+    await a.screenshot({ path: `${SHOTS}/screens-lobby-leader.png` });
+    await b.screenshot({ path: `${SHOTS}/screens-lobby-friend.png` });
+    await a.getByTestId('lobby-go').click();
     await expect(a.getByTestId('friends-teams')).toContainText('Bilal K');
-    await expect(b.getByTestId('friends-teams')).toContainText('Ayesha');
+    await expect(b.getByTestId('friends-teams')).toContainText('Womp XI: ');
     await a.evaluate(() => window.__room!.store.getState().endMatch());
     await expect(b.getByTestId('friends-teams')).toHaveCount(0);
 
@@ -281,6 +316,180 @@ test('two friends press every button', async ({ browser }) => {
     expect(errors).toEqual([]);
     await a.context().close();
     await b.context().close();
+  } finally {
+    await stop();
+  }
+});
+
+/** Boxes on the screen that must not lie on each other. */
+const overlaps = (page: Page) =>
+  page.evaluate(() => {
+    const all = [
+      '.friends-play',
+      '.friends-turn',
+      '.friends-side .friends-line',
+      '.friends-side > .talk .talk__type',
+      '.minigame-hud',
+      '.tv',
+      '.tv-talk',
+      '.keys-bar',
+      '.board-panel',
+      '.conduct',
+    ].flatMap((where) =>
+      [...document.querySelectorAll<HTMLElement>(where)].flatMap((el) => {
+        const r = el.getBoundingClientRect();
+        return el.checkVisibility({ visibilityProperty: true }) &&
+          r.width * r.height > 0
+          ? [{ where, r }]
+          : [];
+      }),
+    );
+    const found: string[] = [];
+    for (const [i, a] of all.entries()) {
+      if (
+        a.r.left < -1 ||
+        a.r.top < -1 ||
+        a.r.right > innerWidth + 1 ||
+        a.r.bottom > innerHeight + 1
+      )
+        found.push(`${a.where} is not whole on the screen`);
+      for (const b of all.slice(i + 1)) {
+        const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+        const h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+        const mine = /friends|talk/;
+        if (w > 1 && h > 1 && (mine.test(a.where) || mine.test(b.where)))
+          found.push(`${a.where} on ${b.where}`);
+      }
+    }
+    return found;
+  });
+const SIZES = [
+  { width: 1280, height: 720 },
+  { width: 960, height: 540 },
+] as const;
+
+test('start screen, match and watching at both sizes, nothing on anything', async ({
+  browser,
+}) => {
+  const stop = await startRooms();
+  const folder = process.env.SHOTS ?? SHOTS;
+  try {
+    const { pages, close } = await openFriends(browser, 2);
+    const [a, b] = pages as [Page, Page];
+    const both = async (name: string, look: Page[] = [a, b]) => {
+      const found: string[] = [];
+      for (const size of SIZES)
+        for (const page of look) {
+          await page.setViewportSize(size);
+          await page.waitForTimeout(500);
+          const who = page === a ? 'a' : 'b';
+          await page.screenshot({
+            path: `${folder}/${name}-${who}-${size.width}.png`,
+          });
+          for (const o of await overlaps(page))
+            found.push(`${name} ${who} ${size.width}: ${o}`);
+        }
+      expect.soft(found).toEqual([]);
+    };
+    for (const page of pages)
+      await page.evaluate(async () => {
+        const open = '/src/multiplayer/open.ts',
+          games = '/src/multiplayer/games/index.ts';
+        const { SHARED_GAMES } = (await import(
+          /* @vite-ignore */ games
+        )) as typeof import('../src/multiplayer/games');
+        // Example rows: the test does not depend on those of the real game.
+        SHARED_GAMES.find((g) => g.id === 'cricket')!.setup = [
+          { id: 'overs', label: 'Overs', options: ['1', '2', '5'], first: 1 },
+          {
+            id: 'ground',
+            label: 'Ground',
+            options: ['Main ground', 'Street'],
+            first: 0,
+          },
+          {
+            id: 'voice',
+            label: 'Commentary',
+            options: ['Funky', 'Standard', 'Off'],
+            first: 0,
+            mine: true,
+          },
+        ];
+        const { useFriendsStore } = (await import(
+          /* @vite-ignore */ open
+        )) as typeof import('../src/multiplayer/open');
+        await useFriendsStore.getState().open();
+        useFriendsStore.getState().close();
+      });
+    const offer = (game: string, mode: string, sides: 'two' | 'each') =>
+      a.evaluate(
+        ([game, mode, sides]) =>
+          window
+            .__room!.store.getState()
+            .offerGame(game as 'cricket', mode, sides as 'two', 8),
+        [game, mode, sides] as const,
+      );
+    const lobby = (page: Page) => page.getByTestId('friends-lobby');
+
+    await offer('cricket', 'match', 'two');
+    await expect(lobby(a)).toBeVisible();
+    await expect(b.getByTestId('friends-offer')).toBeVisible();
+    await both('line', [b]);
+    await b.keyboard.press('y');
+    await expect(lobby(b)).toBeVisible();
+    // The leader sets, the friend sees it and cannot change it.
+    await a.getByTestId('set-overs-2').click();
+    await expect(b.getByTestId('set-overs-2')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await b.getByTestId('set-overs-0').click();
+    await expect(b.getByTestId('set-overs-2')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await b.getByTestId('set-voice-1').click();
+    await expect(b.getByTestId('set-voice-1')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(a.getByTestId('set-voice-0')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await b.keyboard.press('Enter');
+    await b.keyboard.press('i');
+    await b.keyboard.type('I bat first');
+    await b.keyboard.press('Enter');
+    await b.keyboard.press('Escape');
+    await both('lobby');
+
+    await a.keyboard.press('Enter');
+    for (const page of pages)
+      await expect(page.getByTestId('minigame-hud')).toBeVisible({
+        timeout: 60_000,
+      });
+    await both('match-start');
+    await a.waitForTimeout(5000);
+    await a.keyboard.press('i');
+    await a.keyboard.type('Good ball, one more like that');
+    await a.keyboard.press('Enter');
+    await b.keyboard.press('c');
+    await b.keyboard.press('3');
+    await both('match-talk');
+    await a.keyboard.press('Escape');
+    await a.keyboard.press('o');
+    await expect(panel(a)).toBeVisible();
+    await both('panel', [a]);
+    await a.keyboard.press('Escape');
+    await expect(panel(a)).toHaveCount(0);
+    await expect(a.getByTestId('minigame-hud')).toBeVisible();
+    await a.evaluate(() => window.__room!.store.getState().endMatch());
+    for (const page of pages)
+      await expect(page.getByTestId('minigame-hud')).toHaveCount(0, {
+        timeout: 30_000,
+      });
+    await close();
   } finally {
     await stop();
   }
