@@ -143,6 +143,17 @@ describe('the start screen', () => {
     hear({ t: 'offer', offer: offer(2, ['p2']) });
     expect(sent('answer')).toEqual([{ t: 'answer', offer: 2, yes: true }]);
   });
+  it('does not ask somebody again who said no to the same game', () => {
+    welcome('p2');
+    hear({ t: 'offer', offer: offer(1, ['p2']) });
+    hear({ t: 'offer', offer: { ...offer(1, ['p2']), declined: ['p1'] } });
+    hear({ t: 'offer', offer: offer(2, ['p2']) });
+    expect(sent('answer')).toEqual([{ t: 'answer', offer: 2, yes: false }]);
+    // Offered anew after a while: that is a new question.
+    hear({ t: 'offer' });
+    hear({ t: 'offer', offer: offer(3, ['p2']) });
+    expect(sent('answer')).toHaveLength(1);
+  });
 });
 
 describe('chat', () => {
@@ -161,6 +172,20 @@ describe('chat', () => {
       ['p2', 'Hi'],
     ]);
   });
+  it('has the ready phrases too, each time one is said', () => {
+    welcome();
+    hear({ t: 'said', id: 'p2', phrase: 'yes' });
+    vi.advanceTimersByTime(50);
+    hear({ t: 'said', id: 'p2', phrase: 'yes' });
+    hear({ t: 'said', id: 'p1', phrase: 'bye' });
+    ears.muted = () => true;
+    hear({ t: 'said', id: 'p3', phrase: 'no' });
+    expect(side().chat.map((c) => [c.from, c.text])).toEqual([
+      ['p2', 'Yes'],
+      ['p2', 'Yes'],
+      ['p1', 'Allah Hafiz'],
+    ]);
+  });
 });
 
 describe('watching', () => {
@@ -173,6 +198,25 @@ describe('watching', () => {
     expect(notes('view')).toEqual([{ k: 'view', id: -5 }]);
     vi.advanceTimersByTime(12_000);
     expect(side().solos.p2).toBeUndefined();
+    expect(side().watching).toBeUndefined();
+  });
+  it('is over with the game: the next one does not pull you in again', () => {
+    welcome();
+    const s = firstSettings('cricket');
+    note(2, { k: 'solo', match: match(-5, 'p2', 'p2'), s });
+    side().watch('p2');
+    note(2, { k: 'solo' });
+    expect(side().watching).toBeUndefined();
+    note(2, { k: 'solo', match: match(-6, 'p2', 'p2'), s });
+    side().watch('p2');
+    hear({ t: 'gone', id: 'p2', why: 'left' });
+    expect(side().watching).toBeUndefined();
+  });
+  it('plays alone with what was chosen on the start screen', () => {
+    welcome();
+    const s = { rows: {}, names: ['Ali', 'Computer'] as [string, string] };
+    side().playSolo('cricket', 'match', s);
+    expect(side().solo?.settings).toEqual(s);
   });
   it('who plays alone tells it and knows who looks on; a match of the room ends it', () => {
     welcome();
