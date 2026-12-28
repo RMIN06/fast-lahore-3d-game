@@ -877,3 +877,12 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Friends in one car:** the page of each player puts the passengers into the vehicle as it is seen there. On the line it is a sitting player with one number more, so the rooms server did not change.
 - **In the friends' night cricket the lamps are on.**
 - **Book hunt, photo hunt, chai rush, bike repair, parking puzzle, rain dash, ghost race, FYP demo, radio and rumours are shared too.** What a friend did is a number that is sent again and again, so a lost message does no harm. The numbers for them (3 books, 10 s, 1 s) are guesses until friends have played.
+
+## MP rooms like the game for one — 2026-12-28
+
+- **A game in a room begins on the same blue screen as the game for one** (owner's decision). The leader sets it, everybody sees it live, can watch the tutorial and says Ready. What only concerns the own eyes and ears (camera, voices) everybody chooses for himself.
+- **Typed chat between the friends of a private room** (owner's decision; before, there was none). It is not stored anywhere, and a person can be muted. No chat with strangers.
+- **Friends can watch.** Who does not play sees the match of the others, and "Play alone, friends can watch" shows the own game against the computer. Who watches cannot do anything in the game.
+- **All of this is notes on the line of the voices** (`src/multiplayer/net/notes.ts`): the room server hands those bytes to everybody, so it did not have to change. A note may be lost, so what counts is said again. An old page takes a note for a broken piece of voice and drops it.
+- **The settings of a match come from its host as its first event.** Without them the game begins after five seconds with the usual ones.
+- **The server lets an offer run out after one or three minutes.** While somebody still looks at the tutorial the page of the leader makes it again, and who was ready stays ready.
