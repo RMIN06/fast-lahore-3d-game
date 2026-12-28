@@ -898,3 +898,4 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Athletes take walk and run from a small table of the recorded clips** (`src/minigames/sports/gait-table.ts`, made by `src/dev/people/gait-bake.ts`), not from formulas. Basketball, badminton and table tennis keep the bodies of before to the last digit: `stage.feel = 'plain'`.
 - **Whoever is run into is tossed up a little, lands or rolls and stands up, never hurt** (`rig.knock`, `src/systems/bodies/knock.ts`). At most 5 m/s and about 0.9 m high, whatever hits him.
 - **No motion matching:** with four gaits and few turns it would choose among almost nothing; it needs many more recordings first.
+- **Clothes do not swing by themselves.** Springs for hems and scarf ends were tried and taken out again: in a run the shirt came through the scarf. The scarf has to lie as it does now; swinging clothes need more room between the layers of the bodies first.
