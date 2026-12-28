@@ -1,7 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { HalfFloatType, Vector2, WebGLRenderTarget } from 'three';
-import type { Camera, Object3D, Scene, WebGLRenderer } from 'three';
+import {
+  DepthTexture,
+  HalfFloatType,
+  UnsignedIntType,
+  Vector2,
+  WebGLRenderTarget,
+} from 'three';
+import type {
+  Camera,
+  Object3D,
+  PerspectiveCamera,
+  Scene,
+  WebGLRenderer,
+} from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -19,6 +31,7 @@ import { film as filmPass } from '../state/film';
 import { powerAt, pretend, skyMinutes } from '../state/pretend';
 import { air } from '../realism/atmosphere';
 import { onlyValidColours } from '../realism/glow';
+import { LensPass } from '../realism/lens-pass';
 import { nearestLamps } from '../realism/lamps';
 import { time } from '../realism/materials';
 import { coloursReady, loadDetails } from '../realism/pictures';
@@ -309,7 +322,12 @@ export function RealWorld({ visible }: { visible: boolean }) {
     <>
       {world && <primitive object={world.group} visible={visible} />}
       {film && (
-        <Film bloom={quality.post} ao={quality.ao} msaa={quality.msaa} />
+        <Film
+          bloom={quality.post}
+          lens={quality.lens}
+          ao={quality.ao}
+          msaa={quality.msaa}
+        />
       )}
     </>
   );
@@ -318,21 +336,35 @@ export function RealWorld({ visible }: { visible: boolean }) {
 /** Bloom on bright things, and corner shading on strong computers. */
 function Film({
   bloom,
+  lens,
   ao,
   msaa,
 }: {
   bloom: boolean;
+  lens: boolean;
   ao: boolean;
   msaa: number;
 }) {
   const { gl, scene, camera, size } = useThree();
   const dpr = useThree((s) => s.viewport.dpr);
-  const { composer, corners, glow } = useMemo(() => {
+  const { composer, corners, glow, glass } = useMemo(() => {
     const composer = new EffectComposer(
       gl,
-      new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: msaa }),
+      new WebGLRenderTarget(1, 1, {
+        type: HalfFloatType,
+        samples: msaa,
+        ...(lens
+          ? { depthTexture: new DepthTexture(1, 1, UnsignedIntType) }
+          : {}),
+      }),
     );
     composer.addPass(new RenderPass(scene, camera));
+    // Directly after the scene: only there the picture and its depth lie in the same buffer.
+    let glass: LensPass | undefined;
+    if (lens) {
+      glass = new LensPass(camera as PerspectiveCamera);
+      composer.addPass(glass);
+    }
     let corners: GTAOPass | undefined;
     if (ao) {
       corners = new GTAOPass(scene, camera, 1, 1);
@@ -348,8 +380,8 @@ function Film({
     onlyValidColours(glow);
     composer.addPass(glow);
     composer.addPass(new OutputPass());
-    return { composer, corners, glow };
-  }, [gl, scene, camera, ao, msaa]);
+    return { composer, corners, glow, glass };
+  }, [gl, scene, camera, lens, ao, msaa]);
   useEffect(
     () => () => {
       composer.passes.forEach((p) => p.dispose());
@@ -393,6 +425,10 @@ function Film({
   // Priority 1 takes over drawing from React Three Fiber.
   useFrame((_, delta) => {
     if (!curtainOpen()) return;
+    glass?.prepare(
+      delta,
+      Boolean(useWorldStore.getState().location.buildingId),
+    );
     if (ready.current) composer.render(delta);
     else gl.render(scene, camera);
   }, 1);
