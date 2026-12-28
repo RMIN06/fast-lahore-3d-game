@@ -345,7 +345,7 @@ class Plain {
     ) {
       this.play({ k: 'up', b });
       this.later(1500, () =>
-        this.play({ k: 'run', b, on: true, field: FIELD }),
+        this.play({ k: 'run', b, on: true, field: FIELD, keep: null }),
       );
       this.later(3400, () => {
         this.play({
@@ -361,6 +361,7 @@ class Plain {
           noball: false,
           hits: [],
           own: [],
+          keep: null,
           slip: 0,
         });
         this.act('bowl');

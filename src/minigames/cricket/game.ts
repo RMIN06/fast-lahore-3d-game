@@ -302,7 +302,7 @@ export class Cricket implements Session {
   private barAt: number | undefined;
   private replayed = false;
   /** Somebody clicked to go on: the next ball comes quickly. */
-  private quick = false;
+  protected quick = false;
   /** The striker has tapped his bat before this ball. */
   private tapped = false;
   /** Before the first ball of an innings: fielders run out, batters walk in. */
@@ -1030,7 +1030,9 @@ export class Cricket implements Session {
       stage.p(a, b, 0, p);
       who.stand(stance);
       who.root.visible = true;
-      if (seen?.has(who)) return this.bodies.setsOff(who);
+      // From the bench it is too far to run: he is there.
+      const far = Math.hypot(p.x - who.at.x, p.z - who.at.z) > 28;
+      if (seen?.has(who) && !far) return this.bodies.setsOff(who);
       who.place(p.x, stage.court.y, p.z, yaw);
       this.bodies.arrived(who);
     };
@@ -1088,7 +1090,9 @@ export class Cricket implements Session {
     this.streak.clear();
     this.lens.cutIn = Infinity;
     this.lens.view(at, look);
-    stage.cutTo(at, look);
+    // The camera of the broadcast stays where it is.
+    if (!soft || this.ctx.camera.position.distanceTo(at) > 4)
+      stage.cutTo(at, look);
   }
   protected seat() {
     this.bodies.seat();
@@ -1112,6 +1116,22 @@ export class Cricket implements Session {
   /** Nobody on this side of the screen plays: they only look on. */
   get looksOn() {
     return false;
+  }
+  /** The picture of the broadcast, for those who neither bat nor bowl. */
+  get tv() {
+    return false;
+  }
+  /** Where a man of the field is; your own is where your keys have brought him. */
+  whereIs(k: number): { readonly x: number; readonly z: number } {
+    return this.play.men[k]!;
+  }
+  /** The camera goes with this man of the field. */
+  get followed(): Athlete | undefined {
+    return undefined;
+  }
+  /** You have the ball in your hand, and the others do not know it yet. */
+  protected get claims(): Athlete | undefined {
+    return undefined;
   }
   /** Friends look on: nobody jumps to his place, everybody walks. */
   get glides() {
@@ -1139,6 +1159,10 @@ export class Cricket implements Session {
   /** Your own hands hold the bat. */
   protected get yours() {
     return this.batting;
+  }
+  /** You decide about the runs: the signs for them are for you. */
+  protected get callsRuns() {
+    return this.yours;
   }
   /** This computer plays the batter. */
   protected get robotBats() {
@@ -1190,7 +1214,7 @@ export class Cricket implements Session {
     const up = (0.28 - (bat - x) / way) / 0.3;
     return [this.home - (z + 0.15) / 2.6, up / 3.2];
   }
-  private press(action: InputAction) {
+  protected press(action: InputAction) {
     const e = this.ctx.input.take(action);
     return e && { t: this.clock - e.ago, yaw: e.yaw };
   }
@@ -1544,11 +1568,19 @@ export class Cricket implements Session {
         // Pressed twice in the hurry: that is one run, not two.
         if (play.running && e.t - this.ranAt < TWICE) continue;
         this.ranAt = e.t;
-        play.call(e.t, 'run');
+        this.call(e.t, 'run');
       }
     }
     const back = this.press('moveBack');
-    if (back) play.call(back.t, 'back');
+    if (back) this.call(back.t, 'back');
+  }
+  /** You call for a run, or back. */
+  protected call(t: number, what: 'run' | 'back') {
+    this.play.call(t, what);
+  }
+  /** The computer's batter wants to run. */
+  protected wants(play: Play, nerve: number): boolean {
+    return wantsRun(play, nerve);
   }
 
   /** Plays the ball on until `t`. */
@@ -1558,7 +1590,11 @@ export class Cricket implements Session {
     const chase =
       this.robotBats && this.phase === 'play' ? this.nerve : undefined;
     while (play.steps < n) {
-      if (chase !== undefined && play.steps % 24 === 0 && wantsRun(play, chase))
+      if (
+        chase !== undefined &&
+        play.steps % 24 === 0 &&
+        this.wants(play, chase)
+      )
         play.call(play.t, 'run');
       play.step();
     }
@@ -1651,6 +1687,10 @@ export class Cricket implements Session {
         this.breakWicket(e.end, e.line, play.done === undefined && e.end === 1);
         break;
       case 'pick':
+        if (play.steers(e.man) && this.claims !== this.bodies.men[e.man])
+          this.bodies.grabs(this.bodies.men[e.man]!, e.air);
+        stage.sound('ball-catch', where, { strength: 0.7 });
+        break;
       case 'take':
         stage.sound('ball-catch', where, { strength: 0.7 });
         break;
@@ -1663,6 +1703,7 @@ export class Cricket implements Session {
         }
         break;
       case 'throw':
+        if (play.steers(e.man)) this.bodies.hurls(this.bodies.men[e.man]!);
         stage.sound('swing', where, { strength: 0.4 });
         break;
       case 'fence':
@@ -1875,10 +1916,7 @@ export class Cricket implements Session {
     this.phase = phase;
     const play = (this.play = new Play(old.setup));
     play.on = (e) => this.hear(e, play);
-    for (const i of old.inputs)
-      if (i.do === 'swing') play.swing(i.at, i.aim, i.how, i);
-      else if (i.do === 'field') play.field(i.at, i.man, i.said);
-      else play.call(i.at, i.do);
+    for (const i of old.inputs) play.feed(i);
     this.clock = from;
     this.go(from);
     this.carried = false;
@@ -1989,7 +2027,7 @@ export class Cricket implements Session {
       ? this.bodies.men[play.bowler]
       : play.holder >= 0
         ? this.bodies.men[play.holder]
-        : undefined;
+        : this.claims;
     if (hand) {
       hand.palm(1, p);
       if (waits) shown.position.copy(p);
@@ -2195,7 +2233,7 @@ export class Cricket implements Session {
     if (this.thinkIn <= 0) {
       this.thinkIn = 0.1;
       this.calls =
-        this.yours &&
+        this.callsRuns &&
         this.phase === 'play' &&
         play.phase === 'live' &&
         !play.stroke?.sure
@@ -2382,6 +2420,9 @@ export class Cricket implements Session {
   }
 
   dispose() {
+    // The mouse has turned the hidden view up and down all the time. Level
+    // again, or the camera behind the player ends up under his feet.
+    this.ctx.player.setYaw(this.ctx.player.yaw());
     this.lampsOff?.();
     this.asking.close();
     this.editor.dispose();
@@ -2401,6 +2442,8 @@ export class Cricket implements Session {
 /** The unseen player stands at the crease: ears and view belong to him. */
 function stagePlayer(game: Cricket) {
   const { stage, ground, batting, ctx } = game;
+  // Somebody who only looks on stays beside the ground.
+  if (game.looksOn) return;
   stage.p((batting ? 1 : -1) * ground.crease, 0.35, 0, p);
   ctx.player.teleport([p.x, stage.court.y, p.z]);
   ctx.player.setYaw(stage.yaw + (batting ? Math.PI : 0));
