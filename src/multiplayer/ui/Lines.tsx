@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAppStore } from '../../state/app-store';
 import { useMiniGameStore } from '../../state/minigame-store';
+import { useTutorialStore } from '../../tutorials/store';
 import { keepsKey } from '../../ui/arrow-focus';
 import { isIn } from '../games/court';
 import { useFriendsStore } from '../open';
@@ -105,11 +106,11 @@ export function WatchLine({ keys }: { keys: boolean }) {
 export function WatchSign() {
   const watching = useSideStore((s) => s.watching);
   const nameOf = useNameOf();
-  const view = useFriendsStore((s) => s.view);
-  const overlay = useAppStore((s) => s.overlay !== null);
-  useAnswers(
-    watching && escStops(view, overlay) ? { Escape: stopWatching } : {},
-  );
+  const { view, lobby } = useFriendsStore();
+  const overlay = useAppStore((s) => s.overlay);
+  const film = useTutorialStore((s) => s.open);
+  const stops = watching && escStops([view, overlay, lobby, film]);
+  useAnswers(stops ? { Escape: stopWatching } : {});
   if (!watching) return null;
   return (
     <div
@@ -122,7 +123,7 @@ export function WatchSign() {
         {watching === 'room' ? 'your friends' : nameOf(watching)}
       </span>
       <button onClick={stopWatching}>
-        <kbd>Esc</kbd> Stop
+        <kbd>Esc</kbd> Stop watching
       </button>
     </div>
   );

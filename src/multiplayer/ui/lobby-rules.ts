@@ -249,7 +249,7 @@ export const inside = (title: string): string =>
     ? title[0]!.toLowerCase() + title.slice(1)
     : title;
 
-/** Games that show nothing to somebody who is not in them. */
+/** Games that cannot be watched. */
 const UNSEEN: ReadonlySet<string> = new Set([
   'afterdark',
   'bombfblock',
@@ -257,8 +257,8 @@ const UNSEEN: ReadonlySet<string> = new Set([
 ]);
 
 /** Esc does one thing: what lies over the game closes first. */
-export const escStops = (view: string | undefined, overlay: boolean) =>
-  !view && !overlay;
+export const escStops = (over: readonly unknown[]): boolean =>
+  !over.some(Boolean);
 
 export interface Watchable {
   /** For `watch`: a player, or 'room'. */

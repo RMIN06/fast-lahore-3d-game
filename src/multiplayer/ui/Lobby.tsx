@@ -111,6 +111,7 @@ function Screen(p: ScreenProps) {
     return () => window.removeEventListener('keydown', press, true);
   });
   const title = titleOf(p.id);
+  const view = rows.find((r) => r.id === 'view')?.at;
   const part = (mine: boolean) => rows.filter((r) => r.mine === mine);
   const own = part(true);
   return (
@@ -151,7 +152,7 @@ function Screen(p: ScreenProps) {
       </div>
       <div className="lobby__beside">
         {p.children}
-        <KeysBoard id={p.id} keys={howTo(p.id, p.mode)?.keys ?? []} />
+        <KeysBoard id={p.id} keys={howTo(p.id, p.mode, view)?.keys ?? []} />
         <Talk />
       </div>
     </section>

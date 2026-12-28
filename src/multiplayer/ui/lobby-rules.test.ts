@@ -268,10 +268,13 @@ describe('the match', () => {
 });
 
 it('Esc closes what lies over the game first, and only then stops watching', () => {
-  expect(escStops(undefined, false)).toBe(true);
-  expect(escStops('panel', false)).toBe(false);
-  expect(escStops('phrases', false)).toBe(false);
-  expect(escStops(undefined, true)).toBe(false);
+  // The friends' own screens, the menus and the phone, the start screen, a tutorial.
+  expect(escStops([undefined, null, false, undefined])).toBe(true);
+  expect(escStops(['panel', null, false, undefined])).toBe(false);
+  expect(escStops([undefined, 'phone', false, undefined])).toBe(false);
+  expect(escStops([undefined, 'pause', false, undefined])).toBe(false);
+  expect(escStops([undefined, null, true, undefined])).toBe(false);
+  expect(escStops([undefined, null, false, 'cricket'])).toBe(false);
 });
 
 describe('the talk', () => {
