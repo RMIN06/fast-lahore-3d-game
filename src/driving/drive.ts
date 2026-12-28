@@ -23,7 +23,7 @@ import type { Avatar } from '../systems/save';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
 import { gamePeople, letDrive, mayDrive, mayUseKey } from './api';
-import type { PlacedVehicle, VehicleNow } from './api';
+import type { Lent, PlacedVehicle, VehicleNow } from './api';
 import {
   besideDoor,
   doorTowards,
@@ -260,7 +260,57 @@ export class Drive {
       },
     };
   }
+  /** Vehicles friends have left here that have no parking place on this computer. */
+  private readonly left = new Set<Vehicle>();
+  takeAlong(kind: VehicleKind, [x, y, z]: Vec3): Lent | undefined {
+    const here = (p: { x: number; y: number; z: number }) =>
+      Math.hypot(p.x - x, p.z - z) < 1.5 && Math.abs(p.y - y) < 1.5;
+    // Never what a game has placed, nor the one the player sits in.
+    const v = this.fleet.real.find(
+      (r) =>
+        r !== this.vehicle &&
+        r.spec.kind === kind &&
+        (r.home !== undefined || this.left.has(r)) &&
+        here(r.motion),
+    );
+    if (v) {
+      this.takeOut(v);
+      return { home: v.home };
+    }
+    const p = this.fleet.parked.find(
+      (q) => !q.gone && q.kind === kind && here(q),
+    );
+    if (!p) return undefined;
+    this.takeOut(this.fleet.take(p));
+    return { home: p.id };
+  }
+  standsHere(
+    kind: VehicleKind,
+    [x, y, z]: Vec3,
+    yaw: number,
+    colour: number,
+    lent: Lent,
+  ): () => boolean {
+    const v = this.fleet.add(kind, { x, y, z, yaw }, colour);
+    // Its parking place may have got it back while the friend was on his way.
+    const free = this.fleet.parked.some((p) => p.id === lent.home && p.gone);
+    v.home = free ? lent.home : undefined;
+    if (!free) this.left.add(v);
+    v.stand = kind === 'bike' ? 1 : 0;
+    v.motion.settleNow(this.around);
+    this.fleet.settle(v);
+    this.show(v);
+    return () => v.model !== undefined || !this.fleet.real.includes(v);
+  }
+  giveBack({ home }: Lent): void {
+    if (home !== undefined && !this.fleet.real.some((v) => v.home === home))
+      this.fleet.back(home);
+  }
+  friendsGone(): void {
+    for (const v of [...this.left]) if (v !== this.vehicle) this.takeOut(v);
+  }
   private takeOut(v: Vehicle): void {
+    this.left.delete(v);
     this.sounds.get(v)?.dispose();
     this.sounds.delete(v);
     this.fleet.remove(v);
