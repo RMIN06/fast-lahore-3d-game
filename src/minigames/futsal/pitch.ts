@@ -380,10 +380,10 @@ export class Pitch {
             ball.x,
             ball.y,
             ball.z,
-            1.5,
-            ball.vx * 0.25,
-            0.6,
-            ball.vz * 0.25,
+            1.9,
+            ball.vx * 0.42,
+            0.9,
+            ball.vz * 0.42,
           );
       }
     } else if (deep === 0) this.rippled = false;
