@@ -8,6 +8,7 @@ import type { Avatar } from '../systems/save';
 import { wheelPlace } from './cabin';
 import { catchesDash } from './dash';
 import type { Motion } from './motion';
+import { besideDoor, facingDoor } from './approach';
 import type { VehicleSpec } from './specs';
 
 // The player at the wheel: hands on the rim or the bars, feet on pedals, pegs or
@@ -43,6 +44,8 @@ interface Pose {
   reach: [number, number];
   feet: [Vector3, Vector3];
   toes: [number, number];
+  /** How far each foot has come from the ground to the floor of the car. */
+  sat: [number, number];
 }
 
 const FORWARD = -Math.PI / 2;
@@ -58,6 +61,21 @@ export function placeOf(
   if (kind === 'bike') return [x - 0.42, y + 0.05, 0];
   if (seat === 1) return [x, y, -z];
   return [x - 0.84, y + 0.03, seat === 2 ? -z : z];
+}
+
+/** The vehicle for the one on that seat: with the seat and the door of their own. */
+export function seatSpec(spec: VehicleSpec, seat: number): VehicleSpec {
+  const own = placeOf(spec, seat);
+  const [x, , z] = own;
+  const side = z < 0 ? -1 : 1;
+  return {
+    ...spec,
+    seat: own,
+    door:
+      spec.kind === 'bike'
+        ? [spec.door[0] - 0.42, spec.door[1]]
+        : [spec.door[0] + x - spec.seat[0], side * Math.abs(spec.door[1])],
+  };
 }
 
 export class Rider {
@@ -83,6 +101,7 @@ export class Rider {
     reach: [1, 1],
     feet: [V(), V()],
     toes: [0, 0],
+    sat: [1, 1],
   };
   /** 1: a foot on the ground beside a motorbike that stands. */
   private foot = 1;
@@ -158,48 +177,60 @@ export class Rider {
 
   private beside:
     { spec: VehicleSpec; seat: number; own: VehicleSpec } | undefined;
-  /** A friend who is taken along: hands on the knees, feet on the floor or the pegs. */
+  /**
+   * A friend who is taken along: hands on the knees, feet on the floor or the pegs.
+   * @param k 0 stands beside the door, 1 sits.
+   */
   along(
     spec: VehicleSpec,
     m: Motion,
     seat: number,
     glance: number,
     dt: number,
+    k = 1,
   ): void {
     if (!this.cloth) this.dress();
     if (this.beside?.spec !== spec || this.beside.seat !== seat)
-      this.beside = { spec, seat, own: { ...spec, seat: placeOf(spec, seat) } };
+      this.beside = { spec, seat, own: seatSpec(spec, seat) };
     const { own } = this.beside;
     const [x, y, z] = own.seat;
     const p = this.pose;
     const bike = spec.kind === 'bike';
-    if (bike) this.onBike(own, m, 1, dt);
-    else this.inCar(own, m, 1);
+    if (bike) this.onBike(own, m, k, dt);
+    else this.inCar(own, m, k);
     const front = !bike && seat === 1;
+    const late = part(k, 0.7, 1);
     for (const side of [0, 1] as const) {
       const out = side ? 1 : -1;
-      p.hands[side].set(x + 0.34, y + 0.17, z + out * 0.13);
-      p.reach[side] = 1;
-      if (bike) p.feet[side].set(x + 0.32, 0.32, out * 0.17);
-      else p.feet[side].x = x + (front ? 0.62 : 0.42);
-      p.toes[side] = 0;
+      this.knee.set(x + 0.34, y + 0.17, z + out * 0.13);
+      p.hands[side].lerp(this.knee, bike ? late : this.grab);
+      if (bike)
+        p.feet[side].lerp(this.knee.set(x + 0.32, 0.32, out * 0.17), late);
+      else p.feet[side].x -= (front ? 0 : 0.2) * p.sat[side];
+      p.toes[side] *= 1 - late;
     }
     this.gaze += (glance - this.gaze) * Math.min(1, dt * 6);
-    this.apply(1, 0);
+    this.apply(k, 0);
     this.figure.tick?.(dt);
   }
+  private readonly knee = V();
+  /** How far the hands have come from the door to where they stay. */
+  private grab = 1;
 
   private inCar(spec: VehicleSpec, m: Motion, k: number): void {
     const p = this.pose;
     const [sx, sy, sz] = spec.seat;
     const [dx, dz] = spec.door;
+    // In from the right side of the car, or from the left: all the other way round.
+    const out = dz < 0 ? -1 : 1;
+    const [bx, bz] = besideDoor(spec);
     // Body first, sideways; it turns to the front while it goes down.
     const go = part(k, 0.12, 0.82),
       down = part(k, 0.2, 0.78),
       turn = part(k, 0.3, 0.95);
-    p.x = mix(dx - 0.25, sx, go);
-    p.z = mix(dz, sz, go);
-    p.yaw = mix(0.35, FORWARD, turn);
+    p.x = mix(bx, sx, go);
+    p.z = mix(bz, sz, go);
+    p.yaw = mix(facingDoor(spec) - (out < 0 ? 2 * Math.PI : 0), FORWARD, turn);
     p.hips = mix(STANDS, sy, down);
     const duck = Math.sin(Math.PI * part(k, 0.08, 0.9));
     p.lean = mix(0, -0.2, down) + 0.3 * duck;
@@ -207,25 +238,30 @@ export class Rider {
     p.bend = -m.lean * 0.6;
     p.turn = 0;
     const floor = spec.kind === 'suv' ? 0.33 : 0.25;
-    // The left foot goes in first, the right one last.
-    const f0 = part(k, 0.15, 0.6),
-      f1 = part(k, 0.55, 1);
-    p.feet[0].set(
-      mix(dx - 0.15, sx + 0.6, f0),
-      mix(0, floor + 0.05, f0) + 0.3 * Math.sin(Math.PI * f0),
-      mix(dz - 0.02, sz - 0.12, f0),
-    );
-    p.feet[1].set(
-      mix(dx - 0.36, sx + 0.62 + m.gas * 0.03, f1),
-      mix(0, floor + 0.06, f1) + 0.26 * Math.sin(Math.PI * f1),
-      mix(dz + 0.02, sz + 0.1, f1),
-    );
-    p.toes[0] = -0.45 * f0;
-    p.toes[1] = (-0.5 + m.gas * 0.22) * f1;
+    // The foot nearer to the car goes in first, the other one last.
+    const first = part(k, 0.15, 0.6),
+      last = part(k, 0.55, 1);
+    for (const s of [0, 1] as const) {
+      const leads = (s === 0) === out > 0;
+      const f = leads ? first : last;
+      p.sat[s] = f;
+      p.feet[s].set(
+        mix(
+          bx + (s ? out : -out) * 0.11,
+          sx + (s ? 0.62 + m.gas * 0.03 : 0.6),
+          f,
+        ),
+        mix(0, floor + 0.05 + s * 0.01, f) +
+          (leads ? 0.3 : 0.26) * Math.sin(Math.PI * f),
+        mix(bz, sz + (s ? 0.1 : -0.12), f),
+      );
+    }
+    p.toes[0] = -0.45 * p.sat[0];
+    p.toes[1] = (-0.5 + m.gas * 0.22) * p.sat[1];
     // Ten to two on the wheel, and round with it as far as arms go.
     const w = wheelPlace(spec);
     const round = clamp(-m.steer * 4.2, -0.95, 0.95);
-    const grab = part(k, 0.7, 1);
+    const grab = (this.grab = part(k, 0.7, 1));
     for (const s of [0, 1] as const) {
       const a = (s ? 1.2 : -1.2) + round;
       const y = Math.cos(a) * w.r,
@@ -237,13 +273,14 @@ export class Rider {
         w.z + z,
       );
       // Before that: one on the door, one on the roof.
-      const hx = s ? dx + 0.05 : sx + 0.15,
-        hy = s ? 0.98 : Math.min(1.4, spec.height - 0.06),
-        hz = s ? dz - 0.3 : spec.half[1] - 0.06;
+      const door = (s === 1) === out > 0;
+      const hx = door ? dx + 0.05 : sx + 0.15,
+        hy = door ? 0.98 : Math.min(1.4, spec.height - 0.06),
+        hz = out * (door ? Math.abs(dz) - 0.3 : spec.half[1] - 0.06);
       h.set(mix(hx, h.x, grab), mix(hy, h.y, grab), mix(hz, h.z, grab));
       p.reach[s] = Math.max(
         grab,
-        part(k, 0, 0.12) * (1 - part(k, 0.5, 0.65)) * (s ? 1 : 0.9),
+        part(k, 0, 0.12) * (1 - part(k, 0.5, 0.65)) * (door ? 1 : 0.9),
       );
     }
   }
