@@ -226,6 +226,8 @@ export function PlayerRig() {
     () => new CharacterRig(avatar.body, avatar),
     [avatar],
   );
+  // A room with friends throws the own body, too (src/multiplayer/scene/toss.ts).
+  character.group.userData['rig'] = character;
   const animator = useMemo(
     () => new CharacterAnimator(proportions(avatar.body)),
     [avatar.body],
