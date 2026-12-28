@@ -1713,7 +1713,7 @@ export class SharedFutsal extends FutsalMatch {
         ...hud,
         score,
         status,
-        help: 'You watch this match · V: nearer or farther · Esc: leave',
+        help: 'You watch this match · V: nearer or farther · Esc: stop watching',
       };
     const part = you.keeper
       ? `You are the keeper in ${you.team ? 'green' : 'yellow'}, you catch by yourself near the goal`

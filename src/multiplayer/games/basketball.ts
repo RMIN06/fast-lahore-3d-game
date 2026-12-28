@@ -624,16 +624,16 @@ export class SharedShooting extends Shooting {
         `${now} · ${mode === 'shootout' ? 'turn' : 'throw'} ${turn + 1} of ${total}` +
         (this.news ? ` · ${this.news}` : ''),
       help: yours
-        ? 'Mouse aims · hold left mouse for power, let go in the green · Esc exit'
+        ? 'Mouse aims · hold left mouse for power, let go in the green · Esc: leave'
         : watching
-          ? 'You watch · Esc exit'
+          ? 'You watch · Esc: stop watching'
           : `You are in ${turns.teamName(turns.team)} · ${
               next >= total
                 ? 'You have played all your turns'
                 : next === turn + 1
                   ? 'You play next'
                   : `You play in ${next - turn} turns`
-            } · Esc exit`,
+            } · Esc: leave`,
       ...(yours && this.charger.value > 0
         ? { charge: this.charger.value }
         : {}),

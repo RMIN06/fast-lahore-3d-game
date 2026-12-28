@@ -1297,8 +1297,10 @@ export class SharedDuel extends Duel {
         ? [...(hud.keys ?? []).filter((k) => k[0] !== 'Esc'), leave]
         : [leave],
       help: this.active
-        ? (hud.help ?? '').replace('Esc pause', 'Esc exit')
-        : `You watch${watching ? '' : ': your turn comes'} · Esc exit`,
+        ? (hud.help ?? '').replace('Esc pause', 'Esc: leave')
+        : watching
+          ? 'You watch · Esc: stop watching'
+          : 'You watch: your turn comes · Esc: leave',
     };
   }
   protected override finish() {
