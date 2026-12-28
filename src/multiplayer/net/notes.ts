@@ -23,6 +23,10 @@ export const plain = (text: string) =>
     .replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+/** The same rule as for the names of players (`nameProblem` in ui/words.ts). */
+const ROLL = /\d{2}\s*[a-z]\s*-?\s*\d{4}|[a-z]\s*\d{2}\s*-?\s*\d{4}/i;
+/** Anything that looks like a roll number is no name of a team. */
+export const isRollNumber = (text: string) => ROLL.test(text);
 const words = (most: number) =>
   z
     .string()
@@ -30,12 +34,19 @@ const words = (most: number) =>
     .transform((s) => plain(s).slice(0, most).trim())
     .pipe(z.string().min(1));
 
+/** More than any game has on its start screen. */
+export const MOST_ROWS = 24;
+/** More than any game has places for, the computer's players too. */
+const MOST_PLAYERS = 32;
+const soloMatch = matchSchema.refine(
+  (m) => [...m.teams, ...(m.second ?? [])].flat().length <= MOST_PLAYERS,
+);
+
 /** What the leader has chosen for the whole match: row of the start screen → option. */
 export const settingsSchema = z.strictObject({
-  rows: z.record(
-    z.string().regex(/^[a-z]{1,16}$/),
-    z.number().int().min(0).max(30),
-  ),
+  rows: z
+    .record(z.string().regex(/^[a-z]{1,16}$/), z.number().int().min(0).max(30))
+    .refine((rows) => Object.keys(rows).length <= MOST_ROWS),
   names: z.tuple([words(TEAM_NAME_LENGTH), words(TEAM_NAME_LENGTH)]),
 });
 export type Settings = z.infer<typeof settingsSchema>;
@@ -50,7 +61,7 @@ export const noteSchema = z.discriminatedUnion('k', [
   /** He plays alone and may be watched; without `match` it is over. */
   z.strictObject({
     k: z.literal('solo'),
-    match: matchSchema.optional(),
+    match: soloMatch.optional(),
     s: settingsSchema.optional(),
   }),
   /** He watches this match. */
@@ -82,17 +93,36 @@ export function packNote(n: number, note: Note): Uint8Array[] {
   });
 }
 
-/** Puts the notes of one sender together again. Packets keep their order; one may be missing. */
+/** So many notes back a second copy is still known as one. */
+const KNOWN = 64;
+const mark = (n: number, bytes: Uint8Array) =>
+  `${n} ${bytes.length} ${bytes.reduce((h, b) => Math.imul(h ^ b, 16777619), 1)}`;
+
+/**
+ * Puts the notes of one sender together again. Packets keep their order; one may
+ * be missing. It never holds more than one unfinished note of MAX_NOTE bytes.
+ * A note that was sent once more, to be sure, is read once.
+ */
 export class NoteReader {
   private parts: Uint8Array[] = [];
   private n = -1;
+  private many = 0;
+  private known: string[] = [];
 
   read(bytes: Uint8Array): Note | undefined {
     const [n, i, , many] = bytes as unknown as [number, number, number, number];
-    if (i === 0) {
+    const fits = many >= 1 && many <= MOST_PARTS && bytes.length <= MAX_VOICE;
+    if (fits && i === 0) {
       this.parts = [];
       this.n = n;
-    } else if (n !== this.n || i !== this.parts.length) {
+      this.many = many;
+    } else if (
+      !fits ||
+      n !== this.n ||
+      many !== this.many ||
+      i !== this.parts.length
+    ) {
+      this.parts = [];
       this.n = -1;
       return undefined;
     }
@@ -104,7 +134,11 @@ export class NoteReader {
       all.set(p, at);
       at += p.length;
     }
+    this.parts = [];
     this.n = -1;
+    const name = mark(n, all);
+    if (this.known.includes(name)) return undefined;
+    this.known = [...this.known, name].slice(-KNOWN);
     try {
       return noteSchema.safeParse(JSON.parse(new TextDecoder().decode(all)))
         .data;
@@ -114,6 +148,43 @@ export class NoteReader {
   }
 }
 
+/** So many are heard at once in a room: whoever sent something keeps his place for a moment. */
+const PLACES = 3;
+/** The server gives the place on after 400 ms; a little more for an uneven line. */
+export const PLACE_MS = 450;
+
+/**
+ * Who of the others has a place on the line of the voices, by voice or by note.
+ * Every page hears all that the server lets through, so it knows it without asking.
+ */
+export class Places {
+  private readonly heard = new Map<string, number>();
+  private readonly spoke = new Map<string, number>();
+  constructor(private readonly now: () => number = Date.now) {}
+
+  hear(id: string, voice: boolean) {
+    this.heard.set(id, this.now());
+    if (voice) this.spoke.set(id, this.now());
+  }
+  forget(id: string) {
+    this.heard.delete(id);
+    this.spoke.delete(id);
+  }
+  clear() {
+    this.heard.clear();
+    this.spoke.clear();
+  }
+  /** How many others had a place at this moment or later. */
+  taken = (at = this.now()) => since(this.heard, at - PLACE_MS);
+  /** How many others talk. */
+  voices = () => since(this.spoke, this.now() - PLACE_MS);
+  /** What is sent now would be thrown away. */
+  full = () => this.taken() >= PLACES;
+}
+
+const since = (all: ReadonlyMap<string, number>, at: number) =>
+  [...all.values()].filter((last) => last > at).length;
+
 /** The server takes 6 KB a second of one player, voice and notes together. */
 const A_SECOND = 5000;
 const WHILE_TALKING = 1500;
@@ -121,54 +192,168 @@ const BURST = 6000;
 /** The least that one packet counts there. */
 const LEAST = 128;
 const MOST_WAITING = 80;
+/**
+ * Two others talk: a watched game goes out in one piece this often. The place is
+ * free again after 400 ms, so that somebody who begins to speak finds it
+ * (voice/turn.ts keeps his first words until then).
+ */
+const PAUSE_MS = 800;
+/** What is only said again waits so long for a quiet moment, then it goes like the rest. */
+const PATIENCE_MS = 4000;
+/** So long after a note went out it is known whether three others had the places. */
+const SURE_MS = 350;
+/** Not let through for this long: the sender is told. */
+export const GIVE_UP_MS = 8000;
 
-/** Sends notes no faster than the server takes them. What is out of date by now is left out. */
+export interface HowToSend {
+  /** Said before already: it does not take a place from a voice. */
+  again?: boolean;
+  /** Told once: it was let through, or it could not be sent. */
+  done?: (sent: boolean) => void;
+}
+/** What goes first: new words, then what is said again, then a game to look at. */
+type Rank = 0 | 1 | 2;
+interface Waiting {
+  note: Note;
+  /** Number on the line; it stays the same when the note is sent once more. */
+  n?: number;
+  key: string | undefined;
+  rank: Rank;
+  since: number;
+  done: HowToSend['done'];
+}
+
+/** Sends notes no faster than the server takes them, and lets the voices go first. */
 export class NoteSender {
   private left = BURST;
   private at = 0;
   private n = 0;
-  private waiting: { note: Note; key?: string | undefined }[] = [];
+  private burst = -Infinity;
+  /** The last piece of a game went into the last free place: the next one waits for its fate. */
+  private risky = false;
+  private waiting: Waiting[] = [];
+  /** Sent, but perhaps thrown away by the server. */
+  private unsure: (Waiting & { sent: number })[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly out: (packet: Uint8Array) => void,
     private readonly talking: () => boolean,
     private readonly now: () => number = Date.now,
+    private readonly places = new Places(now),
+    /** The line is open. */
+    private readonly ready: () => boolean = () => true,
   ) {}
 
-  /** `key`: a newer note with the same key takes the place of one that still waits. */
-  send(note: Note, key?: string) {
-    const same = key && this.waiting.find((w) => w.key === key);
-    if (same) same.note = note;
-    else if (this.waiting.length < MOST_WAITING)
-      this.waiting.push({ note, key });
+  /** `key`: a newer note with the same key takes the place of an older one. */
+  send(note: Note, key?: string, { again, done }: HowToSend = {}) {
+    let rank: Rank = note.k === 'play' ? 2 : again ? 1 : 0;
+    let since = this.now();
+    const older = (w: Waiting) => key !== undefined && w.key === key;
+    for (const w of [...this.waiting, ...this.unsure].filter(older)) {
+      rank = Math.min(rank, w.rank) as Rank;
+      since = Math.min(since, w.since);
+    }
+    this.waiting = this.waiting.filter((w) => !older(w));
+    this.unsure = this.unsure.filter((w) => !older(w));
+    this.waiting.push({ note, key, rank, since, done });
+    if (this.waiting.length > MOST_WAITING) this.leaveOut();
     this.flush();
   }
 
   clear() {
     this.waiting = [];
+    this.unsure = [];
+    this.burst = -Infinity;
     clearTimeout(this.timer);
     this.timer = undefined;
   }
 
+  /** The oldest of what matters least. */
+  private leaveOut() {
+    const least = Math.max(...this.waiting.map((w) => w.rank));
+    const at = this.waiting.findIndex((w) => w.rank === least);
+    this.waiting.splice(at, 1)[0]!.done?.(false);
+  }
+
   private flush = () => {
     const now = this.now();
+    this.check(now);
     const speed = this.talking() ? WHILE_TALKING : A_SECOND;
     this.left = Math.min(
       BURST,
       this.left + (Math.max(0, now - this.at) / 1000) * speed,
     );
     this.at = now;
-    while (this.waiting.length) {
-      const packets = packNote(this.n, this.waiting[0]!.note);
+    if (this.ready()) this.drain(now);
+    clearTimeout(this.timer);
+    this.timer =
+      this.waiting.length || this.unsure.length
+        ? setTimeout(this.flush, 60)
+        : undefined;
+  };
+
+  private drain(now: number) {
+    const others = this.places.taken(now);
+    const voices = this.places.voices();
+    let sent = false;
+    for (;;) {
+      const next = this.next(now, others, voices, sent);
+      if (!next) break;
+      const n = next.n ?? this.n;
+      const packets = packNote(n, next.note);
       const cost = packets.reduce((c, p) => c + Math.max(LEAST, p.length), 0);
       if (cost > this.left && this.left < BURST) break;
-      this.waiting.shift();
-      this.n += 1;
+      this.waiting.splice(this.waiting.indexOf(next), 1);
+      if (!packets.length) {
+        next.done?.(false);
+        continue;
+      }
+      if (!sent)
+        this.risky = others === PLACES - 1 && now - this.burst >= SURE_MS;
+      sent = true;
+      if (next.n === undefined) this.n += 1;
       this.left -= cost;
       packets.forEach(this.out);
+      if (next.rank !== 1) this.unsure.push({ ...next, n, sent: now });
     }
-    clearTimeout(this.timer);
-    this.timer = this.waiting.length ? setTimeout(this.flush, 60) : undefined;
-  };
+    if (sent) this.burst = now;
+  }
+
+  /** `sent`: the place is taken for the next moment anyway, so all the rest goes along. */
+  private next(now: number, others: number, voices: number, sent: boolean) {
+    if (others >= PLACES) return undefined;
+    const waited = now - this.burst;
+    const mine = sent || this.talking();
+    const may: Record<Rank, (w: Waiting) => boolean> = {
+      0: () => true,
+      1: (w) => mine || others < PLACES - 1 || now - w.since >= PATIENCE_MS,
+      2: () =>
+        sent ||
+        ((!this.risky || waited >= SURE_MS) &&
+          (this.talking() || voices < PLACES - 1 || waited >= PAUSE_MS)),
+    };
+    let best: Waiting | undefined;
+    for (const w of this.waiting)
+      if (may[w.rank](w) && (!best || w.rank < best.rank)) best = w;
+    return best;
+  }
+
+  /** What was surely let through is done; the rest is sent once more, or given up. */
+  private check(now: number) {
+    const due = this.unsure.filter((w) => now - w.sent >= SURE_MS);
+    if (due.length)
+      this.unsure = this.unsure.filter((w) => now - w.sent < SURE_MS);
+    const lost = due.filter((w) => {
+      const sure = this.places.taken(w.sent) < PLACES;
+      if (sure) w.done?.(true);
+      return !sure;
+    });
+    this.waiting.unshift(...lost);
+    const old = (w: Waiting) => w.done && now - w.since >= GIVE_UP_MS;
+    const over = this.waiting.filter(old);
+    if (!over.length) return;
+    this.waiting = this.waiting.filter((w) => !old(w));
+    for (const w of over) w.done!(false);
+  }
 }
