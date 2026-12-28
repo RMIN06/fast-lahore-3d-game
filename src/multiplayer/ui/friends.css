@@ -498,6 +498,7 @@ html:has(.class-hud__slip) .friends-side > :not(.friends-card) {
     .hud-heading,
     .hud-location,
     .hud-task,
+    .task-notice,
     .conduct,
     .mini-map,
     .health,
