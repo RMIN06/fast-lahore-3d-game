@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { showKeysOf } from '../../minigames/futsal/card';
-import type { View } from '../../minigames/futsal/control';
+import type { Side, View } from '../../minigames/futsal/control';
 import type { FutsalEvent as Told } from '../../minigames/futsal/events';
 import {
   FutsalMatch,
@@ -742,11 +742,6 @@ export class SharedFutsal extends FutsalMatch {
     );
     if (!e) return;
     super.tell(e);
-    // A pass is for you: without another key you run to it.
-    if (e.type === 'pass' && e.to === you.id && this.side) {
-      const { forward, right } = this.room.input.axes();
-      Object.assign(this.guide, { left: 2.6, forward, right, pass: true });
-    }
     if (leading || w.type !== 'goal') return;
     const by = w.by === undefined ? undefined : men[w.by],
       pass = w.pass === undefined ? undefined : men[w.pass];
@@ -792,6 +787,17 @@ export class SharedFutsal extends FutsalMatch {
   protected override fixEnds() {
     this.match.ends = -1;
     this.referee.line = this.side ? 1 : -1;
+  }
+  /** At the other side line the camera of the second team stood in a tree. */
+  protected override get line(): Side {
+    return -1;
+  }
+  /** Your man stands where you left him: only keys and the referee move him. */
+  protected override get guides() {
+    return false;
+  }
+  protected override get lifts() {
+    return 1;
   }
   protected override starter(team: Team) {
     return this.men[((team + 1) * this.men.length) / 2 - 1]!;
@@ -1019,7 +1025,7 @@ export class SharedFutsal extends FutsalMatch {
     if (!leading) who.face(dt, this.places[this.men.indexOf(you)]!.yaw, 13);
   }
 
-  /** Without a key a friend in goal goes where a keeper belongs. */
+  /** With J a friend in goal goes where a keeper belongs. */
   protected override help(dt: number) {
     const { you, ball, stage, half, owner } = this;
     if (!you.keeper) return super.help(dt);
