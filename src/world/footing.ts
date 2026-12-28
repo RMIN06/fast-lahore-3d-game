@@ -2,6 +2,7 @@ import groundJson from '../../data/details/ground.json';
 import outdoorJson from '../../data/details/outdoor.json';
 import { pointInPolygon } from '../systems/campus-geometry';
 import { insideInterior } from '../systems/interior';
+import type { InteriorLayout } from '../systems/interior';
 import type { Vec3 } from '../systems/npc';
 import type { Vec2 } from '../types/campus';
 import { loadedCampus } from './campus';
@@ -137,6 +138,67 @@ export function footingAt(
     count += 1;
   }
   return sum / count;
+}
+
+/** Steps of the straight stairs are about this high; the walking ramp goes through their middle. */
+const RISER = 0.165;
+interface Round {
+  layout: InteriorLayout;
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+let rounds: Round[] | undefined;
+/** Blocks with rooms and a box around each: most places are in none of them. */
+function blocks(): Round[] {
+  return (rounds ??= interiorLayouts(loadedCampus.campus).map((layout) => {
+    const { frame } = layout,
+      box: Round = { layout, x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 };
+    // Doors and passages stick out of the walls.
+    const { u0, u1, v0, v1 } = layout.interior;
+    for (const u of [u0 - 6, u1 + 6])
+      for (const v of [v0 - 6, v1 + 6]) {
+        const x = frame.origin[0] + u * frame.u[0] + v * frame.v[0],
+          z = frame.origin[1] + u * frame.u[1] + v * frame.v[1];
+        box.x0 = Math.min(box.x0, x);
+        box.x1 = Math.max(box.x1, x);
+        box.z0 = Math.min(box.z0, z);
+        box.z1 = Math.max(box.z1, z);
+      }
+    return box;
+  }));
+}
+const spot: Vec2 = [0, 0];
+
+/**
+ * Where one foot of somebody at height `y` stands: outdoors the drawn ground,
+ * indoors the steps of the straight stairs. Undefined: as high as the person.
+ */
+export function soleAt(x: number, z: number, y: number): number | undefined {
+  for (const b of blocks()) {
+    if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;
+    const { frame, ramps } = b.layout;
+    const dx = x - frame.origin[0],
+      dz = z - frame.origin[1];
+    const u = dx * frame.u[0] + dz * frame.u[1],
+      v = dx * frame.v[0] + dz * frame.v[1];
+    // Flights lie over one another: the one at the height of the person.
+    let best: number | undefined;
+    for (const { rect, y0, y1 } of ramps) {
+      if (v < rect.v0 || v > rect.v1 || u < rect.u0 || u > rect.u1) continue;
+      const n = Math.round((y1 - y0) / RISER);
+      const i = Math.floor(((u - rect.u0) / (rect.u1 - rect.u0)) * n + 0.5);
+      const top = y0 + (Math.min(i, n) / n) * (y1 - y0);
+      if (Math.abs(top - y) < Math.abs((best ?? y + SAME) - y)) best = top;
+    }
+    if (best !== undefined) return best;
+    spot[0] = x;
+    spot[1] = z;
+    if (insideInterior(b.layout, spot)) return undefined;
+  }
+  const ground = keptGroundAt(x, z);
+  return Math.abs(ground - y) > STEP ? undefined : ground;
 }
 
 /** From the walking map to the ground and back, at a door or a seat (s). */

@@ -80,6 +80,7 @@ export class Plant {
     this.mode.fill(FREE);
     for (const list of [this.x, this.y, this.z, this.turn, this.wx, this.wz])
       list.fill(0);
+    this.floor.fill(0);
     this.twist = 0;
   }
 
@@ -161,6 +162,11 @@ export class Plant {
       twist += this.turn[i]! * 0.5;
     }
     this.twist = twist * s.weight;
+  }
+
+  /** Ground under both feet higher than the body thinks it stands (m). */
+  get raised(): number {
+    return Math.max(0, Math.min(this.floor[0]!, this.floor[1]!));
   }
 
   private readonly floor = new Float64Array(2);

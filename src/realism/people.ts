@@ -653,6 +653,7 @@ export class PersonRig {
   private legs: readonly (readonly [number, number, number, number])[] = [];
   private readonly balls = new Float32Array(6);
   private drop = 0;
+  private rise = 0;
   /** Steps are this much shorter on stairs and slopes. */
   private short = 1;
   private wasY = 0;
@@ -1172,7 +1173,11 @@ export class PersonRig {
     this.wasY = this.group.position.y;
     this.motion!.short = this.short;
     // Whoever walks on the spot (previews) has no place to stand on.
-    const treads = strange || (distance > 0.002 && way < distance * 0.3);
+    // Nor whoever is carried along; a push is a way of one's own.
+    const treads =
+      strange ||
+      (distance > 0.002 && way < distance * 0.3) ||
+      (way > 0.003 + distance * 3 && this.fall.left <= 0);
     if (treads) this.plant.forget();
     this.stand.weight = treads ? 0 : 1;
     if (strange) {
@@ -1269,7 +1274,11 @@ export class PersonRig {
           Math.abs(plant.z[i]!) +
           Math.abs(plant.turn[i]!) >
         0.003;
-    if (!work && this.drop < 0.001) return;
+    // Paving is drawn over the ground that physics knows: then the whole body stands higher.
+    this.rise +=
+      (Math.min(plant.raised, 0.2) * stand.weight - this.rise) *
+      (1 - Math.exp(-dt / 0.06));
+    if (!work && this.drop < 0.001 && this.rise < 0.001) return;
     // How far down the hips have to come.
     let low = 0;
     for (let i = 0; i < 2; i += 1) {
@@ -1292,15 +1301,16 @@ export class PersonRig {
       const dx = soles[o]! - points[thigh * 3]!,
         dz = soles[o + 2]! - points[thigh * 3 + 2]!;
       const high = Math.sqrt(Math.max(long * long - dx * dx - dz * dz, 0.04));
-      const short = points[thigh * 3 + 1]! - soles[o + 1]! - high;
+      const short = points[thigh * 3 + 1]! + this.rise - soles[o + 1]! - high;
       if (short > low && (plant.down[i] || !walks)) low = short;
     }
     low = Math.min(low, 0.3);
     this.drop +=
       (low - this.drop) *
       (1 - Math.exp((-Math.LN2 * dt) / (low > this.drop ? 0.025 : 0.09)));
-    if (this.drop > 0.0005)
-      for (let i = 4; i < points.length; i += 3) points[i]! -= this.drop;
+    const up = this.rise - this.drop;
+    if (Math.abs(up) > 0.0005)
+      for (let i = 4; i < points.length; i += 3) points[i]! += up;
     for (let i = 0; i < 2; i += 1) {
       const leg = legs[i]!;
       const [thigh, calf, foot, ball] = leg;
