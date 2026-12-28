@@ -290,7 +290,8 @@ test('two friends press every button', async ({ browser }) => {
     await b.keyboard.press('y');
     await a.screenshot({ path: `${SHOTS}/screens-lobby-leader.png` });
     await b.screenshot({ path: `${SHOTS}/screens-lobby-friend.png` });
-    await a.getByTestId('lobby-go').click();
+    // The last click was on a team: Enter starts all the same.
+    await a.keyboard.press('Enter');
     await expect(a.getByTestId('friends-teams')).toContainText('Bilal K');
     await expect(b.getByTestId('friends-teams')).toContainText('Womp XI: ');
     await a.evaluate(() => window.__room!.store.getState().endMatch());
