@@ -61,7 +61,11 @@ export function hitter(
 export const striker = (server: Team, n: number): Team =>
   n % 2 ? other(server) : server;
 
-export function resultOf(r: Rally, rules: RallyRules): string {
+export function resultOf(
+  r: Rally,
+  rules: RallyRules,
+  names: readonly [string, string] = TEAM,
+): string {
   const w = winnerOf(r, rules) ?? 0;
-  return `${TEAM[w]} won ${r.score[w]}–${r.score[other(w)]}`;
+  return `${names[w]} won ${r.score[w]}–${r.score[other(w)]}`;
 }

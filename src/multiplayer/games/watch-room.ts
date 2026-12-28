@@ -135,7 +135,8 @@ export function watchRoom<S extends Session>(
           s.game.update(1 / 60);
         }
         if (seen?.() === true) return true;
-        if (list.every((s) => s.game.result())) return true;
+        const all = watcher ? [...list, watcher] : list;
+        if (all.every((s) => s.game.result())) return true;
       }
       return false;
     },

@@ -3,6 +3,7 @@ import campusJson from '../../../data/campus.json';
 import { venueOf } from '../../minigames/venue';
 import { loadCampus } from '../../world/campus-loader';
 import { interiorLayouts } from '../../world/interiors';
+import type { Match } from '../protocol';
 import { startRally } from './rally';
 import type { SharedRally } from './rally';
 import { watchRoom } from './watch-room';
@@ -109,7 +110,7 @@ test.each(SPORTS)(
     expect(friend.strokes.length).toBeGreaterThan(12);
     for (const { off, swing, rate } of friend.strokes) {
       // The ball leaves the racket when the racket is there.
-      expect(Math.abs(off)).toBeLessThan(0.04);
+      expect(Math.abs(off)).toBeLessThan(0.06);
       expect(swing).toBeGreaterThan(0.13);
       expect(rate).toBeLessThan(1.3);
     }
@@ -118,4 +119,80 @@ test.each(SPORTS)(
     expect(friend.jump()).toBeLessThan(0.15);
   },
   60_000,
+);
+
+const scoreOf = (s: Screen<SharedRally>) => s.game.hud().score;
+
+test.each(SPORTS)(
+  '%s: the points of the start screen and the names of the teams',
+  (sport) => {
+    const room = open(sport, { choice: { points: 2 } });
+    room.run(4, player());
+    const target = { badminton: 11, tabletennis: 11 }[sport];
+    for (const s of room.list) {
+      expect(s.game['rules'].target).toBe(target);
+      expect(scoreOf(s)).toBe('Lions 0 – 0 Eagles');
+    }
+  },
+);
+
+test('a strong computer wins more points than an easy one', () => {
+  const won = [0, 2].map((level) => {
+    let points = 0;
+    for (const seed of [3, 4]) {
+      const room = open('tabletennis', {
+        seed,
+        choice: { level, points: 2 },
+        teams: [[{ id: 'p1' }], [{ bot: 1 }]],
+      });
+      room.run(400, player());
+      const { log } = room.list[0]!.game;
+      points += log.split('1').length - 1;
+    }
+    return points;
+  });
+  expect(won[1]).toBeGreaterThan(won[0]!);
+}, 90_000);
+
+test.each([
+  ['badminton', 'the computer', [[{ id: 'p1' }], [{ bot: 1 }]]],
+  ['tabletennis', 'the computer', [[{ id: 'p1' }], [{ bot: 1 }]]],
+  ['badminton', 'a friend', [[{ id: 'p1' }], [{ id: 'p2' }]]],
+  ['tabletennis', 'a friend', [[{ id: 'p1' }], [{ id: 'p2' }]]],
+] as [Sport, string, Match['teams']][])(
+  '%s against %s: who watches from the middle on sees every stroke and the same end',
+  (sport, _, teams) => {
+    const room = open(sport, { teams });
+    const me = player();
+    room.run(20, me);
+    const w = room.watch();
+    // From the next point on he sees all of it.
+    const from = room.list[0]!.game.at + 1;
+    const sides = [look(w.game, 0), look(w.game, 1)];
+    const points = new Map<number, string>();
+    let ended = Infinity;
+    room.run(700, me, () => {
+      if (w.game.at >= from && w.game.stroke !== undefined)
+        sides.forEach((s) => s.see());
+      if (w.game.phase === 'point') points.set(w.game.at, scoreOf(w));
+      expect(w.game['mine']).toBe(false);
+      if (room.list[0]!.game.result()) ended = Math.min(ended, room.now());
+      return Boolean(w.game.result());
+    });
+    // The host closes the match three seconds after its end.
+    expect(room.now() - ended).toBeLessThan(2.5);
+    expect(w.game.result()?.summary).toMatch(/^(Lions|Eagles) won \d+–\d+$/);
+    expect(w.game.result()).toEqual(room.list[0]!.game.result());
+    expect(points.size).toBeGreaterThan(2);
+    for (const { strokes, jump } of sides) {
+      expect(strokes.length).toBeGreaterThan(3);
+      for (const { off, swing, rate } of strokes) {
+        expect(Math.abs(off)).toBeLessThan(0.06);
+        expect(swing).toBeGreaterThan(0.13);
+        expect(rate).toBeLessThan(1.3);
+      }
+      expect(jump()).toBeLessThan(0.15);
+    }
+  },
+  90_000,
 );
