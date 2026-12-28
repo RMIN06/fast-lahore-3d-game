@@ -368,8 +368,8 @@ export class FutsalMatch implements Session {
   /** What the commentators say. */
   readonly talk = new Commentary(savedVoice(), this.voice, undefined, true);
   protected readonly booth = new Booth(this.talk, this.voice, VOICES);
-  /** What the people round the court shout. */
-  protected readonly stands = new Stands(() => this.booth.crowd);
+  /** What the people round the court shout; they give way to a speaking voice. */
+  protected readonly stands = new Stands(() => Math.max(0.5, this.booth.crowd));
   protected readonly people = new Map<string, Athlete>();
   /** Those who are on the court now, with the referee. */
   private readonly playing: Athlete[] = [];
