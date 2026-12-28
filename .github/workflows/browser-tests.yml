@@ -63,6 +63,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 100
     env:
+      TWO_CAMPUSES: '1'
       WRANGLER: ${{ github.workspace }}/../wr/node_modules/wrangler/bin/wrangler.js
     steps:
       - uses: actions/checkout@v5
