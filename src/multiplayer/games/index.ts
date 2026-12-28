@@ -84,6 +84,8 @@ export const SHARED_GAMES: readonly SharedGame[] = [
     sides: 'two',
     setup: cricket,
     alone: true,
+    // Only who decides the ball needs every step of a fielder.
+    live: ['go'],
     start: later('cricket', () =>
       import('./cricket').then((m) => m.startCricket),
     ),

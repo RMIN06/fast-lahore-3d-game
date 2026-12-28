@@ -4,7 +4,7 @@ import { DEFAULT_AVATAR } from '../systems/save';
 import { NoteReader, packNote } from './net/notes';
 import type { Note } from './net/notes';
 import type { Match, Offer } from './protocol';
-import { ears, firstSettings, useSideStore } from './side';
+import { ears, firstSettings, HOLD_ON_MS, useSideStore } from './side';
 import { useRoomStore } from './store';
 
 class FakeSocket {
@@ -76,6 +76,18 @@ const welcome = (leader = 'p1') =>
     leader,
     peers: [peer('p2'), peer('p3')],
   });
+/** Those three talk now: no note gets through. */
+const talkers = ['p2', 'p3', 'p4'];
+const allTalk = (ms: number) => {
+  for (let t = 0; t < ms; t += 100) {
+    for (const id of talkers)
+      FakeSocket.now.onmessage!({
+        data: new Uint8Array([Number(id.slice(1)), 0, 0, 1, 0, 1, 9]).buffer,
+      });
+    vi.advanceTimersByTime(100);
+  }
+};
+const inputs = new Map<string, () => void>();
 const side = () => useSideStore.getState();
 const notes = (k: Note['k']) => FakeSocket.now.notes.filter((n) => n?.k === k);
 const sent = (t: string) => FakeSocket.now.sent.filter((m) => m.t === t);
@@ -84,6 +96,9 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('WebSocket', FakeSocket);
   vi.stubGlobal('document', { hidden: false });
+  vi.stubGlobal('addEventListener', (kind: string, fn: () => void) =>
+    inputs.set(kind, fn),
+  );
   useAppStore.setState({
     profile: { rollNumber: 'x', departmentId: 'cs', avatar: DEFAULT_AVATAR },
   });
@@ -188,13 +203,153 @@ describe('the start screen', () => {
   });
 });
 
+describe('names of teams', () => {
+  const s = (a: string, b: string) => ({
+    rows: {},
+    names: [a, b] as [string, string],
+  });
+  it('are no roll numbers, neither here nor from a friend', () => {
+    welcome();
+    hear({ t: 'offer', offer: offer(1, ['p1']) });
+    side().nameTeam(0, '23L-1234');
+    expect(side().settings?.s.names[0]).toBe('Team A');
+    hear({ t: 'offer' });
+    hear({ t: 'leader', id: 'p2' });
+    hear({ t: 'offer', offer: offer(2, ['p2']) });
+    note(2, { k: 'set', id: 2, s: s('CS', 'L231234') });
+    expect(side().settings?.s.names).toEqual(['CS', 'Team B']);
+    note(2, {
+      k: 'solo',
+      match: match(-5, 'p2', 'p2'),
+      s: s('23L-1234', 'EE'),
+    });
+    expect(side().solos.p2?.settings.names).toEqual(['Team A', 'EE']);
+  });
+  it('of somebody who is muted are the plain ones, also at once', async () => {
+    vi.stubGlobal('window', {});
+    const { useVoiceStore } = await import('./voice/store');
+    ears.muted = (id) => Boolean(useVoiceStore.getState().muted[id]);
+    welcome('p2');
+    hear({ t: 'offer', offer: offer(2, ['p2']) });
+    note(2, { k: 'set', id: 2, s: s('Rude', 'Words') });
+    expect(side().settings?.s.names).toEqual(['Rude', 'Words']);
+    useVoiceStore.getState().mute('p2', true);
+    expect(side().settings?.s.names).toEqual(['Team A', 'Team B']);
+    note(2, { k: 'set', id: 2, s: s('Rude', 'Words') });
+    expect(side().settings?.s.names).toEqual(['Team A', 'Team B']);
+    useVoiceStore.getState().mute('p2', false);
+    note(2, { k: 'set', id: 2, s: s('Rude', 'Words') });
+    expect(side().settings?.s.names).toEqual(['Rude', 'Words']);
+  });
+});
+
+describe('somebody who walked away', () => {
+  const MINUTE = 60_000;
+  it('is not kept awake by what is said again', () => {
+    welcome();
+    side().playSolo('cricket', 'match');
+    vi.advanceTimersByTime(3 * MINUTE);
+    expect(notes('solo').length).toBeGreaterThan(60);
+    vi.advanceTimersByTime(6 * MINUTE);
+    FakeSocket.now.notes = [];
+    vi.advanceTimersByTime(5 * MINUTE);
+    expect(FakeSocket.now.notes).toEqual([]);
+    inputs.get('pointermove')!();
+    vi.advanceTimersByTime(3000);
+    expect(notes('solo').length).toBeGreaterThan(0);
+  });
+  it('does not watch for ever, and a hidden page says nothing', () => {
+    welcome();
+    const solo = () =>
+      note(2, {
+        k: 'solo',
+        match: match(-5, 'p2', 'p2'),
+        s: firstSettings('cricket'),
+      });
+    solo();
+    side().watch('p2');
+    for (let t = 0; t < 7 * MINUTE; t += 5000) {
+      solo();
+      vi.advanceTimersByTime(5000);
+    }
+    expect(side().watching).toBe('p2');
+    vi.stubGlobal('document', { hidden: true });
+    FakeSocket.now.notes = [];
+    solo();
+    vi.advanceTimersByTime(8000);
+    expect(FakeSocket.now.notes).toEqual([]);
+    vi.stubGlobal('document', { hidden: false });
+    for (let t = 0; t < 2 * MINUTE; t += 5000) {
+      solo();
+      vi.advanceTimersByTime(5000);
+    }
+    expect(side().watching).toBeUndefined();
+  });
+  it('still tells the settings to a friend who comes in', () => {
+    welcome();
+    hear({ t: 'offer', offer: offer(1, ['p1']) });
+    vi.stubGlobal('document', { hidden: true });
+    vi.advanceTimersByTime(3000);
+    FakeSocket.now.notes = [];
+    hear({ t: 'peer', peer: peer('p5') });
+    vi.advanceTimersByTime(100);
+    expect(notes('set')).toHaveLength(1);
+  });
+});
+
+it('a friend can only show his own game', () => {
+  welcome();
+  const s = firstSettings('cricket');
+  note(2, { k: 'solo', match: match(-5, 'p3', 'p3'), s });
+  expect(side().solos).toEqual({});
+});
+
 describe('chat', () => {
-  it('is said twice and shown once, and not from somebody who is muted', () => {
+  it('that cannot get through is marked as not sent', () => {
+    welcome();
+    hear({ t: 'peer', peer: peer('p4') });
+    allTalk(200);
+    side().say('Salam');
+    allTalk(4000);
+    expect(side().chat).toMatchObject([{ text: 'Salam' }]);
+    expect(side().chat[0]!.unsent).toBeUndefined();
+    allTalk(5000);
+    expect(notes('chat')).toHaveLength(0);
+    expect(side().chat).toMatchObject([{ text: 'Salam', unsent: true }]);
+    vi.advanceTimersByTime(3000);
+    expect(notes('chat')).toHaveLength(0);
+    side().say('now');
+    vi.advanceTimersByTime(1000);
+    expect(side().chat[1]!.unsent).toBeUndefined();
+  });
+  it('of one who floods the room is held back, and nothing grows without end', () => {
+    welcome();
+    for (let n = 0; n < 1000; n += 1)
+      note(2, { k: 'chat', n, text: `spam ${n}` });
+    note(3, { k: 'chat', n: 1, text: 'Hi' });
+    const from = (id: string) => side().chat.filter((c) => c.from === id);
+    expect(from('p2').length).toBeLessThanOrEqual(12);
+    expect(from('p3')).toHaveLength(1);
+    vi.advanceTimersByTime(5000);
+    note(2, { k: 'chat', n: 2000, text: 'sorry' });
+    expect(from('p2').at(-1)?.text).toBe('sorry');
+  });
+  it('typed fast is stopped here before the others would drop it', () => {
+    welcome();
+    let said = 0;
+    for (let t = 0; t < 8000; t += 100) {
+      if (side().say(`line ${t}`)) said += 1;
+      vi.advanceTimersByTime(100);
+    }
+    expect(said).toBeGreaterThan(5);
+    expect(said).toBeLessThanOrEqual(11);
+  });
+  it('is said and shown once, and not from somebody who is muted', () => {
     welcome();
     expect(side().say('Salam')).toBe(true);
     expect(side().say('too soon')).toBe(false);
     vi.advanceTimersByTime(1000);
-    expect(notes('chat')).toHaveLength(2);
+    expect(notes('chat')).toHaveLength(1);
     note(2, { k: 'chat', n: 5, text: 'Hi' });
     note(2, { k: 'chat', n: 5, text: 'Hi' });
     ears.muted = (id) => id === 'p3';
@@ -220,6 +375,20 @@ describe('chat', () => {
   });
 });
 
+it('a new room does not wait for what was sent in the one before', () => {
+  welcome();
+  hear({ t: 'offer', offer: offer(1, ['p1']) });
+  for (let i = 0; i < 100; i += 1) side().nameTeam(0, `T${i}`);
+  useRoomStore.getState().leave();
+  // Whatever the clock does in between.
+  vi.setSystemTime(Date.now() - 60_000);
+  useRoomStore.getState().create(5, 'Ali');
+  vi.advanceTimersByTime(1);
+  welcome();
+  side().playSolo('cricket', 'match');
+  expect(notes('solo')).toHaveLength(1);
+});
+
 describe('watching', () => {
   it('a friend who plays alone can be watched until nothing is heard of him', () => {
     welcome();
@@ -229,8 +398,72 @@ describe('watching', () => {
     side().watch('p2');
     expect(notes('view')).toEqual([{ k: 'view', id: -5 }]);
     vi.advanceTimersByTime(12_000);
+    expect(side().watching).toBe('p2');
+    vi.advanceTimersByTime(25_000);
     expect(side().solos.p2).toBeUndefined();
     expect(side().watching).toBeUndefined();
+  });
+  /** Friend 2 plays alone and says so every 2.5 s, as well as the line lets him. */
+  const goesOn = (ms: number, comes: () => number | undefined) => {
+    for (let t = 0; t < ms; t += 2500) {
+      const late = comes();
+      if (late !== undefined)
+        setTimeout(
+          () =>
+            note(2, {
+              k: 'solo',
+              match: match(-5, 'p2', 'p2'),
+              s: firstSettings('cricket'),
+            }),
+          late,
+        );
+      vi.advanceTimersByTime(2500);
+    }
+  };
+  it('lasts for minutes on a bad line', () => {
+    welcome();
+    goesOn(2500, () => 0);
+    side().watch('p2');
+    // Four of five are lost, the others are up to 2 s late.
+    let i = 0;
+    goesOn(5 * 60_000, () => ((i += 1) % 5 ? undefined : (i * 397) % 2000));
+    expect(side().watching).toBe('p2');
+  });
+  it('goes on after the page stood still, before it has read what came meanwhile', () => {
+    welcome();
+    goesOn(2500, () => 0);
+    side().watch('p2');
+    for (const still of [9700, 40_000]) {
+      vi.setSystemTime(Date.now() + still);
+      vi.advanceTimersByTime(2600);
+      expect(side().watching).toBe('p2');
+      goesOn(5000, () => 0);
+    }
+    expect(side().watching).toBe('p2');
+  });
+  it('goes on while three talk and nothing else gets through, and after a lost line', () => {
+    welcome();
+    hear({ t: 'peer', peer: peer('p4') });
+    goesOn(2500, () => 0);
+    side().watch('p2');
+    allTalk(60_000);
+    expect(side().watching).toBe('p2');
+    goesOn(5000, () => 0);
+    useRoomStore.setState({ status: 'lost' });
+    vi.advanceTimersByTime(40_000);
+    useRoomStore.setState({ status: 'in' });
+    goesOn(5000, () => 0);
+    expect(side().watching).toBe('p2');
+  });
+  it('goes on as long as the game itself is heard', () => {
+    welcome();
+    goesOn(2500, () => 0);
+    side().watch('p2');
+    for (let t = 0; t < 60_000; t += 1000) {
+      note(2, { k: 'play', m: -5, from: 'p2', e: { k: 's' } });
+      vi.advanceTimersByTime(1000);
+    }
+    expect(side().watching).toBe('p2');
   });
   it('is over with the game: the next one does not pull you in again', () => {
     welcome();
@@ -282,7 +515,7 @@ describe('watching', () => {
       vi.advanceTimersByTime(2500);
     }
     expect(side().viewers).toEqual(['p2']);
-    vi.advanceTimersByTime(12_000);
+    vi.advanceTimersByTime(HOLD_ON_MS + 5000);
     expect(side().viewers).toEqual([]);
   });
   it('who stops watching is not counted any more, and is new when he comes back', () => {

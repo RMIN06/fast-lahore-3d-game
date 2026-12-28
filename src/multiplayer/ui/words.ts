@@ -5,18 +5,16 @@ import { MINIGAMES } from '../../minigames/registry';
 import type { MiniGameId } from '../../minigames/schema';
 import type { GameCard } from '../../minigames/types';
 import { titleOf } from '../games';
+import { isRollNumber } from '../net/notes';
 import type { Member } from '../protocol';
 import { NAME_LENGTH, nameSchema, PHRASE_IDS } from '../protocol';
 import type { PhraseId } from '../protocol';
 
 // Small rules of the screens, without React.
 
-/** Anything that looks like a roll number, also as in the e-mail address: never sent as a name. */
-const ROLL = /\d{2}\s*[a-z]\s*-?\s*\d{4}|[a-z]\s*\d{2}\s*-?\s*\d{4}/i;
-
 /** The name of the profile for the room, or nothing. */
 export const firstName = (displayName: string | undefined): string =>
-  displayName && !ROLL.test(displayName)
+  displayName && !isRollNumber(displayName)
     ? displayName.trim().slice(0, NAME_LENGTH).trim()
     : '';
 
@@ -25,7 +23,7 @@ export const me: { name?: string } = {};
 
 /** Why this name cannot be used, in words. */
 export function nameProblem(name: string): string | undefined {
-  if (ROLL.test(name)) return 'Do not use your roll number.';
+  if (isRollNumber(name)) return 'Do not use your roll number.';
   return nameSchema.safeParse(name).success
     ? undefined
     : 'Write a name for the room first.';

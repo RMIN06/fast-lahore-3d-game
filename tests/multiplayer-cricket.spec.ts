@@ -571,7 +571,9 @@ test('two real pages play a whole match: the same score after every ball', async
   );
   console.info(results.join('\n---\n'));
   // The teams have names, or are "You" and "They" on each side.
-  const said = results.map((s) => /(\S+) win|A tie/.exec(s)![0]);
+  const said = results.map(
+    (s) => /(\S+) win|A tie/.exec(s.replaceAll(' (you)', ''))![0],
+  );
   const other = said[1]!.replace(/^(You|They)/, swap);
   expect(other).toBe(said[0]);
   const [a, b] = await Promise.all(pages.map(scoresOf));
@@ -616,15 +618,24 @@ test('alone against the computer: batting and bowling, and a second match', asyn
   const locked = () =>
     page.evaluate(() => Boolean(document.pointerLockElement));
   await page.keyboard.press('o');
-  const offer = row.getByRole('button', { name: /^Offer/ });
-  await expect(offer).toBeEnabled();
+  const start = row.getByRole('button', { name: 'Start with friends' });
+  await expect(start).toBeEnabled();
   expect(await locked()).toBe(false);
-  await offer.click();
-  await expect(panel).toHaveCount(0);
-  // The friend goes home before the start: the computer plays for him.
+  await start.click();
+  // The start screen stands there, and the friend is ready.
+  await expect(page.getByTestId('cricket-lobby')).toBeVisible();
+  await expect(page.getByTestId('lobby-go')).toHaveText('Start');
+  await expect(page.getByTestId('lobby-note')).toContainText(
+    'Everybody is ready',
+  );
+  expect(await locked()).toBe(false);
+  // He goes home before the start: the room begins by itself, and the computer
+  // plays for him.
   friend.leave();
   await peers(page, 0);
   await until(page, {});
+  await expect(page.getByTestId('friends-lobby')).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
   expect((await matchOf(page))!.teams.flat()).toContainEqual({ bot: 1 });
   await expect.poll(locked).toBe(true);
   await Promise.all(

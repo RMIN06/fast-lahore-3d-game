@@ -39,6 +39,8 @@ const THERE = 1;
 const SEEN_MS = 450;
 /** He does not go where he was sent: the ring is taken away (ms). */
 const IDLE_MS = 2500;
+/** The words under the map follow a moving ring this often (ms). */
+const WORDS_MS = 200;
 /** Longest name on the map. */
 const NAME = 11;
 
@@ -203,6 +205,22 @@ function FieldMap() {
   const at: At | undefined = own && [own.x, own.z];
   const goal = moves && aim && at && apart(aim, at) > THERE ? aim : undefined;
 
+  // The ring moves in every picture without React; the words follow now and then.
+  const ring = useRef<SVGCircleElement>(null),
+    way = useRef<SVGLineElement>(null);
+  const told = useRef(0);
+  const show = (to: At) => {
+    const [cx, cy] = [across(to[1]), down(to[0])];
+    ring.current?.setAttribute('cx', cx);
+    ring.current?.setAttribute('cy', cy);
+    way.current?.setAttribute('x2', cx);
+    way.current?.setAttribute('y2', cy);
+    const now = performance.now();
+    if (ring.current && now - told.current < WORDS_MS) return;
+    told.current = now;
+    setAim(to);
+  };
+
   const want = ([x, z]: At) => {
     const to = nearestAllowed(x, z, others);
     setAim([to.x, to.z]);
@@ -222,7 +240,7 @@ function FieldMap() {
     from: moves ? (goal ?? at) : undefined,
     moved: (to) => {
       setWalking(true);
-      setAim(to);
+      show(to);
     },
     done: (to) => {
       setWalking(false);
@@ -252,7 +270,7 @@ function FieldMap() {
     underPointer(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
   const point = (e: PointerEvent<SVGSVGElement>) => {
     const to = nearestAllowed(...under(e), others);
-    setAim([to.x, to.z]);
+    show([to.x, to.z]);
   };
 
   const shown = goal ?? at;
@@ -304,6 +322,7 @@ function FieldMap() {
         ))}
         {goal && at && (
           <line
+            ref={way}
             x1={across(at[1])}
             y1={down(at[0])}
             x2={across(goal[1])}
@@ -338,6 +357,7 @@ function FieldMap() {
           })}
         {goal && (
           <circle
+            ref={ring}
             cx={across(goal[1])}
             cy={down(goal[0])}
             r={2.2}
@@ -394,7 +414,14 @@ function Roles() {
     (mayDecide && list.find((r) => r.id === picked)) ||
     list.find((r) => r.id === you) ||
     (mayDecide ? list[0] : undefined);
-  const asks = who ? rolesToAsk(free, who.role) : [];
+  // The computer runs and keeps wicket whenever no friend does.
+  const bot = who?.id.startsWith('bot-');
+  const asks = who
+    ? rolesToAsk(
+        bot ? free.filter((r) => r === 'bat' || r === 'bowl') : free,
+        who.role,
+      )
+    : [];
 
   useEffect(() => {
     if (!chosen) return;
@@ -470,7 +497,7 @@ function Roles() {
               ? 'No other role is free now.'
               : self
                 ? 'I want to:'
-                : `${who.name} shall:`}
+                : `${who.name} will:`}
           </p>
           <div className="friends-field__layouts">
             {asks.map((r, i) => (
