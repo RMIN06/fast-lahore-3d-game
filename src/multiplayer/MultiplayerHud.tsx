@@ -187,7 +187,7 @@ export default function MultiplayerHud() {
           </p>
         )}
         {inside && <WatchSign />}
-        {playing && !overlay && !watching && <TurnCard />}
+        {playing && !overlay && !watching && view !== 'panel' && <TurnCard />}
         {match && <TeamsLine key={match.id} match={match} />}
         {offer && you && !start && <OfferLine offer={offer} keys={free} />}
         {inside && !playing && !start && !view && !watching && (

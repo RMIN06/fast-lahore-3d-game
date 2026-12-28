@@ -365,12 +365,54 @@ html:is([data-photo], [data-camera]) .friends-side {
   font-size: 12px;
   text-shadow: 0 1px 3px #000;
 }
-/* While one writes, the talk stands at the lower left. */
-.friends-side > .talk[data-open='true'] {
+/* While one writes, the talk stands at the lower left; in a game it stays in its row. */
+.friends-side:not([data-playing='true']) > .talk[data-open='true'] {
   position: fixed;
   bottom: 24px;
   left: 22px;
   width: min(400px, 42vw);
+}
+
+/* --- During a game ---------------------------------------------------------------
+   One row of small things at the left edge: under the clock, or under the score of
+   the games that have it there, and over everything that stands at the bottom. */
+.friends-side[data-playing='true'] {
+  top: 140px;
+}
+.playing-sport .friends-side[data-playing='true'] {
+  top: 240px;
+}
+/* The score is a strip along the bottom. */
+html:has(.tv) .friends-side[data-playing='true'] {
+  top: 96px;
+}
+/* The start screen of the game is blue there. */
+html:has(.ground:not(.lobby)) .friends-side[data-playing='true'] {
+  display: none;
+}
+.friends-side[data-playing='true'] .talk[data-open='true'] .talk__lines {
+  max-height: 100px;
+}
+/* The commentary waits while one writes. */
+html:has(.friends-side > .talk[data-open='true']) .tv-talk {
+  visibility: hidden;
+}
+@media (max-height: 620px) {
+  .friends-side[data-playing='true']
+    .talk[data-open='false']
+    .friends-line:nth-last-child(n + 3) {
+    display: none;
+  }
+  .friends-side[data-playing='true'] .talk[data-open='true'] .talk__lines {
+    max-height: 66px;
+  }
+}
+/* The sign with the answers stands in the middle, 520px wide: beside it, not over it. */
+@media (max-width: 1160px) {
+  html:not(:has(.tv)) .friends-side[data-playing='true'] {
+    left: 10px;
+    width: clamp(150px, calc(50vw - 280px), 290px);
+  }
 }
 
 /* --- The start screen with friends (Lobby.tsx, ground-menu.css) ---------------- */
@@ -509,10 +551,22 @@ html:has(.lobby) .friends-side {
 }
 .lobby__beside .ground__keys {
   min-height: 0;
-  overflow-y: auto;
   border-color: var(--kit-light);
+}
+/* The keys scroll in a low window, the tutorial is always there. */
+.lobby__beside .ground__keys {
+  display: flex;
+  flex-direction: column;
+}
+.lobby__beside .ground__keys > :not(h3, button) {
+  min-height: 0;
+  overflow-y: auto;
   scrollbar-color: #5b86e8 transparent;
   scrollbar-width: thin;
+}
+.lobby__beside .ground__keys > button {
+  flex: none;
+  align-self: flex-start;
 }
 .lobby__beside .talk {
   margin-top: auto;

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 import { startNewGame } from './helpers';
-import { openFriends, startRooms } from './multiplayer-helpers';
+import { openFriends, startRooms, startTeams } from './multiplayer-helpers';
 
 // Every button and key of "Play with friends", with a real room on this computer.
 
@@ -368,30 +368,45 @@ const SIZES = [
   { width: 960, height: 540 },
 ] as const;
 
+/** Pictures at both sizes, and what lies on what there. */
+function looker(pages: Page[]) {
+  const folder = process.env.SHOTS ?? SHOTS;
+  return async (name: string, look = pages) => {
+    const found: string[] = [];
+    for (const page of look) {
+      page.setDefaultTimeout(15_000);
+      await page.addStyleTag({ content: '.dev-overlay{display:none}' });
+      const who = 'ab'[pages.indexOf(page)];
+      for (const size of SIZES) {
+        await page.setViewportSize(size);
+        await page.waitForTimeout(400);
+        const file = `${folder}/${name}-${who}-${size.width}.png`;
+        await page.screenshot({ path: file });
+        for (const o of await overlaps(page))
+          found.push(`${name} ${who} ${size.width}: ${o}`);
+      }
+    }
+    expect.soft(found).toEqual([]);
+  };
+}
+const openDoor = (page: Page) =>
+  page.evaluate(async () => {
+    const open = '/src/multiplayer/open.ts';
+    const { useFriendsStore } = (await import(
+      /* @vite-ignore */ open
+    )) as typeof import('../src/multiplayer/open');
+    await useFriendsStore.getState().open();
+    useFriendsStore.getState().close();
+  });
+
 test('start screen, match and watching at both sizes, nothing on anything', async ({
   browser,
 }) => {
   const stop = await startRooms();
-  const folder = process.env.SHOTS ?? SHOTS;
   try {
     const { pages, close } = await openFriends(browser, 2);
     const [a, b] = pages as [Page, Page];
-    for (const page of pages) page.setDefaultTimeout(15_000);
-    const both = async (name: string, look: Page[] = [a, b]) => {
-      const found: string[] = [];
-      for (const size of SIZES)
-        for (const page of look) {
-          await page.setViewportSize(size);
-          await page.waitForTimeout(500);
-          const who = page === a ? 'a' : 'b';
-          await page.screenshot({
-            path: `${folder}/${name}-${who}-${size.width}.png`,
-          });
-          for (const o of await overlaps(page))
-            found.push(`${name} ${who} ${size.width}: ${o}`);
-        }
-      expect.soft(found).toEqual([]);
-    };
+    const both = looker(pages);
     for (const page of pages)
       await page.evaluate(async () => {
         const open = '/src/multiplayer/open.ts',
@@ -490,6 +505,54 @@ test('start screen, match and watching at both sizes, nothing on anything', asyn
       await expect(page.getByTestId('minigame-hud')).toHaveCount(0, {
         timeout: 30_000,
       });
+    await close();
+  } finally {
+    await stop();
+  }
+});
+
+// Each kind of game has its own signs: a table, a sheet of questions, a run.
+const KINDS = (
+  process.env.GAMES ??
+  'futsal quick two,chess medium two,quiz surprise each,ghostrace gate5-f each'
+).split(',');
+test('nothing on anything in the other kinds of games', async ({ browser }) => {
+  const stop = await startRooms();
+  try {
+    const { pages, close } = await openFriends(browser, 2);
+    const [a, b] = pages as [Page, Page];
+    const both = looker(pages);
+    for (const page of pages) await openDoor(page);
+    for (const kind of KINDS) {
+      const [game, mode, sides] = kind.split(' ') as [string, string, 'two'];
+      await a.evaluate(
+        ([game, mode, sides]) =>
+          window
+            .__room!.store.getState()
+            .offerGame(game as 'cricket', mode, sides, 4),
+        [game, mode, sides] as const,
+      );
+      await b.waitForFunction(() => window.__room!.store.getState().offer);
+      await both(`${game}-start`, [a]);
+      await b.evaluate(() => window.__room!.store.getState().answer(true));
+      if (sides === 'two') await startTeams(a, 2);
+      for (const page of pages)
+        await expect(page.getByTestId('friends-play')).toBeVisible({
+          timeout: 60_000,
+        });
+      await a.waitForTimeout(7000);
+      await b.evaluate(() => window.__room!.store.getState().say('yes'));
+      await a.keyboard.press('i');
+      await a.keyboard.type('One more after this?');
+      await a.keyboard.press('Enter');
+      await both(`${game}-play`);
+      await a.keyboard.press('Escape');
+      await a.evaluate(() => window.__room!.store.getState().endMatch());
+      for (const page of pages)
+        await expect(page.getByTestId('friends-play')).toHaveCount(0, {
+          timeout: 30_000,
+        });
+    }
     await close();
   } finally {
     await stop();
