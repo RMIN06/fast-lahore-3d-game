@@ -214,12 +214,21 @@ async function play(host: Side, guest: Side) {
     await expect
       .poll(async () => (await seen(page))?.phase, { timeout: 30_000 })
       .toMatch(/play|restart/);
-  // The mouse aims from the start: the first click already plays.
+  // The mouse aims from the start. If the game took more than 5 s to come, the browser
+  // refuses it, and the first keys of the player ask again (futsal-mouse.ts).
   for (const page of sides)
     if ('getByTestId' in page)
-      expect(
-        await page.evaluate(() => document.pointerLockElement?.tagName),
-      ).toBe('CANVAS');
+      await expect
+        .poll(
+          async () => {
+            const has = () =>
+              page.evaluate(() => document.pointerLockElement?.tagName);
+            if (!(await has())) await tap(page, 'KeyW');
+            return has();
+          },
+          { timeout: 5_000 },
+        )
+        .toBe('CANVAS');
   expect((await seen(host))!.leading).toBe(true);
   expect((await seen(guest))!.leading).toBe(false);
   expect((await seen(host))!.you).not.toBe((await seen(guest))!.you);
