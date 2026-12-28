@@ -4,7 +4,7 @@ import { physicsRef, useMiniGameStore } from '../../state/minigame-store';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import type { SharedContext } from '../contract';
 import type { Match } from '../protocol';
-import { firstSettings, useSideStore } from '../side';
+import { ears, firstSettings, useSideStore } from '../side';
 import { useRoomStore } from '../store';
 import { Host } from './SharedGameHost';
 
@@ -161,4 +161,47 @@ it('two who watch do not stand in one another afterwards, nor in a player', () =
     return place;
   });
   expect(places).toEqual([2, 3]);
+});
+
+it('an event of a watched game is only believed from the one who shows it', () => {
+  const heard: unknown[] = [];
+  const play = (from: string, m: number, e: unknown) =>
+    host.hearNote(from, { k: 'play', m, from: 'p2', e });
+  settings(1);
+  useRoomStore.setState({ match: match(1, 'p2', 'p3') });
+  useSideStore.getState().watch('room');
+  frames();
+  started.at(-1)!.onEvent((from, e) => heard.push([from, e]));
+  play('p4', 1, 'false');
+  play('p3', 1, 'false');
+  play('p2', 1, 'true');
+  expect(heard).toEqual([['p2', 'true']]);
+  useSideStore.getState().stopWatching();
+  frames();
+
+  heard.length = 0;
+  useRoomStore.setState({ match: undefined });
+  const solo = {
+    match: match(-5, 'p2', 'p2'),
+    settings: firstSettings('cricket'),
+    heard: Date.now(),
+  };
+  useSideStore.setState({ solos: { p2: solo } });
+  useSideStore.getState().watch('p2');
+  frames();
+  started.at(-1)!.onEvent((from, e) => heard.push([from, e]));
+  play('p3', -5, 'false');
+  play('p2', -5, 'true');
+  expect(heard).toEqual([['p2', 'true']]);
+});
+
+it('the names of the teams are the plain ones when their writer is muted', () => {
+  const s = { rows: {}, names: ['Rude', 'L231234'] as [string, string] };
+  useRoomStore.setState({ match: match(1, 'p2', 'p1') });
+  host.hear('p2', { k: '~set', s });
+  frames();
+  expect(started.at(-1)!.teamNames).toEqual(['Rude', 'Team B']);
+  ears.muted = (id) => id === 'p2';
+  expect(started.at(-1)!.teamNames).toEqual(['Team A', 'Team B']);
+  ears.muted = () => false;
 });
