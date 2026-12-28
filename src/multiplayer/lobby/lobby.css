@@ -1,0 +1,104 @@
+/* Who is online: the plate of friends.css with a chat in it. */
+.guide-card.lobby-door {
+  top: 196px;
+  bottom: auto;
+  left: 142px;
+  gap: 8px;
+  padding: 4px 12px;
+  transform: none;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.lobby-door strong {
+  font-size: 15px;
+}
+.lobby-door small {
+  color: var(--sun);
+}
+.online__rules {
+  margin: 10px 0 14px;
+  padding-left: 20px;
+  color: #dfe3f7;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.online__chat {
+  height: clamp(120px, 30vh, 280px);
+  overflow-y: auto;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: #080c26;
+  scrollbar-color: var(--glaze) transparent;
+  scrollbar-width: thin;
+}
+.online__chat p {
+  margin: 0;
+  padding: 3px 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.online__chat b {
+  color: var(--glaze-light);
+}
+.online__acts {
+  margin-left: 8px;
+  white-space: nowrap;
+}
+.panel .online__acts button {
+  min-height: 0;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #a9b2de;
+  font: 500 13px var(--sign);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.online__say {
+  flex-wrap: nowrap;
+  margin: 8px 0 12px;
+}
+.online__people {
+  max-height: 24vh;
+  overflow-y: auto;
+}
+.online-card {
+  position: fixed;
+  top: 84px;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(520px, 90vw);
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #0c1130f2;
+  color: #fff;
+  font: 500 16px var(--sign);
+  transform: translateX(-50%);
+  zoom: var(--ui);
+}
+/* Beside an open plate, not on it. */
+html:has(.panel[role='dialog']) .online-card {
+  left: calc((clamp(20px, 5.2vw, 100px) + 490px + 100vw / var(--ui)) / 2);
+  flex-wrap: wrap;
+  max-width: min(420px, 40vw);
+}
+.online-card p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.online-card button {
+  flex: none;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--glaze-light);
+  border-radius: 7px;
+  background: #16205c;
+  color: #fff;
+  font: 600 15px var(--sign);
+  cursor: pointer;
+}

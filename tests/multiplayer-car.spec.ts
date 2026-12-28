@@ -484,6 +484,9 @@ test('a friend before the car is thrown up a little and walks on', async ({
     )
     .toBeLessThan(0.3);
   await a.waitForTimeout(1500);
+  for (const page of [a, b]) {
+    await page.addStyleTag({ content: '.dev-overlay{display:none}' });
+  }
   for (const page of [a, b])
     await page.evaluate(() => {
       const list: number[][] = [];
