@@ -45,9 +45,29 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: multiplayer-futsal
+          - part: multiplayer-basketball
             os: macos-26
-          - part: multiplayer-car
+          - part: multiplayer-friends
+            os: macos-26
+          - part: multiplayer-room
+            os: macos-26
+          - part: multiplayer-rally
+            os: macos-26
+          - part: multiplayer-cricket
+            os: macos-26
+          - part: multiplayer-together
+            os: macos-26
+          - part: multiplayer-duels
+            os: macos-26
+          - part: multiplayer-voice
+            os: macos-26
+          - part: multiplayer-bomb
+            os: macos-26
+          - part: multiplayer-screens
+            os: macos-26
+          - part: multiplayer-bodies
+            os: macos-26
+          - part: multiplayer-five
             os: macos-26
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
