@@ -15,6 +15,7 @@ import { hash, rng } from '../../systems/npc';
 import { ground } from '../../minigames/world/routes';
 import { walkMap } from '../../state/npc-store';
 import type { SharedContext } from '../contract';
+import { Onlooker } from './onlooker';
 
 // "Lost in the fog" for friends: one search party. The same Zain calls all of
 // them. What one of them knows, all know: a stranger who was asked, a thing on
@@ -190,4 +191,5 @@ export class SharedFog extends FogFriend {
   }
 }
 
-export const startFog = (ctx: SharedContext): Session => new SharedFog(ctx);
+export const startFog = (ctx: SharedContext): Session =>
+  ctx.watching ? new Onlooker() : new SharedFog(ctx);

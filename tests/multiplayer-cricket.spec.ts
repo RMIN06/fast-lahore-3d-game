@@ -345,7 +345,7 @@ class Plain {
     ) {
       this.play({ k: 'up', b });
       this.later(1500, () =>
-        this.play({ k: 'run', b, on: true, field: FIELD }),
+        this.play({ k: 'run', b, on: true, field: FIELD, keep: null }),
       );
       this.later(3400, () => {
         this.play({
@@ -361,6 +361,7 @@ class Plain {
           noball: false,
           hits: [],
           own: [],
+          keep: null,
           slip: 0,
         });
         this.act('bowl');
@@ -457,7 +458,7 @@ test('a page and a friend play a whole match: the same score after every ball', 
   const card = page.getByTestId('mg-result');
   await expect(card).toBeVisible({ timeout: 700_000 });
   await shoot(page, 'result');
-  await expect(card).toContainText(/You win|They win|A tie/);
+  await expect(card).toContainText(/ win|A tie/);
   const scores = await scoresOf(page);
   expect(isOver(friend.log)).toBe(true);
   expect(agree(scores, friend.log, first)).toBe(friend.log.length);
@@ -569,10 +570,10 @@ test('two real pages play a whole match: the same score after every ball', async
     }),
   );
   console.info(results.join('\n---\n'));
-  const won = results.filter((t) => /You win/.test(t)).length,
-    lost = results.filter((t) => /They win/.test(t)).length;
-  if (results.some((t) => /tie/.test(t))) expect(won + lost).toBe(0);
-  else expect([won, lost]).toEqual([1, 1]);
+  // The teams have names, or are "You" and "They" on each side.
+  const said = results.map((s) => /(\S+) win|A tie/.exec(s)![0]);
+  const other = said[1]!.replace(/^(You|They)/, swap);
+  expect(other).toBe(said[0]);
   const [a, b] = await Promise.all(pages.map(scoresOf));
   console.info(
     a,

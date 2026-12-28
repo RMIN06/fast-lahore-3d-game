@@ -23,9 +23,17 @@ export const driver: {
   near?: ((feet: Vec3) => readonly Interactable[]) | undefined;
   /**
    * While the player sits in a vehicle: where its ground is, and its way.
-   * `walks`: still on foot, on the way to the door.
+   * `walks`: on foot, on the way to the door or away from it. `out`: getting
+   * out now, and that is where the feet will stand.
    */
-  seat?: { at: Vec3; yaw: number; walks: boolean } | undefined;
+  seat?:
+    | {
+        at: Vec3;
+        yaw: number;
+        walks: boolean;
+        out?: { at: Vec3; yaw: number } | undefined;
+      }
+    | undefined;
   /** Somebody puts the player elsewhere: the ride is over. */
   drop?: (() => void) | undefined;
   /** Cars of friends (src/multiplayer): E sits down in one, a teleport ends it. */
@@ -39,6 +47,8 @@ export const driver: {
         colliders: ReadonlyMap<string, RAPIER.Collider>;
         look: () => { yaw: number; pitch: number };
         setBody: (yaw: number) => void;
+        /** The way the body looks, which need not be that of the eyes. */
+        body?: () => number;
         /** Takes the box of a piece of furniture out of the way for good. */
         clearFurniture: (model: string, x: number, z: number) => void;
       }

@@ -15,12 +15,19 @@ export const TAKE = 3.4;
 const at = new Vector3(),
   look = new Vector3();
 
+/** The camera of the broadcast: behind the bowler's stumps, above the ground (m). */
+const TV = { back: 15, high: 6.4, fov: 26, frame: 8.5 };
+
 export class Lens {
   /** Seconds since the game was started: the camera flies in. */
   flown = 0;
   cutIn = Infinity;
   /** The field is being taken: another place for the camera. */
   took = false;
+  /** Where it looks from the man it goes with, along and across the pitch. */
+  private a = 0;
+  private b = 0;
+  private with: Athlete | undefined;
   /** Who the camera looks at after a boundary or a wicket. */
   starred: Athlete | undefined;
 
@@ -65,6 +72,10 @@ export class Lens {
         const behind = this.g.play.done?.by ?? this.g.last?.by;
         stage.p(half + (behind ? 1.5 : -1), 0, 1, to);
       }
+    } else if (this.g.tv) {
+      // High behind the bowler: both wickets are in the picture.
+      stage.p(-half - TV.back, -1.6, TV.high, from);
+      stage.p(half - 6, -0.1, 0.9, to);
     } else if (this.g.batting) {
       // Over the keeper's head at a spinner, before him at a quick one.
       stage.p(half + 4.7, 0.95, 2.9, from);
@@ -75,17 +86,62 @@ export class Lens {
     }
   }
 
+  /** Behind your own man, with the ball before him. */
+  private goesWith(dt: number, who: Athlete) {
+    const { stage, play, ground, shown, phase } = this.g;
+    const x = stage.a(who.at.x, who.at.z),
+      z = stage.b(who.at.x, who.at.z);
+    // Until it is hit he looks at the bat; with the ball in his hand at the pitch.
+    const has = this.g.bodies.men[play.holder] === who;
+    const live = phase !== 'runup' && play.phase !== 'flight' && !has;
+    const tx = live
+      ? stage.a(shown.position.x, shown.position.z)
+      : has
+        ? 0
+        : ground.crease;
+    const tz = live ? stage.b(shown.position.x, shown.position.z) : 0;
+    const far = Math.hypot(tx - x, tz - z);
+    const cuts = this.with !== who;
+    this.with = who;
+    // Under a ball at his feet the picture does not spin.
+    if (far > 2.5 || cuts) {
+      const k = cuts ? 1 : 1 - Math.exp(-5 * dt);
+      this.a += ((tx - x) / far - this.a) * k;
+      this.b += ((tz - z) / far - this.b) * k;
+      const l = Math.hypot(this.a, this.b) || 1;
+      this.a /= l;
+      this.b /= l;
+    }
+    const { a, b } = this;
+    stage.p(x - a * 5.2 - b * 0.9, z - b * 5.2 + a * 0.9, 2.7, at);
+    stage.p(x + a * 9, z + b * 9, 0.9, look);
+    if (live) {
+      // A high ball stays in the picture, and so does the ground.
+      const up = (shown.position.y - at.y) * (14 / Math.max(14, far + 5));
+      look.y = clamp(at.y + up, look.y, at.y + 5.5);
+    }
+    if (cuts) stage.cutTo(at, look);
+    stage.film(dt, at, look, 52, 8, 8);
+  }
+
   film(dt: number) {
     const { stage, play, ground, shown } = this.g;
+    const own = this.g.followed;
+    if (own) return this.goesWith(dt, own);
+    const leaves = this.with !== undefined;
+    this.with = undefined;
     this.view(at, look);
+    if (leaves) stage.cutTo(at, look);
     let fov =
         this.g.phase === 'menu'
           ? 40
           : this.g.intro
             ? 44
-            : this.g.batting
-              ? 42
-              : 28,
+            : this.g.tv
+              ? TV.fov
+              : this.g.batting
+                ? 42
+                : 28,
       gaze = 3;
     if (this.g.intro) return stage.film(dt, at, look, fov, 5, 5);
     if (this.g.taking !== this.took) {
@@ -104,7 +160,16 @@ export class Lens {
       s &&
       s.grade !== 'miss' &&
       s.shot !== 'block';
-    if (this.g.phase === 'runup' && !this.g.batting) {
+    if (this.g.tv && this.g.phase !== 'replay') {
+      if (after) {
+        // It turns with the ball and brings it nearer.
+        look.copy(shown.position);
+        look.y = Math.max(look.y, stage.court.y + 0.4);
+        const far = at.distanceTo(look);
+        fov = clamp((2 * Math.atan(TV.frame / far)) / DEG, 17, 46);
+        gaze = 5;
+      }
+    } else if (this.g.phase === 'runup' && !this.g.batting) {
       // Along with the bowler, a little.
       const run = runLeft(RUNUP) - runLeft(Math.max(0, -this.g.clock));
       stage.p(-ground.half - 6.4 + run * 0.2, -1.5, 3.7, at);

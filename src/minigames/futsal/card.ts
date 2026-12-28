@@ -22,6 +22,9 @@ const KEYS: Readonly<Record<View, GameCard['keys']>> = {
   ],
 };
 
+/** Only with friends: alone it is chosen before the match. */
+const CAMERA = ['V', 'other camera, only for you'] as const;
+
 let view: View = 'side';
 /** The view that is chosen on the setup screen: its keys stand beside it. */
 export const showKeysOf = (chosen: View, alone = true): void => {
@@ -37,6 +40,6 @@ export const card: GameCard = {
   get keys() {
     return changes
       ? KEYS[view]
-      : KEYS[view].filter(([, what]) => what !== 'change player');
+      : [...KEYS[view].filter(([, what]) => what !== 'change player'), CAMERA];
   },
 };

@@ -82,7 +82,18 @@ function current(): { match: Match; part: Part } | undefined {
     : undefined;
 }
 
-class Host {
+/** Your number at this game: first those who play, then all the others of the room. */
+function placeIn(match: Match, { you, peers }: RoomState): number {
+  const all = [...match.teams, ...(match.second ?? [])].flat();
+  const at = all.findIndex((m) => 'id' in m && m.id === you);
+  if (at >= 0) return at;
+  const others = [you!, ...peers.map((p) => p.id)].filter(
+    (id) => !isIn(match, id),
+  );
+  return all.length + others.sort().indexOf(you!);
+}
+
+export class Host {
   readonly root = new Group();
   private readonly runner = new MiniGameRunner(
     () => physicsRef.current?.world,
@@ -91,6 +102,8 @@ class Host {
   );
   /** The match on this computer; the others it has heard of are over. */
   private id: number | undefined;
+  /** How this computer has it: whoever has left a match may watch it. */
+  private as: Part | undefined;
   private over = false;
   private finished = 0;
   /** You are out of the match, and the others play on. */
@@ -124,7 +137,7 @@ class Host {
   hear = (from: string, event: unknown) => {
     const { match, you } = useRoomStore.getState();
     if (!match || !isIn(match, you)) return;
-    this.take(match);
+    this.take(match, 'in');
     if (this.about(match, from, event)) return;
     this.receive(from, event);
     this.relay(from, event);
@@ -135,7 +148,7 @@ class Host {
     if (note.k !== 'play') return;
     const now = current();
     if (now?.part !== 'watch' || now.match.id !== note.m) return;
-    this.take(now.match);
+    this.take(now.match, now.part);
     this.receive(note.from, note.e);
   };
 
@@ -182,9 +195,10 @@ class Host {
     else if (this.queue.length < 500) this.queue.push([from, event]);
   }
 
-  private take(match: Match) {
-    if (match.id === this.id) return;
+  private take(match: Match, part: Part) {
+    if (match.id === this.id && part === this.as) return;
     this.id = match.id;
+    this.as = part;
     this.over = this.left = false;
     this.brought = this.finished = 0;
     this.broughtAt = -Infinity;
@@ -302,8 +316,12 @@ class Host {
       this.play(delta);
       return;
     }
-    if (!now || !match) return;
-    this.take(match);
+    if (!now || !match) {
+      // The next room counts from 1 again, and one may watch the same game twice.
+      this.id = undefined;
+      return;
+    }
+    this.take(match, now.part);
     this.part = now.part;
     if (!this.over) this.begin(match);
     else if (this.finished) {
@@ -405,9 +423,7 @@ class Host {
     this.show();
     this.look();
     const court = this.court!;
-    this.place = [...match.teams, ...(match.second ?? [])]
-      .flat()
-      .findIndex((m) => 'id' in m && m.id === useRoomStore.getState().you);
+    this.place = placeIn(match, useRoomStore.getState());
     let session;
     try {
       session = this.runner.start(

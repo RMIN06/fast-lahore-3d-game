@@ -219,11 +219,19 @@ export function situation(m: Match): string {
     : `${n} needed from ${s(left, 'ball')}`;
 }
 
-export function verdict(m: Match): string {
+/** `names`: what the two teams are called, when they have names. */
+export function verdict(
+  m: Match,
+  names?: Readonly<Record<Side, string>>,
+): string {
   const e = ending(m);
   if (!e) return '';
   if (!e.winner) return 'A tie! Nobody wins, nobody carries the bags';
-  const who = e.winner === 'you' ? 'You win' : 'They win';
+  const who = names
+    ? `${names[e.winner]} win`
+    : e.winner === 'you'
+      ? 'You win'
+      : 'They win';
   return e.by === 'runs'
     ? `${who} by ${s(e.margin, 'run')}`
     : `${who} with ${s(e.margin, 'wicket')} in hand`;

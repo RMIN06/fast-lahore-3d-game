@@ -156,7 +156,7 @@ export const futsalEvent = z.discriminatedUnion('k', [
       int(0, 999),
       int(0, 999),
       int(1, 3),
-      int(0, 30_000),
+      int(0, 60_000),
       int(0, 1000),
       int(0, PHASES.length - 1),
       flag,
@@ -225,7 +225,8 @@ export const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
  * Men in a team: the friends, and the computer only in goal. Three of them
- * have a keeper of their own; only 5 v 5 is filled up with the computer.
+ * have a keeper of their own; only 5 v 5 is filled up with the computer, and a
+ * match against the computer, which would be no match with one man each.
  */
 export const sizeOf = ({
   mode,
@@ -233,7 +234,8 @@ export const sizeOf = ({
 }: Pick<Match, 'mode' | 'teams'>): 2 | 3 | 5 => {
   const most = Math.max(...teams.map((t) => t.length));
   if (mode === '5v5' || most > 3) return 5;
-  return most > 1 ? 3 : 2;
+  const alone = teams.some((t) => !t.some((m) => 'id' in m));
+  return most > 1 || alone ? 3 : 2;
 };
 
 /**
@@ -251,30 +253,6 @@ export function drivers(
       return m && 'id' in m ? m.id : undefined;
     }),
   );
-}
-
-/**
- * How old a message is, measured by the quickest one of the same sender in the
- * last second: a game that stood still for a moment is behind from then on, and
- * its messages must not count as old for longer than that.
- */
-export class Age {
-  private readonly offs: number[] = [];
-  /** Both in seconds: when it was sent on his clock, and now on ours. */
-  of(sent: number, now: number): number {
-    const { offs } = this;
-    const off = now - sent;
-    // His page was loaded again: his clock starts anew.
-    if (off > Math.min(...offs) + 1) offs.length = 0;
-    if (offs.push(off) > PER_SECOND) offs.shift();
-    return Math.min(GUESS, off - Math.min(...offs));
-  }
-}
-
-/** Metres to go in dt, towards a place `gap` away that moves on with `velocity`. */
-export function glide(gap: number, velocity: number, dt: number): number {
-  const step = velocity * dt + gap * (1 - Math.exp(-10 * dt));
-  return Math.min(FAST * dt, Math.max(-FAST * dt, step));
 }
 
 /** May he kick a ball so far away? Ball or man have moved on while his word was on its way. */

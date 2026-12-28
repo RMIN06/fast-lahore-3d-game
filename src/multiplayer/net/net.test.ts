@@ -28,6 +28,25 @@ describe('bundles', () => {
 });
 
 describe('the way of a friend', () => {
+  it('does not slide from the door into the middle of a car', () => {
+    const track = new Track();
+    const out: TrackPoint = { x: 0, y: 0, z: 0, yaw: 0, state: 'idle' };
+    const hatch = 9;
+    track.push(
+      [
+        [0, 0, 0, 1.4, 0, 0],
+        [100, 0, 0, 1.4, 0, 0],
+        [200, 0, 0, 0, 0, hatch, 0xffffff],
+        [300, 0, 0, 0, 0, hatch, 0xffffff],
+      ],
+      1000,
+    );
+    for (let now = 1000; now < 1500; now += 10) {
+      track.at(now, out);
+      expect([0, 1.4]).toContain(out.z);
+      expect(out.z).toBe(out.colour === undefined ? 1.4 : 0);
+    }
+  });
   const point = (): TrackPoint => ({ x: 0, y: 0, z: 0, yaw: 0, state: 'idle' });
   /** Walks 1.4 m/s; every 250 ms a bundle that is `late(i)` ms on the way. */
   const walk = (late: (i: number) => number) => {

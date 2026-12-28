@@ -13,7 +13,8 @@ const FAR = 9.8,
   HIGH = 7.2;
 /** Opening angle, and at most when ball and player are far apart. */
 const FOV = 35,
-  WIDE = 45;
+  WIDE = 45,
+  NEARER = 13;
 /** The camera stops so far before the goal line. */
 const STOP = 7.2;
 /** It looks this far ahead of the ball (s), and towards the goal you attack (m). */
@@ -34,6 +35,9 @@ export interface Seen {
 
 export class SideView {
   side: Side = 1;
+  private ahead: -1 | 0 | 1 = 1;
+  /** 0 all around, 1 nearer: for those who only look on. */
+  near = 0;
   private a = 0;
   private b = 0;
   private speedA = 0;
@@ -44,9 +48,10 @@ export class SideView {
 
   constructor(private readonly stage: Stage) {}
 
-  /** To the other side line; the picture jumps there. */
-  turn(side: Side, seen: Seen) {
+  /** To the other side line; the picture jumps there. You attack `ahead`. */
+  turn(side: Side, seen: Seen, ahead: -1 | 0 | 1 = side) {
     this.side = side;
+    this.ahead = ahead;
     this.speedA = this.speedB = 0;
     this.a = this.wantA(seen);
     this.b = this.wantB(seen);
@@ -56,7 +61,7 @@ export class SideView {
   private wantA({ a, va, ya }: Seen) {
     const most = Math.max(0, this.stage.court.length / 2 - STOP);
     return clamp(
-      a * 0.78 + ya * 0.22 + clamp(va * AHEAD, -4, 4) + FORWARD * this.side,
+      a * 0.78 + ya * 0.22 + clamp(va * AHEAD, -4, 4) + FORWARD * this.ahead,
       -most,
       most,
     );
@@ -82,7 +87,8 @@ export class SideView {
       Math.abs(seen.a - this.a),
       Math.abs(seen.ya - this.a),
     );
-    const want = clamp(FOV + (apart - 7.5) * 2.4, FOV, WIDE);
+    const least = FOV - this.near * NEARER;
+    const want = clamp(least + (apart - 7.5) * 2.4, least, WIDE);
     this.fov += (want - this.fov) * (1 - Math.exp(-2.5 * dt));
   }
 

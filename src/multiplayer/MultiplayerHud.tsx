@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { fighting } from '../fight/hook';
 import { useFightStore } from '../fight/store';
 import { useAppStore } from '../state/app-store';
@@ -33,6 +33,8 @@ import { useTalkKeys } from './ui/typing';
 import { gameWords } from './ui/words';
 import { startVoice, useVoiceStore } from './voice';
 import './ui/friends.css';
+
+const CricketField = lazy(() => import('./games/CricketField'));
 
 /** What lies over the picture while playing with friends. */
 export default function MultiplayerHud() {
@@ -164,7 +166,8 @@ export default function MultiplayerHud() {
   const start = Boolean(
     words && you && lobby && !overlay && !playing && view !== 'panel',
   );
-  const free = !overlay && view !== 'panel' && view !== 'start';
+  // The panel, the start card and the start screen for one have these keys too.
+  const free = !overlay && (!view || view === 'phrases');
   return (
     <>
       {view === 'panel' && <Panel />}
@@ -172,6 +175,7 @@ export default function MultiplayerHud() {
       {view === 'solo' && wish && inside && (
         <SoloScreen id={wish.game} mode={wish.mode} />
       )}
+      <Suspense>{playing && !overlay && <CricketField />}</Suspense>
       <div
         className="friends-side"
         data-view={view}

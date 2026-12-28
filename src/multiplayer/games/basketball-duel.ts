@@ -1,11 +1,15 @@
+import type { Vector3 } from 'three';
 import { z } from 'zod';
-import { Duel, KITS, PANTS } from '../../minigames/basketball/duel';
+import { Duel, KIND_WORD, KITS, PANTS } from '../../minigames/basketball/duel';
 import {
   LEVELS,
   newDuel,
   otherSide,
 } from '../../minigames/basketball/duel-rules';
 import type { Side } from '../../minigames/basketball/duel-rules';
+import { CROSS } from '../../minigames/basketball/hooper';
+import type { Cross } from '../../minigames/basketball/hooper';
+import { inside } from '../../minigames/basketball/hoop';
 import { Man } from '../../minigames/basketball/man';
 import type { Shot } from '../../minigames/basketball/man';
 import type { Moment } from '../../minigames/basketball/moments';
@@ -13,16 +17,21 @@ import { FOES } from '../../minigames/basketball/people';
 import type { Motion } from '../../minigames/sports/athlete';
 import * as motions from '../../minigames/sports/motion-basketball';
 import { COURT_EASY } from '../../minigames/sports/motion-basketball';
+import { clamp } from '../../minigames/sports/stage';
 import type { MiniGameHud } from '../../minigames/types';
 import { aimWithMouse } from '../../state/mouse-lock';
 import { DEFAULT_AVATAR, OUTFIT_COLORS } from '../../systems/save';
 import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
 import { hiddenFriends } from '../scene/hidden';
+import { BodyTrack, Clock, turned } from './basketball-line';
+import type { Shown } from './basketball-line';
 import { Names } from './names';
 import { placeFor } from './order';
 import type { TurnSign } from './order';
+import { TEAM } from './rally-rules';
 import type { Team } from './rally-rules';
+import { FIRST, LEVELS as LEVEL_IDS, POINTS } from './setup/basketball';
 
 // One against one for friends, on the match of the game for one. With more
 // friends the next two come on after every basket. Everybody moves his own body
@@ -30,21 +39,38 @@ import type { Team } from './rally-rules';
 // Only the keeper says what becomes of the ball; every such word has a number,
 // and the others ask him ("I have it", "blocked", "stolen"). So there is always
 // one truth, and nobody has to be the server.
+// What a friend does, his body, his shot and his ball, is shown by one clock a
+// moment late (basketball-line.ts), so that all of it fits together.
 
-/** First to so many points. */
-const POINTS = 11;
 /** The own body is sent so often (s). */
 const BODY = 0.07;
 /** Nothing heard for so long: he is not there (s). */
 const SILENT = 8;
 /** The first ball waits so long for friends who are still loading (s). */
 const GATHER = 14;
+/** The keeper says this often how things stand, for those who come later (s). */
+const NOW = 1;
+/** Words are missing for so long: what the keeper says now counts (s). */
+const LOST = 1.5;
+/** About so much later than the first word all others may come: in the match, and when watching (s). */
+const LATER = { plays: 0.1, watches: 0.35 };
+/** The ball stays in the hand so long without an answer of its keeper (s). */
+const WISH = 0.8;
 
 const num = z.number().min(-1e4).max(1e4);
 const count = z.number().int().min(0).max(9999);
 const three = z.tuple([num, num, num]);
 const team = z.union([z.literal(0), z.literal(1)]);
 const kind = z.enum(['jumper', 'fadeaway', 'layup', 'floater']);
+const pair = z.tuple([count, count]);
+/** Baskets so far: team and points. */
+const log = z
+  .string()
+  .max(80)
+  .regex(/^([ab][23])*$/);
+/** The clock of whoever says it: things are shown in the time in which they happened. */
+const s = num;
+const flight = { p: three, v: three, w: three };
 
 /** A shot as it begins. */
 const shotStart = z.strictObject({
@@ -55,27 +81,27 @@ const shotStart = z.strictObject({
   side: z.union([z.literal(1), z.literal(-1)]),
 });
 
+/** A body: see `Stand` in basketball-line.ts. */
+const body = z.strictObject({
+  team,
+  at: z.tuple([num, num, num, num, num]),
+  pose: z.enum(['free', 'hold', 'dribble', 'carry', 'guard', 'box', 'wait']),
+  side: z.union([z.literal(1), z.literal(-1)]),
+  low: num.optional(),
+  up: num.optional(),
+  cross: z.tuple([z.enum(['front', 'legs', 'back', 'spin']), num]).optional(),
+  act: z.tuple([z.string().max(30), count, num, num]).optional(),
+  stun: z.literal(true).optional(),
+});
+
 export const duelEvent = z.discriminatedUnion('k', [
   z.strictObject({ k: z.literal('here') }),
-  /** The own body, of the ball after check `n`. */
-  z.strictObject({
-    k: z.literal('me'),
-    team,
-    n: count,
-    at: z.tuple([num, num, num, num, num]),
-    pose: z.enum(['free', 'hold', 'dribble', 'carry', 'guard', 'box', 'wait']),
-    side: z.union([z.literal(1), z.literal(-1)]),
-    low: num,
-    up: num,
-    cross: z.enum(['front', 'legs', 'back', 'spin']).optional(),
-    /** What the body does, and since when. */
-    act: z.string().max(30).optional(),
-    t: num,
-    stun: z.boolean(),
-  }),
+  /** The own body (and the computer's), of the ball after check `n`. */
+  z.strictObject({ k: z.literal('me'), s, n: count, b: z.array(body).max(2) }),
   /** The button is down for a shot. */
   z.strictObject({
     k: z.literal('begin'),
+    s,
     c: count,
     team,
     how: shotStart,
@@ -97,45 +123,90 @@ export const duelEvent = z.discriminatedUnion('k', [
   // ---- only the keeper, with the number of the word
   z.strictObject({
     k: z.literal('check'),
+    s,
     c: count,
     ball: team,
     /** Who plays: places in the teams. */
-    pair: z.tuple([count, count]),
-    /** Baskets so far: team and points. */
-    log: z
-      .string()
-      .max(80)
-      .regex(/^([ab][23])*$/),
+    pair,
+    log,
   }),
   z.strictObject({
     k: z.literal('shot'),
+    s,
     c: count,
     how: shotStart,
     at: z.number().min(0).max(1),
     timing: z.enum(['perfect', 'good', 'early', 'late']),
-    p: three,
-    v: three,
-    w: three,
+    ...flight,
   }),
-  z.strictObject({ k: z.literal('basket'), c: count, clean: z.boolean() }),
+  z.strictObject({
+    k: z.literal('basket'),
+    s,
+    c: count,
+    clean: z.boolean(),
+  }),
   z.strictObject({
     k: z.literal('take'),
+    s,
     c: count,
     team,
     rebound: z.boolean(),
   }),
   z.strictObject({
     k: z.literal('loose'),
+    s,
     c: count,
     what: z.enum(['steal', 'block']),
-    p: three,
-    v: three,
-    w: three,
+    ...flight,
+  }),
+  /** How things stand after word `c`, for whoever has not heard the words. */
+  z.strictObject({
+    k: z.literal('now'),
+    s,
+    c: count,
+    n: count,
+    /** Who attacks, who had the ball last, and who has it. */
+    ball: team,
+    keeper: team,
+    owner: team.optional(),
+    cleared: z.boolean(),
+    pair,
+    log,
+    ...flight,
   }),
 ]);
 type Event = z.infer<typeof duelEvent>;
 type Of<K extends Event['k']> = Extract<Event, { k: K }>;
 type Word = Of<'check' | 'shot' | 'basket' | 'take' | 'loose'>;
+type Timed = Word | Of<'begin' | 'now'>;
+
+/** What comes from one computer. */
+interface Wire {
+  clock: Clock;
+  /** Words that are shown when their time has come. */
+  queue: Timed[];
+  bodies: [BodyTrack, BodyTrack];
+}
+/** What this screen has shown of a body that is moved elsewhere. */
+interface Seen {
+  /** Whose words they were. */
+  by: string;
+  on: boolean;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  /** From where he should be to where he is drawn; gone after a moment. */
+  ex: number;
+  ez: number;
+  /** Number of his last motion, and when the last change of hands began. */
+  act: number;
+  motion: Motion | undefined;
+  cross: number;
+  how: Cross | undefined;
+  /** For so long he has dribbled with the other hand than here (s). */
+  wrong: number;
+}
 
 const nameOf = new Map<Motion, string>(),
   motionOf = new Map<string, Motion>();
@@ -146,6 +217,7 @@ for (const [name, m] of Object.entries(motions))
   }
 const near = (x: number) => Math.round(x * 1000) / 1000;
 const nothing = () => undefined;
+const told = {} as Shown;
 
 export class SharedDuel extends Duel {
   /** Filled while the match for one is being built. */
@@ -163,14 +235,33 @@ export class SharedDuel extends Duel {
   /** Words that came before the one they follow. */
   private readonly early = new Map<number, Word>();
   private readonly heard = new Map<string, number>();
-  private readonly bodies = new Map<Man, { e: Of<'me'>; at: number }>();
+  private readonly wires = new Map<string, Wire>();
+  private readonly seen = new Map<Man, Seen>();
+  private readonly speeds = new Map<
+    Man,
+    { n: number; x: number; z: number; vx: number; vz: number }
+  >();
+  /** Your hand is on the loose ball; its keeper has not said yet that it is yours. */
+  private wish: { m: Man; until: number } | undefined;
   private readonly labels: Names;
   private time = 0;
   private nextBody = 0;
+  /** Who had the ball in the last picture, and how. */
+  private readonly last: {
+    m: Man | undefined;
+    x: number;
+    z: number;
+    way: Cross | 'hands' | 'floor';
+  } = { m: undefined, x: 0, z: 0, way: 'hands' };
   private nextHere = 0;
+  private nextNow = 0;
+  /** Since when the keeper speaks of words that have not come. */
+  private lostSince: number | undefined;
   private sent = '';
   private asked = 0;
   private readonly own: Team;
+  /** First to so many points. */
+  private readonly points: number;
 
   constructor(room: SharedContext) {
     super({
@@ -194,9 +285,11 @@ export class SharedDuel extends Duel {
     this.labels = new Names(this.stage.root);
     for (const m of room.match.teams.flat())
       if ('id' in m && m.id !== room.you) hiddenFriends.add(m.id);
-    this.level = 'normal';
-    this.plan = LEVELS.normal;
-    this.match = newDuel(POINTS);
+    const { choice } = room;
+    this.level = LEVEL_IDS[choice?.('level') ?? FIRST.level] ?? 'normal';
+    this.plan = LEVELS[this.level];
+    this.points = POINTS[choice?.('points') ?? FIRST.points] ?? 11;
+    this.match = newDuel(this.points);
     this.pair = this.nextPair();
     this.stand();
     this.keeper = this.man(this.sideOf(0));
@@ -210,13 +303,13 @@ export class SharedDuel extends Duel {
     this.cut = true;
     this.tell(
       `${this.nameAt(this.own)} v ${this.nameAt(this.own ? 0 : 1)}`,
-      `First to ${POINTS}`,
+      `First to ${this.points}`,
       'plain',
       '',
       3,
     );
     room.onEvent((id, e) => this.listen(id, e));
-    aimWithMouse(room);
+    if (!room.watching) aimWithMouse(room);
   }
   // Called by the constructor of the match for one, before the fields are here.
   protected override people(): [Man, readonly Man[]] {
@@ -287,7 +380,17 @@ export class SharedDuel extends Duel {
     return all[0]?.id ?? this.room.you;
   }
   private moves(m: Man) {
-    return this.mover(m) === this.room.you;
+    return !this.room.watching && this.mover(m) === this.room.you;
+  }
+  protected override fixed(m: Man) {
+    return !this.moves(m);
+  }
+  private teamName(t: Team) {
+    return this.room.teamNames?.[t] ?? TEAM[t];
+  }
+  /** One alone has his own name, more of them that of the team. */
+  private called(t: Team) {
+    return this.roster[t].length > 1 ? this.teamName(t) : this.nameAt(t, 0);
   }
   /** You are one of the two. */
   get active() {
@@ -352,15 +455,14 @@ export class SharedDuel extends Duel {
     switch (e.k) {
       case 'here':
         return;
-      case 'me':
-        if (e.n === this.n)
-          this.bodies.set(this.man(this.sideOf(e.team)), { e, at: this.time });
-        return;
-      case 'begin': {
-        const m = this.man(this.sideOf(e.team));
-        if (e.c !== this.c) return;
-        if (this.phase === 'check') this.hurry();
-        if (this.owner === m && !m.shot) this.raise(m, e.how);
+      case 'me': {
+        const { clock, bodies } = this.wireOf(id);
+        let before: number | undefined;
+        for (const { team, ...stand } of e.b)
+          before = bodies[team].push(e.s, e.n, stand);
+        // Between two bodies he is known exactly, and well for a moment more:
+        // half of the way to the next one he goes on without it.
+        clock.hear(this.time, (e.s + (before ?? e.s)) / 2);
         return;
       }
       case 'fool': {
@@ -376,11 +478,92 @@ export class SharedDuel extends Duel {
       case 'ask':
         this.answer(id, e);
         return;
-      default:
-        if (e.c <= this.c) return;
-        this.early.set(e.c, e);
-        this.heed();
+      default: {
+        const { clock, queue } = this.wireOf(id);
+        clock.hear(this.time, e.s);
+        let i = queue.length;
+        while (i > 0 && queue[i - 1]!.s > e.s) i -= 1;
+        queue.splice(i, 0, e);
+        if (this.mine(e)) for (const w of queue.splice(0)) this.hear(w);
+      }
     }
+  }
+  private wireOf(id: string): Wire {
+    let wire = this.wires.get(id);
+    if (!wire) {
+      const { watches, plays } = LATER;
+      wire = {
+        clock: new Clock(this.room.watching ? watches : plays),
+        queue: [],
+        bodies: [new BodyTrack(), new BodyTrack()],
+      };
+      this.wires.set(id, wire);
+    }
+    return wire;
+  }
+  /** The answer to what your own hand did: it must not wait. */
+  private mine(e: Timed) {
+    if (!this.active) return false;
+    if (e.k === 'take') return this.sideOf(e.team) === 'you';
+    return e.k === 'loose' && this.keeper !== this.you;
+  }
+  /** What the others have said is heard when their clock comes to it. */
+  private playback(dt: number) {
+    for (const { clock, queue } of this.wires.values()) {
+      clock.tick(dt, this.time);
+      while (queue.length) {
+        const e = queue[0]!;
+        const late = clock.shown - e.s;
+        // The word before it may come from somebody else, on a slower line.
+        if (late < 0 || (e.k === 'begin' && e.c > this.c && late < 0.5)) break;
+        queue.shift();
+        this.hear(e);
+      }
+    }
+  }
+  private hear(e: Timed) {
+    if (e.k === 'now') this.adopt(e);
+    else if (e.k !== 'begin') {
+      if (e.c <= this.c) return;
+      this.early.set(e.c, e);
+      this.heed();
+    } else {
+      const m = this.man(this.sideOf(e.team));
+      if (e.c !== this.c) return;
+      if (this.phase === 'check') this.hurry();
+      if (this.owner === m && !m.shot) this.raise(m, e.how);
+    }
+  }
+  /** Whoever comes in the middle, or has lost words, goes on from here. */
+  private adopt(e: Of<'now'>) {
+    const { f } = this;
+    if (e.c <= this.c) return;
+    if (
+      !this.room.watching &&
+      (this.lostSince ??= this.time) > this.time - LOST
+    )
+      return;
+    if (e.n !== this.n) {
+      this.c = e.n;
+      this.open(e.ball, e.pair, e.log);
+    }
+    this.c = e.c;
+    this.lostSince = undefined;
+    for (const c of this.early.keys()) if (c <= e.c) this.early.delete(c);
+    this.wish = undefined;
+    this.phase = 'live';
+    this.t = 0;
+    this.attack = this.sideOf(e.ball);
+    this.keeper = this.man(this.sideOf(e.keeper));
+    this.from = undefined;
+    f.place(...e.p);
+    f.launch(...e.v, ...e.w);
+    if (e.owner === undefined) {
+      this.owner = undefined;
+      this.place = 'loose';
+      for (const m of this.men) m.h.pose = 'free';
+    } else this.take(this.man(this.sideOf(e.owner)), 0.1);
+    this.cleared = e.cleared;
   }
   private raise(m: Man, how: z.infer<typeof shotStart>) {
     m.h.side = how.side;
@@ -402,12 +585,14 @@ export class SharedDuel extends Duel {
       if (!e) break;
       early.delete(e.c);
       this.c = e.c;
+      this.lostSince = undefined;
       this.apply(e);
     }
     for (const c of early.keys()) if (c <= this.c) early.delete(c);
   }
   private apply(e: Word) {
     const { f, owner } = this;
+    this.wish = undefined;
     if (e.k === 'check') {
       this.open(e.ball, e.pair, e.log);
       return;
@@ -427,6 +612,10 @@ export class SharedDuel extends Duel {
       return;
     }
     const fly = () => {
+      // From the hand as it is drawn here to where it was there.
+      const { off } = this;
+      off.set(f.x - e.p[0], f.y - e.p[1], f.z - e.p[2]);
+      if (off.length() > 1) off.set(0, 0, 0);
       f.place(...e.p);
       f.launch(...e.v, ...e.w);
     };
@@ -465,7 +654,8 @@ export class SharedDuel extends Duel {
     const m = this.manOf(id);
     if (!m || !this.leads || e.c !== this.c || this.phase !== 'live') return;
     if (e.what === 'grab') {
-      if (!this.owner && this.toGet) this.got(m, 0.16);
+      // He is drawn a moment late: the ball needs so long to his hands.
+      if (!this.owner && this.toGet) this.got(m, 0.3);
     } else if (e.what === 'steal') {
       const { owner } = this;
       if (owner && owner !== m && !owner.shot) this.steals(m, owner);
@@ -483,8 +673,12 @@ export class SharedDuel extends Duel {
     const { log } = this;
     const pair = this.nextPair();
     this.c += 1;
-    this.send({ k: 'check', c: this.c, ball: t, pair, log });
+    this.send({ k: 'check', s: this.stamp, c: this.c, ball: t, pair, log });
     this.open(t, pair, log);
+  }
+  /** The own clock, for the others. */
+  private get stamp() {
+    return near(this.time);
   }
   private get ready() {
     return (
@@ -503,7 +697,7 @@ export class SharedDuel extends Duel {
   }
   private open(t: Team, pair: [number, number], log: string) {
     this.log = log;
-    this.match = newDuel(POINTS);
+    this.match = newDuel(this.points);
     for (let i = 0; i < log.length; i += 2) {
       const by = this.sideOf(log[i] === 'a' ? 0 : 1);
       this.match[by] += Number(log[i + 1]);
@@ -511,37 +705,68 @@ export class SharedDuel extends Duel {
     }
     this.n = this.c;
     this.pair = pair;
-    this.bodies.clear();
+    this.seen.clear();
+    this.wish = undefined;
     this.asked = 0;
     this.stand();
     const ball = this.sideOf(t);
     super.check(ball);
     this.keeper = this.man(ball);
-    if (!this.active) this.say(`${this.nameAt(t)} has the ball`, 2);
   }
   /** The ball of the check is in his hands at once. */
   private hurry() {
-    const man = this.man(this.attack);
-    man.h.pose = 'hold';
-    this.rival(man).h.pose = 'guard';
-    this.owner = man;
-    this.place = 'held';
+    this.take(this.man(this.attack), 0.12);
     this.phase = 'live';
+    this.t = 0;
   }
   protected override got(m: Man, soft: number) {
     if (this.leads) {
       const rebound = Boolean(this.from);
       super.got(m, soft);
       this.c += 1;
-      this.send({ k: 'take', c: this.c, team: this.teamOf(m), rebound });
+      this.send({
+        k: 'take',
+        s: this.stamp,
+        c: this.c,
+        team: this.teamOf(m),
+        rebound,
+      });
       this.keeper = m;
     } else if (this.time > this.asked) {
       this.asked = this.time + 0.3;
       this.send({ k: 'ask', c: this.c, what: 'grab' });
+      // It stays in the hand until the answer is here.
+      const { f } = this;
+      this.wish = { m, until: this.time + WISH };
+      this.caught.set(f.x, f.y, f.z);
+      this.glue = soft;
     }
   }
+  /** From the dribble into both hands and back it goes quickly, and does not jump. */
+  protected override handles(m: Man) {
+    const { h, who } = m;
+    const way =
+      h.pose !== 'dribble' || who.busy ? 'hands' : (h.cross ?? 'floor');
+    const { last, f } = this;
+    if (last.m === m && way !== last.way && this.glue < PICKUP) {
+      this.caught.set(f.x, f.y, f.z);
+      this.glue = PICKUP;
+    }
+    // On its way it runs along with him.
+    if (last.m === m && this.glue > 0) {
+      this.caught.x += m.at.x - last.x;
+      this.caught.z += m.at.z - last.z;
+    }
+    last.x = m.at.x;
+    last.z = m.at.z;
+    last.m = m;
+    last.way = way;
+  }
+  protected override get holder() {
+    return this.owner ?? this.wish?.m;
+  }
   protected override grabs(m: Man) {
-    if (this.moves(m)) super.grabs(m);
+    if (this.moves(m) && !this.wish) super.grabs(m);
   }
   protected override steals(m: Man, o: Man) {
     if (this.leads) {
@@ -559,7 +784,13 @@ export class SharedDuel extends Duel {
   }
   private tellLoose(what: 'steal' | 'block') {
     this.c += 1;
-    this.send({ k: 'loose', c: this.c, what, ...this.flight() });
+    this.send({
+      k: 'loose',
+      s: this.stamp,
+      c: this.c,
+      what,
+      ...this.flight(),
+    });
   }
   private flight() {
     const { x, y, z: h, vx, vy, vz, wx, wy, wz } = this.f;
@@ -571,7 +802,13 @@ export class SharedDuel extends Duel {
   }
   protected override shoot(m: Man, plan?: number) {
     super.shoot(m, plan);
-    this.send({ k: 'begin', c: this.c, team: this.teamOf(m), how: howOf(m) });
+    this.send({
+      k: 'begin',
+      s: this.stamp,
+      c: this.c,
+      team: this.teamOf(m),
+      how: howOf(m),
+    });
   }
   protected override letGo(m: Man) {
     const shot = m.shot!;
@@ -584,6 +821,7 @@ export class SharedDuel extends Duel {
     this.c += 1;
     this.send({
       k: 'shot',
+      s: this.stamp,
       c: this.c,
       how,
       at: shot.at!,
@@ -598,27 +836,18 @@ export class SharedDuel extends Duel {
       return;
     }
     this.c += 1;
-    this.send({ k: 'basket', c: this.c, clean: !this.touched });
+    this.send({
+      k: 'basket',
+      s: this.stamp,
+      c: this.c,
+      clean: !this.touched,
+    });
     this.basketBy(by, points);
   }
   private basketBy(by: Man, points: number) {
     this.log += (this.teamOf(by) ? 'b' : 'a') + String(points);
     super.score(by, points);
   }
-  protected override moment(m: Moment) {
-    super.moment(m);
-    if (m.what !== 'cross' || !m.fooled || this.robot) return;
-    const { stun, who } = this.them;
-    const act = m.fell && who.motion && nameOf.get(who.motion);
-    this.send({
-      k: 'fool',
-      n: this.n,
-      stun,
-      v: [near(who.vx), near(who.vz)],
-      ...(act ? { act } : {}),
-    });
-  }
-
   // -------------------------------------------------------------- the bodies
 
   protected override play(dt: number) {
@@ -629,11 +858,9 @@ export class SharedDuel extends Duel {
     if (this.robot && this.moves(this.them)) super.think(dt);
     else this.follow(dt, this.them);
   }
-  /** A friend's body goes where he says it is. */
+  /** A friend's body goes where he says it is, and does what he does. */
   private follow(dt: number, m: Man) {
-    const { who, h } = m;
-    const told = this.bodies.get(m);
-    const { shot } = m;
+    const { who, h, shot } = m;
     if (shot) {
       const { contact } = shot.motion;
       shot.t += dt;
@@ -644,71 +871,220 @@ export class SharedDuel extends Duel {
       }
       if (this.owner !== m && !who.busy) m.shot = undefined;
     }
-    if (!told) {
+    const by = this.mover(m);
+    const wire = this.wires.get(by);
+    const track = wire?.bodies[this.teamOf(m)];
+    const now = wire?.clock.shown ?? 0;
+    const seen = this.seenOf(m, by);
+    if (!track?.at(now, this.n, told)) {
+      seen.on = false;
       who.push(dt, 0, 0, 10);
       return;
     }
-    const { e, at } = told;
-    const [x, y, yaw, vx, vz] = e.at;
-    const late = Math.min(0.25, this.time - at);
-    const dx = x + vx * late - m.at.x,
-      dz = y + vz * late - m.at.z;
-    if (Math.hypot(dx, dz) > 2.5) {
-      m.at.x += dx;
-      m.at.z += dz;
-    }
-    who.push(dt, vx + dx * 8, vz + dz * 8, 45);
-    who.face(dt, yaw, 14);
+    this.carry(dt, m, seen);
     who.look.set(this.f.x, this.f.y, this.f.z);
-    h.low = e.low;
-    h.up = e.up;
-    if (e.stun) m.stun = Math.max(m.stun, 0.15);
-    if (shot) return;
-    const act = e.act ? motionOf.get(e.act) : undefined;
-    if (act && (who.motion !== act || e.t < who.t - 0.6)) {
-      // Only once, also when his next word is late.
-      h.act(act, e.t + late);
-      e.act = undefined;
-    }
-    if (e.pose === 'dribble' && h.pose !== 'dribble') h.put(e.side);
-    else h.pose = e.pose;
-    if (e.cross && !h.cross) h.switchHand(e.cross);
-    else if (!e.cross && !h.cross) h.side = e.side;
+    h.low = told.low;
+    h.up = told.up;
+    if (told.stand.stun) m.stun = Math.max(m.stun, 0.15);
     if (this.owner === m) this.cleared ||= this.isOutside(m.at);
+    this.begins(m, seen, track, now);
+    const { pose, side, cross } = told.stand;
+    if (m.shot || (h.cross && h.pose === 'dribble' && pose === 'dribble'))
+      return;
+    if (pose !== 'dribble') h.pose = pose;
+    else if (h.pose !== 'dribble') h.put(side);
+    if (cross || side === h.side) seen.wrong = 0;
+    else if (h.pose !== 'dribble') h.side = side;
+    else if ((seen.wrong += dt) > WRONG) {
+      // His change of hands was missed: the ball goes over now, it does not jump.
+      h.switchHand('front');
+      seen.wrong = 0;
+    }
+  }
+  private seenOf(m: Man, by: string): Seen {
+    let seen = this.seen.get(m);
+    if (seen?.by !== by) {
+      const start = { x: 0, z: 0, vx: 0, vz: 0, ex: 0, ez: 0 };
+      seen = {
+        by,
+        on: false,
+        ...start,
+        act: -1,
+        motion: undefined,
+        cross: -Infinity,
+        how: undefined,
+        wrong: 0,
+      };
+      this.seen.set(m, seen);
+    }
+    return seen;
+  }
+  /** Along his way (`told`); what turns out to be wrong goes away softly. */
+  private carry(dt: number, m: Man, seen: Seen) {
+    const { who, at, h } = m;
+    const { x, z, vx, vz } = told;
+    if (!seen.on) {
+      seen.ex = at.x - x;
+      seen.ez = at.z - z;
+    } else {
+      const dx = x - seen.x - ((seen.vx + vx) / 2) * dt,
+        dz = z - seen.z - ((seen.vz + vz) / 2) * dt;
+      if (Math.hypot(dx, dz) > 0.02 + 12 * dt * dt) {
+        seen.ex -= dx;
+        seen.ez -= dz;
+      }
+    }
+    seen.on = true;
+    Object.assign(seen, { x, z, vx, vz });
+    if (Math.hypot(seen.ex, seen.ez) > FAR) seen.ex = seen.ez = 0;
+    const left = Math.exp(-SOFT * dt);
+    seen.ex *= left;
+    seen.ez *= left;
+    who.push(dt, vx - seen.ex * SOFT, vz - seen.ez * SOFT, 60);
+    at.x = x + seen.ex;
+    at.z = z + seen.ez;
+    const turn = turned(told.yaw + h.spin - who.yaw);
+    who.yaw += clamp(turn, -TURN * dt, TURN * dt);
+  }
+  /**
+   * Motions and changes of hands begin when he began them: the word about them
+   * is known here before its time has come.
+   */
+  private begins(m: Man, seen: Seen, { list }: BodyTrack, now: number) {
+    const { who, h } = m;
+    for (const { s, n, stand } of list) {
+      if (n !== this.n) continue;
+      const { cross, act, side } = stand;
+      if (cross) {
+        const [how, share] = cross;
+        const start = s - share * CROSS[how];
+        const again = how === seen.how ? 0.3 : 0.05;
+        if (start <= now && start > seen.cross + again) {
+          seen.how = how;
+          seen.cross = start;
+          if (h.pose !== 'dribble') h.put(side);
+          h.cross = undefined;
+          h.side = side;
+          h.switchHand(how);
+          h.crossed = clamp((now - start) / CROSS[how], 0, 0.9);
+        }
+      }
+      if (!act || act[1] <= seen.act) continue;
+      const [name, nth, t, rate] = act;
+      const at = (now - s) * rate + t;
+      if (at < 0) continue;
+      seen.act = nth;
+      const motion = motionOf.get(name);
+      // Half of a motion looks worse than none.
+      if (!motion || at > HALF) continue;
+      // Begun here already: you made him fall.
+      const own = who.motion !== seen.motion ? who.motion : undefined;
+      if (own === motion && Math.abs(who.t - at) < 0.8) continue;
+      // What he did before that comes too late.
+      if (own && m.stun > 0) continue;
+      seen.motion = motion;
+      if (this.owner !== m) m.shot = undefined;
+      if (!m.shot) h.act(motion, at, rate);
+    }
+  }
+  /** How fast the bodies here really go: pushed away or at a wall one runs and stays. */
+  private measure(dt: number) {
+    for (const m of [this.you, this.them]) {
+      const { x, z } = m.at;
+      const was = this.speeds.get(m);
+      if (!was || was.n !== this.n) {
+        this.speeds.set(m, { n: this.n, x, z, vx: 0, vz: 0 });
+        continue;
+      }
+      was.vx += ((x - was.x) / dt - was.vx) * 0.5;
+      was.vz += ((z - was.z) / dt - was.vz) * 0.5;
+      was.x = x;
+      was.z = z;
+    }
   }
   private tellBodies() {
     const men = [this.you, this.them].filter((m) => this.moves(m));
-    const acts = men.map(({ shot, who }) =>
-      shot || !who.motion ? undefined : nameOf.get(who.motion),
-    );
-    const news = men.map(({ h }, i) => [acts[i], h.pose, h.cross]).join();
-    if (this.time < this.nextBody && news === this.sent) return;
+    const news = men
+      .map(({ h, shot }) => [h.acts, h.pose, h.cross, !shot])
+      .join();
+    if (!men.length || (this.time < this.nextBody && news === this.sent))
+      return;
     this.nextBody = this.time + BODY;
     this.sent = news;
-    men.forEach((m, i) => this.tellBody(m, acts[i]));
-  }
-  private tellBody(you: Man, act: string | undefined) {
-    const { who, h } = you;
     this.send({
       k: 'me',
-      team: this.teamOf(you),
+      s: this.stamp,
       n: this.n,
-      at: [you.at.x, you.at.z, who.yaw, who.vx, who.vz].map(near) as [
-        number,
-        number,
-        number,
-        number,
-        number,
+      b: men.map((m) => this.bodyOf(m)),
+    });
+  }
+  private bodyOf(m: Man): Of<'me'>['b'][number] {
+    const { who, h, shot, at } = m;
+    const speed = this.speeds.get(m) ?? who;
+    // A shot has words of its own.
+    const act = shot || !who.motion ? undefined : nameOf.get(who.motion);
+    return {
+      team: this.teamOf(m),
+      at: [
+        near(at.x),
+        near(at.z),
+        near(turned(who.yaw - h.spin)),
+        near(speed.vx),
+        near(speed.vz),
       ],
       pose: h.pose,
       side: h.side,
-      low: near(h.low),
-      up: near(h.up),
-      ...(h.cross ? { cross: h.cross } : {}),
-      ...(act ? { act } : {}),
-      t: near(who.t),
-      stun: you.stun > 0,
+      ...(h.low ? { low: near(h.low) } : {}),
+      ...(h.up ? { up: near(h.up) } : {}),
+      // One that was broken off stays there without the dribble.
+      ...(h.cross && h.pose === 'dribble'
+        ? { cross: [h.cross, near(h.crossed)] }
+        : {}),
+      ...(act ? { act: [act, h.acts, near(who.t), near(who.rate)] } : {}),
+      ...(m.stun > 0 ? { stun: true } : {}),
+    };
+  }
+  /** How things stand: whoever comes in the middle needs no other word. */
+  private tellNow() {
+    if (!this.leads || this.time < this.nextNow) return;
+    this.nextNow = this.time + NOW;
+    const { owner } = this;
+    this.send({
+      k: 'now',
+      s: this.stamp,
+      c: this.c,
+      n: this.n,
+      ball: this.teamOf(this.man(this.attack)),
+      keeper: this.teamOf(this.keeper),
+      ...(owner ? { owner: this.teamOf(owner) } : {}),
+      cleared: this.cleared,
+      pair: this.pair,
+      log: this.log,
+      ...this.flight(),
     });
+  }
+  /** Those who wait for their turn look at the ball, and are glad with their team. */
+  private rest(dt: number) {
+    const { f, stage } = this;
+    let spot = 3;
+    for (const line of this.lines)
+      for (const m of line) {
+        if (m === this.you || m === this.them) continue;
+        const { who } = m;
+        who.push(dt, 0, 0);
+        who.look.set(f.x, f.y, f.z);
+        m.h.update(dt);
+        if (spot < 5)
+          stage.spots.put(
+            spot++,
+            who.at.x,
+            stage.court.y,
+            who.at.z,
+            0.34,
+            who.hop,
+            0.34,
+          );
+      }
   }
 
   override update(dt: number) {
@@ -717,10 +1093,21 @@ export class SharedDuel extends Duel {
       this.nextHere = this.time + 2;
       this.send({ k: 'here' });
     }
+    this.playback(dt);
+    if (this.wish && this.time > this.wish.until) {
+      this.wish = undefined;
+      this.f.launch(0, 0, 0);
+    }
+    if (!this.holder) this.last.m = undefined;
+    this.rest(dt);
     const keeper = this.memberOf(this.keeper);
     const gone = this.n > 0 && keeper && 'id' in keeper && !this.there(keeper);
     super.update(dt);
-    if (this.phase === 'live') this.tellBodies();
+    if (this.phase === 'live') {
+      this.measure(dt);
+      this.tellBodies();
+      this.tellNow();
+    }
     // The keeper has left, or one of the two: a new ball for the same side.
     const lost = [this.you, this.them].some((m) => {
       const who = this.memberOf(m);
@@ -773,28 +1160,124 @@ export class SharedDuel extends Duel {
       },
     };
   }
+  protected override speak(m: Moment) {
+    if (this.active) return super.speak(m);
+    const by = 'by' in m ? this.nameAt(this.teamOf(this.man(m.by))) : '';
+    const sort = 'by' in m && m.by === 'you' ? 'is-us' : 'is-them';
+    switch (m.what) {
+      case 'basket':
+        return this.tell(
+          m.points === 3 ? 'Three!' : m.clean ? 'Swish!' : `+${m.points}`,
+          `${by}: ${KIND_WORD[m.kind].toLowerCase()}`,
+          'plain',
+          sort,
+          1.7,
+        );
+      case 'block':
+        return this.tell('Blocked!', by, 'plain', '', 1.4);
+      case 'steal':
+        return this.tell('Stolen!', by, 'plain', '', 1.3);
+      case 'rebound':
+        return this.say(`${by} has the rebound`, 1.4);
+      case 'check':
+        return this.say(
+          `${this.nameAt(this.teamOf(this.man(m.ball)))} has the ball`,
+        );
+      default:
+    }
+  }
+  protected override moment(m: Moment) {
+    super.moment(m);
+    if (m.what === 'basket')
+      for (const line of this.lines)
+        for (const o of line)
+          if (o !== this.you && o !== this.them && o.side === m.by) o.joy();
+    if (m.what !== 'cross' || !m.fooled || this.robot) return;
+    const { stun, who } = this.them;
+    const act = m.fell && who.motion && nameOf.get(who.motion);
+    this.send({
+      k: 'fool',
+      n: this.n,
+      stun,
+      v: [near(who.vx), near(who.vz)],
+      ...(act ? { act } : {}),
+    });
+  }
+  protected override names(): [[string, string], [string, string]] {
+    const { own } = this;
+    const far = own ? 0 : 1;
+    return [
+      [this.teamName(own), this.nameAt(own)],
+      [this.teamName(far), this.nameAt(far)],
+    ];
+  }
+  protected override wins(won: Side) {
+    const t = this.teamOf(this.man(won));
+    return won === 'you' && this.active && this.roster[t].length < 2
+      ? 'You win!'
+      : `${this.called(t)} wins`;
+  }
   protected override words() {
     super.words();
     if (this.active || this.phase === 'walk') return;
     this.screen.keys([]);
-    this.screen.shot(undefined, 0, 'You watch: your turn comes');
   }
+
+  private readonly seat = { a: 0, b: 0, set: false };
+  /** Whoever does not play sees the half court from the side, where he stands. */
+  protected override aside(dt: number, at: Vector3, look: Vector3) {
+    const { stage, hoop, phase, seat, you, them, f } = this;
+    if (this.active || !/check|live|score/.test(phase)) {
+      seat.set = false;
+      return undefined;
+    }
+    const x = (you.at.x + them.at.x + f.x) / 3,
+      z = (you.at.z + them.at.z + f.z) / 3;
+    const a = clamp(stage.a(x, z), hoop.a - 9, hoop.a - 2) * 0.65,
+      b = clamp(stage.b(x, z), -3, 3) * 0.5;
+    const k = seat.set ? 1 - Math.exp(-2.5 * dt) : 1;
+    seat.a += (a + (hoop.a - 3.4) * 0.35 - seat.a) * k;
+    seat.b += (b - seat.b) * k;
+    seat.set = true;
+    const half = stage.court.width / 2;
+    stage.p(hoop.a - 5 + (seat.a - hoop.a + 4.5) * 0.4, -half + 0.2, 2.7, at);
+    inside(stage.court, at, 0.35);
+    stage.p(seat.a, seat.b, 1.35, look);
+    return 50;
+  }
+
   override hud(): MiniGameHud {
     const hud = super.hud();
-    const leave = ['Esc', 'leave'] as const;
+    const { watching } = this.room;
+    const { you, them, to } = this.match;
+    const [a, b] = this.own ? [them, you] : [you, them];
+    const leave = ['Esc', watching ? 'stop watching' : 'leave'] as const;
+    const ball = this.nameAt(this.teamOf(this.man(this.attack)));
     return {
       ...hud,
+      score: `${this.teamName(0)} ${a} – ${b} ${this.teamName(1)}`,
+      ...(this.active
+        ? {}
+        : { status: `First to ${to} · ${ball} has the ball` }),
       keys: this.active
         ? [...(hud.keys ?? []).filter((k) => k[0] !== 'Esc'), leave]
         : [leave],
-      help: (hud.help ?? '').replace('Esc pause', 'Esc exit'),
+      help: this.active
+        ? (hud.help ?? '').replace('Esc pause', 'Esc exit')
+        : `You watch${watching ? '' : ': your turn comes'} · Esc exit`,
     };
   }
   protected override finish() {
     super.finish();
     const { you, them } = this.match;
-    const solo = this.roster.every((t) => t.length < 2);
-    if (!solo)
+    const { own } = this;
+    const far = own ? 0 : 1;
+    if (this.room.watching)
+      this.done = {
+        summary: `${this.called(own)} ${you > them ? 'won' : 'lost'} ${you}–${them} against ${this.called(far)}`,
+        score: { you, them },
+      };
+    else if (this.roster.some((t) => t.length > 1))
       this.done = {
         summary: `Your team ${you > them ? 'won' : 'lost'} ${you}–${them}`,
         score: { you, them },
@@ -810,6 +1293,17 @@ export class SharedDuel extends Duel {
 
 const same = (a: Member, b: Member) =>
   'id' in a ? 'id' in b && a.id === b.id : 'bot' in b && a.bot === b.bot;
+/** A mistake of his place on this screen goes away at this rate; more metres are a jump. */
+const SOFT = 9,
+  FAR = 2.5;
+/** A motion that is known only so late is not shown (s). */
+const HALF = 0.35;
+/** The other hand for longer than this is not only the line (s). */
+const WRONG = 0.15;
+/** The ball goes from the floor to both hands in this time (s). */
+const PICKUP = 0.18;
+/** Nobody turns faster than this (rad/s). */
+const TURN = 18;
 /** Blue and red, as the shirts. */
 const SLEEVES = { us: OUTFIT_COLORS[0], them: OUTFIT_COLORS[2] };
 const NO_ZONE: Shot['zone'] = { green: [0, 0], fair: [0, 0] };

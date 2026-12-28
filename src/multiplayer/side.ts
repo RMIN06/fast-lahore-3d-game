@@ -128,7 +128,14 @@ const NOTHING = {
   viewers: [],
 } satisfies Partial<SideState>;
 
+/** "I watch nothing any more": no match has this number. */
+const NO_MATCH = 0;
 const viewed = new Map<string, number>();
+/** Nobody of these looks on any more. */
+function unview(gone: readonly string[]) {
+  if (gone.filter((id) => viewed.delete(id)).length)
+    useSideStore.setState({ viewers: [...viewed.keys()] });
+}
 const heardChat = new Set<string>();
 let said = 0;
 let lastSaid = -Infinity;
@@ -215,7 +222,8 @@ export const useSideStore = create<SideState>((set, get) => {
       const { solo } = get();
       if (!solo) return;
       set({ solo: { ...solo, settings } });
-      keep(solo.match.game, settings);
+      const { game } = solo.match;
+      keep(game, { ...settings, names: firstSettings(game).names });
       tellSolo();
     },
     endSolo: () => {
@@ -228,7 +236,11 @@ export const useSideStore = create<SideState>((set, get) => {
       set({ watching });
       tellView();
     },
-    stopWatching: () => set({ watching: undefined }),
+    stopWatching: () => {
+      if (!get().watching) return;
+      set({ watching: undefined });
+      wire.sendNote({ k: 'view', id: NO_MATCH }, 'view');
+    },
   };
 });
 
@@ -313,7 +325,7 @@ function hear(from: string, note: Note) {
     }
     case 'view': {
       const mine = side.solo?.match.id ?? room.match?.id;
-      if (note.id !== mine) return;
+      if (note.id !== mine) return unview([from]);
       const fresh = !viewed.has(from);
       viewed.set(from, Date.now());
       if (!fresh) return;
@@ -354,8 +366,10 @@ function onTimer() {
   tellView();
   if (offer) {
     const { you } = useRoomStore.getState();
-    if (you && side.films[you])
-      wire.sendNote({ k: 'film', id: offer.id, on: true }, 'film');
+    // Also that it is closed: that word may be lost, or came for the offer before.
+    const on = side.films[you!];
+    if (on !== undefined)
+      wire.sendNote({ k: 'film', id: offer.id, on }, 'film');
     renew(offer);
   }
   const now = Date.now();
@@ -364,10 +378,7 @@ function onTimer() {
   );
   if (alive.length !== Object.keys(side.solos).length)
     setSolos(Object.fromEntries(alive));
-  let gone = false;
-  for (const [who, at] of viewed)
-    if (now - at >= FORGET_MS) gone = viewed.delete(who) || gone;
-  if (gone) useSideStore.setState({ viewers: [...viewed.keys()] });
+  unview([...viewed].flatMap(([id, at]) => (now - at >= FORGET_MS ? id : [])));
 }
 
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -389,7 +400,10 @@ useRoomStore.subscribe((s, was) => {
     runsOut = Date.now() + offer.left;
     if (offer.id !== was.offer?.id) {
       const again = was.offer?.game === offer.game && was.leader === s.leader;
-      if (!again) renewed = 0;
+      if (!again) {
+        renewed = 0;
+        answered = undefined;
+      }
       const own = s.leader === s.you;
       const before = again ? side.settings?.s : undefined;
       useSideStore.setState({
@@ -411,6 +425,13 @@ useRoomStore.subscribe((s, was) => {
       answered = { game: offer.game, yes };
     else if (offer.id === was.offer?.id) answered = undefined;
   }
+  // The first leader has left, and his settings never came here.
+  if (s.offer && s.leader === s.you && s.leader !== was.leader) {
+    const { id, game } = s.offer;
+    if (useSideStore.getState().settings?.id !== id)
+      useSideStore.setState({ settings: { id, s: firstSettings(game) } });
+    tellSettings();
+  }
   if (s.said !== was.said)
     for (const [id, said] of Object.entries(s.said))
       if (said && said !== was.said[id] && !ears.muted(id))
@@ -429,6 +450,7 @@ useRoomStore.subscribe((s, was) => {
   }
   if (s.peers !== was.peers) {
     const here = new Set(s.peers.map((p) => p.id));
+    unview([...viewed.keys()].filter((id) => !here.has(id)));
     const solos = Object.entries(side.solos).filter(([id]) => here.has(id));
     if (solos.length !== Object.keys(side.solos).length)
       setSolos(Object.fromEntries(solos));

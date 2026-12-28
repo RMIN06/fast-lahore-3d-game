@@ -203,7 +203,9 @@ class Plain {
         this.hear(serverMessage.parse(JSON.parse(e.data)));
     };
     this.timer = setInterval(
-      () => this.say({ k: 'here', log: this.log }),
+      () =>
+        // `up`: here everybody stands ready for the next serve at once.
+        this.say({ k: 'here', log: this.log, up: this.log.length }),
       2000,
     );
   }

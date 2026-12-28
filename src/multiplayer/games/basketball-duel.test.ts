@@ -5,25 +5,12 @@ import { venueOf } from '../../minigames/venue';
 import { hiddenFriends } from '../scene/hidden';
 import type { SharedDuel } from './basketball-duel';
 import { startBasketball } from './basketball';
+import { duelPlayer } from './basketball-testing';
 import { friendsRoom } from './friends-room';
-import type { Friend } from './friends-room';
 
 // Whole matches one against one between computers that are only simulated.
 
 const venue = venueOf(campus, layouts, { area: 'area:basketball' })!;
-const KEYS = {
-  primary: 'Mouse0',
-  jump: 'Space',
-  tackle: 'KeyF',
-  sprint: 'ShiftLeft',
-  moveForward: 'KeyW',
-  moveBack: 'KeyS',
-  moveLeft: 'KeyA',
-  moveRight: 'KeyD',
-} as const;
-type Key = keyof typeof KEYS;
-const VIEW = { yaw: 0, pitch: 0 };
-
 function court(n: number, line: { lag?: number; loss?: number } = {}) {
   const r = friendsRoom<SharedDuel>(
     n,
@@ -32,86 +19,11 @@ function court(n: number, line: { lag?: number; loss?: number } = {}) {
     line,
   );
   const seen = new Map<string, Moment[]>();
-  const hands = new Map<
-    string,
-    { held: Set<Key>; wait: number; aim: number; last: number }
-  >();
   for (const f of r.list) {
     seen.set(f.id, []);
-    hands.set(f.id, { held: new Set(), wait: 0, aim: 0.7, last: 0 });
     f.game.onMoment = (m) => seen.get(f.id)!.push(m);
   }
-  /** To the ring with the ball, in front of the other one without it. */
-  const play = (f: Friend<SharedDuel>) => {
-    const { game: g } = f;
-    const { input, random } = f.ctx;
-    const hand = hands.get(f.id)!;
-    const now = r.now();
-    const hold = (k: Key, on: boolean) => {
-      if (on === hand.held.has(k)) return;
-      hand.held[on ? 'add' : 'delete'](k);
-      input[on ? 'down' : 'up'](KEYS[k], now * 1000, VIEW);
-    };
-    const tap = (k: Key) => {
-      input.down(KEYS[k], now * 1000, VIEW);
-      input.up(KEYS[k], now * 1000 + 1, VIEW);
-    };
-    const frame = () => {
-      input.frame(now * 1000, now - hand.last, VIEW);
-      hand.last = now;
-    };
-    const { you, them, f: ball, hoop, stage } = g;
-    if (g.phase !== 'live' || !g.active) {
-      for (const k of [...hand.held]) hold(k, false);
-      return frame();
-    }
-    const a = stage.a(you.at.x, you.at.z),
-      b = stage.b(you.at.x, you.at.z);
-    const go = (ta: number, tb: number) => {
-      hold('moveForward', ta - a > 0.25);
-      hold('moveBack', ta - a < -0.25);
-      hold('moveRight', tb - b > 0.25);
-      hold('moveLeft', tb - b < -0.25);
-    };
-    const near = Math.hypot(them.at.x - you.at.x, them.at.z - you.at.z);
-    if (g.owner === you) {
-      if (you.shot) {
-        if (you.shot.t / you.bar >= hand.aim) hold('primary', false);
-        return frame();
-      }
-      hold('primary', false);
-      const d = Math.hypot(hoop.a - a, b);
-      if (!g.cleared) go(hoop.a - 7.6, b);
-      else {
-        go(hoop.a - 0.5, Math.sin(now) * 2);
-        hold('sprint', true);
-        if (near < 1.3 && now > hand.wait) {
-          tap('jump');
-          hand.wait = now + 0.8;
-        }
-        if (d < 2.6 || (near > 2 && d < 6)) {
-          hand.aim = 0.7 + (random() - 0.5) * 0.25;
-          hold('primary', true);
-        }
-      }
-    } else if (g.owner === them) {
-      const ta = stage.a(them.at.x, them.at.z),
-        tb = stage.b(them.at.x, them.at.z);
-      go(ta + (hoop.a - ta) * 0.2, tb * 0.8);
-      const { shot } = them;
-      if (now > hand.wait && near < 1.6) {
-        if (shot && shot.motion.contact - them.who.t < 0.36) {
-          tap('jump');
-          hand.wait = now + 1;
-        } else if (!shot && !them.h.inHand && random() < 0.1) {
-          tap('tackle');
-          hand.wait = now + 1.2;
-        }
-      }
-    } else go(stage.a(ball.x, ball.z), stage.b(ball.x, ball.z));
-    frame();
-  };
-  return { ...r, play, seen };
+  return { ...r, play: duelPlayer(r.now), seen };
 }
 
 let last: ReturnType<typeof court> | undefined;
@@ -165,7 +77,10 @@ describe('one against one with friends', () => {
       expect(played.size).toBe(n);
       if (n > 1) {
         far.sort((x, y) => x - y);
-        expect(far[Math.floor(far.length * 0.95)]).toBeLessThan(1);
+        // He is shown about 0.3 s late on this line, so in a sprint he is two
+        // metres ahead; basketball-seen.test.ts looks at the way itself.
+        expect(far[Math.floor(far.length / 2)]).toBeLessThan(1);
+        expect(far[Math.floor(far.length * 0.95)]).toBeLessThan(2.2);
       }
       expect(r.traffic.most).toBeLessThan(400);
     }, 120_000);
