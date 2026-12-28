@@ -454,6 +454,39 @@ html:has(.friends-side > .talk[data-open='true'])
   }
 }
 
+/* A class game has its slip there (class-hud.css: from 104px on, 43px with nothing in
+   it, 41px for the clock, 28px for each line): the row and the table of scores begin
+   under it, however long it is, and the table scrolls before it leaves the window. */
+html:has(.class-hud__slip) .friends-side[data-playing='true'] {
+  --clock: 0px;
+  --lines: 0;
+  --below: calc(162px + var(--clock) + var(--lines) * 28px);
+  top: var(--below);
+  max-height: calc(100vh / var(--ui) - var(--below) - 12px);
+}
+html:has(.class-hud__clock) .friends-side[data-playing='true'] {
+  --clock: 41px;
+}
+html:has(.class-hud__slip dl > :nth-child(1))
+  .friends-side[data-playing='true'] {
+  --lines: 1;
+}
+html:has(.class-hud__slip dl > :nth-child(2))
+  .friends-side[data-playing='true'] {
+  --lines: 2;
+}
+html:has(.class-hud__slip dl > :nth-child(3))
+  .friends-side[data-playing='true'] {
+  --lines: 3;
+}
+html:has(.class-hud__slip dl > :nth-child(4))
+  .friends-side[data-playing='true'] {
+  --lines: 4;
+}
+html:has(.class-hud__slip) .friends-side > :not(.friends-card) {
+  flex: none;
+}
+
 /* --- The start screen with friends (Lobby.tsx, ground-menu.css) ---------------- */
 .ground.lobby {
   z-index: 12;
