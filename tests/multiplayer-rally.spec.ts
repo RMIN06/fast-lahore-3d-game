@@ -100,7 +100,7 @@ async function prepare(page: Page) {
       stands = g['rate'] < 0.1 ? stands + dt : 0;
       rally.stood = Math.max(rally.stood, stands);
       if (g.phase === 'point') {
-        rally.scores[g.at] = g.hud().score;
+        rally.scores[g.at] = g.hud().score.replace(' (you)', '');
         const { memory } = g.room.renderer!.info;
         rally.memory.push(memory.geometries + memory.textures);
       }
@@ -357,7 +357,9 @@ for (const [id, target] of [
     for (const page of friends.pages)
       await expect.poll(() => stateOf(page), { timeout: 60_000 }).toBeTruthy();
     expect((await stateOf(host))!.team).not.toBe((await stateOf(guest))!.team);
-    await expect(host.getByTestId('mg-score')).toHaveText(/^A \d+ – \d+ B$/);
+    await expect(host.getByTestId('mg-score')).toHaveText(
+      /^A( \(you\))? \d+ – \d+ B( \(you\))?$/,
+    );
 
     // Both sides in the middle of a rally.
     for (const [page, name] of [

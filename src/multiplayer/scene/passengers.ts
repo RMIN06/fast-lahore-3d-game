@@ -387,6 +387,8 @@ export class Passengers {
       seat.at[2] = m.z;
       seat.yaw = m.yaw - Math.PI / 2;
       if (you.boarding.over) this.onFoot(you, this.last!);
+      // Thrown out: nothing may hold the player any more.
+      if (this.you !== you) return;
     } else if (you.phase === 'away') {
       rider = undefined;
       you.rider.show(false, false);
