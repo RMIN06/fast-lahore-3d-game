@@ -87,6 +87,8 @@ export const wordOf = (r: BallResult): string =>
 export interface View {
   /** Who bats ball number `at`; `n` turns of his side are over. */
   bat?: (side: Side, at: number, n: number) => number;
+  /** Who runs at the other end while `bat` bats; undefined: the next one. */
+  run?: (side: Side, bat: number) => number | undefined;
   first: Side;
   /** One batter more than wickets, at least. */
   names: Record<Side, readonly string[]>;
@@ -144,7 +146,8 @@ export function face(m: Score, view: View, at: number) {
   const size = view.size[i.side];
   const n = turn(size, i.balls, rulesOf(view));
   i.striker = view.bat?.(i.side, at, n) ?? n % size;
-  i.other = size > 1 ? (i.striker + 1) % size : 1;
+  i.other =
+    view.run?.(i.side, i.striker) ?? (size > 1 ? (i.striker + 1) % size : 1);
 }
 /** Everybody is in the list from the start: nobody "comes in". */
 function open(m: Score, view: View, at: number) {
@@ -229,6 +232,63 @@ export const isOver = (log: string, rules = RULES) => standOf(log, rules).over;
 /** His word counts for the balls he knows; what he has not seen yet stays. */
 export const merge = (mine: string, his: string, rules = RULES) =>
   clean(his + mine.slice(his.length), rules);
+
+/** What a friend can do in a match. */
+export type Role = 'bat' | 'run' | 'wait' | 'bowl' | 'field' | 'keep';
+/** What the players of a team have asked for, by their place in the team. */
+export type Wishes = readonly (Role | null | undefined)[];
+export const BATTING = ['bat', 'run', 'wait'] as const;
+export const FIELDING = ['bowl', 'field', 'keep'] as const;
+
+/**
+ * Who runs at the other end: the friend who asked for it, else the next friend
+ * after the batter. Undefined: a computer player runs, and the batter decides.
+ */
+export function runnerOf(
+  team: readonly Member[],
+  bat: number,
+  wishes: Wishes = [],
+): number | undefined {
+  const after = team
+    .map((_, i) => (bat + 1 + i) % team.length)
+    .filter((i) => i !== bat && 'id' in team[i]!);
+  return after.find((i) => wishes[i] === 'run') ?? after[0];
+}
+/** Who keeps wicket; undefined: the computer, as long as no friend wants to. */
+export function keeperOf(
+  team: readonly Member[],
+  bowl: number,
+  wishes: Wishes = [],
+): number | undefined {
+  const i = team.findIndex(
+    (m, k) => k !== bowl && 'id' in m && wishes[k] === 'keep',
+  );
+  return i < 0 ? undefined : i;
+}
+/** What everybody of a team does for this ball. */
+export function partsOf(
+  team: readonly Member[],
+  first: number,
+  second: number | undefined,
+  bats: boolean,
+): Role[] {
+  const [one, two, rest] = bats
+    ? BATTING
+    : (['bowl', 'keep', 'field'] as const);
+  return team.map((_, i) => (i === first ? one : i === second ? two : rest));
+}
+/** Somebody gets a part: whoever had asked for the same one has it no more. */
+export const wished = (wishes: Wishes, who: number, role: Role): Wishes => {
+  const list = Array.from(
+    { length: Math.max(wishes.length, who + 1) },
+    (_, i) =>
+      wishes[i] === role && (role === 'run' || role === 'keep')
+        ? null
+        : (wishes[i] ?? null),
+  );
+  list[who] = role;
+  return list;
+};
 
 export interface Roles {
   /** The team that bats, and the places in the teams. */

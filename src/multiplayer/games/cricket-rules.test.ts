@@ -10,13 +10,17 @@ import {
   clean,
   codeOf,
   isOver,
+  keeperOf,
   merge,
+  partsOf,
   resultOf,
   rolesOf,
   rulesFor,
+  runnerOf,
   scoreAfter,
   scoreBefore,
   viewOf,
+  wished,
 } from './cricket-rules';
 import type { Rules } from './cricket-rules';
 
@@ -43,6 +47,34 @@ describe('cricket of two teams', () => {
     expect(codeOf({ runs: 1, out: 'runout', partner: undefined })).toBe(
       codeOf({ runs: 1, out: 'runout', partner: false }),
     );
+  });
+
+  test('who runs and who keeps wicket: a friend who asks, else the next one', () => {
+    const four = team(4, 1);
+    const mixed: Member[] = [{ id: 'a' }, { bot: 1 }, { id: 'b' }];
+    expect([0, 1, 2, 3].map((b) => runnerOf(four, b))).toEqual([1, 2, 3, 0]);
+    expect(runnerOf(four, 0, [null, null, null, 'run'])).toBe(3);
+    // He bats himself: the next one runs.
+    expect(runnerOf(four, 3, [null, null, null, 'run'])).toBe(0);
+    expect(runnerOf(mixed, 0)).toBe(2);
+    expect(runnerOf([{ id: 'a' }], 0)).toBeUndefined();
+    expect(runnerOf([{ id: 'a' }, { bot: 1 }], 0)).toBeUndefined();
+    expect(keeperOf(four, 0)).toBeUndefined();
+    expect(keeperOf(four, 0, [null, null, 'keep'])).toBe(2);
+    expect(keeperOf(four, 2, [null, null, 'keep'])).toBeUndefined();
+    // One pair of gloves: the last one who asks has them.
+    expect(wished(wished([], 2, 'keep'), 0, 'keep')).toEqual([
+      'keep',
+      null,
+      null,
+    ]);
+    expect(partsOf(four, 1, 2, true)).toEqual(['wait', 'bat', 'run', 'wait']);
+    expect(partsOf(four, 1, undefined, false)).toEqual([
+      'field',
+      'bowl',
+      'field',
+      'field',
+    ]);
   });
 
   test('five or ten overs: the order goes round with every over', () => {
