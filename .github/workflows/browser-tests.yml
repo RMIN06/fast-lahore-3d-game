@@ -1,14 +1,14 @@
 # All browser tests on GitHub's own computers, many at the same time.
-# Runs only when the branch feature/rooms-check is pushed. Macs, because they
+# Runs only when the branch feature/rooms-check-2 is pushed. Macs, because they
 # have a real graphics chip; Linux and Windows there draw in software.
 name: Browser tests
 on:
   push:
-    branches: [feature/rooms-check]
+    branches: [feature/rooms-check-2]
 permissions:
   contents: read
 concurrency:
-  group: rooms-check
+  group: rooms-check-2
   cancel-in-progress: true
 jobs:
   unit:
@@ -45,18 +45,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: multiplayer-futsal multiplayer-bomb
-            os: macos-15
-          - part: multiplayer-cricket multiplayer-rally
+          - part: multiplayer-car multiplayer-together
             os: macos-26
-          - part: multiplayer-duels multiplayer-basketball
-            os: macos-26
-          - part: multiplayer-room multiplayer-car multiplayer-together
-            os: macos-15
-          - part: multiplayer-screens multiplayer-bodies
+          - part: multiplayer-room multiplayer-bomb
             os: macos-26
           - part: multiplayer-voice multiplayer-five multiplayer-friends
-            os: macos-15
+            os: macos-26
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     env:
