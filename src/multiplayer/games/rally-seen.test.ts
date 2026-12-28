@@ -176,6 +176,8 @@ test.each([
         sides.forEach((s) => s.see());
       if (w.game.phase === 'point') points.set(w.game.at, scoreOf(w));
       expect(w.game['mine']).toBe(false);
+      // Nothing is asked of him.
+      expect(w.game.hud().status).not.toMatch(/\byour\b/i);
       if (room.list[0]!.game.result()) ended = Math.min(ended, room.now());
       return Boolean(w.game.result());
     });

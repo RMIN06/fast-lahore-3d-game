@@ -76,8 +76,9 @@ const ASIDE: Record<
   RallySport['name'],
   Record<'eye' | 'look', [number, number, number]> & { fov: number }
 > = {
-  badminton: { eye: [-2.6, 8.6, 4.2], look: [0, -0.3, 0.9], fov: 50 },
-  tabletennis: { eye: [-1.3, 3.7, 2.1], look: [0, 0, 0.75], fov: 50 },
+  // From a corner: trees, a wall and people stand along the sides.
+  badminton: { eye: [-13, -3.2, 4.8], look: [0, 0, 0.4], fov: 34 },
+  tabletennis: { eye: [-4.5, 2.6, 2.3], look: [0.3, -0.1, 0.8], fov: 46 },
 };
 
 const about = {
