@@ -1,6 +1,7 @@
 import { Group, PerspectiveCamera } from 'three';
 import { describe, expect, test } from 'vitest';
 import campusJson from '../../../data/campus.json';
+import outdoor from '../../../data/details/outdoor.json';
 import { resume } from '../../minigames/futsal/rules';
 import type { View } from '../../minigames/futsal/control';
 import type { MiniGameContext, Vec3 } from '../../minigames/types';
@@ -120,10 +121,22 @@ function room(
   friends: number,
   {
     lag = 0.05,
+    uneven = 0,
     mode = 'quick',
     view = 'behind',
-  }: { lag?: number; mode?: string; view?: View } = {},
+    fps,
+    more,
+  }: {
+    lag?: number;
+    /** At most this much more, another time for each letter; their order stays. */
+    uneven?: number;
+    mode?: string;
+    view?: View;
+    fps?: number;
+    more?: Partial<SharedContext>;
+  } = {},
 ) {
+  const late = rng(77);
   let match: Match = {
     id: 1,
     game: 'futsal',
@@ -143,7 +156,7 @@ function room(
   const list: Friend[] = [];
   const listeners = new Map<string, Listener>();
 
-  const enter = (id: string): Friend => {
+  const enter = (id: string, special?: Partial<SharedContext>): Friend => {
     const input = new InputState();
     input.setContext('minigame');
     const me: Omit<Friend, 'game'> = {
@@ -152,7 +165,9 @@ function room(
       feet: [0, 0, 0],
       yaw: 0,
       pitch: 0,
-      frame: [1 / 60, 1 / 30, 1 / 45, 1 / 20][Number(id.slice(1)) % 4]!,
+      frame: fps
+        ? 1 / fps
+        : [1 / 60, 1 / 30, 1 / 45, 1 / 20][Number(id.slice(1)) % 4]!,
       next: now,
       last: now,
       asleep: false,
@@ -198,12 +213,18 @@ function room(
         me.sent.count += 1;
         me.sent.bytes += text.length;
         me.sent.most = Math.max(me.sent.most, text.length);
-        for (const to of list)
-          if (to.id !== id && !to.gone)
-            post.push({ at: now + lag, to, from: me as Friend, text });
+        for (const to of list) {
+          if (to.id === id || to.gone) continue;
+          const before = post.filter((l) => l.to === to).at(-1)?.at ?? 0;
+          const at = Math.max(before, now + lag + uneven * late());
+          post.push({ at, to, from: me as Friend, text });
+        }
+        post.sort((a, b) => a.at - b.at);
         return true;
       },
       onEvent: (fn: Listener) => listeners.set(id, fn),
+      ...more,
+      ...special,
     } as unknown as MiniGameContext as SharedContext;
     const friend = Object.assign(me, { game: new SharedFutsal(ctx, view) });
     const old = list.findIndex((f) => f.id === id);
@@ -211,11 +232,25 @@ function room(
     else list[old] = friend;
     return friend;
   };
-  names(friends).forEach(enter);
+  for (const id of names(friends)) enter(id);
+  /**
+   * Somebody in no team. Of the states of the host only every third one gets
+   * through to him, and what he sends would be a mistake.
+   */
+  const watcher = (): Friend => {
+    const w = enter('w1', { watching: true, send: () => false });
+    let n = 0;
+    const listen = listeners.get('w1')!;
+    listeners.set('w1', (from, e) => {
+      if ((e as { k: string }).k !== 's' || (n += 1) % 3 === 0) listen(from, e);
+    });
+    return w;
+  };
 
   return {
     list,
     enter,
+    watcher,
     now: () => now,
     patch: (change: Partial<Match>) => {
       match = { ...match, ...change };
@@ -637,8 +672,8 @@ describe('one pitch, several computers', () => {
       const { at } = own(f).who;
       f.game.stage.p(a, b, 0, at);
     };
-    // The second team attacks to the right on its own screen, too.
-    expect(guest!.game['tv'].side).toBe(s);
+    // The camera stands on the side without trees: the second team goes left.
+    for (const f of r.list) expect(f.game['tv'].side).toBe(-1);
     r.run(1.2, () => {
       clear(r);
       spot(host!, -s * 9, 5);
@@ -646,7 +681,7 @@ describe('one pitch, several computers', () => {
       g.drop(s * 0.4, 0);
     });
     const from = g.stage.a(you.who.at.x, you.who.at.z) * s;
-    guest!.input.down('KeyD');
+    guest!.input.down('KeyA');
     r.run(1.2);
     expect(guest!.game['owner']).toBe(you);
     expect(g['owner']?.n).toBe(you.n);
@@ -660,7 +695,7 @@ describe('one pitch, several computers', () => {
     guest!.input.down('KeyK');
     r.run(0.55);
     guest!.input.up('KeyK');
-    guest!.input.up('KeyD');
+    guest!.input.up('KeyA');
     r.run(0.4);
     expect(g.tally.shots).toBe(1);
     r.run(1.5);
@@ -673,16 +708,16 @@ describe('one pitch, several computers', () => {
       g.drop(s * 2.6, 0);
       g['owner'] = g.men[own(host!).n];
     });
-    guest!.input.down('KeyD');
+    guest!.input.down('KeyA');
     r.run(0.35, () => (g['owner'] = g.men[own(host!).n]));
     tap(guest!, 'KeyK');
     r.run(0.2);
     expect(you.slide).toBeGreaterThan(0);
     expect(g.men[you.n]!.slide).toBeGreaterThan(0);
-    guest!.input.up('KeyD');
+    guest!.input.up('KeyA');
   });
 
-  test('a friend who holds no key goes for the ball by himself', () => {
+  test('a friend who holds no key stays where he is, with J he goes for the ball', () => {
     const r = room(2, { view: 'side' });
     r.run(2);
     clear(r);
@@ -690,6 +725,12 @@ describe('one pitch, several computers', () => {
     const g = host!.game;
     g.stage.p(1.5, 2, 0, own(guest!).who.at);
     g.drop(4, 3);
+    const from = own(guest!).who.at.clone();
+    r.run(1.5);
+    expect(own(guest!).who.at.distanceTo(from)).toBeLessThan(0.1);
+    clear(r);
+    g.drop(4, 3);
+    guest!.input.down('KeyJ');
     let least = 9;
     r.run(4, () => {
       least = Math.min(least, g['distance'](g.men[own(guest!).n]!));
@@ -826,6 +867,70 @@ describe('one pitch, several computers', () => {
       expect(scores(r)).toEqual([goals, goals]);
       expect(r.list.map((f) => f.game['leading'])).toEqual([true, false]);
     });
+
+  // What the owner saw on the screen of his friend: leaves before the camera,
+  // and a man who ran by himself.
+  for (const view of ['side', 'behind'] as const)
+    for (const keys of [false, true])
+      test(`seen ${view === 'side' ? 'from the side' : 'from behind'}, ${keys ? 'with' : 'without'} keys: no tree before anybody, and nobody runs by himself`, () => {
+        const r = room(2, { view, uneven: 0.07 });
+        r.run(2);
+        const g = r.list[0]!.game;
+        const { lines, half } = g.pitch;
+        let near = 99,
+          out = -9;
+        const alone = r.list.map(() => 0);
+        const before = r.list.map((f) => own(f).who.at.clone());
+        const look = (dt: number) => {
+          r.list.forEach((f, i) => {
+            const { stage, men, match, ctx } = f.game as unknown as {
+              stage: SharedFutsal['stage'];
+              men: SharedFutsal['men'];
+              match: SharedFutsal['match'];
+              ctx: SharedContext;
+            };
+            const eye = ctx.camera.position;
+            for (const [x, z] of outdoor.trunks)
+              near = Math.min(near, Math.hypot(eye.x - x!, eye.z - z!));
+            const me = own(f);
+            const { x, z } = me.who.at;
+            out = Math.max(
+              out,
+              Math.abs(stage.a(x, z)) - half - 4,
+              Math.abs(stage.b(x, z)) - lines.side - 2.2,
+            );
+            const free = men.every(
+              (m) =>
+                m === me || Math.hypot(m.who.at.x - x, m.who.at.z - z) > 0.8,
+            );
+            if (match.phase === 'play' && free)
+              alone[i]! += Math.hypot(x - before[i]!.x, z - before[i]!.z);
+            before[i]!.copy(me.who.at);
+            if (keys) {
+              const code = ['KeyW', 'KeyA', 'KeyS', 'KeyD'];
+              const way = Math.floor(r.now() / 1.4 + i) % 4;
+              code.forEach((k, n) =>
+                n === way ? f.input.down(k) : f.input.up(k),
+              );
+              if (view === 'behind') chase(f, dt);
+            }
+          });
+        };
+        for (const team of [0, 1] as const)
+          for (const [kind, a, b] of [
+            ['kickin', 3, lines.side],
+            ['corner', lines.end, -lines.side],
+            ['corner', -lines.end, lines.side],
+            ['clearance', -g['dir'](team) * lines.end, 0],
+          ] as const) {
+            if (g.match.phase !== 'over') g['award'](kind, team, a, b);
+            r.run(5, look);
+          }
+        expect(near).toBeGreaterThan(5);
+        expect(out).toBeLessThan(0);
+        if (!keys) for (const way of alone) expect(way).toBeLessThan(0.3);
+        r.list.forEach((f) => f.game.dispose());
+      });
 
   test('friends who do nothing: the computer players go for the ball', () => {
     const r = room(2, { mode: '5v5' });
