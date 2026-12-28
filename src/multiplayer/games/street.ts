@@ -624,10 +624,10 @@ export class SharedStreet extends StreetSession {
       help: room.watching
         ? LOOKS_ON
         : bowls
-          ? 'W A S D: where the ball lands (green ring). 1 fast, 2 slow, 3 turning: bowls. Esc leaves.'
+          ? 'W A S D: where the ball lands (green ring). 1 fast, 2 slow, 3 turning: bowls. Esc: leave'
           : bats
-            ? 'Mouse or A D: where to. Left click or Space: hit hard. Right click: soft push. Swing when the ball is at the bat, the arrow turns green. On the full to a wall is out. Esc leaves.'
-            : `You are in ${teamName(room, turns.team)}, which ${turns.team === side ? 'bats' : 'fields'} now. Past the line 1, side 2, lost ball 3, far fence 4. Esc leaves.`,
+            ? 'Mouse or A D: where to. Left click or Space: hit hard. Right click: soft push. Swing when the ball is at the bat, the arrow turns green. On the full to a wall is out. Esc: leave'
+            : `You are in ${teamName(room, turns.team)}, which ${turns.team === side ? 'bats' : 'fields'} now. Past the line 1, side 2, lost ball 3, far fence 4. Esc: leave`,
     };
   }
 

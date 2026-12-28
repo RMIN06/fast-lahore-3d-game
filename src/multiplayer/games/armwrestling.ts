@@ -932,10 +932,10 @@ export class SharedArm extends ArmSession {
         ? [...KEYS, ['Esc', 'leave']]
         : [['Esc', watching ? 'stop watching' : 'leave']],
       help: yours
-        ? 'Left click (Space) pushes when the ring closes round the hands. Right button (F) holds while the other one pushes; let go in between, holding makes tired. Esc leaves.'
+        ? 'Left click (Space) pushes when the ring closes round the hands. Right button (F) holds while the other one pushes; let go in between, holding makes tired. Esc: leave'
         : watching
-          ? 'You watch. Esc leaves.'
-          : `${place} You are in ${turns.teamName(near)}, on the near side. Esc leaves.`,
+          ? 'You watch · Esc: stop watching'
+          : `${place} You are in ${turns.teamName(near)}, on the near side. Esc: leave`,
       ...(bouts.length ? { board: this.table(status) } : {}),
     };
   }

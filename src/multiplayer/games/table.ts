@@ -28,7 +28,7 @@ export const teamName = ({ teamNames }: SharedContext, t: Team) =>
 export const sideName = (room: SharedContext, t: Team, own: Team) =>
   `${teamName(room, t)}${t === own && !room.watching ? ' (you)' : ''}`;
 /** What stands where a player reads his keys. */
-export const LOOKS_ON = 'You look on. Esc leaves.';
+export const LOOKS_ON = 'You look on · Esc: stop watching';
 
 export class Crew {
   time = 0;

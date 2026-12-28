@@ -863,7 +863,10 @@ export class SharedRally extends RallyGame {
       score: `${this.inScore(0)} ${a} – ${b} ${this.inScore(1)}`,
       status: this.prompt() || base.status,
       ...(this.looksOn
-        ? { keys: [['Esc', 'stop watching']], help: 'You watch. Esc: stop' }
+        ? {
+            keys: [['Esc', 'stop watching']],
+            help: 'You watch · Esc: stop watching',
+          }
         : { keys: KEYS, help: HELP }),
     };
   }
