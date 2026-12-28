@@ -91,9 +91,15 @@ export function doorTowards(
     : spec;
 }
 
-/** Does the straight way go through the body? */
-function through(spec: VehicleSpec, a: Point, b: Point): boolean {
-  const [hx, hz] = spec.half;
+/** Does the straight way go through the body, or nearer to it than `room`? */
+export function through(
+  spec: VehicleSpec,
+  a: Point,
+  b: Point,
+  room = 0,
+): boolean {
+  const hx = spec.half[0] + room,
+    hz = spec.half[1] + room;
   let from = 0,
     to = 1;
   for (const [p, q, h] of [

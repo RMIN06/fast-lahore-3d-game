@@ -31,6 +31,10 @@ export interface VehicleNow {
 }
 /** A vehicle as those see it who sit in it. */
 export type Cabin = Pick<Vehicle, 'spec' | 'motion' | 'model'>;
+/** What a friend has taken along: the parking place it is from, if it has one here. */
+export interface Lent {
+  home?: string | undefined;
+}
 export interface PlacedVehicle {
   readonly id: string;
   now(): VehicleNow;
@@ -60,6 +64,29 @@ export function whenReady(f: () => void): void {
 export const current = (): VehicleNow | undefined => drive?.now();
 /** For friends who sit in it: how it moves and the body they belong to. */
 export const cabin = (): Cabin | undefined => drive?.cabin();
+/**
+ * A friend sits down in a vehicle that stands here as well, and takes it along:
+ * what stands here goes. Undefined when nothing of that kind stands there.
+ */
+export const takeAlong = (kind: VehicleKind, at: Vec3): Lent | undefined =>
+  drive?.takeAlong(kind, at);
+/** The friend has got out: it stands there, for everybody. True when it is drawn. */
+export const standsHere = (
+  kind: VehicleKind,
+  at: Vec3,
+  yaw: number,
+  colour: number,
+  lent: Lent,
+): (() => boolean) => drive?.standsHere(kind, at, yaw, colour, lent) ?? done;
+const done = () => true;
+/** The friend is gone with it: back to its parking place. */
+export function giveBack(lent: Lent): void {
+  drive?.giveBack(lent);
+}
+/** The room is over: those that have no parking place here go. */
+export function friendsGone(): void {
+  drive?.friendsGone();
+}
 /** Ground, free places and open ways round a vehicle; undefined before driving is there. */
 export const surroundings = () => drive?.surroundings;
 /** Is the player at the wheel, and are the keys those of the vehicle? */

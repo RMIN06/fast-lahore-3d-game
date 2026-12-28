@@ -661,9 +661,10 @@ export class Garage {
   private readonly places: boolean[] = [];
   private gone = false;
 
-  constructor() {
+  /** @param main false: a second one, for the vehicles of friends. */
+  constructor(main = true) {
     this.root.name = 'driving';
-    garages.current = this;
+    if (main) garages.current = this;
   }
 
   private kit(kind: VehicleKind): Promise<Kit> {

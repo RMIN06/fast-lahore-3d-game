@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { acceptsDraw } from '../../minigames/chess/engine';
+import type { Level } from '../../minigames/chess/engine';
 import { ChessSession, RIVAL } from '../../minigames/chess/game';
 import {
   BLACK,
@@ -19,14 +20,16 @@ import { does, placeFor } from './order';
 import type { TurnSign } from './order';
 import { other } from './rally-rules';
 import type { Team } from './rally-rules';
-import { Crew, Table } from './table';
+import { chosen } from './setup/others';
+import { Crew, LOOKS_ON, Table } from './table';
 
 // Chess for two teams at one board: partners move in turns. The whole game is
 // the list of its moves, and that list is what travels. A "=" after a move
 // offers a draw with it, as chess players do; "draw" takes the offer.
 
-/** Seconds for one move. */
+/** Seconds for one move, when the leader has chosen nothing else. */
 export const MOVE_S = 45;
+const LEVELS: readonly Level[] = ['easy', 'medium', 'hard'];
 /** After so many moves of each side the pieces are counted. */
 export const MOVES = 80;
 /** The end stays on the board so long (s). */
@@ -107,6 +110,8 @@ export class SharedChess extends ChessSession {
   private readonly sitters: Rival[];
   /** Your next move offers a draw. */
   private offers = false;
+  /** So well the computer plays for those who are not there. */
+  private readonly skill: Level;
   /** The turn for which the computer was asked. */
   private askedAt = -1;
   private ended = 0;
@@ -127,10 +132,13 @@ export class SharedChess extends ChessSession {
       'medium',
     );
     this.crew = crew;
-    this.white = rng(room.match.seed)() < 0.5 ? 0 : 1;
+    this.skill = LEVELS[chosen(room, 'chess', 'level')]!;
+    const white = chosen(room, 'chess', 'white');
+    const lot = rng(room.match.seed)() < 0.5 ? 0 : 1;
+    this.white = white === 0 || white === 1 ? white : lot;
     this.known = { log: '', game: new ChessGame() };
     this.turns = new Table(crew, '', {
-      limit: MOVE_S,
+      limit: chosen(room, 'chess', 'move'),
       player: (log) => {
         const game = this.gameOf(log);
         return !game || game.end
@@ -317,10 +325,10 @@ export class SharedChess extends ChessSession {
     const m = turns.player!;
     const alone = !('id' in m && crew.there(m.id));
     if (this.askedAt !== turns.n) {
-      if (this.offered && alone && acceptsDraw(this.question('medium')))
+      if (this.offered && alone && acceptsDraw(this.question(this.skill)))
         return this.commit(add(this.shown, 'draw'));
       this.askedAt = turns.n;
-      this.computer.ask(this.question('medium'));
+      this.computer.ask(this.question(this.skill));
     }
     const reply = this.computer.poll();
     if (!reply) return;
@@ -358,13 +366,17 @@ export class SharedChess extends ChessSession {
       now: does(room.nameOf(now), 'move'),
       next: does(room.nameOf(then), 'move'),
       you: crew.isYou(now) ? 'now' : crew.isYou(then) ? 'next' : undefined,
-      pick: {
-        does: 'moves next for your team',
-        who: placeFor(picks, team, 'play', n, n, size),
-        size,
-        open: true,
-        order: { team, role: 'play', from: n, n },
-      },
+      ...(crew.watching
+        ? {}
+        : {
+            pick: {
+              does: 'moves next for your team',
+              who: placeFor(picks, team, 'play', n, n, size),
+              size,
+              open: true,
+              order: { team, role: 'play', from: n, n },
+            },
+          }),
     };
   }
 
@@ -379,7 +391,7 @@ export class SharedChess extends ChessSession {
       status += this.myTurn
         ? ' · They offer a draw: O takes it, a move says no'
         : ' · A draw is offered';
-    if (!over && !turns.yours && player) {
+    if (!over && !turns.yours && player && !crew.watching) {
       const { teams } = room.match;
       const all = teams[0].length * teams[1].length * 2;
       let wait = 1;
@@ -406,7 +418,9 @@ export class SharedChess extends ChessSession {
           : `${check}${turns.yours ? 'Your turn' : `${room.nameOf(player)} plays`}: ${turns.left} s`,
       status,
       // No hints and nothing back; at the end nobody chooses.
-      keys: over ? [] : base.keys?.filter(([key]) => key !== 'H'),
+      keys:
+        over || crew.watching ? [] : base.keys?.filter(([key]) => key !== 'H'),
+      ...(crew.watching ? { help: LOOKS_ON } : {}),
       board: {
         ...board,
         players: board.players.map((p, i) => ({
@@ -414,7 +428,9 @@ export class SharedChess extends ChessSession {
           name: crew.names(i ? crew.team : other(crew.team)),
         })),
         actions: board.actions
-          .filter(({ id }) => id !== 'undo' && id !== 'hint')
+          .filter(({ id }) =>
+            crew.watching ? id === 'view' : id !== 'undo' && id !== 'hint',
+          )
           .map((a) =>
             a.id === 'draw'
               ? {

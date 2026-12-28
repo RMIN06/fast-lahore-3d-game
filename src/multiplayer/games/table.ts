@@ -1,6 +1,7 @@
 import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
 import { hiddenFriends } from '../scene/hidden';
+import { TEAM } from './rally-rules';
 import type { Team } from './rally-rules';
 
 // Who is there, who decides, and one table where everybody waits for his turn
@@ -19,6 +20,12 @@ const KEEP = 9;
 /** Everybody plays himself when his time is up; so much later somebody does it for him. */
 const LATE = 6;
 const COMPUTER_THINKS = 1.2;
+
+/** What this team is called, as the leader wrote it. */
+export const teamName = ({ teamNames }: SharedContext, t: Team) =>
+  teamNames?.[t] ?? TEAM[t];
+/** What stands where a player reads his keys. */
+export const LOOKS_ON = 'You look on. Esc leaves.';
 
 export class Crew {
   time = 0;
@@ -48,9 +55,13 @@ export class Crew {
     if (match.host !== but && this.there(match.host)) return match.host;
     return this.friends().find((id) => id !== but && this.there(id)) ?? you;
   }
+  /** In no team: nobody waits for him, and he decides nothing. */
+  get watching() {
+    return this.room.watching === true;
+  }
   /** This computer moves those who are not there. */
   get leads() {
-    return this.online && this.chief() === this.room.you;
+    return !this.watching && this.online && this.chief() === this.room.you;
   }
   /** Is this somebody of the match? */
   hear(id: string) {
@@ -79,6 +90,8 @@ export class Crew {
   }
   /** One line for the end, from the own side. */
   summary(winner: Team | undefined, why: string) {
+    if (winner !== undefined && this.watching)
+      return `${teamName(this.room, winner)} (${this.names(winner)}) won: ${why}`;
     return winner === undefined
       ? `Draw: ${why}`
       : `${this.names(this.team)} ${winner === this.team ? 'won' : 'lost'}: ${why}`;
@@ -86,7 +99,7 @@ export class Crew {
   /** Both teams, the same order on every computer. */
   details(note: (team: Team) => string) {
     return ([0, 1] as const).map(
-      (t) => `Team ${'AB'[t]} (${this.names(t)}): ${note(t)}`,
+      (t) => `${teamName(this.room, t)} (${this.names(t)}): ${note(t)}`,
     );
   }
 

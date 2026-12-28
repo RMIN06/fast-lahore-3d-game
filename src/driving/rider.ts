@@ -8,7 +8,7 @@ import type { Avatar } from '../systems/save';
 import { wheelPlace } from './cabin';
 import { catchesDash } from './dash';
 import type { Motion } from './motion';
-import { besideDoor, facingDoor } from './approach';
+import { besideDoor, facingDoor, otherDoor } from './approach';
 import type { VehicleSpec } from './specs';
 
 // The player at the wheel: hands on the rim or the bars, feet on pedals, pegs or
@@ -176,10 +176,11 @@ export class Rider {
   }
 
   private beside:
-    { spec: VehicleSpec; seat: number; own: VehicleSpec } | undefined;
+    | { spec: VehicleSpec; seat: number; other: boolean; own: VehicleSpec }
+    | undefined;
   /**
    * A friend who is taken along: hands on the knees, feet on the floor or the pegs.
-   * @param k 0 stands beside the door, 1 sits.
+   * @param k 0 stands beside the door, 1 sits. @param other by the door on the other side.
    */
   along(
     spec: VehicleSpec,
@@ -188,10 +189,17 @@ export class Rider {
     glance: number,
     dt: number,
     k = 1,
+    other = false,
   ): void {
     if (!this.cloth) this.dress();
-    if (this.beside?.spec !== spec || this.beside.seat !== seat)
-      this.beside = { spec, seat, own: seatSpec(spec, seat) };
+    if (
+      this.beside?.spec !== spec ||
+      this.beside.seat !== seat ||
+      this.beside.other !== other
+    ) {
+      const own = seatSpec(spec, seat);
+      this.beside = { spec, seat, other, own: other ? otherDoor(own) : own };
+    }
     const { own } = this.beside;
     const [x, y, z] = own.seat;
     const p = this.pose;

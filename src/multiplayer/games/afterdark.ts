@@ -5,6 +5,7 @@ import type { Cabinet } from '../../minigames/world/night/box';
 import { Cord } from '../../minigames/world/night/jobs';
 import type { MiniGameContext, Session } from '../../minigames/types';
 import type { SharedContext } from '../contract';
+import { Onlooker } from './onlooker';
 
 // "Campus after dark" for friends: one night, one broken campus. Three boxes can
 // be repaired in any order and by anybody, also two friends at the same box. The
@@ -275,4 +276,5 @@ export class SharedNight extends AfterDark {
   }
 }
 
-export const startNight = (ctx: SharedContext): Session => new SharedNight(ctx);
+export const startNight = (ctx: SharedContext): Session =>
+  ctx.watching ? new Onlooker() : new SharedNight(ctx);

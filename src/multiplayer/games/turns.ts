@@ -5,8 +5,9 @@ import type { Avatar } from '../../systems/save';
 import type { SharedContext } from '../contract';
 import type { Match, Member, PeerLook } from '../protocol';
 import { hiddenFriends } from '../scene/hidden';
-import { TEAM, other } from './rally-rules';
+import { other } from './rally-rules';
 import type { Team } from './rally-rules';
+import { teamName } from './table';
 
 // Games of two teams that go turn by turn: basketball, arm wrestling, street
 // cricket. The match is a log with one letter for every turn that is over;
@@ -140,7 +141,7 @@ export class Turns<W> {
 
   /** What a team is called. */
   teamName(t: Team): string {
-    return this.room.teamNames?.[t] ?? TEAM[t];
+    return teamName(this.room, t);
   }
 
   /** The body of a place in a team; `body` for a player of the computer. */

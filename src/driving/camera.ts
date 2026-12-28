@@ -7,6 +7,7 @@ import { usePlayerStore } from '../state/player-store';
 import { cameraArmLength } from '../systems/player-controller';
 import type { Vec3 } from '../systems/player-controller';
 import type { Phase } from './drive';
+import { into, through } from './approach';
 import type { Cabin } from './api';
 import { driver } from './hook';
 import type { Rider } from './rider';
@@ -18,6 +19,8 @@ export const ON_BIKE = { back: 0.12, up: 0.03, down: -0.52, wide: 8 };
 
 /** Eyes of somebody who stands (m). */
 const EYES = 1.62;
+/** Over the roof, while the vehicle is between the camera and who walks round it (m). */
+const OVER = 1.25;
 
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const blend = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
@@ -40,6 +43,8 @@ export class RideCamera {
   private readonly pivot: Vec3 = [0, 0, 0];
   private pivotY = 0;
   private wide = 0;
+  /** How far the camera is up over the roof (0–1). */
+  private over = 0;
   private wasInside = false;
 
   constructor(private readonly camera: PerspectiveCamera) {}
@@ -54,6 +59,7 @@ export class RideCamera {
     this.arm = 0;
     this.pivotY = ground + 1.5;
     this.wide = 0;
+    this.over = 0;
   }
   /** The vehicle stands somewhere else at once. */
   jump(yaw: number, ground: number): void {
@@ -213,12 +219,29 @@ export class RideCamera {
         ? this.arm + (free - this.arm) * blend(24, dt)
         : this.arm + (free - this.arm) * blend(3.2, dt);
     const arm = Math.min(this.arm, free);
+    const [px, , pz] = this.pivot;
+    const hidden =
+      onFoot &&
+      !bike &&
+      through(
+        spec,
+        into(m, px, pz),
+        into(m, px + dir[0] * arm, pz + dir[2] * arm),
+        0.35,
+      );
+    this.over += (Number(hidden) - this.over) * blend(7, dt);
+    const up = this.over * OVER * Math.min(1, arm / 3.5);
     camera.position.set(
-      this.pivot[0] + dir[0] * arm,
-      this.pivot[1] + dir[1] * arm,
-      this.pivot[2] + dir[2] * arm,
+      px + dir[0] * arm,
+      this.pivot[1] + dir[1] * arm + up,
+      pz + dir[2] * arm,
     );
-    camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ');
+    camera.rotation.set(
+      look.pitch - Math.atan2(up, Math.max(1, arm)),
+      look.yaw,
+      0,
+      'YXZ',
+    );
     return true;
   }
 }
