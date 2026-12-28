@@ -129,6 +129,7 @@ export const SHARED_GAMES: readonly SharedGame[] = [
     sides: 'two',
     setup: armwrestling,
     alone: true,
+    live: ['do'],
     start: later('armwrestling', () =>
       import('./armwrestling').then((m) => m.startArmwrestling),
     ),

@@ -40,8 +40,15 @@ const NAMES = {
 } as const;
 const SHIRTS = { easy: '#4d7fa8', medium: '#7a5b3a', strong: '#3c4a3f' };
 
+export interface View {
+  look: THREE.Vector3;
+  from: THREE.Vector3;
+  far: number;
+  near: number;
+  fov: number;
+}
 /** From the right: your face from the side, the other one's from the front. */
-const VIEW = {
+const VIEW: View = {
   look: new THREE.Vector3(-0.02, 1.17, -0.02),
   from: new THREE.Vector3(0.62, 0.34, 0.8).normalize(),
   far: 1.72,
@@ -71,7 +78,7 @@ const WHITE = new THREE.Color('#ffffff'),
   RED = new THREE.Color('#ff5a4a');
 
 /** Two keys for the whole match: which one is wanted stands over the hands. */
-const KEYS = [
+export const KEYS = [
   ['Left click / Space', 'push on green'],
   ['Hold right mouse / F', 'block the push'],
 ] as const;
@@ -141,14 +148,14 @@ export class ArmSession implements Session {
   private readonly theirs: Situation = quiet();
   private readonly back = new THREE.Quaternion();
   private readonly held = { mouse: false, key: false };
-  private lean = 0;
+  protected lean = 0;
   protected t = 0;
   private time = 0;
   private stamp = 0;
   private flash = 0;
   /** A push of yours that goes on, and one of theirs after a miss: 1 … 0. */
-  private shove = 0;
-  private answer = 0;
+  protected shove = 0;
+  protected answer = 0;
   /** Turn of the hands when the round ended (rad). */
   protected ended = 0;
   private slammed = false;
@@ -261,6 +268,18 @@ export class ArmSession implements Session {
   protected get sides(): readonly [string, string] | undefined {
     return undefined;
   }
+  protected get view(): View {
+    return VIEW;
+  }
+  protected get toWin(): number {
+    return ROUNDS_TO_WIN;
+  }
+  /** How hard anybody pushes now, 0..1: the arms tremble. */
+  protected get force(): number {
+    return this.shove;
+  }
+  /** Friends: what the two really do, instead of what the rules guess. */
+  protected feel?(mine: Situation, theirs: Situation): void;
   private invite() {
     return new Wrestler(
       this.players,
@@ -323,7 +342,7 @@ export class ArmSession implements Session {
     }
     return code === 'KeyF' || code.startsWith('Shift');
   }
-  private get holding() {
+  protected get holding(): boolean {
     const { held } = this.pointing;
     return (
       this.held.mouse ||
@@ -369,7 +388,7 @@ export class ArmSession implements Session {
 
   /** The round is over and has been seen. */
   protected after() {
-    if (Math.max(...this.wins) >= ROUNDS_TO_WIN) this.phase = 'ask';
+    if (Math.max(...this.wins) >= this.toWin) this.phase = 'ask';
     else this.next();
   }
 
@@ -377,6 +396,24 @@ export class ArmSession implements Session {
     const { round } = this;
     round.update(dt, this.holding);
     if (round.last) this.tell(round.last);
+    this.cues();
+    if (!round.winner) return;
+    const won = round.winner > 0;
+    this.wins[won ? 0 : 1] += 1;
+    this.ended = this.tilt;
+    this.phase = 'down';
+    this.t = 0;
+    this.message = won ? 'Down! Your round.' : `Down. ${this.name}’s round.`;
+    if (Math.max(...this.wins) < this.toWin) return;
+    this.record.played += 1;
+    if (won) {
+      this.record.won += 1;
+      this.best = Math.max(this.best, ORDER.indexOf(this.opponent));
+    }
+  }
+  /** Words and noises when the next thing of a round begins. */
+  protected cues() {
+    const { round } = this;
     if (round.beat !== this.beat) {
       this.beat = round.beat;
       if (round.beat.kind === 'hold') {
@@ -387,19 +424,6 @@ export class ArmSession implements Session {
     }
     if (round.attacked && !this.wasAttacked) this.sound('swing', 0.5);
     this.wasAttacked = round.attacked;
-    if (!round.winner) return;
-    const won = round.winner > 0;
-    this.wins[won ? 0 : 1] += 1;
-    this.ended = this.tilt;
-    this.phase = 'down';
-    this.t = 0;
-    this.message = won ? 'Down! Your round.' : `Down. ${this.name}’s round.`;
-    if (Math.max(...this.wins) < ROUNDS_TO_WIN) return;
-    this.record.played += 1;
-    if (won) {
-      this.record.won += 1;
-      this.best = Math.max(this.best, ORDER.indexOf(this.opponent));
-    }
   }
   /** The hand is on the table. */
   private slam() {
@@ -409,7 +433,7 @@ export class ArmSession implements Session {
     this.sound('desk-slap', 0.9);
     this.sound('cup', 0.8);
     this.crowd.react(won ? 0 : 1, true);
-    if (Math.max(...this.wins) >= ROUNDS_TO_WIN)
+    if (Math.max(...this.wins) >= this.toWin)
       playSound(won ? 'well-done' : 'too-bad', { strength: 0.6 });
   }
   /** How far the hands are over to the left now (rad), without the trembling. */
@@ -437,9 +461,9 @@ export class ArmSession implements Session {
       phase === 'down' && !this.pointing.still ? real * pace(this.t) : real;
     if (!over) this.lean += (round.lean - this.lean) * (1 - Math.exp(-dt * 9));
     const won = round.lean > 0,
-      last = Math.max(...this.wins) >= ROUNDS_TO_WIN;
+      last = Math.max(...this.wins) >= this.toWin;
     const busy =
-      phase !== 'play' ? 0 : round.attacked ? 1 : 0.35 + 0.65 * this.shove;
+      phase !== 'play' ? 0 : round.attacked ? 1 : 0.35 + 0.65 * this.force;
     const shake =
       busy * 0.01 * (Math.sin(this.time * 41) + 0.6 * Math.sin(this.time * 67));
     const turn = over
@@ -464,6 +488,8 @@ export class ArmSession implements Session {
     mine.tired = 1 - round.strength;
     // The rules know no strength of the other one: only that rounds make tired.
     theirs.tired = Math.min(0.6, round.time / 50);
+
+    if (phase === 'play') this.feel?.(mine, theirs);
 
     // Eyes: on the hands, and into the other one's eyes just before a push.
     const meet =
@@ -569,9 +595,11 @@ export class ArmSession implements Session {
   private film(dt: number) {
     const { shot, pointing, sign } = this;
     const { camera, still } = pointing;
-    const away = VIEW.far + (VIEW.near - VIEW.far) * this.close;
-    shot.look.copy(VIEW.look);
-    shot.at.copy(VIEW.look).addScaledVector(VIEW.from, away);
+    const { look, from, far, near, fov } = this.view;
+    const away = far + (near - far) * this.close;
+    shot.fov = fov;
+    shot.look.copy(look);
+    shot.at.copy(look).addScaledVector(from, away);
     shot.look.applyMatrix4(this.root.matrixWorld);
     shot.at.applyMatrix4(this.root.matrixWorld);
     pointing.film(dt, shot, 5, 0.72);
