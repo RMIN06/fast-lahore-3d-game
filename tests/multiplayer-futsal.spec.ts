@@ -196,7 +196,14 @@ async function play(host: Side, guest: Side) {
   const sides = [host, guest];
   for (const page of sides)
     await expect
-      .poll(async () => (await seen(page))?.started, { timeout: 60_000 })
+      .poll(
+        async () => {
+          // Who plays has just pressed a key; without one the browser keeps the mouse.
+          if ('getByTestId' in page) await page.keyboard.press('Shift');
+          return (await seen(page))?.started;
+        },
+        { timeout: 60_000 },
+      )
       .toBe(true);
   await shoot(
     'screenshot' in host ? host : guest,
@@ -329,7 +336,11 @@ async function play(host: Side, guest: Side) {
   await Promise.all([lay(host, 'pass', true), lay(guest, 'pass', false)]);
   await guest.waitForTimeout(2200);
   await shoot(guest, 'guest-pass');
+  // The second team plays to the left. Without a direction the safest man gets it.
+  await guest.keyboard.down('KeyA');
+  await guest.waitForTimeout(100);
   await tap(guest, 'KeyJ');
+  await guest.keyboard.up('KeyA');
   await expect
     .poll(async () => (await seen(host))!.passed, {
       timeout: 5000,
