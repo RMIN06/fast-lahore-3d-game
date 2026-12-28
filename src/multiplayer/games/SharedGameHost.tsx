@@ -116,7 +116,7 @@ function placeIn(match: Match, room: RoomState): number {
  * For whoever looks on: a game may put "the player" where it wants, but his feet
  * stay beside the ground, where all the others see him.
  */
-export function standsStill(player: PlayerHandle): PlayerHandle {
+function standsStill(player: PlayerHandle): PlayerHandle {
   let at: ReturnType<PlayerHandle['feet']> | undefined,
     turned = 0;
   return {

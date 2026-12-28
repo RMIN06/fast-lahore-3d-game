@@ -53,7 +53,7 @@ describe('the door of the lobby', () => {
     };
     const heard: string[] = [];
     const socket = {
-      send: (data: string) => void heard.push(data),
+      send: (data: string | Uint8Array) => void heard.push(String(data)),
       close: vi.fn(),
       serializeAttachment: (value: unknown) => (note = value),
       deserializeAttachment: () => note,

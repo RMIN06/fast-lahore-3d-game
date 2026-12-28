@@ -868,6 +868,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **At most one lightning in 1.4 s**, as everywhere in the game.
 - **The save is written before the opening** and not during it: whoever closes the page in the night finds the first morning with Continue, and does not see the opening again.
 - **Three students still wait at the first place** (`npcWaits`), so that the morning is not empty.
+
 ## MP friends play for and against each other — 2026-12-28
 
 - **A friends' game is always the class of the single player game**, extended through small `protected` hooks whose defaults change nothing alone. A new version of a game is so the new version for friends as well.
@@ -889,3 +890,11 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Voices go before notes.** The server lets only three speakers through at a time, so a watched match is sent less often while two talk and waits while three talk. A chat line that did not get through within 8 seconds says "not sent". When three talk without any pause, chat waits; only a change of the server could help there.
 - **Who walked away is not kept in the room by notes:** after 8 minutes without a key or the mouse, or with a hidden page, nothing is said again and watching ends.
 - **Basketball between friends: a ball may be kept for 20 seconds,** then the other side gets it, and who stands with it for 1.5 seconds dribbles, so that it can be stolen. Before, a match could stand still for ever. Both numbers are a guess (`LIMIT` and `STANDS` in `basketball-duel.ts`); alone against the computer nothing changed.
+
+## MP beside the ground, thrown up, and the lobby — 2026-12-29
+
+- **Who watches or waits stands beside the ground**, on the places of the invented crowd (`games/beside.ts`). Whoever stands on the pitch while friends play there is brought to its edge with one line of explanation, before he presses anything. The picture is dark for a moment, so that nobody is seen jumping.
+- **A car throws a friend up a little; nobody is hurt.** The page of the driver decides that he was hit and says it as a note (`toss`), so the room server did not change. The others play it 0.4 s later, because they see the car so much later. Below 2 m/s it is a step aside. The push goes far to the side, so that the car drives past him and not through him. After a fall nothing hits him for 3 seconds. Not hit: who sits, prays, plays a match or is in a vehicle. The numbers in `src/driving/bump.ts` are a guess.
+- **An old page does not know the note:** there the friend is only seen moving by himself, as before.
+- **In chess in a small window the talk stands at the top**, between the clock and the confidence: the left edge is full of keys.
+- **The lobby is a Worker of its own** (`docs/LOBBY.md`), off until `VITE_LOBBY_URL` is set. It is the first chat with strangers, therefore: rules before the first word, no links and numbers, a word list on the server, mute, and silence after three reports. Nothing of the chat is stored.
