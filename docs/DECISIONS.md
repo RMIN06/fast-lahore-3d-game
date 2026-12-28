@@ -889,3 +889,12 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Voices go before notes.** The server lets only three speakers through at a time, so a watched match is sent less often while two talk and waits while three talk. A chat line that did not get through within 8 seconds says "not sent". When three talk without any pause, chat waits; only a change of the server could help there.
 - **Who walked away is not kept in the room by notes:** after 8 minutes without a key or the mouse, or with a hidden page, nothing is said again and watching ends.
 - **Basketball between friends: a ball may be kept for 20 seconds,** then the other side gets it, and who stands with it for 1.5 seconds dribbles, so that it can be stolen. Before, a match could stand still for ever. Both numbers are a guess (`LIMIT` and `STANDS` in `basketball-duel.ts`); alone against the computer nothing changed.
+
+## Bodies move with weight — 2026-12-29
+
+- **A new motion begins where the body is** and the difference dies away (inertialised change) instead of two clips that are mixed. Setting off, stopping and turning have no frozen or gliding moment any more.
+- **A foot that carries is held to its place on the ground,** whatever the clip does; legs and hips follow. Whoever stands wrongly takes a small step. On the straight stairs inside every foot has its own step and the steps are shorter (`soleAt` in `src/world/footing.ts`). The big hall stair and the curved one have a ramp under the feet as before.
+- **People up to 22 m away are posed 30 times a second** (before: 15), farther ones 10 times (before: 8). Cost per person and picture on the development laptop: near 26 µs (before 16), middle 8 µs (before 2.5), far 1.6 µs (before 1.1).
+- **Athletes take walk and run from a small table of the recorded clips** (`src/minigames/sports/gait-table.ts`, made by `src/dev/people/gait-bake.ts`), not from formulas. Basketball, badminton and table tennis keep the bodies of before to the last digit: `stage.feel = 'plain'`.
+- **Whoever is run into is tossed up a little, lands or rolls and stands up, never hurt** (`rig.knock`, `src/systems/bodies/knock.ts`). At most 5 m/s and about 0.9 m high, whatever hits him.
+- **No motion matching:** with four gaits and few turns it would choose among almost nothing; it needs many more recordings first.
