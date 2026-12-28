@@ -50,6 +50,8 @@ const BEHIND = 1.1;
 /** A free place that lies farther than this from the wanted one is another place (m). */
 const MOVED = 0.35;
 const UP = 2;
+/** From somebody on a team bench to where its roof is not in the way any more (m). */
+const ROOF = 1.6;
 /** Round a table: whose it is, and where the others stand (m). */
 const AT_TABLE = 2.1,
   ROUND = [2.5, 3.2] as const;
@@ -127,8 +129,19 @@ function besideCourt(sport: Sport, court: Court): Place[] {
     if (b > 0) rows.up ||= b;
     else rows.down ||= b;
   }
+  // Not behind a team bench: its roof hides the match.
+  const benches = crowd
+    .filter((p) => p.seat !== undefined)
+    .map((p) => venueLocal(court, [p.x, 0, p.z]));
+  const hidden = (a: number, b: number) =>
+    benches.some(
+      ([x, y]) =>
+        y * b > 0 && Math.abs(y) < Math.abs(b) && Math.abs(x - a) < ROOF,
+    );
   const wanted = fromMiddle(court.length / 2 - 1).flatMap((a) =>
-    [rows.up, rows.down].flatMap((b) => (b ? [venuePoint(court, a, b)] : [])),
+    [rows.up, rows.down].flatMap((b) =>
+      b && !hidden(a, b) ? [venuePoint(court, a, b)] : [],
+    ),
   );
   return free(
     wanted,

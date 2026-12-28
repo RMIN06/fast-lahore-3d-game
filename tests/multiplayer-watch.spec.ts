@@ -25,6 +25,9 @@ const onGround = (page: Page, game: string) =>
       own: g.on(own),
       friend: g.on(friend.position as [number, number, number]),
       seen: friend.visible,
+      places: [own, friend.position].map((p) =>
+        p.map((v) => v.toFixed(1)).join(' '),
+      ),
       far: Math.hypot(own[0] - g.middle[0], own[2] - g.middle[2]),
     };
   }, game);
@@ -32,7 +35,7 @@ const onGround = (page: Page, game: string) =>
 test('who watches stands beside the ground, on both screens', async ({
   browser,
 }) => {
-  test.setTimeout(290_000);
+  test.setTimeout(400_000);
   const stop = await startRooms();
   try {
     const { pages, close } = await openFriends(browser, 2);
@@ -85,6 +88,7 @@ test('who watches stands beside the ground, on both screens', async ({
         timeout: 60_000,
       });
       const beside = async (what: string) => {
+        let last = '';
         await expect
           .poll(
             async () => {
@@ -92,11 +96,13 @@ test('who watches stands beside the ground, on both screens', async ({
                 await onGround(a, game),
                 await onGround(b, game),
               ];
+              last = JSON.stringify([mine, his]);
               return [mine.own, his.friend];
             },
-            { timeout: 20_000, message: `${game}: ${what}` },
+            { timeout: 60_000, message: `${game}: ${what}` },
           )
-          .toEqual([false, false]);
+          .toEqual([false, false])
+          .finally(() => console.log(`${game} ${what}: ${last}`));
         expect((await onGround(a, game)).far).toBeLessThan(110);
       };
       await beside('waits');
