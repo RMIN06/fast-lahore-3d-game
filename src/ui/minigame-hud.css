@@ -131,7 +131,9 @@
   min-width: 1.6em;
   padding: 1px 5px;
   border-radius: 4px;
-  background: #ffffff1f;
+  background: #ffffff2e;
+  box-shadow: none;
+  color: inherit;
   font: 600 12px/1.4 var(--sign, sans-serif);
   text-align: center;
 }
@@ -269,4 +271,11 @@
 }
 .minigame-hud__best b {
   color: var(--sun, #ffc978);
+}
+
+/* One thing at a time: the score waits behind a card, a result behind a talk. */
+body:has(.start-card) .minigame-hud:not(.minigame-hud--result),
+body:has(.dialogue) .minigame-hud--result {
+  opacity: 0;
+  pointer-events: none;
 }
