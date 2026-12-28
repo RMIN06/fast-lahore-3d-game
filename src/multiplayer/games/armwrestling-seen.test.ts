@@ -192,6 +192,7 @@ describe('who watches', () => {
       let attacked = 0;
       const done = r.run(200, r.play({ p1: 0.05 }), () => {
         if (r.list[0]!.game.round.attacked) attacked += 1;
+        expect(w.game.hud().status).not.toMatch(/\byour\b/i);
       });
       expect(done).toBe(true);
       expect(attacked).toBeGreaterThan(0);

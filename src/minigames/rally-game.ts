@@ -435,6 +435,9 @@ export class RallyGame implements Session {
     stage.equip(sport.name, () => ({
       left: String(this.rally.score[0]),
       right: String(this.rally.score[1]),
+      ...(this.looksOn && {
+        names: [this.sideName(0), this.sideName(1)] as const,
+      }),
       line: `First to ${this.rules.target}`,
     }));
     const { ball, net } = sport.build(stage);
@@ -1822,12 +1825,14 @@ export class RallyGame implements Session {
       score: `You ${a} – ${b} Them`,
       status:
         phase === 'serve-you'
-          ? 'Your serve'
+          ? this.looksOn
+            ? `${this.sideName(0)} serves`
+            : 'Your serve'
           : phase === 'serve-them'
             ? `${this.foe.name} serves`
             : phase === 'point' || phase === 'end'
               ? `${this.told?.word ?? 'Next point'}`
-              : phase === 'to-you' && !this.fallen
+              : phase === 'to-you' && !this.fallen && !this.looksOn
                 ? 'Your turn: hit when the needle is in the green'
                 : `Rally ${this.length}`,
       keys: this.around(),
