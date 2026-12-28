@@ -290,7 +290,7 @@ async function play(host: Side, guest: Side) {
       );
       if (gap > 1.2)
         gaps.push(
-          `${((m.t - before[0]!.t) / 1000).toFixed(2)} s, man ${i}: ${gap.toFixed(2)} m, host ${ax.toFixed(1)} ${az.toFixed(1)} (${from.phase ?? '?'}), guest ${x.toFixed(1)} ${z.toFixed(1)} (${m.phase ?? '?'}), pause ${pause} ms${old ? ', old picture' : ''}`,
+          `${((m.t - before[0]!.t) / 1000).toFixed(2)} s, man ${i}: ${gap.toFixed(2)} m, host ${ax.toFixed(1)} ${az.toFixed(1)} (${from.phase ?? '?'}), guest ${x.toFixed(1)} ${z.toFixed(1)} (${m.phase ?? '?'}), pause ${pause.toFixed(0)} ms${old ? ', old picture' : ''} ${m.line ?? ''}`,
         );
       if (old) return;
       far.push(gap);
@@ -307,7 +307,10 @@ async function play(host: Side, guest: Side) {
   );
   if (gaps.length)
     console.log(
-      `${gaps.length} gaps over 1.2 m:\n${gaps.slice(0, 80).join('\n')}`,
+      `${gaps.length} gaps over 1.2 m:\n${gaps
+        .filter((_, i) => i < 24 || i % 8 === 0)
+        .slice(0, 90)
+        .join('\n')}`,
     );
   const fps = [ours!, theirs!].map((l) =>
     Math.round((1000 * l.length) / (l.at(-1)!.t - l[0]!.t)),
@@ -399,14 +402,18 @@ async function play(host: Side, guest: Side) {
   expect((await seen(host))!.late).toBe(0);
 
   // The host leaves with Esc; the match goes on where it was.
-  const { clock } = (await seen(host))!;
+  const { clock, score: left } = (await seen(host))!;
   await host.keyboard.press('Escape');
   await expect
     .poll(async () => (await seen(guest))?.leading, { timeout: 10_000 })
     .toBe(true);
   await guest.waitForTimeout(4000);
   const alone = (await seen(guest))!;
-  expect(alone.score).toBe(score);
+  // No goal is lost; in these seconds one more may fall.
+  const goals = (score: string) => score.split('-').map(Number);
+  const more = goals(alone.score).map((n, i) => n - goals(left)[i]!);
+  expect(Math.min(...more)).toBeGreaterThanOrEqual(0);
+  expect(more[0]! + more[1]!).toBeLessThanOrEqual(1);
   expect(alone.clock).toBeLessThan(clock);
   expect(alone.clock).toBeGreaterThan(clock - 20);
   await shoot(guest, 'guest-alone');
@@ -459,7 +466,9 @@ async function against(browser: Browser, leads: 'page' | 'friend') {
       most: 5,
     });
     await page.waitForFunction(() => window.__room!.store.getState().offer);
-    await page.evaluate(() => window.__room!.store.getState().answer(true));
+    // As a friend does it: Y opens the start screen, a click says ready.
+    await page.keyboard.press('KeyY');
+    await page.getByTestId('lobby-go').click();
     await play(plain, page);
   }
   expect(errors).toEqual([]);

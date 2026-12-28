@@ -411,7 +411,9 @@ export class SharedFutsal extends FutsalMatch {
   /** Whose match counts: the host's, or that of the first friend who is there. */
   private leader(but?: string): string {
     const { match, you } = this.room;
-    if (match.host !== but && this.there(match.host, LEADERLESS, WAIT))
+    // His first picture may take five seconds: he is loading, not away.
+    const silent = this.time < WAIT ? WAIT : LEADERLESS;
+    if (match.host !== but && this.there(match.host, silent, WAIT))
       return match.host;
     for (const id of this.crew)
       if (id !== but && this.there(id, LEADERLESS, WAIT)) return id!;
@@ -551,8 +553,10 @@ export class SharedFutsal extends FutsalMatch {
    */
   private receiveState(e: FutsalState, id: string) {
     const line = this.lineOf(id, e.t);
-    // Whoever leads again is ahead of what is still on its way to him.
-    this.n = e.n + (this.leading ? PER_SECOND : 0);
+    // Whoever leads again is ahead of what is still on its way to him. Not who
+    // led meanwhile: he would not hear the next second of the leader.
+    const again = this.leading && this.leader() === this.room.you;
+    this.n = e.n + (again ? PER_SECOND : 0);
     e.m.forEach(([a, b, yaw, va, vb, motion, t, on], i) =>
       this.tracks[i]!.add(
         line,
