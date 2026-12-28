@@ -121,6 +121,7 @@ export const SHARED_GAMES: readonly SharedGame[] = [
     modes: ['two'],
     sides: 'two',
     ...own('carrom'),
+    live: ['aim'],
     start: later('carrom', () => import('./carrom').then((m) => m.startCarrom)),
   },
   {
@@ -139,6 +140,7 @@ export const SHARED_GAMES: readonly SharedGame[] = [
     modes: ['day'],
     sides: 'two',
     ...own('kites'),
+    live: ['kites'],
     start: later('kites', () => import('./kites').then((m) => m.startKites)),
   },
   {
