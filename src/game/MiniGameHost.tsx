@@ -24,6 +24,7 @@ import {
 import { taskData, useTaskStore } from '../state/task-store';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
+import { LAST_NIGHT } from '../opening/script';
 import { useTutorialStore } from '../tutorials/store';
 
 // M11: runs the active mini-game session inside the 3D scene. Sessions draw
@@ -80,7 +81,8 @@ export function MiniGameHost() {
         hud: undefined,
         card: undefined,
         menu: false,
-        ...(id
+        // The opening goes over into the first day, without a card.
+        ...(id && store.active?.mode !== LAST_NIGHT
           ? {
               last: {
                 id,
@@ -137,9 +139,9 @@ export function MiniGameHost() {
         ...(spot ? { spot } : {}),
       });
       sessionRef.current = session;
-      const card = hasSetupScreen(def.id)
-        ? undefined
-        : cardOf(def, request.mode);
+      const story = request.mode === LAST_NIGHT;
+      const card =
+        story || hasSetupScreen(def.id) ? undefined : cardOf(def, request.mode);
       clearFx(0);
       // A key pressed in the round before would start this one behind its card.
       gameInput.clear();
@@ -153,7 +155,7 @@ export function MiniGameHost() {
           id: request.id,
           venue: request.venue,
           card: Boolean(card),
-          title: def.title,
+          title: story ? 'The last night' : def.title,
           mode: request.mode,
           freeMovement: session.freeMovement,
           ownsCamera: session.ownsCamera,

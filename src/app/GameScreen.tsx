@@ -11,7 +11,6 @@ import { GlassDoors } from '../game/GlassDoors';
 import { TaskDriver } from '../game/TaskDriver';
 import { MiniGameHost } from '../game/MiniGameHost';
 import { Guide } from '../game/Guide';
-import { FirstMark } from '../game/FirstMark';
 import { PhoneCamera } from '../game/PhoneCamera';
 import { AudioDriver } from '../game/AudioDriver';
 import { QuietSpot } from '../game/QuietSpot';
@@ -30,7 +29,8 @@ import { Interiors } from '../game/Interiors';
 import { EntryFade } from '../ui/EntryFade';
 import { FpsMeter } from '../ui/FpsMeter';
 import { Hud } from '../ui/Hud';
-import { FirstSteps } from '../ui/FirstSteps';
+import { OpeningHud } from '../opening/OpeningHud';
+import { useOpeningStore } from '../opening/store';
 import { FaithNotes } from '../ui/FaithNotes';
 import { GreetingLine } from '../ui/GreetingLine';
 import { InviteCard } from '../ui/InviteCard';
@@ -160,7 +160,6 @@ export function GameScreen() {
               <TaskDriver />
               <MiniGameHost />
               <Guide />
-              <FirstMark />
               <PhoneCamera />
               <AudioDriver />
               <QuietSpot />
@@ -201,11 +200,22 @@ function Screens() {
   const worldReady = useSceneStore((s) => s.worldReady);
   const overlay = useAppStore((s) => s.overlay);
   const friends = useFriendsStore((s) => s.on);
+  const opening = useOpeningStore((s) => s.on);
   // Only in the published game: in development every file is a request of its own.
   useEffect(
     () => (worldReady && import.meta.env.PROD ? startFetching() : undefined),
     [worldReady],
   );
+  // The opening is a film: nothing of the campus lies over it.
+  if (opening)
+    return (
+      <>
+        <ScreenFx />
+        <OpeningHud />
+        <GameEscMenu />
+        <Overlays />
+      </>
+    );
   return (
     <>
       {mode === 'first' && !overlay && (
@@ -218,7 +228,6 @@ function Screens() {
       <StartCard />
       <GameEscMenu />
       <Hud />
-      <FirstSteps />
       <InviteCard />
       <PlayPrompt />
       <GuideCard />

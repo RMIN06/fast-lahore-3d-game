@@ -25,6 +25,8 @@ import type {
 import { nearest } from '../../driving/api';
 import type { Circle } from '../../driving/parts';
 import { carFor } from '../free/car';
+import { LastNight } from '../../opening/game';
+import { LAST_NIGHT } from '../../opening/script';
 import { WorldGame } from '../world/flow';
 import { Beacon } from '../world/marks';
 import { Somebody } from '../world/people';
@@ -1696,5 +1698,7 @@ export const bombfblock: MiniGameDef = {
   id: 'bombfblock',
   title: 'Bomb F Block',
   modes: [{ id: 'boom', label: 'The big boom' }],
-  start: (ctx) => new BombGame(ctx),
+  // The story begins with this game's last evening (src/opening).
+  start: (ctx, mode) =>
+    mode === LAST_NIGHT ? new LastNight(ctx) : new BombGame(ctx),
 };

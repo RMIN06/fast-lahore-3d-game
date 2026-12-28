@@ -1,0 +1,312 @@
+/* The opening: nothing of the campus lies over it, only what a film has. */
+.opening {
+  position: fixed;
+  z-index: 41;
+  inset: 0;
+  overflow: hidden;
+  color: #fff;
+  pointer-events: none;
+}
+.opening__bar {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 11.5vh;
+  background: #000;
+  transform: translateY(-100%);
+  transition: transform 0.9s var(--out);
+}
+.opening__bar.is-low {
+  inset: auto 0 0;
+  transform: translateY(100%);
+}
+.has-bars .opening__bar {
+  transform: none;
+}
+
+/* The phone in the dark */
+.opening-phone {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  grid-template-columns: min(440px, 84vw);
+  background: radial-gradient(circle at 50% 46%, #101c2c, #000 62%);
+}
+.opening-phone h2 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 18px;
+  font: 600 20px/1 var(--sign);
+}
+.opening-phone time {
+  font-weight: 400;
+  opacity: 0.6;
+}
+.opening-phone ol {
+  display: grid;
+  gap: 10px;
+  min-height: 330px;
+  align-content: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.opening-phone li {
+  justify-self: start;
+  max-width: 88%;
+  padding: 10px 14px;
+  font-size: 17px;
+  background: #22303f;
+  border-radius: 4px 16px 16px;
+  animation: opening-in 0.28s var(--out) both;
+}
+.opening-phone li.is-mine {
+  justify-self: end;
+  background: #0f6a5b;
+  border-radius: 16px 4px 16px 16px;
+}
+.opening-phone li small,
+.opening-line small,
+.opening-message small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.8em;
+  color: #ffffffb8;
+}
+.opening-phone .is-typing {
+  display: flex;
+  gap: 5px;
+  padding: 14px;
+}
+.is-typing i {
+  width: 7px;
+  height: 7px;
+  background: #fff;
+  border-radius: 50%;
+  animation: opening-typing 1s infinite;
+}
+.is-typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.is-typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.opening-phone p {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: #ffffff8c;
+}
+.opening-phone p span {
+  display: block;
+  height: 2px;
+  margin-bottom: 8px;
+  background: #ffffffa6;
+  transform: scaleX(var(--share));
+  transform-origin: left;
+  transition: transform 0.6s;
+}
+
+/* What they say */
+.opening-line {
+  position: absolute;
+  right: 0;
+  bottom: 13.5vh;
+  left: 0;
+  margin: 0;
+  font-size: clamp(19px, 1.75vw, 30px);
+  text-align: center;
+  text-shadow:
+    0 0 3px #000,
+    0 2px 10px #000;
+  animation: opening-in 0.22s both;
+}
+.opening-line b {
+  margin-right: 0.6em;
+  font-family: var(--sign);
+  font-weight: 600;
+  color: var(--sun);
+}
+.opening-line span {
+  color: #fff;
+}
+.opening-line small {
+  color: #ffffffd9;
+}
+
+/* Titles */
+.opening-title {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  margin: 0;
+  font: 600 clamp(38px, 5vw, 92px) / 1.05 var(--sign);
+  text-align: center;
+  animation: opening-title 4s linear both;
+}
+.opening-title small {
+  margin-top: 0.7em;
+  font-size: 0.34em;
+  font-weight: 400;
+  color: #ffffffbf;
+}
+.opening-title.is-place {
+  inset: auto auto 16vh 5vw;
+  font-size: clamp(24px, 2.4vw, 44px);
+  text-align: left;
+  text-shadow: 0 2px 14px #000;
+}
+.opening-title.is-place small {
+  font-size: 0.62em;
+}
+.opening-title.is-game {
+  font-size: clamp(64px, 10.5vw, 200px);
+  letter-spacing: 0.05em;
+  text-shadow: 0 4px 40px #0007;
+}
+.opening-title.is-game small {
+  font-size: 0.2em;
+  color: #fff;
+}
+
+/* The play */
+.opening-goal {
+  position: absolute;
+  top: 3.4vh;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 18px;
+  font-size: 18px;
+  white-space: nowrap;
+  background: #000000a8;
+  border-radius: 6px;
+  transform: translateX(-50%);
+}
+.opening-goal svg {
+  width: 22px;
+  fill: var(--sun);
+}
+.opening-goal b {
+  min-width: 3.4em;
+  font: 600 20px/1 var(--sign);
+  text-align: right;
+}
+.opening-goal time {
+  padding-left: 14px;
+  font: 600 24px/1 var(--sign);
+  font-variant-numeric: tabular-nums;
+  color: #ff6a55;
+  border-left: 1px solid #ffffff40;
+}
+.opening-keys {
+  position: absolute;
+  right: 0;
+  bottom: 5vh;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  gap: 26px;
+  margin: 0;
+  padding: 0;
+  font-size: 18px;
+  list-style: none;
+  text-shadow: 0 1px 6px #000;
+  animation: opening-in 0.3s both;
+}
+.opening kbd {
+  display: inline-block;
+  padding: 3px 10px;
+  margin-right: 5px;
+  font: 600 16px/1.35 var(--sign);
+  color: #111;
+  text-shadow: none;
+  background: #fff;
+  border-radius: 5px;
+}
+.opening-skip {
+  position: absolute;
+  right: 3vw;
+  bottom: 3.6vh;
+  z-index: 1;
+  margin: 0;
+  font-size: 14px;
+  color: #ffffffa6;
+}
+.opening-skip kbd {
+  font-size: 13px;
+  background: linear-gradient(
+    90deg,
+    var(--sun) calc(var(--held) * 100%),
+    #ffffffb3 0
+  );
+}
+.opening-skip.is-held {
+  color: #fff;
+}
+.opening-message {
+  position: absolute;
+  top: 12vh;
+  right: 3vw;
+  width: 330px;
+  padding: 14px 18px;
+  font-size: 17px;
+  background: #101820f2;
+  border-left: 3px solid #ff6a55;
+  border-radius: 4px 14px 14px 4px;
+  animation: opening-slide 0.4s var(--out) both;
+}
+.opening-message b {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffffa6;
+}
+
+/* The loading screen is still there for whoever cannot see: it lies under the phone. */
+.has-opening .loading-screen {
+  visibility: hidden;
+}
+
+@keyframes opening-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes opening-slide {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+@keyframes opening-typing {
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes opening-title {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  18%,
+  82% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .opening *,
+  .opening-title {
+    transition: none;
+  }
+}

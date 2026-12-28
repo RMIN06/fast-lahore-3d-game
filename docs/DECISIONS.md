@@ -842,11 +842,7 @@
 
 - **New players begin with the fast day** (owner's decision). Before, an evening visit began on a dark and empty campus. Lahore time stays a choice. Whoever has a saved game or stored settings keeps their clock.
 - **Only the very first visit begins at 11:04** (`FIRST_START`) and looks away from the door: between two classes 5 to 9 people are in sight at every department. Every other new game begins at 08:30 in front of the door as before.
-- **Three students are asked to wait there** (`npcWaits`), instead of a scene of its own: they are people of the campus and go on with their day afterwards. Where nobody can wait, a student who is near is chosen.
-- **The first game is street cricket for men and arm wrestling for women:** short, played with the mouse, men with men and women with women. Afterwards the player is back where the friend asked. Until then nobody else greets or asks.
-- **The long bar with all keys is not shown on the first visit.** Punch, kick and dodge are told once, the first time a fight could start.
 - **Best results of the sports are kept in this browser** (owner's decision; the small progression of rule 4 stays as it is: no levels, no ranking, no accounts). One record for each way to play, whatever the level or the number of overs, because the results do not tell them. A futsal match that penalties decided does not count as a win by goals.
-- **The goal does not wait for the people.** On a slow line they come 15 to 20 s into play. Friends who come late stand beside the view and an arrow leads there, so that nobody appears before the eyes. When nobody can invite within 8 s, the game is offered without a student and the keys for walking stay beside it.
 
 ## M24 faster first loading — 2026-12-28
 
@@ -858,3 +854,14 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **A quick "Start" no longer stops the downloads in their order.**
 - **Late people are planned in small steps** while the player already walks.
 - Tried without a gain: other numbers of shaders at a time, finer pictures that wait for the driver. Not built: shaders without their part for rain first. It is the biggest cost left, but the picture in the rain could suffer.
+
+## M25 the last night: the opening — 2026-12-28
+
+- **The start tells a story** (owner's decision). The goal, the salam and the quick game of the first try are gone; faster loading, the fast day, the first visit at 11:04 and the best results stay.
+- **It is a mode of Bomb F Block** (`lastnight`), not a game of its own: guard, boxes, button and places are the same and come with the same download. It is in no list of games.
+- **It shows how Story Mode will end** (four boxes, the button). The button is pressed, but nothing is seen to fall.
+- **Films and play share one camera path:** each film ends where the camera of the player stands.
+- **Everything is drawn once behind the black** before the film begins. On the way to the morning there are stops of up to 0.6 s behind "Four years earlier" (Intel laptop, development server).
+- **At most one lightning in 1.4 s**, as everywhere in the game.
+- **The save is written before the opening** and not during it: whoever closes the page in the night finds the first morning with Continue, and does not see the opening again.
+- **Three students still wait at the first place** (`npcWaits`), so that the morning is not empty.

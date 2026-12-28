@@ -26,6 +26,13 @@ export const canvasOnly = {
 export async function waitForGame(page: Page) {
   // The realistic campus has to arrive first.
   await expect(page.getByTestId('load-ms')).toBeAttached({ timeout: 60_000 });
+  // Somebody who has never been here sees the opening first: Space held skips it.
+  const opening = page.getByTestId('opening');
+  if (await opening.count()) {
+    await page.keyboard.down('Space');
+    await expect(opening).toHaveCount(0, { timeout: 60_000 });
+    await page.keyboard.up('Space');
+  }
   // Software WebGL can delay the lazy dev overlay on a cold start.
   await expect(page.getByTestId('player-mode')).toHaveText('first', {
     timeout: 30_000,

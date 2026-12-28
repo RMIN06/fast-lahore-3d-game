@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { useAppStore } from '../state/app-store';
-import { useFirstStepsStore } from '../state/first-steps-store';
 import { usePlayerStore } from '../state/player-store';
 import { crowd, playerBody } from '../state/salam-store';
 import { readKept, writeKept } from '../systems/keep';
@@ -44,13 +43,12 @@ function couldFight(): boolean {
 
 /** Punch, kick and dodge are told once: the first time a fight could start. */
 function useFirstTelling(): boolean {
-  const learning = useFirstStepsStore((s) => s.step !== 'done');
   const [told, setTold] = useState(
     () => readKept(KEPT, keptSchema, { told: false }).told,
   );
   const [shown, setShown] = useState(false);
   useEffect(() => {
-    if (told || learning) return;
+    if (told) return;
     const timer = window.setInterval(() => {
       if (!couldFight()) return;
       writeKept(KEPT, { told: true });
@@ -58,7 +56,7 @@ function useFirstTelling(): boolean {
       setShown(true);
     }, LOOK_MS);
     return () => window.clearInterval(timer);
-  }, [told, learning]);
+  }, [told]);
   useEffect(() => {
     if (!shown) return;
     const timer = window.setTimeout(() => setShown(false), TOLD_MS);

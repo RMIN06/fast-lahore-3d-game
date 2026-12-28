@@ -20,7 +20,7 @@ import { standingSpot } from '../world/standing-spot';
 import { FIRST_START, START } from '../systems/time';
 import { loadedCampus } from '../world/campus';
 import { gameClock, heldTime, useClockStore } from './clock-store';
-import { firstStepsWait, useFirstStepsStore } from './first-steps-store';
+import { openingWaits, useOpeningStore } from '../opening/store';
 import { usePlayerStore } from './player-store';
 
 // App flow (PRD §5): Title → Register → Game, with Continue from a local save.
@@ -87,7 +87,7 @@ const loadSettings = (): Settings => {
 /** Nothing of an earlier visit when the page was opened: a new student. */
 const newcomer = !hasStoredSettings() && !earlierSave();
 /** Their first game: by day, among people, with one goal. */
-const firstVisit = () => newcomer && firstStepsWait();
+const firstVisit = () => newcomer && openingWaits();
 
 interface AppState {
   screen: Screen;
@@ -190,8 +190,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       sprinting: false,
     });
     usePlayerStore.getState().setMode('first');
-    if (first) useFirstStepsStore.getState().begin();
-    else useFirstStepsStore.getState().leave();
+    useOpeningStore.getState().end();
     set((s) => ({
       profile,
       spawn: {
@@ -203,6 +202,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       session: s.session + 1,
     }));
     get().saveNow();
+    // A new student first sees how it will end (src/opening).
+    if (first) useOpeningStore.getState().begin();
   },
   continueGame: () => {
     const result = get().peekSave();
@@ -217,7 +218,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     // Settings changed on the title screen are newer than the ones in the save.
     if (!hasStoredSettings())
       get().setSettings({ clock: 'lahore', ...save.settings });
-    useFirstStepsStore.getState().leave();
+    useOpeningStore.getState().end();
     applyClock(get().settings);
     const { x, y, z } = save.position;
     const start = departmentSpawn(
@@ -271,6 +272,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     const { profile, settings, screen } = get();
     const storage = browserStorage();
     if (!profile || screen !== 'game' || !storage) return false;
+    // In the opening one stands in another year: what was saved at its start holds.
+    if (useOpeningStore.getState().on) return true;
     try {
       writeSave(storage, snapshotSave(profile, settings));
       set({ saveMessage: `Saved ${gameClock.label()}` });
