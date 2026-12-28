@@ -3,7 +3,9 @@ import { describe, expect, test } from 'vitest';
 import campusJson from '../../../data/campus.json';
 import outdoor from '../../../data/details/outdoor.json';
 import { resume } from '../../minigames/futsal/rules';
+import { SKILLS } from '../../minigames/futsal/think';
 import type { View } from '../../minigames/futsal/control';
+import * as F from '../../minigames/sports/motion-futsal';
 import type { MiniGameContext, Vec3 } from '../../minigames/types';
 import { venueOf } from '../../minigames/venue';
 import { InputState } from '../../systems/input-map';
@@ -14,15 +16,12 @@ import type { SharedContext } from '../contract';
 import type { Match, Member } from '../protocol';
 import { secondCourt } from '../server/teams';
 import { SharedFutsal } from './futsal';
+import { SPRINT } from './futsal-smooth';
 import {
-  Age,
   FAST,
-  GUESS,
-  PER_SECOND,
   canReach,
   drivers,
   futsalEvent,
-  glide,
   sizeOf,
   whole,
 } from './futsal-wire';
@@ -30,6 +29,9 @@ import {
 const { campus } = loadCampus(campusJson, { mode: 'site-plan' });
 const venue = venueOf(campus, [], { area: 'futsal' })!;
 
+const MOTION_NAMES = new Map<unknown, string>(
+  Object.entries(F).map(([n, m]) => [m, n]),
+);
 const names = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
 
 describe('who moves which man', () => {
@@ -38,7 +40,8 @@ describe('who moves which man', () => {
       const teams = secondCourt(names(n))!;
       const match = { mode: '3v3', teams };
       const size = sizeOf(match);
-      expect(size).toBe(n > 6 ? 5 : n > 2 ? 3 : 2);
+      // Alone against the computer it is a match of three, too.
+      expect(size).toBe(n > 6 ? 5 : n === 2 ? 2 : 3);
       const crew = drivers(match);
       expect(crew).toHaveLength(2 * size);
       expect(crew.filter(Boolean).sort()).toEqual(names(n));
@@ -61,33 +64,6 @@ describe('numbers on the way', () => {
     expect(whole(1.234, 6000)).toBe(123);
     expect(whole(-99, 6000)).toBe(-6000);
     expect(Object.is(whole(-0.001, 10), 0)).toBe(true);
-  });
-  test('the age of a message is what it took longer than the quickest', () => {
-    const age = new Age();
-    expect(age.of(10, 100)).toBe(0);
-    expect(age.of(11, 101.1)).toBeCloseTo(0.1, 1);
-    expect(age.of(12, 102)).toBeCloseTo(0, 2);
-    expect(age.of(13, 103.8)).toBe(GUESS);
-    // His page was loaded again: his clock starts anew.
-    expect(age.of(0, 104)).toBe(0);
-  });
-  test('a game that stood still is not old for longer than a second', () => {
-    const age = new Age();
-    const at = (i: number) => i / PER_SECOND;
-    for (let i = 0; i < 24; i += 1) age.of(at(i), at(i));
-    // His clock lost 0.2 s, and his messages come as quickly as before.
-    expect(age.of(at(24) - 0.2, at(24))).toBeCloseTo(0.2);
-    for (let i = 25; i < 36; i += 1) age.of(at(i) - 0.2, at(i));
-    expect(age.of(at(36) - 0.2, at(36))).toBeCloseTo(0);
-  });
-  test('gliding keeps up with a runner, closes a gap and never flies', () => {
-    let at = 1;
-    for (let i = 0; i < 60; i += 1) {
-      const goal = (4 * i) / 60;
-      at += glide(goal - at, 4, 1 / 60);
-    }
-    expect(Math.abs(at - 4)).toBeLessThan(0.1);
-    expect(glide(50, 15, 0.1)).toBeCloseTo(FAST * 0.1);
   });
   test('a kick needs the ball; a quick ball may have rolled on', () => {
     expect(canReach(1.3, 0)).toBe(true);
@@ -341,9 +317,12 @@ describe('one pitch, several computers', () => {
       const far: number[] = [];
       let ball = 0,
         looks = 0;
+      const past: { x: number; y: number; z: number }[] = [];
       r.run(200, (dt) => {
         for (const f of r.list) chase(f, dt);
         const [host, ...others] = r.list;
+        const { x, y, z } = shown(host!);
+        if (past.push({ x, y, z }) > 42) past.shift();
         if (host!.game.match.phase !== 'play') return;
         for (const f of others) {
           if (f.game.match.phase !== 'play') continue;
@@ -354,7 +333,10 @@ describe('one pitch, several computers', () => {
             );
           });
           looks += 1;
-          if (shown(f).distanceTo(shown(host!)) > 1.5) ball += 1;
+          // It is drawn as it was a moment ago, together with the men.
+          const { x, y, z } = shown(f);
+          if (past.every((b) => Math.hypot(b.x - x, b.y - y, b.z - z) > 1.5))
+            ball += 1;
         }
       });
       const [first] = r.list;
@@ -381,7 +363,7 @@ describe('one pitch, several computers', () => {
       // A man runs 4 m/s and is seen about 0.15 s late: 0.6 m. How the match goes
       // moves this between 0.45 and 0.9 m with the same code.
       if (n > 1) expect(Number(at(0.95))).toBeLessThan(1);
-      expect(ball / (looks || 1)).toBeLessThan(0.1);
+      expect(ball / (looks || 1)).toBeLessThan(0.05);
       r.list.forEach((f) => f.game.dispose());
     }, 120_000);
 
@@ -736,6 +718,203 @@ describe('one pitch, several computers', () => {
       least = Math.min(least, g['distance'](g.men[own(guest!).n]!));
     });
     expect(least).toBeLessThan(1);
+  });
+
+  for (const view of ['side', 'behind'] as const)
+    test(`${view}: nobody on the screen of a guest jumps, and what friends do is seen`, () => {
+      const r = room(4, { lag: 0.08, uneven: 0.07, fps: 60, view });
+      const [host, guest] = r.list;
+      const { game } = guest!;
+      const { men } = game;
+      const was = men.map((m) => m.who.at.clone());
+      const ball = shown(guest!).clone();
+      const did = new Set<string>(),
+        saw = new Set<string>();
+      const steps: number[] = [];
+      let most = 0,
+        quickest = 0,
+        seen = -1,
+        c = -1;
+      r.run(75, (dt) => {
+        for (const f of r.list)
+          if (view === 'behind') chase(f, dt);
+          else if (Math.floor(r.now() * 2) % 2) f.input.down('KeyJ');
+          else f.input.up('KeyJ');
+        for (const [f, all] of [
+          [host!, did],
+          [guest!, saw],
+        ] as const)
+          for (const m of f.game.men) {
+            const { motion, t, waiting } = m.who;
+            if (!motion || motion.seconds < 0.5 || waiting || t < 0.2) continue;
+            // What begins at the very end is still on its way.
+            if (m.n === own(guest!).n || (f === host && r.now() > 74)) continue;
+            all.add(`${m.n} ${MOTION_NAMES.get(motion) ?? '?'}`);
+          }
+        if (guest!.last === seen) return;
+        const took = guest!.last - seen;
+        seen = guest!.last;
+        // To the places for a kick-off everybody is put.
+        const put = game['c'] !== c;
+        c = game['c'];
+        men.forEach((m, i) => {
+          const d = m.who.at.distanceTo(was[i]!) / took;
+          was[i]!.copy(m.who.at);
+          // Whoever dived stands up beside his feet, and they go there at once.
+          const rises = (game['rose'][i] ?? 0) > game['time'];
+          if (put || rises || m === own(guest!)) return;
+          steps.push(d);
+          most = Math.max(most, d);
+        });
+        const d = shown(guest!).distanceTo(ball) / took;
+        ball.copy(shown(guest!));
+        if (!put && game.match.phase === 'play')
+          quickest = Math.max(quickest, d);
+      });
+      steps.sort((a, b) => a - b);
+      const nearly = steps[Math.floor(steps.length * 0.995)]!;
+      console.log(
+        `${view}: men at most ${most.toFixed(1)} m/s, 99.5% under ${nearly.toFixed(1)}, ball ${quickest.toFixed(0)} m/s, ${did.size} motions, not seen: ${[...did].filter((d) => !saw.has(d)).join()}`,
+      );
+      expect(nearly).toBeLessThan(SPRINT * 1.05);
+      // Slides and jumps at the ball are quicker than a sprint.
+      expect(most).toBeLessThan(view === 'side' ? SPRINT * 1.15 : FAST * 1.02);
+      expect(quickest).toBeLessThan(45);
+      expect(did.size).toBeGreaterThan(10);
+      expect([...did].filter((d) => !saw.has(d))).toEqual([]);
+    });
+
+  test('V: the other camera for yourself alone, and play goes on', () => {
+    const r = room(2, { view: 'side' });
+    r.run(3);
+    const [host, guest] = r.list;
+    const at = own(guest!).who.at.clone();
+    guest!.game.otherCamera();
+    expect(guest!.game.side).toBe(false);
+    expect(host!.game.side).toBe(true);
+    expect(
+      Math.hypot(guest!.feet[0] - at.x, guest!.feet[2] - at.z),
+    ).toBeLessThan(0.05);
+    // He looks at the goal that he attacks.
+    const { half } = guest!.game.pitch;
+    const yaw = guest!.yaw;
+    facing(guest!, guest!.game['dir'](1) * half, 0);
+    expect(Math.cos(guest!.yaw - yaw)).toBeGreaterThan(0.99);
+    r.run(1);
+    expect(guest!.game.freeMovement).toBe(true);
+    guest!.game.otherCamera();
+    r.run(0.5);
+    expect(guest!.game.side).toBe(true);
+    expect(own(guest!).who.at.distanceTo(at)).toBeLessThan(1);
+    for (const f of r.list)
+      expect(f.game['keys']().map((k) => k.key)).toContain('V');
+    expect(guest!.game.hud().help).toContain('V: camera');
+  });
+
+  test('the match is what was chosen on the start screen', () => {
+    const own_: Record<string, number> = {
+      time: 3,
+      level: 2,
+      view: 1,
+      voice: 3,
+    };
+    const r = room(2, {
+      mode: '3v3',
+      more: {
+        choice: (row) => own_[row],
+        teamNames: ['Lions', 'Eagles'],
+      },
+    });
+    r.run(3);
+    const [host, guest] = r.list;
+    for (const f of r.list) {
+      expect(f.game.match.halfSeconds).toBe(600);
+      expect(f.game.match.clock).toBeGreaterThan(590);
+      expect(f.game.talk.choice).toBe('off');
+      expect(f.game.men.every((m) => m.skill === SKILLS.hard)).toBe(true);
+    }
+    expect(host!.game.hud().score).toMatch(/^Lions 0 . 0 Eagles$/);
+    expect(guest!.game.hud().score).toMatch(/^Eagles 0 . 0 Lions$/);
+    // The own rows may change at any moment.
+    own_.view = 0;
+    own_.voice = 1;
+    r.run(0.3);
+    for (const f of r.list) {
+      expect(f.game.side).toBe(true);
+      expect(f.game.talk.choice).toBe('en');
+    }
+  });
+
+  test('somebody who watches comes in the middle, sees the match as it is and changes nothing', () => {
+    const r = room(2, { mode: '5v5', view: 'behind' });
+    r.run(20, (dt) => r.list.forEach((f) => chase(f, dt)));
+    const w = r.watcher();
+    const feet = [...w.feet];
+    r.run(2, (dt) => r.list.slice(0, 2).forEach((f) => chase(f, dt)));
+    const [host] = r.list;
+    const g = host!.game;
+    const { half } = g.pitch;
+    let far = -99,
+      jump = 0,
+      c = -1,
+      seen = -1;
+    const was = w.game.men.map((m) => m.who.at.clone());
+    r.run(25, (dt) => {
+      r.list.slice(0, 2).forEach((f) => chase(f, dt));
+      for (const k of ['KeyW', 'KeyJ', 'KeyK', 'Space']) tap(w, k);
+      if (w.last === seen) return;
+      const took = w.last - seen;
+      seen = w.last;
+      const put = w.game['c'] !== c;
+      c = w.game['c'];
+      w.game.men.forEach((m, i) => {
+        const d = m.who.at.distanceTo(was[i]!) / took;
+        was[i]!.copy(m.who.at);
+        const rises = (w.game['rose'][i] ?? 0) > w.game['time'];
+        if (!put && !rises) jump = Math.max(jump, d);
+      });
+      const eye = w.game['ctx'].camera.position;
+      far = Math.max(far, Math.abs(g.stage.a(eye.x, eye.z)) - half);
+      expect(g.stage.b(eye.x, eye.z)).toBeLessThan(0);
+    });
+    expect(far).toBeLessThan(0);
+    expect(jump).toBeLessThan(FAST * 1.02);
+    expect(w.feet).toEqual(feet);
+    expect(w.sent.count).toBe(0);
+    r.run(1);
+    expect(w.game.match.half).toBe(g.match.half);
+    expect(Math.abs(w.game.match.clock - g.match.clock)).toBeLessThan(1);
+    // A goal is seen, also when the word of it was lost.
+    g['award']('kickin', 0, 0, g.pitch.lines.side);
+    r.run(1);
+    resume(g.match);
+    const goals = w.game.match.score[0];
+    g['scored'](0);
+    r.run(1);
+    expect(w.game.match.score[0]).toBe(goals + 1);
+    expect(w.game['goalTime']).toBeGreaterThan(0);
+    expect(w.game.hud().score).toMatch(/^Team A \d+ . \d+ Team B$/);
+    expect(w.game.hud().help).toContain('You watch');
+    r.run(4);
+    expect(w.game['c']).toBe(g['c']);
+    // V brings him nearer.
+    w.game.otherCamera();
+    expect(w.game['tv'].near).toBe(1);
+    expect(w.game.side).toBe(true);
+  });
+
+  test('alone against the computer: two teams of the same size, and he may score', () => {
+    const r = room(1, { mode: '3v3' });
+    r.run(3);
+    const g = r.list[0]!.game;
+    for (const t of [0, 1]) {
+      const team = g.men.filter((m) => m.team === t);
+      expect(team).toHaveLength(3);
+      expect(team.filter((m) => m.keeper)).toHaveLength(1);
+    }
+    expect(own(r.list[0]!).keeper).toBe(false);
+    r.run(60, (dt) => chase(r.list[0]!, dt));
+    expect(g.tally.shots).toBeGreaterThan(0);
   });
 
   test('E changes nobody, and the help does not offer it', () => {
