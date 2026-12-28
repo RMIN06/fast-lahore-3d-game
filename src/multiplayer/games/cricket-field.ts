@@ -13,8 +13,8 @@ import type { Venue } from '../../minigames/venue';
 
 // The field map and the list of roles for cricket with friends: what is
 // allowed, who does what, and the store between the match and the screen
-// (cricket-field.tsx). The match writes everything but the wishes, the screen
-// writes only the wishes. Metres as the match has them: x along the pitch, the
+// (CricketField.tsx). The match writes everything but the wishes, the screen
+// writes only the wishes and closes itself. Metres as the match has them: x along the pitch, the
 // batter at +x, z across.
 
 export type Role = 'bat' | 'run' | 'wait' | 'bowl' | 'field' | 'keep';
@@ -50,6 +50,8 @@ export const useCricketField = create<CricketFieldState>()(() => ({
   free: [],
   mayDecide: false,
 }));
+/** The player is done with the map or the list; what he wanted stays. */
+export const closeField = () => useCricketField.setState({ open: undefined });
 
 // ------------------------------------------------------------------ places
 
