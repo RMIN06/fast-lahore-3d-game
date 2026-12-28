@@ -3,6 +3,8 @@ import { create } from 'zustand';
 import { useAppStore } from '../state/app-store';
 import type { RoomState, RoomWire } from './contract';
 import { RoomLine } from './net/line';
+import { isNote, NoteReader, NoteSender } from './net/notes';
+import type { Note } from './net/notes';
 import {
   BEAT_MS,
   MAX_EVENT,
@@ -84,6 +86,14 @@ const ears = <T extends unknown[]>() => {
 const moves = ears<[id: string, samples: Sample[]]>();
 const plays = ears<[from: string, event: unknown]>();
 const voices = ears<[from: string, sound: Uint8Array]>();
+const notes = ears<[from: string, note: Note]>();
+/** When a piece of your own voice went out last. */
+let spoke = -Infinity;
+const readers = new Map<string, NoteReader>();
+const sender = new NoteSender(
+  (packet) => line?.sendBytes(packet as Uint8Array<ArrayBuffer>),
+  () => Date.now() - spoke < 500,
+);
 
 export const useRoomStore = create<RoomState>((set, get) => {
   const enter = (
@@ -102,6 +112,8 @@ export const useRoomStore = create<RoomState>((set, get) => {
     set({ ...ALONE, status: 'joining', problem: undefined });
     out = hiddenSince = undefined;
     clearInterval(beat);
+    sender.clear();
+    readers.clear();
     beat = setInterval(onBeat, BEAT_MS);
     line = new RoomLine(
       roomsUrl,
@@ -112,7 +124,13 @@ export const useRoomStore = create<RoomState>((set, get) => {
         message: hear,
         voice: (packet) => {
           const from = get().peers.find((p) => speakerByte(p.id) === packet[0]);
-          if (from) voices.tell(from.id, packet.subarray(1));
+          if (!from) return;
+          const bytes = packet.subarray(1);
+          if (!isNote(bytes)) return voices.tell(from.id, bytes);
+          let reader = readers.get(from.id);
+          if (!reader) readers.set(from.id, (reader = new NoteReader()));
+          const note = reader.read(bytes);
+          if (note) notes.tell(from.id, note);
         },
         lost: () => set({ status: 'lost' }),
         ended: (problem) => {
@@ -265,12 +283,17 @@ export const wire: RoomWire = {
     return line.send({ t: 'play', match: match.id, e });
   },
   sendVoice: (sound) => {
+    spoke = Date.now();
     if (line && line.waiting() < MAX_WAITING)
       line.sendBytes(sound as Uint8Array<ArrayBuffer>);
   },
   onMoves: moves.on,
   onPlay: plays.on,
   onVoice: voices.on,
+  sendNote: (note, key) => {
+    if (line) sender.send(note, key);
+  },
+  onNote: notes.on,
 };
 
 declare global {

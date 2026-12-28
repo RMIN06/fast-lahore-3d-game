@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { ears } from '../side';
 import { useRoomStore, wire } from '../store';
 import { Gate, LEAD_FRAMES } from './gate';
 import { askForMicrophone, canSpeak, release, speak } from './microphone';
@@ -95,3 +96,6 @@ export const useVoiceStore = create<VoiceState>((set, get) => {
     mute: (id, on) => set((s) => ({ muted: { ...s.muted, [id]: on } })),
   };
 });
+
+// Who is muted is not read either.
+ears.muted = (id) => Boolean(useVoiceStore.getState().muted[id]);

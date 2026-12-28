@@ -1,0 +1,189 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAppStore } from '../state/app-store';
+import { DEFAULT_AVATAR } from '../systems/save';
+import { NoteReader, packNote } from './net/notes';
+import type { Note } from './net/notes';
+import type { Match, Offer } from './protocol';
+import { ears, firstSettings, useSideStore } from './side';
+import { useRoomStore } from './store';
+
+class FakeSocket {
+  static OPEN = 1;
+  static now: FakeSocket;
+  readyState = 1;
+  bufferedAmount = 0;
+  sent: Record<string, unknown>[] = [];
+  notes: (Note | undefined)[] = [];
+  private readonly reader = new NoteReader();
+  onopen?: () => void;
+  onmessage?: (e: { data: unknown }) => void;
+  constructor() {
+    FakeSocket.now = this;
+    setTimeout(() => this.onopen?.());
+  }
+  send = (data: string | Uint8Array) =>
+    typeof data === 'string'
+      ? this.sent.push(JSON.parse(data))
+      : this.notes.push(this.reader.read(data));
+  close = () => undefined;
+}
+const hear = (m: unknown) =>
+  FakeSocket.now.onmessage!({ data: JSON.stringify(m) });
+let count = 0;
+const note = (from: number, n: Note) => {
+  for (const p of packNote((count += 1), n)) {
+    const data = new Uint8Array(p.length + 1);
+    data[0] = from;
+    data.set(p, 1);
+    FakeSocket.now.onmessage!({ data: data.buffer });
+  }
+};
+const peer = (id: string) => ({
+  id,
+  name: id,
+  look: DEFAULT_AVATAR,
+  away: false,
+});
+const offer = (id: number, joined: string[], left = 60_000): Offer => ({
+  id,
+  game: 'cricket',
+  mode: 'match',
+  sides: 'two',
+  joined,
+  declined: [],
+  most: 8,
+  teams: [[{ id: 'p1' }], [{ bot: 1 }]],
+  captains: ['p1', null],
+  left,
+});
+const match = (id: number, a: string, b: string): Match => ({
+  id,
+  game: 'cricket',
+  mode: 'match',
+  sides: 'two',
+  seed: 1,
+  teams: [[{ id: a }], [{ id: b }]],
+  captains: [a, b],
+  host: a,
+});
+const welcome = (leader = 'p1') =>
+  hear({
+    t: 'welcome',
+    you: 'p1',
+    code: 'KAAAA',
+    size: 5,
+    token: 'x',
+    leader,
+    peers: [peer('p2'), peer('p3')],
+  });
+const side = () => useSideStore.getState();
+const notes = (k: Note['k']) => FakeSocket.now.notes.filter((n) => n?.k === k);
+const sent = (t: string) => FakeSocket.now.sent.filter((m) => m.t === t);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal('WebSocket', FakeSocket);
+  vi.stubGlobal('document', { hidden: false });
+  useAppStore.setState({
+    profile: { rollNumber: 'x', departmentId: 'cs', avatar: DEFAULT_AVATAR },
+  });
+  useRoomStore.getState().create(5, 'Ali');
+  vi.advanceTimersByTime(1);
+});
+afterEach(() => {
+  useRoomStore.getState().leave();
+  ears.muted = () => false;
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('the start screen', () => {
+  it('of the leader is told to all, again and again', () => {
+    welcome();
+    hear({ t: 'offer', offer: offer(1, ['p1']) });
+    side().nameTeam(0, '  CS ');
+    vi.advanceTimersByTime(6000);
+    expect(side().settings?.s.names).toEqual(['CS', 'Team B']);
+    const told = notes('set');
+    expect(told.length).toBeGreaterThan(2);
+    expect(told.at(-1)).toMatchObject({
+      id: 1,
+      s: { names: ['CS', 'Team B'] },
+    });
+  });
+  it('is only believed from the leader, and only he can change it', () => {
+    welcome('p2');
+    hear({ t: 'offer', offer: offer(1, ['p2']) });
+    const s = {
+      ...firstSettings('cricket'),
+      names: ['CS', 'EE'] as [string, string],
+    };
+    note(3, { k: 'set', id: 1, s });
+    expect(side().settings).toBeUndefined();
+    note(2, { k: 'set', id: 1, s });
+    expect(side().settings).toEqual({ id: 1, s });
+    side().nameTeam(0, 'XX');
+    expect(side().settings?.s.names[0]).toBe('CS');
+  });
+  it('stays open while somebody looks at the tutorial, and who was ready stays ready', () => {
+    welcome();
+    hear({ t: 'offer', offer: offer(1, ['p1', 'p2'], 10_000) });
+    note(3, { k: 'film', id: 1, on: true });
+    vi.advanceTimersByTime(4000);
+    expect(sent('offer')).toHaveLength(0);
+    vi.advanceTimersByTime(4000);
+    expect(sent('offer')).toHaveLength(1);
+    useRoomStore.getState().leave();
+
+    useRoomStore.getState().join('KAAAA', 'Ali');
+    vi.advanceTimersByTime(1);
+    welcome('p2');
+    hear({ t: 'offer', offer: offer(1, ['p2']) });
+    hear({ t: 'offer', offer: offer(1, ['p2', 'p1']) });
+    hear({ t: 'offer', offer: offer(2, ['p2']) });
+    expect(sent('answer')).toEqual([{ t: 'answer', offer: 2, yes: true }]);
+  });
+});
+
+describe('chat', () => {
+  it('is said twice and shown once, and not from somebody who is muted', () => {
+    welcome();
+    expect(side().say('Salam')).toBe(true);
+    expect(side().say('too soon')).toBe(false);
+    vi.advanceTimersByTime(1000);
+    expect(notes('chat')).toHaveLength(2);
+    note(2, { k: 'chat', n: 5, text: 'Hi' });
+    note(2, { k: 'chat', n: 5, text: 'Hi' });
+    ears.muted = (id) => id === 'p3';
+    note(3, { k: 'chat', n: 1, text: 'noise' });
+    expect(side().chat.map((c) => [c.from, c.text])).toEqual([
+      ['p1', 'Salam'],
+      ['p2', 'Hi'],
+    ]);
+  });
+});
+
+describe('watching', () => {
+  it('a friend who plays alone can be watched until nothing is heard of him', () => {
+    welcome();
+    const solo = match(-5, 'p2', 'p2');
+    note(2, { k: 'solo', match: solo, s: firstSettings('cricket') });
+    expect(side().solos.p2?.match.id).toBe(-5);
+    side().watch('p2');
+    expect(notes('view')).toEqual([{ k: 'view', id: -5 }]);
+    vi.advanceTimersByTime(12_000);
+    expect(side().solos.p2).toBeUndefined();
+  });
+  it('who plays alone tells it and knows who looks on; a match of the room ends it', () => {
+    welcome();
+    side().playSolo('cricket', 'match');
+    const { id } = side().solo!.match;
+    expect(notes('solo').at(-1)).toMatchObject({ match: { id } });
+    note(2, { k: 'view', id });
+    note(3, { k: 'view', id: 99 });
+    expect(side().viewers).toEqual(['p2']);
+    hear({ t: 'match', match: match(4, 'p1', 'p2') });
+    expect(side().solo).toBeUndefined();
+    expect(side().viewers).toEqual([]);
+  });
+});
