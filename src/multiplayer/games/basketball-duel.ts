@@ -5,6 +5,7 @@ import {
   LEVELS,
   newDuel,
   otherSide,
+  winnerOf,
 } from '../../minigames/basketball/duel-rules';
 import type { Side } from '../../minigames/basketball/duel-rules';
 import { CROSS } from '../../minigames/basketball/hooper';
@@ -257,6 +258,8 @@ export class SharedDuel extends Duel {
   private nextNow = 0;
   /** Since when the keeper speaks of words that have not come. */
   private lostSince: number | undefined;
+  /** The last word was yours: you repeat it, also when the ball is his now. */
+  private spoke = false;
   private sent = '';
   private asked = 0;
   private readonly own: Team;
@@ -484,7 +487,7 @@ export class SharedDuel extends Duel {
         let i = queue.length;
         while (i > 0 && queue[i - 1]!.s > e.s) i -= 1;
         queue.splice(i, 0, e);
-        if (this.mine(e)) for (const w of queue.splice(0)) this.hear(w);
+        if (this.mine(e)) for (const w of queue.splice(0)) this.hear(id, w);
       }
     }
   }
@@ -509,7 +512,7 @@ export class SharedDuel extends Duel {
   }
   /** What the others have said is heard when their clock comes to it. */
   private playback(dt: number) {
-    for (const { clock, queue } of this.wires.values()) {
+    for (const [id, { clock, queue }] of this.wires) {
       clock.tick(dt, this.time);
       while (queue.length) {
         const e = queue[0]!;
@@ -517,12 +520,12 @@ export class SharedDuel extends Duel {
         // The word before it may come from somebody else, on a slower line.
         if (late < 0 || (e.k === 'begin' && e.c > this.c && late < 0.5)) break;
         queue.shift();
-        this.hear(e);
+        this.hear(id, e);
       }
     }
   }
-  private hear(e: Timed) {
-    if (e.k === 'now') this.adopt(e);
+  private hear(id: string, e: Timed) {
+    if (e.k === 'now') this.adopt(id, e);
     else if (e.k !== 'begin') {
       if (e.c <= this.c) return;
       this.early.set(e.c, e);
@@ -535,22 +538,31 @@ export class SharedDuel extends Duel {
     }
   }
   /** Whoever comes in the middle, or has lost words, goes on from here. */
-  private adopt(e: Of<'now'>) {
+  private adopt(id: string, e: Of<'now'>) {
     const { f } = this;
-    if (e.c <= this.c) return;
-    if (
+    if (e.c < this.c) return;
+    if (e.c === this.c) {
+      // While the line was cut each played on by himself, and both came to the
+      // same number: what the first of the list says counts.
+      const other = e.log !== this.log || e.keeper !== this.teamOf(this.keeper);
+      if (!other || this.placeOf(id) > this.placeOf(this.room.you)) return;
+    } else if (
       !this.room.watching &&
       (this.lostSince ??= this.time) > this.time - LOST
     )
       return;
-    if (e.n !== this.n) {
+    // After a cut line both may have come to the same number by themselves.
+    if (e.n !== this.n || e.log !== this.log) {
       this.c = e.n;
       this.open(e.ball, e.pair, e.log);
     }
     this.c = e.c;
+    this.spoke = false;
     this.lostSince = undefined;
     for (const c of this.early.keys()) if (c <= e.c) this.early.delete(c);
     this.wish = undefined;
+    // It was the last basket that was missed.
+    if (winnerOf(this.match)) return this.goOn();
     this.phase = 'live';
     this.t = 0;
     this.attack = this.sideOf(e.ball);
@@ -564,6 +576,11 @@ export class SharedDuel extends Duel {
       for (const m of this.men) m.h.pose = 'free';
     } else this.take(this.man(this.sideOf(e.owner)), 0.1);
     this.cleared = e.cleared;
+  }
+  /** In the list of all players; who only watches comes last. */
+  private placeOf(id: string) {
+    const i = this.roster.flat().findIndex((m) => 'id' in m && m.id === id);
+    return i < 0 ? Infinity : i;
   }
   private raise(m: Man, how: z.infer<typeof shotStart>) {
     m.h.side = how.side;
@@ -585,6 +602,7 @@ export class SharedDuel extends Duel {
       if (!e) break;
       early.delete(e.c);
       this.c = e.c;
+      this.spoke = false;
       this.lostSince = undefined;
       this.apply(e);
     }
@@ -672,7 +690,7 @@ export class SharedDuel extends Duel {
     const t = this.n ? this.teamOf(this.man(ball)) : 0;
     const { log } = this;
     const pair = this.nextPair();
-    this.c += 1;
+    this.count();
     this.send({ k: 'check', s: this.stamp, c: this.c, ball: t, pair, log });
     this.open(t, pair, log);
   }
@@ -723,7 +741,7 @@ export class SharedDuel extends Duel {
     if (this.leads) {
       const rebound = Boolean(this.from);
       super.got(m, soft);
-      this.c += 1;
+      this.count();
       this.send({
         k: 'take',
         s: this.stamp,
@@ -783,7 +801,7 @@ export class SharedDuel extends Duel {
     this.tellLoose('block');
   }
   private tellLoose(what: 'steal' | 'block') {
-    this.c += 1;
+    this.count();
     this.send({
       k: 'loose',
       s: this.stamp,
@@ -791,6 +809,11 @@ export class SharedDuel extends Duel {
       what,
       ...this.flight(),
     });
+  }
+  /** The next word is yours. */
+  private count() {
+    this.c += 1;
+    this.spoke = true;
   }
   private flight() {
     const { x, y, z: h, vx, vy, vz, wx, wy, wz } = this.f;
@@ -818,7 +841,7 @@ export class SharedDuel extends Duel {
     super.letGo(m);
     // A computer's hand may have been on it at once: that word has gone out.
     if (this.owner || this.c !== c) return;
-    this.c += 1;
+    this.count();
     this.send({
       k: 'shot',
       s: this.stamp,
@@ -835,7 +858,7 @@ export class SharedDuel extends Duel {
       this.place = 'dead';
       return;
     }
-    this.c += 1;
+    this.count();
     this.send({
       k: 'basket',
       s: this.stamp,
@@ -1046,7 +1069,7 @@ export class SharedDuel extends Duel {
   }
   /** How things stand: whoever comes in the middle needs no other word. */
   private tellNow() {
-    if (!this.leads || this.time < this.nextNow) return;
+    if (!(this.leads || this.spoke) || this.time < this.nextNow) return;
     this.nextNow = this.time + NOW;
     const { owner } = this;
     this.send({
@@ -1106,8 +1129,10 @@ export class SharedDuel extends Duel {
     if (this.phase === 'live') {
       this.measure(dt);
       this.tellBodies();
-      this.tellNow();
     }
+    // The last basket is told again and again: no other word comes after it.
+    if (this.phase === 'live' || (this.n && winnerOf(this.match)))
+      this.tellNow();
     // The keeper has left, or one of the two: a new ball for the same side.
     const lost = [this.you, this.them].some((m) => {
       const who = this.memberOf(m);
