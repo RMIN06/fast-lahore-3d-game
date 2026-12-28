@@ -69,13 +69,13 @@ for (const mode of ['duel', 'freethrows', 'shootout'] as const)
         const shooting = g instanceof SharedShooting;
         const phase = g['phase'];
         if (phase !== (shooting ? 'play' : 'live')) continue;
-        const { stage, hoop } = g;
+        const { stage } = g;
+        const { hoop } = shooting ? { hoop: g['hoop'] } : g;
         const camera = f.ctx.camera as PerspectiveCamera;
         camera.updateMatrixWorld();
         const eye = camera.position;
         const plays = shooting ? g['mine'] : g.active;
-        const own = g.you;
-        const { at } = own;
+        const { at } = shooting ? g['you'] : g.you;
         const men = shooting
           ? g['men'].flat().map((m) => m.who.at)
           : g['lines'].flat().map((m) => m.at);

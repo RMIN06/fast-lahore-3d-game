@@ -268,10 +268,11 @@ describe('a friend on the other screen', () => {
 describe('who watches', () => {
   test('comes in the middle, has the score, and sees every motion', () => {
     // One match has only some 25 motions of each: one more or less is luck.
-    const count = [0, 0],
-      all = [0, 0],
-      parts = [0, 0],
-      allParts = [0, 0];
+    type Two = [number, number];
+    const count: Two = [0, 0],
+      all: Two = [0, 0],
+      parts: Two = [0, 0],
+      allParts: Two = [0, 0];
     for (const seed of [1, 2, 3, 4]) {
       const r = open({ points: 2 }, undefined, seed);
       const [a, b] = r.list.map((s) => s.game) as [SharedDuel, SharedDuel];
@@ -312,8 +313,8 @@ describe('who watches', () => {
       last = undefined;
     }
     for (const i of [0, 1] as const) {
-      expect(count[i]).toBeGreaterThan(all[i]! * 0.85);
-      expect(parts[i]).toBeGreaterThan(allParts[i]! * 0.8);
+      expect(count[i]).toBeGreaterThan(all[i] * 0.85);
+      expect(parts[i]).toBeGreaterThan(allParts[i] * 0.8);
     }
   }, 120_000);
 
