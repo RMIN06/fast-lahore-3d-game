@@ -450,14 +450,15 @@ export class Bodies {
     if (this.g.phase === 'menu') return who.push(dt, 0, 0);
     // Counted from the moment the ball should have left.
     const arm = this.g.clock + (this.g.phase === 'runup' ? 0 : this.g.slip);
-    const m = play.men[play.bowler]!;
+    const { home } = play.men[play.bowler]!;
+    const m = this.g.whereIs(play.bowler);
     const k = clamp(arm, 0, 1);
     const a =
       -ground.crease -
       runLeft(Math.max(0, -arm)) +
-      (m.home[0] + ground.crease) * (1 - (1 - k) ** 2) +
-      (m.x - m.home[0]);
-    const b = -0.75 + (m.home[1] + 0.75) * k + (m.z - m.home[1]);
+      (home[0] + ground.crease) * (1 - (1 - k) ** 2) +
+      (m.x - home[0]);
+    const b = -0.75 + (home[1] + 0.75) * k + (m.z - home[1]);
     stage.p(a, b, 0, p);
     this.eases(dt, who, this.sets + 0.4);
     who.follow(dt, p.x, p.z);
@@ -483,7 +484,7 @@ export class Bodies {
   fields(dt: number, k: number) {
     const { stage, play } = this.g;
     const who = this.men[k]!,
-      m = play.men[k]!;
+      m = this.g.whereIs(k);
     stage.p(m.x, m.z, 0, p);
     this.eases(dt, who, this.goes);
     // A new field: they walk there.
@@ -503,7 +504,12 @@ export class Bodies {
     const speed = Math.hypot(who.vx, who.vz);
     const { seen } = this;
     const toBall = Math.atan2(-(seen.x - who.at.x), -(seen.z - who.at.z));
-    const mine = k === play.chaser && play.holder < 0 && !play.flying;
+    const mine =
+      k === play.chaser &&
+      play.holder < 0 &&
+      !play.flying &&
+      // A friend does it with his own hands (`grabs`).
+      !play.steers(k);
     // Down again after a jump.
     who.hop = Math.max(0, who.hop - 2.4 * dt);
     if (play.holder === k && play.away) {
@@ -603,6 +609,33 @@ export class Bodies {
       ),
       who.aim,
     );
+  }
+  /** A friend reaches for the ball: standing, in the air or at full stretch. */
+  grabs(who: Athlete, air: boolean) {
+    const { stage, play } = this.g;
+    const { ball } = play;
+    if (who.motion && who.busy && who.untilContact > -0.4) return;
+    stage.p(ball.x, ball.z, ball.y, p);
+    const h = Math.max(0.1, p.y - stage.court.y);
+    const side = who.local(p, p).x;
+    const far = Math.abs(side) > 1.1;
+    const motion = air
+      ? far
+        ? side > 0
+          ? DIVE_RIGHT
+          : DIVE_LEFT
+        : catchFor(h)
+      : far
+        ? side > 0
+          ? SLIDE_STOP_RIGHT
+          : SLIDE_STOP_LEFT
+        : PICK_UP;
+    who.playFor(motion, 0.08);
+    if (air && h > 1.9) who.hop = 0.3;
+  }
+  /** A friend throws. */
+  hurls(who: Athlete) {
+    who.playFor(THROW, 0.06);
   }
   /** Is the ball to the right of somebody (+) or to the left? */
   sideOf(who: Athlete) {

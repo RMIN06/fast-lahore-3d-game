@@ -120,11 +120,25 @@ export interface News {
   near?: boolean;
 }
 
-type Input =
+export type Input =
   | ({ at: number; do: 'swing'; aim: number; how: How } & Manner)
   | { at: number; do: 'run' | 'back' }
   /** A friend helps his fielder: he clicked at `said` on his own screen. */
-  | { at: number; do: 'field'; man: number; said: number };
+  | { at: number; do: 'field'; man: number; said: number }
+  /** A friend runs himself: there he is now, and so fast. */
+  | {
+      at: number;
+      do: 'go';
+      man: number;
+      x: number;
+      z: number;
+      vx: number;
+      vz: number;
+    }
+  /** He reaches for the ball: at `said` on his screen he stood there. */
+  | { at: number; do: 'take'; man: number; x: number; z: number; said: number }
+  /** He throws: 1 to the keeper, −1 to the bowler. */
+  | { at: number; do: 'throw'; man: number; end: 1 | -1 };
 
 export interface Done extends BallResult {
   /** What happened, in words for the big line. */
@@ -157,6 +171,23 @@ const SEES = 0.22,
 /** The same when a friend clicks while his man runs for it. Wide, because he sees the ball later (s). */
 const QUICK = 0.18,
   READY = 3;
+/** A friend who runs himself: top speed, and how hard his man is pulled there. */
+const OWN = { top: 8, pull: 5, grip: 40 };
+/** So long after his last word the man goes on by himself (s). */
+const LET = 1;
+/** A friend reaches so far, to the side and up; further than `STAND` he dives (m). */
+export const ARMS = { reach: 2.1, high: 2.7, stand: 1.1 };
+/** His man may be this far from where he says he is (m). */
+const TRUST = 4;
+/** He gets to it this much sooner than the others would: it is his ball (s). */
+const FIRST = 0.8;
+/** After the moment for it: then somebody else goes (s). */
+const MISSED = 0.6;
+/** With the ball in his hand and nothing said, it is thrown by itself (s). */
+const KEEPS = 1.3;
+/** A click that stops the ball at the rope may come this much later (s). */
+const ROPE = 0.35;
+
 /** The bat of a computer batter starts this long before his moment (s). */
 const AHEAD = 0.04;
 /** Share of its speed that a ball keeps off the edge of the bat. */
@@ -226,6 +257,22 @@ export class Play {
   /** When friends clicked for their men, and when the ball was picked up. */
   private readonly clicked = new Map<number, number>();
   private picked = Infinity;
+  /** Friends who run themselves, and since when nothing has come from them. */
+  private readonly steered = new Map<
+    number,
+    { at: number; x: number; z: number; vx: number; vz: number }
+  >();
+  /** They had their chance at this ball. */
+  private readonly tried = new Set<number>();
+  /** Where the ball has been since it was hit, every `PLAN` steps. */
+  private readonly trail: number[] = [];
+  private hitStep = 0;
+  /** It has touched the ground: no catch any more. */
+  private landed = Infinity;
+  /** The end a friend throws to. */
+  private to: 1 | -1 | undefined;
+  /** It is over the rope, but a friend was near: his click may still come. */
+  private rope: { until: number; bounces: number; y: number } | undefined;
   /** Where the bat touched the ball. */
   private touch: Touch | undefined;
   private readonly way = new Float32Array(MOST * 3);
@@ -310,6 +357,22 @@ export class Play {
 
   // ------------------------------------------------------------------- inputs
 
+  /** Any input again, as it was. */
+  feed(i: Input) {
+    this.input(i);
+  }
+  /** A friend moves this man himself just now. */
+  steers(man: number) {
+    return this.steered.has(man);
+  }
+  /** Where a high ball comes down; undefined: it has, or it flies over the rope. */
+  get lands(): readonly [number, number] | undefined {
+    if (this.phase !== 'live' || this.landed < Infinity || this.holder >= 0)
+      return undefined;
+    if (this.firstBounce >= this.wayEnd) return undefined;
+    const i = Math.max(0, this.firstBounce - 1) * 3;
+    return [this.way[i]!, this.way[i + 2]!];
+  }
   field(at: number, man: number, said: number) {
     this.input({ at, do: 'field', man, said });
   }
@@ -347,6 +410,14 @@ export class Play {
       this.clicked.set(i.man, i.said);
       if (this.holder === i.man && this.helps(i.man, this.picked))
         this.due = Math.min(this.due, Math.max(this.t, this.picked + QUICK));
+      return;
+    }
+    if (i.do === 'go') return this.goes(i);
+    if (i.do === 'take') return this.takes(i);
+    if (i.do === 'throw') {
+      if (this.holder !== i.man || this.phase !== 'live') return;
+      this.to = i.end;
+      this.due = Math.min(this.due, Math.max(this.t, this.picked + 0.12));
       return;
     }
     if (i.do !== 'swing') {
@@ -410,6 +481,7 @@ export class Play {
     this.steps += 1;
     if (this.phase === 'flight') this.fly();
     else if (this.holder < 0) this.roll();
+    if (this.phase === 'live') this.remembers();
     if (this.phase !== 'dead') this.think();
     for (let k = 0; k < this.men.length; k += 1) this.move(k);
     if (this.phase === 'live') {
@@ -507,6 +579,7 @@ export class Play {
     this.hitAt = Infinity;
     this.phase = 'live';
     this.touch = { at: [ball.x, ball.y, ball.z], t: this.t };
+    this.hitStep = this.steps;
     if (s.sure) s = this.stroke = { ...s, ...this.boundary(s) };
     // A thin edge hardly brakes the ball.
     else if (s.thin)
@@ -587,7 +660,14 @@ export class Play {
     ball.step(STEP);
     if (flew && ball.y <= ball.spec.radius + 1e-4 && down > 0) {
       this.bounces += 1;
+      this.landed = Math.min(this.landed, this.t);
       this.on?.({ type: 'bounce', speed: down });
+    }
+    if (this.rope) {
+      if (this.t < this.rope.until) return;
+      this.bounces = this.rope.bounces;
+      this.overRope(this.rope.y);
+      return;
     }
     const side = this.leaves(ball);
     if (side) {
@@ -604,21 +684,32 @@ export class Play {
           word: 'Into the fence: one run',
         });
       } else {
-        const runs = this.stroke?.sure ?? (this.bounces ? 4 : 6);
-        this.on?.({ type: 'rope', runs });
-        this.finish({
-          runs,
-          boundary: runs,
-          over: ball.y,
-          word:
-            runs === 6
-              ? 'SIX!'
-              : this.stroke?.grade === 'edge'
-                ? 'LUCKY FOUR!'
-                : 'FOUR!',
-        });
+        for (const k of this.steered.keys()) {
+          const m = this.men[k]!;
+          if (this.stroke?.sure || this.tried.has(k)) continue;
+          if (Math.hypot(m.x - ball.x, m.z - ball.z) > TRUST) continue;
+          const { bounces } = this;
+          this.rope = { until: this.t + ROPE, bounces, y: ball.y };
+          return;
+        }
+        this.overRope(ball.y);
       }
     }
+  }
+  private overRope(y: number) {
+    const runs = this.stroke?.sure ?? (this.bounces ? 4 : 6);
+    this.on?.({ type: 'rope', runs });
+    this.finish({
+      runs,
+      boundary: runs,
+      over: y,
+      word:
+        runs === 6
+          ? 'SIX!'
+          : this.stroke?.grade === 'edge'
+            ? 'LUCKY FOUR!'
+            : 'FOUR!',
+    });
   }
   /** The side of the ground the ball has just gone over. */
   private leaves(f: Flight) {
@@ -640,6 +731,77 @@ export class Play {
   }
 
   // ---------------------------------------------------------------- fielders
+
+  /** A friend runs himself. */
+  private goes({ man, x, z, vx, vz }: Input & { do: 'go' }) {
+    if (this.phase !== 'live' || !this.men[man]) return;
+    const first = !this.steered.has(man);
+    this.steered.set(man, { at: this.t, x, z, vx, vz });
+    if (!first || this.holder >= 0 || this.flying) return;
+    // It may be his ball now.
+    if (this.chaser !== man && !this.catching) this.send(false);
+  }
+  private remembers() {
+    const { ball } = this;
+    if ((this.steps - this.hitStep) % PLAN === 0)
+      this.trail.push(ball.x, ball.y, ball.z);
+    for (const [k, s] of this.steered) {
+      if (this.t - s.at < LET) continue;
+      // Nothing more from him: he goes on by himself.
+      this.steered.delete(k);
+      this.tried.delete(k);
+      if (this.holder < 0 && !this.flying) this.send(false);
+    }
+  }
+  /**
+   * He reached for the ball. His screen is a little behind, so what counts is
+   * where the ball was at the moment that he saw.
+   */
+  private takes({ man, x, z, said }: Input & { do: 'take' }) {
+    const m = this.men[man];
+    if (!m || this.phase !== 'live' || this.holder >= 0 || this.flying) return;
+    if (this.stroke?.sure || Math.hypot(x - m.x, z - m.z) > TRUST) return;
+    const { trail, ball } = this;
+    let near = Infinity,
+      pace = 0;
+    const last = trail.length / 3 - 1;
+    const from = Math.floor((said - 0.12 - this.hitStep * STEP) / GAP);
+    for (let i = Math.max(0, from); i <= last; i += 1) {
+      if (this.hitStep * STEP + i * GAP > said + 0.12) break;
+      const now = i === last;
+      const [ax, ay, az] = [
+        trail[i * 3]!,
+        trail[i * 3 + 1]!,
+        trail[i * 3 + 2]!,
+      ];
+      const bx = now ? ball.x : trail[i * 3 + 3]!,
+        by = now ? ball.y : trail[i * 3 + 4]!,
+        bz = now ? ball.z : trail[i * 3 + 5]!;
+      const l = (bx - ax) ** 2 + (bz - az) ** 2;
+      const k = l
+        ? Math.min(
+            1,
+            Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l),
+          )
+        : 0;
+      const d = Math.hypot(ax + (bx - ax) * k - x, az + (bz - az) * k - z);
+      if (d >= near || ay + (by - ay) * k > ARMS.high) continue;
+      near = d;
+      pace = now ? ball.speed : Math.sqrt(l) / GAP;
+    }
+    if (near > ARMS.reach) return;
+    const air = said <= this.landed;
+    this.chaser = man;
+    this.catching = air;
+    this.diving = near > ARMS.stand;
+    m.x = x;
+    m.z = z;
+    this.tried.add(man);
+    if (this.diving && pace > this.skill.hands + 4) return this.spills(man);
+    this.rope = undefined;
+    if (air) return this.caught();
+    this.grabs(KEEPS);
+  }
 
   /** Looks ahead along the ball. */
   private look() {
@@ -676,9 +838,14 @@ export class Play {
       dive = false;
     let second = -1,
       later = Infinity;
+    // The friend who runs himself and would be there about as soon.
+    let friend = -1,
+      his = Infinity,
+      high = false;
     // Nobody gets to a sure one.
     for (let k = this.stroke?.sure ? men.length : 0; k < men.length; k += 1) {
       const m = men[k]!;
+      if (this.tried.has(k)) continue;
       const keeps = k === this.keeper;
       const ready = first
         ? keeps
@@ -703,6 +870,11 @@ export class Play {
           const dives = y < 1.4 && need(1.35) <= t;
           if (!stands && !dives) continue;
           mine = t;
+          if (this.steered.has(k) && t < his) {
+            his = t;
+            friend = k;
+            high = true;
+          }
           if (t < best || (!air && t < best + 0.6)) {
             best = t;
             who = k;
@@ -736,10 +908,22 @@ export class Play {
           dive = down;
         }
       }
+      if (this.steered.has(k) && mine < his) {
+        his = mine;
+        friend = k;
+        high = false;
+      }
       if (mine < later && k !== who) {
         later = mine;
         second = k;
       }
+    }
+    if (friend >= 0 && friend !== who && his < best + FIRST && (high || !air)) {
+      second = who;
+      who = friend;
+      best = his;
+      air = high;
+      dive = false;
     }
     if (who < 0) {
       // Over the boundary: the nearest one runs all the same.
@@ -804,12 +988,18 @@ export class Play {
     }
     if (this.holder >= 0) {
       if (this.t < this.due) return;
-      if (this.away) this.throwIn();
+      if (this.away || this.to) this.throwIn(this.to);
       else if (this.stop === Infinity) this.stop = this.t;
       return;
     }
     const m = men[this.chaser];
     if (!m) return;
+    if (this.steered.has(this.chaser)) {
+      // His own hands: nobody does it for him, but it does not wait for ever.
+      if (this.t < this.due + MISSED || this.rope) return;
+      this.tried.add(this.chaser);
+      return this.again();
+    }
     const d = Math.hypot(ball.x - m.x, ball.z - m.z);
     if (this.catching) {
       if (this.t < this.due) return;
@@ -821,59 +1011,16 @@ export class Play {
           ? Math.abs(ball.vz) > gloves(hands)
           : ball.speed > hands) &&
         !this.helps(this.chaser, this.due);
-      if (hard) {
-        this.on?.({ type: 'spill', man: this.chaser });
-        ball.launch(ball.vx * 0.2, 0.8, ball.vz * 0.2);
-        this.bounces = Math.max(1, this.bounces);
-        return this.again(0.55);
-      }
-      this.holder = this.chaser;
-      const glove = this.holder === this.keeper;
-      this.on?.({
-        type: 'pick',
-        man: this.chaser,
-        air: true,
-        dive: this.diving,
-        glove,
-      });
-      const s = this.stroke!;
-      this.finish({
-        runs: 0,
-        out: 'caught',
-        word: 'CAUGHT!',
-        by: glove ? 'keeper' : undefined,
-        appeal:
-          glove && s.thin
-            ? { kind: 'behind', touched: true, bat: this.touch, loud: s.loud }
-            : undefined,
-      });
-      return;
+      if (hard) return this.spills(this.chaser);
+      return this.caught();
     }
     if (
       ball.y < 1.35 &&
       (this.t >= this.due
         ? d < (this.diving ? 1.9 : 1.45)
         : d < 0.75 && ball.speed < 7)
-    ) {
-      this.holder = this.chaser;
-      this.on?.({
-        type: 'pick',
-        man: this.chaser,
-        air: false,
-        dive: this.diving,
-        glove: this.holder === this.keeper,
-      });
-      m.job = 'hold';
-      this.picked = this.t;
-      // A ball that is still rolling fast costs a moment more.
-      this.due =
-        this.t +
-        (this.helps(this.chaser, this.t) ? QUICK : HOLD) +
-        (this.diving ? RISE : 0) +
-        Math.min(0.2, ball.speed * 0.012) +
-        TURN * Math.hypot(m.vx, m.vz);
-      return;
-    }
+    )
+      return this.grabs(this.helps(this.chaser, this.t) ? QUICK : HOLD);
     if (
       this.t > this.due + 0.05 ||
       (ball.speed < 0.05 && this.due === Infinity)
@@ -881,17 +1028,71 @@ export class Play {
       this.again();
     else if (ball.rolling && ball.speed < 1.2) this.aim(m, ball.x, ball.z, 0.4);
   }
+  /** Too hard for a hand at full stretch. */
+  private spills(man: number) {
+    const { ball } = this;
+    this.on?.({ type: 'spill', man });
+    ball.launch(ball.vx * 0.2, 0.8, ball.vz * 0.2);
+    this.bounces = Math.max(1, this.bounces);
+    this.landed = Math.min(this.landed, this.t);
+    this.again(0.55);
+  }
+  private caught() {
+    this.holder = this.chaser;
+    const glove = this.holder === this.keeper;
+    this.on?.({
+      type: 'pick',
+      man: this.chaser,
+      air: true,
+      dive: this.diving,
+      glove,
+    });
+    const s = this.stroke!;
+    this.finish({
+      runs: 0,
+      out: 'caught',
+      word: 'CAUGHT!',
+      by: glove ? 'keeper' : undefined,
+      appeal:
+        glove && s.thin
+          ? { kind: 'behind', touched: true, bat: this.touch, loud: s.loud }
+          : undefined,
+    });
+  }
+  /** Off the ground into the hand; it is thrown after `wait`. */
+  private grabs(wait: number) {
+    const { ball } = this;
+    const m = this.men[this.chaser]!;
+    this.holder = this.chaser;
+    this.on?.({
+      type: 'pick',
+      man: this.chaser,
+      air: false,
+      dive: this.diving,
+      glove: this.holder === this.keeper,
+    });
+    m.job = 'hold';
+    this.picked = this.t;
+    // A ball that is still rolling fast costs a moment more.
+    this.due =
+      this.t +
+      wait +
+      (this.diving ? RISE : 0) +
+      Math.min(0.2, ball.speed * 0.012) +
+      TURN * Math.hypot(m.vx, m.vz);
+  }
   private again(wait = 0) {
     this.send(false);
     this.due += wait;
   }
 
-  private throwIn() {
+  private throwIn(to?: 1 | -1) {
     const { men, ball } = this;
     const { half } = this.setup.ground;
     const from = men[this.holder]!;
     // To the end where the runner has further to go.
-    const end = this.weaker(from);
+    const end = to ?? this.weaker(from);
+    this.to = undefined;
     this.flying = end;
     ball.place(from.x, 1.75, from.z);
     goal[0] = end * (half + 0.05);
@@ -917,7 +1118,7 @@ export class Play {
     const top = this.setup.legs[r === this.runners[0] ? 0 : 1]!;
     return way / Math.max(top * 0.7, Math.min(top, r.v + 1.5));
   }
-  private weaker(m: { x: number; z: number }): 1 | -1 {
+  weaker(m: { x: number; z: number }): 1 | -1 {
     const { half } = this.setup.ground;
     const spare = (end: 1 | -1) => {
       const r = this.runners.find((x) => x.end === end)!;
@@ -1141,6 +1342,27 @@ export class Play {
 
   private move(k: number) {
     const m = this.men[k]!;
+    const own = this.steered.get(k);
+    if (own && this.phase === 'live') {
+      // After the friend, who is a little ahead of what is known here.
+      const t = Math.min(0.3, this.t - own.at);
+      let vx = own.vx + (own.x + own.vx * t - m.x) * OWN.pull,
+        vz = own.vz + (own.z + own.vz * t - m.z) * OWN.pull;
+      const v = Math.hypot(vx, vz);
+      const top = v > OWN.top ? OWN.top / v : 1;
+      vx = vx * top - m.vx;
+      vz = vz * top - m.vz;
+      const a = Math.hypot(vx, vz),
+        most = OWN.grip * STEP;
+      const g = a > most ? most / a : 1;
+      m.vx += vx * g;
+      m.vz += vz * g;
+      m.x += m.vx * STEP;
+      m.z += m.vz * STEP;
+      m.tx = m.x;
+      m.tz = m.z;
+      return;
+    }
     const dx = m.tx - m.x,
       dz = m.tz - m.z;
     const d = Math.hypot(dx, dz);
