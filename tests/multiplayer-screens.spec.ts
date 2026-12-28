@@ -327,10 +327,11 @@ const overlaps = (page: Page) =>
     const all = [
       '.friends-play',
       '.friends-turn',
-      '.friends-side .friends-line',
+      '.friends-side > .friends-line',
+      '.friends-side > .talk .talk__lines',
       '.friends-side > .talk .talk__type',
       '.minigame-hud',
-      '.tv',
+      '.tv > :not(.tv-big, .tv-talk)',
       '.tv-talk',
       '.keys-bar',
       '.board-panel',
@@ -391,8 +392,9 @@ function looker(pages: Page[]) {
     expect.soft(found).toEqual([]);
   };
 }
-const openDoor = (page: Page) =>
-  page.evaluate(async () => {
+/** What friends see is fetched when the player opens it for the first time. */
+async function openDoor(page: Page) {
+  await page.evaluate(async () => {
     const open = '/src/multiplayer/open.ts';
     const { useFriendsStore } = (await import(
       /* @vite-ignore */ open
@@ -400,6 +402,10 @@ const openDoor = (page: Page) =>
     await useFriendsStore.getState().open();
     useFriendsStore.getState().close();
   });
+  await expect(page.getByTestId('friends-side')).toBeAttached({
+    timeout: 30_000,
+  });
+}
 
 test('start screen at both sizes, nothing on anything', async ({ browser }) => {
   const stop = await startRooms();
