@@ -6,16 +6,19 @@ import type { Match, Member } from '../protocol';
 import {
   LOG,
   LONGEST,
+  RULES,
   clean,
   codeOf,
   isOver,
   merge,
   resultOf,
   rolesOf,
+  rulesFor,
   scoreAfter,
   scoreBefore,
   viewOf,
 } from './cricket-rules';
+import type { Rules } from './cricket-rules';
 
 const team = (n: number, from: number): Member[] =>
   Array.from({ length: n }, (_, i) => ({ id: `p${from + i}` }));
@@ -40,6 +43,43 @@ describe('cricket of two teams', () => {
     expect(codeOf({ runs: 1, out: 'runout', partner: undefined })).toBe(
       codeOf({ runs: 1, out: 'runout', partner: false }),
     );
+  });
+
+  test('five or ten overs: the order goes round with every over', () => {
+    const five = rulesFor(1, 1),
+      ten = rulesFor(2, 0);
+    expect([five, ten, rulesFor()]).toEqual([
+      { overs: 5, wickets: 5 },
+      { overs: 10, wickets: 3 },
+      RULES,
+    ]);
+    const m = matchOf(3);
+    const names = (rules: Rules, role: 'batter' | 'bowler') =>
+      Array.from({ length: rules.overs * 6 }, (_, k) =>
+        name(rolesOf(m, c(1).repeat(k), rules)[role]),
+      );
+    const bats = names(five, 'batter');
+    expect(bats.filter((_, k) => k % 6 === 0)).toEqual([
+      'p1',
+      'p2',
+      'p3',
+      'p1',
+      'p2',
+    ]);
+    expect(new Set(bats.slice(0, 6)).size).toBe(1);
+    expect(new Set(names(ten, 'bowler')).size).toBe(3);
+    const full = c(1).repeat(30);
+    expect(rolesOf(m, full, five).side).toBe(1);
+    expect(isOver(full + OUT.repeat(4), five)).toBe(false);
+    expect(isOver(full + OUT.repeat(5), five)).toBe(true);
+    // The score puts the same batter at the bat as the turns.
+    const view = viewOf(m, 0, name, () => undefined, five);
+    expect(now(scoreBefore(full, view)).batters).toHaveLength(6);
+    expect(now(scoreAfter(c(1).repeat(19), view)).striker).toBe(0);
+    // The longest match fits on the line.
+    let log = '';
+    while (!isOver(log, ten)) log += rolesOf(m, log, ten).helped ? c(0) : WIDE;
+    expect(LOG.test(log)).toBe(true);
   });
 
   test('two overs and three wickets, then the others with a target', () => {

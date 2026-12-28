@@ -163,6 +163,8 @@ export function runLeft(before: number) {
 }
 
 const p = new Vector3();
+/** Nobody is faster than this on the way to his place (m/s). */
+const HURRY = 11;
 
 export class Bodies {
   readonly you: Athlete;
@@ -350,9 +352,64 @@ export class Bodies {
     return true;
   }
 
+  /**
+   * What somebody still has to walk to the place where the game has him (m).
+   * Only for friends (`glides`): in the game for one the picture is cut.
+   */
+  private readonly gaps = new Map<Athlete, { x: number; z: number }>();
+  /** He is wherever he should be. */
+  arrived(who: Athlete) {
+    const gap = this.gaps.get(who);
+    if (gap) gap.x = gap.z = 0;
+  }
+  /** On to the next ball: whatever he was doing comes to its end. */
+  setsOff(who: Athlete) {
+    who.relax();
+    who.hop = 0;
+    if (who.motion) who.t = Math.max(who.t, who.motion.seconds - 0.3);
+  }
+  far(who: Athlete): boolean {
+    const gap = this.gaps.get(who);
+    return gap !== undefined && Math.hypot(gap.x, gap.z) > 0.3;
+  }
+  /**
+   * `p` is where he should be. When that is a leap away he runs there in about
+   * `left` seconds, and `p` is where he is on this way.
+   */
+  private eases(dt: number, who: Athlete, left: number) {
+    if (!this.g.glides) return;
+    let gap = this.gaps.get(who);
+    if (!gap) this.gaps.set(who, (gap = { x: 0, z: 0 }));
+    const { at } = who;
+    if (
+      Math.hypot(p.x + gap.x - at.x, p.z + gap.z - at.z) >
+      0.08 + HURRY * dt
+    ) {
+      gap.x = at.x - p.x;
+      gap.z = at.z - p.z;
+    }
+    const d = Math.hypot(gap.x, gap.z);
+    if (!d) return;
+    const v = clamp(d / Math.max(0.2, left), Math.min(6, 1 + 3 * d), HURRY);
+    const k = Math.max(0, 1 - (v * dt) / d);
+    gap.x *= k;
+    gap.z *= k;
+    p.x += gap.x;
+    p.z += gap.z;
+  }
+  /** Seconds until the bowler sets off, and until the ball leaves his hand. */
+  private get sets() {
+    return this.g.phase === 'ready' ? Math.max(0, this.g.wait) : 0;
+  }
+  private get goes() {
+    const { phase, clock } = this.g;
+    return phase === 'ready' ? this.sets + RUNUP : Math.max(0, -clock);
+  }
+
   /** Puts everybody where the play has them, without running there. */
   settlePeople() {
     const { stage, play } = this.g;
+    for (const who of this.gaps.keys()) this.arrived(who);
     play.men.forEach((m, k) => {
       stage.p(m.x, m.z, 0, p);
       const who = this.men[k]!;
@@ -402,7 +459,10 @@ export class Bodies {
       (m.x - m.home[0]);
     const b = -0.75 + (m.home[1] + 0.75) * k + (m.z - m.home[1]);
     stage.p(a, b, 0, p);
+    this.eases(dt, who, this.sets + 0.4);
     who.follow(dt, p.x, p.z);
+    if (this.g.phase === 'ready' && this.far(who))
+      return who.face(dt, Math.atan2(-who.vx, -who.vz), 9);
     if (this.g.phase === 'runup' && !who.busy && arm >= -BOWL.contact)
       who.play(BOWL, arm + BOWL.contact);
     if (arm < 1 || play.phase === 'flight') who.face(dt, stage.yaw);
@@ -425,8 +485,9 @@ export class Bodies {
     const who = this.men[k]!,
       m = play.men[k]!;
     stage.p(m.x, m.z, 0, p);
+    this.eases(dt, who, this.goes);
     // A new field: they walk there.
-    if (Math.hypot(p.x - who.at.x, p.z - who.at.z) > 0.7)
+    if (!this.g.glides && Math.hypot(p.x - who.at.x, p.z - who.at.z) > 0.7)
       who.go(dt, p.x, p.z, 7);
     else who.follow(dt, p.x, p.z);
     if (k === play.keeper && this.g.phase !== 'ready')
@@ -681,11 +742,31 @@ export class Bodies {
           0.2,
         );
       if (play.passed) striker.relax();
-      striker.push(dt, 0, 0);
+      if (this.g.glides) {
+        stage.p(crease - 0.02, 0.36, 0, p);
+        this.eases(dt, striker, this.goes - 0.5);
+        striker.follow(dt, p.x, p.z);
+        const walks = this.far(striker);
+        striker.stand(walks ? RUN_WITH_BAT : BAT_READY);
+        striker.face(
+          dt,
+          walks
+            ? Math.atan2(-striker.vx, -striker.vz)
+            : stage.yaw + Math.PI / 2,
+          9,
+        );
+      } else striker.push(dt, 0, 0);
       // The partner backs up while the ball is on its way.
       const out = clamp((this.g.clock - 0.1) / 0.6, 0, 1) * 0.9;
       stage.p(-crease - 0.15 + out, 1.5, 0, p);
+      this.eases(dt, partner, this.goes);
       partner.follow(dt, p.x, p.z);
+      if (this.g.glides)
+        partner.face(
+          dt,
+          this.far(partner) ? Math.atan2(-partner.vx, -partner.vz) : stage.yaw,
+          9,
+        );
       return;
     }
     play.runners.forEach((r, i) => {
@@ -695,6 +776,7 @@ export class Bodies {
       const b0 = stage.b(who.at.x, who.at.z);
       const b = runs ? b0 + clamp(lane - b0, -2.2 * dt, 2.2 * dt) : b0;
       stage.p(r.x - (i ? 0.15 : 0.02), b, 0, p);
+      this.eases(dt, who, 0.4);
       who.follow(dt, p.x, p.z);
       if (runs) {
         who.stand(RUN_WITH_BAT);

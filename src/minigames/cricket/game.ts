@@ -977,13 +977,7 @@ export class Cricket implements Session {
     this.lets = this.bodies.sighs = false;
     this.clock = -RUNUP;
     this.slip = 0;
-    this.told = this.taking
-      ? {
-          word: this.weBat ? 'Your batsmen walk out' : 'Take the field',
-          sub: 'Click to skip',
-          tone: 'plain',
-        }
-      : undefined;
+    this.told = this.taking ? { ...this.opening(), tone: 'plain' } : undefined;
     this.word = '';
     this.streak.tint(kindOf(this.next!.kind).tint);
     this.barAt = undefined;
@@ -996,7 +990,7 @@ export class Cricket implements Session {
     this.home = this.stage.yaw + (this.batting ? Math.PI : 0);
     stagePlayer(this);
     this.forget();
-    this.place();
+    this.place(this.glides && !this.taking);
   }
 
   /** Seconds before he may run in. */
@@ -1020,8 +1014,8 @@ export class Cricket implements Session {
     return bat - way * clamp(0.28 - up * 0.3, -0.01, 0.56);
   }
 
-  /** Everybody to his place for the ball. */
-  protected place() {
+  /** Everybody to his place for the ball; `soft`: whoever is seen walks there. */
+  protected place(soft = false) {
     const { stage, ground, play } = this;
     const { half, crease } = ground;
     const away = stage.yaw,
@@ -1035,9 +1029,14 @@ export class Cricket implements Session {
     ) => {
       stage.p(a, b, 0, p);
       who.stand(stance);
-      who.place(p.x, stage.court.y, p.z, yaw);
       who.root.visible = true;
+      if (seen?.has(who)) return this.bodies.setsOff(who);
+      who.place(p.x, stage.court.y, p.z, yaw);
+      this.bodies.arrived(who);
     };
+    const seen = soft
+      ? new Set(stage.athletes.filter((who) => who.root.visible))
+      : undefined;
     for (const who of stage.athletes) who.root.visible = false;
     this.seat();
     // Side-on: the bat's side (−x of the body) towards the bowler.
@@ -1105,6 +1104,37 @@ export class Cricket implements Session {
 
   // ---------------------------------------------------- what friends change
   // (src/multiplayer/games/cricket.ts)
+
+  /** What the two teams are called, when they have names. */
+  protected get teams(): Readonly<Record<Side, string>> | undefined {
+    return undefined;
+  }
+  /** Nobody on this side of the screen plays: they only look on. */
+  get looksOn() {
+    return false;
+  }
+  /** Friends look on: nobody jumps to his place, everybody walks. */
+  get glides() {
+    return false;
+  }
+  /** Said while an innings begins. */
+  protected opening(): { word: string; sub: string } {
+    return {
+      word: this.weBat ? 'Your batsmen walk out' : 'Take the field',
+      sub: 'Click to skip',
+    };
+  }
+  /** The commentary of this match only: numbers of the rows of the start screen. */
+  protected speak(voice: number, style: number) {
+    const choice = (Object.keys(CHOICES) as Choice[])[voice];
+    const manner = MANNERS[style];
+    if (manner && manner !== this.voice.style) {
+      this.talk.silence();
+      this.voice.style = manner;
+    }
+    if (choice && choice !== this.talk.choice) this.talk.choose(choice);
+    this.fetchVoices();
+  }
 
   /** Your own hands hold the bat. */
   protected get yours() {
@@ -1359,7 +1389,7 @@ export class Cricket implements Session {
     this.taking = false;
     this.told = undefined;
     this.wait = skip ? Math.min(QUICK, this.pauseBefore) : this.pauseBefore;
-    this.place();
+    this.place(this.glides);
     return false;
   }
 
@@ -1368,7 +1398,7 @@ export class Cricket implements Session {
     if (this.taking && this.takesField()) return;
     if (this.batting) {
       const striker = this.bodies.pair[0]!;
-      if (this.wait < 1.2 && !this.tapped) {
+      if (this.wait < 1.2 && !this.tapped && !this.bodies.far(striker)) {
         this.tapped = true;
         striker.play(TAP);
       }
@@ -1422,7 +1452,7 @@ export class Cricket implements Session {
       this.phase = 'ready';
       this.wait = 0.25;
       this.clock = -RUNUP;
-      this.place();
+      this.place(this.glides);
       this.word = KEEP_HOLDING;
       return;
     }
@@ -1871,7 +1901,7 @@ export class Cricket implements Session {
     if (matchOver(m)) {
       const won = ending(m)?.winner;
       this.told = {
-        word: verdict(m),
+        word: verdict(m, this.teams),
         sub: this.card(),
         tone: won === 'you' ? 'good' : won ? 'bad' : 'plain',
       };
@@ -1887,9 +1917,12 @@ export class Cricket implements Session {
       if (won === 'you') playSound('duff-win', { delay: 0.6 });
     } else if (inningsOver(m)) {
       const i = now(m);
+      const { teams } = this;
+      const other = i.side === 'you' ? 'them' : 'you';
+      const next = i.side === 'you' ? 'Now you bowl.' : 'Now you bat.';
       this.told = {
-        word: `${i.side === 'you' ? 'You' : 'They'} made ${scoreOf(i)}`,
-        sub: `${i.side === 'you' ? 'They need' : 'You need'} ${i.runs + 1} to win. ${i.side === 'you' ? 'Now you bowl.' : 'Now you bat.'}`,
+        word: `${teams?.[i.side] ?? (i.side === 'you' ? 'You' : 'They')} made ${scoreOf(i)}`,
+        sub: `${teams?.[other] ?? (i.side === 'you' ? 'They' : 'You')} need ${i.runs + 1} to win.${this.looksOn ? '' : ` ${next}`}`,
         tone: 'plain',
       };
       this.phase = 'break';
@@ -1902,7 +1935,7 @@ export class Cricket implements Session {
   private card(): string {
     return this.match!.innings.map(
       (i) =>
-        `${i.side === 'you' ? 'You' : 'They'} ${scoreOf(i)} (${overs(i.balls)})`,
+        `${this.teams?.[i.side] ?? (i.side === 'you' ? 'You' : 'They')} ${scoreOf(i)} (${overs(i.balls)})`,
     ).join(' · ');
   }
   private finish() {
@@ -1916,10 +1949,17 @@ export class Cricket implements Session {
     const details: string[] = [];
     const me = best('you'),
       he = best('them');
-    if (me) details.push(`Your best: ${me.name}, ${me.runs} (${me.balls})`);
-    if (he) details.push(`Their best: ${he.name}, ${he.runs} (${he.balls})`);
+    const { teams } = this;
+    if (me)
+      details.push(
+        `${teams ? `Best of ${teams.you}` : 'Your best'}: ${me.name}, ${me.runs} (${me.balls})`,
+      );
+    if (he)
+      details.push(
+        `${teams ? `Best of ${teams.them}` : 'Their best'}: ${he.name}, ${he.runs} (${he.balls})`,
+      );
     this.done = {
-      summary: `${verdict(m)}. ${this.card()}`,
+      summary: `${verdict(m, teams)}. ${this.card()}`,
       score: {
         runs: mine?.runs ?? 0,
         wickets: mine?.wickets ?? 0,
@@ -2124,7 +2164,11 @@ export class Cricket implements Session {
       runs = needed(m);
     const count = `${left} ball${left === 1 ? '' : 's'}`;
     screen.board({
-      team: i.side === 'you' ? 'You bat' : 'They bat',
+      team: this.teams
+        ? `${this.teams[i.side]} bat`
+        : i.side === 'you'
+          ? 'You bat'
+          : 'They bat',
       target: goal,
       runs: i.runs,
       wickets: i.wickets,
