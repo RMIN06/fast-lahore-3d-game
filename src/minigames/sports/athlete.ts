@@ -3,6 +3,10 @@ import type { Object3D } from 'three';
 import { BodySolver, newPosture } from './body';
 import type { Feet, Posture } from './body';
 import type { Figure } from './players';
+import { Gait } from './gait';
+import { angle } from '../../realism/people-feet';
+import { Spring } from '../../systems/bodies/spring';
+import { warpTime } from '../../systems/bodies/warp';
 
 // A player on a court: steps with planted feet, holds a stance and plays
 // motions (strokes, kicks, dives) that reach for the real ball.
@@ -170,6 +174,16 @@ export class Steps implements Feet {
   phase = 0;
   /** Set for one frame when a foot lands (0 none, 1 walk … 2 run). */
   landed = 0;
+  /** Walks and runs like the recorded people; without it as the first athletes did. */
+  full = true;
+  readonly gait = new Gait();
+  readonly arms: [Vector3, Vector3] = [new Vector3(), new Vector3()];
+  free = 0;
+  /** How much of the walk is in the body, and how much of it goes forward (-1..1). */
+  going01 = 0;
+  forward = 1;
+  private was = 0;
+  private brakes = 0;
   private x: [number, number] = [0, 0];
   private z: [number, number] = [0, 0];
   private turn: [number, number] = [0, 0];
@@ -179,6 +193,8 @@ export class Steps implements Feet {
   private ft: [number, number] = [0, 0];
   private up: [boolean, boolean] = [false, false];
   private idle: [number, number] = [1, 1];
+  /** How far each standing foot is out of place (m). */
+  private off: [number, number] = [0, 0];
   private effort = 0;
   private going = false;
 
@@ -224,8 +240,28 @@ export class Steps implements Feet {
     const cycle =
       (speed < 2 ? 1.12 - 0.12 * speed : 0.88 - 0.065 * (speed - 2)) *
       Math.sqrt(this.scale);
-    const T = Math.max(0.54, cycle);
-    const duty = 0.6 - 0.33 * this.run;
+    const { full, gait } = this;
+    let T = Math.max(0.54, cycle);
+    let duty = 0.6 - 0.33 * this.run;
+    if (full) {
+      const size = this.scale;
+      const on = speed > 0.01 ? -(vx * sin + vz * cos) / speed : 1;
+      this.forward += (on - this.forward) * Math.min(1, dt * 10);
+      gait.set(speed / Math.sqrt(size));
+      // Sideways and backwards one takes shorter steps.
+      const short = 1 - 0.3 * (1 - Math.max(0, this.forward));
+      if (dt > 0)
+        this.brakes +=
+          ((this.was - speed) / dt - this.brakes) * (1 - Math.exp(-dt / 0.05));
+      this.was = speed;
+      // Who brakes does not wait for the next step: quick short ones.
+      if (moving)
+        T = Math.min(
+          (gait.stride * size * short) / speed,
+          this.brakes > 3 ? 0.6 : 1.45,
+        );
+      duty = gait.duty;
+    }
     if (moving && !this.going) {
       // Set off with the foot that is further behind.
       const behind = (i: 0 | 1) =>
@@ -242,13 +278,21 @@ export class Steps implements Feet {
       : 1;
     for (const s of [0, 1] as const) {
       const o = s ? 1 : -1;
-      const dx = o * width * narrow * this.scale,
+      const half =
+        full && moving
+          ? width +
+            (gait.width - width) *
+              Math.min(1, speed / 2) *
+              Math.abs(this.forward)
+          : width * narrow;
+      const dx = o * half * this.scale,
         dz = (s ? stagger : -stagger) * this.scale * 0.5 * (moving ? 0.3 : 1);
       const hx = px + cos * dx + sin * dz,
         hz = pz - sin * dx + cos * dz;
       const want = yaw - o * splay;
       if (moving) {
         const lp = (this.phase + s * 0.5) % 1;
+        this.off[s] = Math.hypot(this.x[s] - hx, this.z[s] - hz) / this.scale;
         this.idle[s] = 1;
         if (lp < duty) {
           if (this.up[s]) {
@@ -259,11 +303,17 @@ export class Steps implements Feet {
           // The heel comes up at the end of the step on the ground.
           const e = clamp((lp / duty - 0.62) / 0.38, 0, 1);
           this.pitch[s] = e * e * (0.55 + 0.35 * this.run) * this.effort;
+          if (full) {
+            const u = lp / duty;
+            this.pitch[s] = this.toes(gait.foot(false, u, 1));
+            this.h[s] = gait.foot(false, u, 0) * this.scale * this.effort;
+          }
         } else {
           if (!this.up[s]) this.begin(s);
           const u = (lp - duty) / (1 - duty);
-          const left = (1 - u) * (1 - duty) * T + duty * T * 0.43;
-          const k = smooth(u);
+          const left =
+            (1 - u) * (1 - duty) * T + (full ? gait.lead * T : duty * T * 0.43);
+          const k = full ? gait.foot(true, u, 2) : smooth(u);
           this.x[s] = this.fx[s] + (hx + vx * left - this.fx[s]) * k;
           this.z[s] = this.fz[s] + (hz + vz * left - this.fz[s]) * k;
           this.turn[s] = this.ft[s] + (want - this.ft[s]) * k;
@@ -276,6 +326,17 @@ export class Steps implements Feet {
           this.pitch[s] =
             (1 - u) * (1 - u) * (0.6 + 0.5 * this.run) -
             u * u * 0.22 * (1 - this.run) * Math.max(0, forward);
+          if (full) {
+            this.pitch[s] = this.toes(gait.foot(true, u, 1));
+            this.h[s] =
+              Math.max(
+                gait.foot(true, u, 0),
+                // The recorded walk brushes over a flat floor; a ground is not one.
+                Math.sin(Math.PI * u) * 0.03,
+              ) *
+              this.scale *
+              Math.min(1, speed);
+          }
         }
       } else {
         const other = (1 - s) as 0 | 1;
@@ -284,21 +345,27 @@ export class Steps implements Feet {
             this.begin(s);
             this.idle[s] = 0;
           }
-          this.idle[s] = Math.min(1, this.idle[s] + dt / 0.24);
+          this.idle[s] = Math.min(1, this.idle[s] + dt / (full ? 0.2 : 0.24));
           const k = smooth(this.idle[s]);
           this.x[s] = this.fx[s] + (hx - this.fx[s]) * k;
           this.z[s] = this.fz[s] + (hz - this.fz[s]) * k;
           this.turn[s] = this.ft[s] + (want - this.ft[s]) * k;
           this.h[s] = Math.sin(Math.PI * this.idle[s]) * 0.05 * this.scale;
           this.pitch[s] *= 1 - Math.min(1, dt * 12);
-          if (this.idle[s] === 1) this.up[s] = false;
+          if (this.idle[s] === 1) {
+            this.up[s] = false;
+            this.off[s] = 0;
+          }
         } else {
           this.h[s] = 0;
           this.pitch[s] *= 1 - Math.min(1, dt * 12);
           const far = Math.hypot(this.x[s] - hx, this.z[s] - hz) / this.scale;
+          this.off[s] = far;
           if (
             this.idle[other] === 1 &&
             !this.up[other] &&
+            // The foot that is further out of place goes first.
+            (!full || far >= this.off[other] * 0.98) &&
             (far > 0.075 || Math.abs(this.turn[s] - want) > 0.3)
           ) {
             this.begin(s);
@@ -316,6 +383,25 @@ export class Steps implements Feet {
       Math.cos(this.phase * Math.PI * 4 + 0.6) *
       (0.012 + 0.024 * this.run) *
       this.effort;
+    if (full) this.carry(dt);
+    else this.free = 0;
+  }
+
+  /** Toes down as in the recorded gait, as far as one goes forward. */
+  private toes(pitch: number): number {
+    const on = Math.max(0, this.forward);
+    return pitch * this.effort * (0.35 + 0.65 * on);
+  }
+  /** Hips, chest and free arms of this moment, for somebody who goes forward. */
+  private carry(dt: number) {
+    const { gait, arms } = this;
+    gait.pose(this.phase);
+    this.going01 = this.effort;
+    this.free +=
+      (this.effort * Math.max(0, this.forward) - this.free) *
+      Math.min(1, dt * 12);
+    arms[0].set(gait.body[8]!, gait.body[9]!, gait.body[10]!);
+    arms[1].set(gait.right[0]!, gait.right[1]!, gait.right[2]!);
   }
 
   private begin(s: 0 | 1) {
@@ -391,6 +477,26 @@ export class Arrival {
   }
 }
 
+export type Limb = 'handL' | 'handR' | 'footL' | 'footR';
+interface Reach {
+  at: Vector3;
+  want: number;
+  given: Spring;
+}
+const newReach = (): Reach => ({
+  at: new Vector3(),
+  want: 0,
+  given: new Spring(),
+});
+const LIMBS: readonly Limb[] = ['handL', 'handR', 'footL', 'footR'];
+/** From one motion into the next: half of the way in so long (s), all of it in so much more. */
+const INTO = 0.06,
+  OVER = 7;
+/** A limb that is led somewhere: so quickly there and back (s). */
+const LED = 0.06;
+/** What a foot, a hand or a bat makes up by itself at the contact (m). */
+const MAKES_UP = 0.35;
+
 export class Athlete {
   /** Stands at the feet, turned with the body; everything worn is inside. */
   readonly root = new Group();
@@ -425,6 +531,28 @@ export class Athlete {
   private readonly lookIn = new Vector3(0, 0, -1);
   private readonly lookNow = new Vector3(0, 0, -1);
   private readonly lean = { f: 0, s: 0 };
+  /** Leans against what the feet do; a push with the shoulder sets it going. */
+  private readonly leanOn = new Spring();
+  private readonly leanAside = new Spring();
+  private readonly slipX = new Spring();
+  private readonly slipZ = new Spring();
+  private wasVx = 0;
+  private wasVz = 0;
+  private wasYaw = 0;
+  private spin = 0;
+  /** What the last picture showed, and what is left of the way from it to a new motion. */
+  private readonly shown = newPosture();
+  private readonly rest = newPosture();
+  private left = 0;
+  private cut = false;
+  /** `strike`: seconds since it began, how long until the contact, where it began. */
+  private warp = { real: 0, seconds: 0, start: 0, on: false };
+  private readonly limbs: Record<Limb, Reach> = {
+    handL: newReach(),
+    handR: newReach(),
+    footL: newReach(),
+    footR: newReach(),
+  };
   private hold = 0;
   private breath = Math.random() * 6;
   /** Whole-body weight of the present motion. */
@@ -447,6 +575,76 @@ export class Athlete {
   /** The body has been loaded. */
   get here(): boolean {
     return this.figure.ready !== false;
+  }
+
+  /** 'full': moves like the recorded people; 'plain': exactly as the athletes did before. */
+  get feel(): 'full' | 'plain' {
+    return this.steps.full ? 'full' : 'plain';
+  }
+  set feel(feel: 'full' | 'plain') {
+    this.steps.full = feel === 'full';
+  }
+
+  /**
+   * A hand (its palm) or a foot (its instep) goes to this place in the world. Call it
+   * before `update`, every picture as long as it is wanted; it comes back by itself.
+   */
+  reachFor(limb: Limb, place: Readonly<Vector3>, amount = 1) {
+    const l = this.limbs[limb];
+    l.at.copy(place);
+    l.want = amount;
+  }
+
+  /**
+   * Meet the ball at `ball` in `seconds`: the motion is bent in time so that its
+   * contact falls on that moment, the body gives up to `slide` metres, the limb the
+   * rest. Returns what is still missing then (m); above 0.1 take another motion.
+   */
+  strike(
+    motion: Motion,
+    seconds: number,
+    ball: Readonly<Vector3>,
+    slide = 0.35,
+  ): number {
+    const from = Math.max(0, motion.contact - Math.max(seconds, 0.03) * 1.9);
+    this.play(motion, from);
+    this.warp.on = true;
+    this.warp.real = 0;
+    this.warp.seconds = Math.max(seconds, 0.03);
+    this.warp.start = from;
+    this.aim.copy(ball);
+    this.aiming = true;
+    // Where the ball is for the body at that moment, against where the motion meets it.
+    this.local(ball, tmp2);
+    const c = Math.cos(this.yaw),
+      s = Math.sin(this.yaw);
+    const gx = this.vx * seconds,
+      gz = this.vz * seconds;
+    tmp2.x -= c * gx - s * gz;
+    tmp2.z -= s * gx + c * gz;
+    this.meetPoint(motion, tmp);
+    tmp2.sub(tmp);
+    const flat = Math.hypot(tmp2.x, tmp2.z);
+    const k = flat > 1e-6 ? Math.min(1, slide / flat) : 0;
+    this.slide.set(
+      (c * tmp2.x + s * tmp2.z) * k,
+      0,
+      (-s * tmp2.x + c * tmp2.z) * k,
+    );
+    const far = Math.hypot(tmp2.x * (1 - k), tmp2.y, tmp2.z * (1 - k));
+    return Math.max(0, far - MAKES_UP * this.solver.scale);
+  }
+  /** Where the body goes for a strike, against `at` (m, world). */
+  private readonly slide = new Vector3();
+
+  /** Shoulder against shoulder: the body gives way and catches itself; `at` stays. */
+  shove(vx: number, vz: number) {
+    this.slipX.v += clamp(vx, -4, 4);
+    this.slipZ.v += clamp(vz, -4, 4);
+    const c = Math.cos(this.yaw),
+      s = Math.sin(this.yaw);
+    this.leanOn.v -= clamp(vx * s + vz * c, -3, 3) * 2.2;
+    this.leanAside.v += clamp(vx * c - vz * s, -3, 3) * 2.2;
   }
 
   stand(stance: Stance) {
@@ -488,12 +686,23 @@ export class Athlete {
     this.hop = 0;
     this.motion = undefined;
     this.weight = 0;
-    this.aiming = false;
+    this.aiming = this.cut = this.warp.on = false;
+    this.left = 0;
+    this.slipX.set(0);
+    this.slipZ.set(0);
+    this.leanOn.set(0);
+    this.leanAside.set(0);
+    this.slide.set(0, 0, 0);
+    this.wasVx = this.wasVz = this.spin = 0;
+    this.wasYaw = yaw;
     this.steps.reset(x, z, yaw, this.stance.width, this.stance.stagger);
     this.look.set(x - Math.sin(yaw) * 8, y + 1.3, z - Math.cos(yaw) * 8);
   }
 
   play(motion: Motion, at = 0, rate = 1) {
+    // Out of another motion: its pose dies away instead of being gone at once.
+    if (this.motion && this.weight > 0.02) this.cut = true;
+    this.warp.on = false;
     this.motion = motion;
     this.t = at;
     this.rate = rate;
@@ -523,6 +732,7 @@ export class Athlete {
   }
   /** Seconds until contact at the present rate (negative after it). */
   get untilContact() {
+    if (this.warp.on) return this.warp.seconds - this.warp.real;
     return this.motion ? (this.motion.contact - this.t) / this.rate : Infinity;
   }
   get busy() {
@@ -601,8 +811,8 @@ export class Athlete {
 
   /** World place → this player's own space. */
   local(p: Vector3, out: Vector3): Vector3 {
-    const x = p.x - this.at.x,
-      z = p.z - this.at.z;
+    const x = p.x - this.at.x - this.slipX.x,
+      z = p.z - this.at.z - this.slipZ.x;
     const c = Math.cos(this.yaw),
       s = Math.sin(this.yaw);
     return out.set(c * x - s * z, p.y - this.at.y - this.hop, s * x + c * z);
@@ -611,9 +821,9 @@ export class Athlete {
     const c = Math.cos(this.yaw),
       s = Math.sin(this.yaw);
     return out.set(
-      this.at.x + c * p.x + s * p.z,
+      this.at.x + this.slipX.x + c * p.x + s * p.z,
       this.at.y + this.hop + p.y,
-      this.at.z - s * p.x + c * p.z,
+      this.at.z + this.slipZ.x - s * p.x + c * p.z,
     );
   }
   /** Where the held thing's point `along` metres from the grip is now. */
@@ -691,6 +901,123 @@ export class Athlete {
       if (!s.tracks[VEC[i]![0]]) VEC[i]![1](b).multiplyScalar(1 - e);
   }
 
+  /** Springs of the whole body: against acceleration, into curves, after a push, towards a ball. */
+  private yields(dt: number) {
+    if (dt <= 0) return;
+    const c = Math.cos(this.yaw),
+      s = Math.sin(this.yaw);
+    const e = 1 - Math.exp(-dt / 0.09);
+    const ax = clamp((this.vx - this.wasVx) / dt, -30, 30),
+      az = clamp((this.vz - this.wasVz) / dt, -30, 30);
+    this.wasVx = this.vx;
+    this.wasVz = this.vz;
+    this.spin += (angle(this.yaw - this.wasYaw) / dt - this.spin) * e;
+    this.wasYaw = this.yaw;
+    const on = -(ax * s + az * c),
+      aside = ax * c - az * s;
+    this.leanOn.to(clamp(on * 0.017, -0.16, 0.2), 0.09, dt);
+    this.leanAside.to(clamp(aside * 0.034, -0.26, 0.26), 0.09, dt);
+    const strikes = this.warp.on && this.warp.real < this.warp.seconds;
+    // There at the contact; afterwards softly back to where the game has him.
+    const soon = strikes
+      ? Math.max((this.warp.seconds - this.warp.real) / 4, 0.02)
+      : 0.14;
+    this.slipX.to(strikes ? this.slide.x : 0, soon, dt);
+    this.slipZ.to(strikes ? this.slide.z : 0, soon, dt);
+  }
+
+  /** What was shown before a new motion dies away in it. */
+  private blend(dt: number) {
+    const { posture: p, rest, shown } = this;
+    if (this.cut) {
+      this.cut = false;
+      this.left = INTO * OVER;
+      for (let i = 0; i < VEC.length; i += 1) {
+        const of = VEC[i]![1];
+        of(rest).subVectors(of(shown), of(p));
+      }
+      for (const i of [0, 1] as const) {
+        rest.reach[i] = shown.reach[i] - p.reach[i];
+        rest.step[i] = shown.step[i] - p.step[i];
+        rest.toeDown[i] = shown.toeDown[i] - p.toeDown[i];
+      }
+    } else if (this.left > 0) {
+      this.left -= dt;
+      // Gone before the ball is met.
+      const until = this.untilContact;
+      const half = until > 0 ? Math.min(INTO, Math.max(until / 6, 0.01)) : INTO;
+      const k = this.left > 0 ? Math.pow(0.5, dt / half) : 0;
+      for (let i = 0; i < VEC.length; i += 1)
+        VEC[i]![1](rest).multiplyScalar(k);
+      for (const i of [0, 1] as const) {
+        rest.reach[i] *= k;
+        rest.step[i] *= k;
+        rest.toeDown[i] *= k;
+      }
+    }
+    if (this.left > 0) {
+      for (let i = 0; i < VEC.length; i += 1) {
+        const of = VEC[i]![1];
+        of(p).add(of(rest));
+      }
+      for (const i of [0, 1] as const) {
+        p.reach[i] = clamp(p.reach[i] + rest.reach[i], 0, 1);
+        p.step[i] = clamp(p.step[i] + rest.step[i], 0, 1);
+        p.toeDown[i] += rest.toeDown[i];
+      }
+    }
+    copyPosture(shown, p);
+  }
+
+  /** Limbs that somebody asked for (`reachFor`). */
+  private lead(dt: number) {
+    const { posture: p } = this;
+    const k = this.solver.scale;
+    for (let i = 0; i < LIMBS.length; i += 1) {
+      const l = this.limbs[LIMBS[i]!];
+      const w = clamp(l.given.to(l.want, LED, dt), 0, 1);
+      l.want = 0;
+      if (w < 0.004) continue;
+      this.local(l.at, tmp);
+      const s = (i % 2) as 0 | 1;
+      if (i < 2) {
+        tmp.multiplyScalar(1 / k);
+        // An arm that hangs begins at the hip.
+        if (p.reach[s] < 0.01) p.hands[s].set(s ? 0.25 : -0.25, 0.85, -0.05);
+        p.hands[s].lerp(tmp, w);
+        p.reach[s] = Math.max(p.reach[s], w);
+      } else {
+        tmp.sub(way.set(0, 0.09, -0.16)).multiplyScalar(1 / k);
+        tmp.y = Math.max(tmp.y, 0);
+        const free = this.steps.at[s];
+        if (p.step[s] < 0.01) p.feet[s].copy(free).multiplyScalar(1 / k);
+        p.feet[s].lerp(tmp, w);
+        p.step[s] = Math.max(p.step[s], Math.min(1, w * 3));
+      }
+    }
+  }
+
+  /** The recorded walk and run in hips, chest and shoulders. */
+  private carry(fade: number, side: number) {
+    const { posture: p, steps } = this;
+    const { body } = steps.gait;
+    const on = Math.max(0, steps.forward),
+      go = steps.going01 * fade;
+    p.hip.x += body[0]! * go;
+    p.hip.y += body[1]! * go;
+    p.hipTurn.x += body[2]! * go * on - 0.05 * go * (1 - on);
+    p.hipTurn.y += body[3]! * go * on;
+    p.hipTurn.z += body[4]! * go;
+    // A walking person looks up straighter than the recorded one.
+    p.spine.x += body[5]! * go * on * (0.35 + 0.4 * steps.run);
+    p.spine.y += body[6]! * go * on;
+    p.spine.z += body[7]! * go * on;
+    p.hipTurn.x += this.leanOn.x * fade;
+    p.hipTurn.z -= (this.leanAside.x + clamp(side * 0.015, -0.08, 0.08)) * fade;
+    // The chest turns into a curve before the hips do.
+    p.spine.y += clamp(this.spin * 0.05, -0.25, 0.25) * fade;
+  }
+
   /** Works out the pose of this frame. Call after moving. */
   update(dt: number) {
     const { steps, posture: p, stance } = this;
@@ -699,9 +1026,27 @@ export class Athlete {
     this.toStance(Math.min(1, dt * 9));
     copyPosture(p, this.base);
     const m = this.motion;
+    const { full } = steps;
+    if (full) this.yields(dt);
+    // The faster one runs, the less one crouches.
+    if (full) {
+      const up = 1 - 0.8 * steps.run;
+      p.hip.y *= up;
+      p.hipTurn.x *= up;
+      p.spine.x *= up;
+    }
     let w = 0;
     if (m) {
-      this.t = Math.min(this.t + dt * this.rate, Math.max(this.pause, this.t));
+      if (this.warp.on) {
+        const { warp } = this;
+        warp.real += dt;
+        this.t = warpTime(warp.real, warp.start, m.contact, warp.seconds);
+        this.rate = 1;
+      } else
+        this.t = Math.min(
+          this.t + dt * this.rate,
+          Math.max(this.pause, this.t),
+        );
       // After the hit the arm swings out at its normal speed again.
       if (this.t > m.contact)
         this.rate += (1 - this.rate) * Math.min(1, dt * 14);
@@ -741,12 +1086,17 @@ export class Athlete {
       if (this.t >= m.seconds) {
         this.motion = undefined;
         this.weight = 0;
+        this.warp.on = false;
       }
+    }
+    if (full) {
+      this.blend(dt);
+      this.lead(dt);
     }
     steps.update(
       dt,
-      this.at.x,
-      this.at.z,
+      this.at.x + this.slipX.x,
+      this.at.z + this.slipZ.x,
       this.yaw,
       this.vx,
       this.vz,
@@ -761,14 +1111,19 @@ export class Athlete {
     const fwd = -(this.vx * s + this.vz * c),
       side = this.vx * c - this.vz * s;
     const fade = 1 - 0.6 * w;
-    p.hipTurn.x += clamp(fwd * 0.035 + this.lean.f * 0.012, -0.2, 0.32) * fade;
-    p.hipTurn.z -= clamp(side * 0.018 + this.lean.s * 0.012, -0.2, 0.2) * fade;
-    p.hipTurn.y -= steps.swing * 0.1 * fade;
-    p.spine.y += steps.swing * (0.2 + 0.1 * steps.run) * fade;
+    if (full) this.carry(fade, side);
+    else {
+      p.hipTurn.x +=
+        clamp(fwd * 0.035 + this.lean.f * 0.012, -0.2, 0.32) * fade;
+      p.hipTurn.z -=
+        clamp(side * 0.018 + this.lean.s * 0.012, -0.2, 0.2) * fade;
+      p.hipTurn.y -= steps.swing * 0.1 * fade;
+      p.spine.y += steps.swing * (0.2 + 0.1 * steps.run) * fade;
+    }
     p.spine.x += Math.sin(this.breath * 1.7) * 0.008;
     p.hands[0].y += Math.sin(this.breath * 1.7) * 0.004;
     p.hands[1].y += Math.sin(this.breath * 1.7) * 0.004;
-    p.hip.y += steps.bob;
+    if (!full) p.hip.y += steps.bob;
     // Hips come down when the feet are far apart.
     const legs = this.solver.standing;
     let low = 0;
@@ -799,7 +1154,11 @@ export class Athlete {
     this.lookIn.copy(tmp).normalize();
     this.lookNow.lerp(this.lookIn, Math.min(1, dt * 10)).normalize();
     this.solver.solve(p, steps, this.lookNow, steps.swing, steps.run);
-    this.root.position.set(this.at.x, this.at.y + this.hop, this.at.z);
+    this.root.position.set(
+      this.at.x + this.slipX.x,
+      this.at.y + this.hop,
+      this.at.z + this.slipZ.x,
+    );
     this.root.rotation.y = this.yaw;
     this.gear.visible = this.here;
     for (let i = 0; i < this.held.length; i += 1) {
