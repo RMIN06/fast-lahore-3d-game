@@ -110,9 +110,10 @@ export class Turns<W> {
     if (this.there(match.host)) return match.host;
     return this.ids.find((id) => this.there(id)) ?? you;
   }
-  /** You decide what nobody else decides; not while your own line is cut. */
+  /** You decide what nobody else decides; not while your own line is cut, or you only watch. */
   get isChief() {
-    return !this.cut && this.chief === this.room.you;
+    const { you, watching } = this.room;
+    return !this.cut && !watching && this.chief === you;
   }
   /** This computer moves this player. */
   decides(m: Member | undefined) {
@@ -135,6 +136,11 @@ export class Turns<W> {
         (id) => id === you || !present().has(id) || this.heard.has(id),
       );
     return this.begun;
+  }
+
+  /** What a team is called. */
+  teamName(t: Team): string {
+    return this.room.teamNames?.[t] ?? TEAM[t];
   }
 
   /** The body of a place in a team; `body` for a player of the computer. */
@@ -217,7 +223,8 @@ export class Turns<W> {
     // The others get time to be heard again after a pause of the line.
     if (sent && this.cut)
       for (const id of this.ids) this.heard.set(id, this.time);
-    this.cut = !sent;
+    // Nobody hears those who only watch.
+    this.cut = !sent && !room.watching;
   }
 
   /** Seconds since the last turn was decided. */
@@ -272,7 +279,7 @@ export class Turns<W> {
       details: [
         ...([0, 1] as const).map(
           (t) =>
-            `${TEAM[t]}: ${score[t]} · ${teams[t].map(room.nameOf).join(', ')}`,
+            `${this.teamName(t)}: ${score[t]} · ${teams[t].map(room.nameOf).join(', ')}`,
         ),
         ...details,
       ],
