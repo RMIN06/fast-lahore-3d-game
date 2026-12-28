@@ -292,7 +292,7 @@ interface Told {
   used: number;
 }
 const LEAVES = ['Esc', 'leave'] as const;
-const WATCHES: Keys = [LEAVES];
+const WATCHES: Keys = [['Esc', 'stop watching']];
 const WALKS: Keys = [
   ['W A S D', 'walk to your place'],
   ['F', 'map of the field'],
@@ -2072,7 +2072,7 @@ export class SharedCricket extends Cricket {
             : situation(this.match!),
       ].join(' · '),
       help: this.looksOn
-        ? 'You watch this match · Esc: leave'
+        ? 'You watch this match · Esc: stop watching'
         : this.yours || !this.batting
           ? base.help?.replace('Esc: pause', 'Esc: leave')
           : this.youRun
