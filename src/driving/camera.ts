@@ -7,7 +7,7 @@ import { usePlayerStore } from '../state/player-store';
 import { cameraArmLength } from '../systems/player-controller';
 import type { Vec3 } from '../systems/player-controller';
 import type { Phase } from './drive';
-import type { Vehicle } from './fleet';
+import type { Cabin } from './api';
 import { driver } from './hook';
 import type { Rider } from './rider';
 
@@ -72,7 +72,7 @@ export class RideCamera {
   }
 
   /** Once per picture, after everything has moved. */
-  update(v: Vehicle, dt: number, now: RideNow): void {
+  update(v: Cabin, dt: number, now: RideNow): void {
     if (!this.follow(v, dt, now)) return;
     // This runs after CameraFx has shaken the camera of the walk: once more here.
     const s = fx.shake;
@@ -90,7 +90,7 @@ export class RideCamera {
   }
 
   /** False: somebody else holds the camera. */
-  private follow(v: Vehicle, dt: number, now: RideNow): boolean {
+  private follow(v: Cabin, dt: number, now: RideNow): boolean {
     const { phase } = now;
     const mode = usePlayerStore.getState().mode;
     const game = useMiniGameStore.getState().active;

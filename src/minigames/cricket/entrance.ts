@@ -71,8 +71,17 @@ export class Entrance {
     stage.root.add(this.coin);
   }
 
-  /** Two files behind the umpire; the first of each is the captain. */
-  begin(yours: readonly Athlete[], theirs: readonly Athlete[]) {
+  private men = true;
+  /**
+   * Two files behind the umpire; the first of each is the captain. Men shake
+   * hands with men only.
+   */
+  begin(
+    yours: readonly Athlete[],
+    theirs: readonly Athlete[],
+    men = this.stage.avatar.body === 'male',
+  ) {
+    this.men = men;
     const { stage } = this;
     this.t = 0;
     this.walkers.length = 0;
@@ -125,9 +134,8 @@ export class Entrance {
       })
     ) {
       this.met = true;
-      const men = stage.avatar.body === 'male';
       for (const c of this.captains) {
-        c.who.play(men ? SHAKE_HANDS : HAND_ON_HEART);
+        c.who.play(this.men ? SHAKE_HANDS : HAND_ON_HEART);
         c.greeted = true;
       }
       this.walkers.forEach(({ who }, i) => {

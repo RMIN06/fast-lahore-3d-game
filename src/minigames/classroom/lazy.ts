@@ -62,6 +62,13 @@ export class LazySession implements Session {
   whileCard(dt: number) {
     this.real?.whileCard?.(dt);
   }
+  forFriends() {
+    return this.real?.forFriends?.() ?? [];
+  }
+  fromFriend(fact: number, name: string) {
+    if (!this.real) return false;
+    return this.real.fromFriend?.(fact, name) ?? true;
+  }
   escape() {
     return this.real?.escape?.() ?? false;
   }

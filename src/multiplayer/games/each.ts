@@ -69,6 +69,8 @@ export class SharedEach implements Session {
   private readonly others: string[];
   private readonly lastHere = new Map<string, number>();
   private readonly said = new Map<string, EachEvent>();
+  /** What each friend did and your own game knows already. */
+  private readonly heard = new Map<string, Set<number>>();
   private readonly mine: EachEvent;
   private rows: Row[] = [];
   private t = 0;
@@ -140,7 +142,10 @@ export class SharedEach implements Session {
       const all = this.others.every((id) => !here.has(id) || this.said.has(id));
       if (all || this.t > GATHER) this.open();
     }
-    if (!mine.over) this.count();
+    if (!mine.over) {
+      this.hearNews();
+      this.count();
+    }
     this.tell(dt);
     this.rows = tableOf(this.ids, this.said, here, this.game.low);
     this.write();
@@ -178,6 +183,23 @@ export class SharedEach implements Session {
         this.failed = true;
       },
     );
+  }
+
+  /** Games for one that friends play for each other. */
+  private hearNews() {
+    const { inner, mine } = this;
+    if (!inner?.fromFriend) return;
+    for (const id of this.others) {
+      const known = this.heard.get(id) ?? new Set<number>();
+      this.heard.set(id, known);
+      for (const fact of this.said.get(id)?.news ?? [])
+        if (!known.has(fact) && inner.fromFriend(fact, this.nameOf(id)))
+          known.add(fact);
+    }
+    const news = inner.forFriends?.() ?? [];
+    if (news.length === (mine.news?.length ?? 0)) return;
+    mine.news = news.slice(-120);
+    this.told = false;
   }
 
   private count() {

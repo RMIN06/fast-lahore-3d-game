@@ -32,6 +32,8 @@ import {
 } from '../sports/motion-basketball';
 import { Pause } from '../sports/pause';
 import { Stage, clamp } from '../sports/stage';
+import type { Duel } from '../sports/duel';
+import type { Score } from '../sports/equipment';
 import type { Tone } from '../sports/tv';
 import { Hoop, inside } from './hoop';
 import { AIM, NONE, POWER } from './keys';
@@ -117,21 +119,21 @@ export class Shooting implements Session {
   /** Everything worth a word goes through here (commentary later). */
   onMoment?: (m: Moment) => void;
   phase: 'menu' | 'play' = 'menu';
-  private readonly hoop: Hoop;
-  private readonly man: Man;
-  private readonly you: Athlete;
+  protected readonly hoop: Hoop;
+  /** Who shoots. */
+  protected man: Man;
   private readonly friend: Athlete;
   private readonly path: Path;
-  private readonly racks: Racks | undefined;
+  protected readonly racks: Racks | undefined;
   private readonly screen = new HoopScreen('basketball');
   private readonly pause: Pause;
   private readonly arrival = new Arrival();
   private readonly mark: Mesh;
-  private state: ShootingState;
-  private chosen = readKept(KEY, schema, { level: 1, shots: 1 });
-  private readonly charger = new Charger(FULL);
+  protected state: ShootingState;
+  protected chosen = readKept(KEY, schema, { level: 1, shots: 1 });
+  protected readonly charger = new Charger(FULL);
   /** The shot being made: power and view of the moment you let go. */
-  private fired: Shot | undefined;
+  protected fired: Shot | undefined;
   /** It was let go in the green. */
   private green = false;
   /** Seconds until it leaves the hands. */
@@ -141,20 +143,20 @@ export class Shooting implements Session {
   private flight = 0;
   private made = false;
   private touched = false;
-  private decided = false;
+  protected decided = false;
   private settle = 0;
   private miss = '';
-  private spot = 0;
+  protected spot = 0;
   private row = 0;
   private distance = FREE_THROW_DISTANCE;
   private message = '';
-  private done: MiniGameResult | undefined;
+  protected done: MiniGameResult | undefined;
   /** Where you shoot from. */
-  private readonly goal = new Vector3();
+  protected readonly goal = new Vector3();
   private wait = 0;
   /** The friend keeps to the side you do not shoot from. */
   private side = 1;
-  private lift = 0;
+  protected lift = 0;
   private marks: ('us' | 'miss')[] = [];
   private told: { word: string; sub: string; tone: Tone; sort: string } = {
     word: '',
@@ -166,30 +168,25 @@ export class Shooting implements Session {
   /** From the shown hand to where the flight began; gone after a moment. */
   private readonly off = new Vector3();
   /** The good part of the bar for where you look now. */
-  private zone = {
+  protected zone = {
     green: [0.6, 0.7] as [number, number],
     fair: [0.55, 0.75] as [number, number],
   };
   private zoneFor = NaN;
 
   constructor(
-    private readonly ctx: MiniGameContext,
-    private readonly mode: ShootingState['mode'],
+    protected readonly ctx: MiniGameContext,
+    protected readonly mode: ShootingState['mode'],
   ) {
     const court = basketballCourt(ctx.venue);
     const stage = (this.stage = new Stage(ctx, court, 8, true));
     const { shop } = stage;
     this.state = newShooting(mode);
     stage.watch('basketball');
-    stage.equip('basketball', () => {
-      const s = this.state;
-      return s.mode === 'freethrows'
-        ? { left: `${s.made} / ${s.attempts}`, line: 'Free throws' }
-        : { left: String(s.points), line: `Time ${Math.ceil(s.clock)}` };
-    });
+    stage.equip('basketball', () => this.sign());
     stage.hidePlayer();
     this.hoop = new Hoop(stage);
-    this.you = stage.athlete(
+    const you = stage.athlete(
       'basketball-you',
       COLORS[0],
       COURT_EASY,
@@ -197,13 +194,7 @@ export class Shooting implements Session {
       { color: COLORS[0], number: 10 },
       PANTS,
     );
-    this.man = new Man('you', this.you, ctx.random);
-    this.man.h.onBounce = () =>
-      stage.sound('ball-bounce', this.you.at, {
-        ball: 'basketball',
-        surface: 'concrete',
-        strength: 0.3,
-      });
+    this.man = this.manOf(you);
     this.friend = bodyOf(
       stage,
       'basketball-friend',
@@ -253,9 +244,34 @@ export class Shooting implements Session {
     this.menu();
   }
 
+  protected manOf(who: Athlete) {
+    const man = new Man('you', who, this.ctx.random);
+    man.h.onBounce = () =>
+      this.stage.sound('ball-bounce', who.at, {
+        ball: 'basketball',
+        surface: 'concrete',
+        strength: 0.3,
+      });
+    return man;
+  }
+  /** On the board beside the court. */
+  protected sign(): Score {
+    const s = this.state;
+    return s.mode === 'freethrows'
+      ? { left: `${s.made} / ${s.attempts}`, line: 'Free throws' }
+      : { left: String(s.points), line: `Time ${Math.ceil(s.clock)}` };
+  }
+  protected get you() {
+    return this.man.who;
+  }
+  /** The one at this keyboard shoots now. */
+  protected get mine() {
+    return true;
+  }
+
   // ------------------------------------------------------------------- menu
 
-  private menu() {
+  protected menu() {
     this.pause.close();
     this.fresh();
     this.phase = 'menu';
@@ -315,7 +331,7 @@ export class Shooting implements Session {
     aimWithMouse(this.ctx);
   }
   /** Everything as before the first shot. */
-  private fresh() {
+  protected fresh() {
     const { mode, stage, friend, balls } = this;
     this.state = newShooting(mode, SHOTS[this.chosen.shots]);
     this.done = this.fired = undefined;
@@ -340,14 +356,15 @@ export class Shooting implements Session {
     this.routine();
   }
 
-  private ball(place: Place) {
+  protected ball(place: Place) {
     return this.balls.find((b) => b.place === place);
   }
 
-  private toSpot(first = false) {
+  /** `turn`: look at the ring anew. */
+  protected toSpot(first = false, turn = first) {
     const { stage, ctx, mode } = this;
     const rack = Math.floor(this.spot / RACK) % SHOOTOUT_SPOTS.length;
-    const moves = first || (mode === 'shootout' && this.spot % RACK === 0);
+    const moves = turn || (mode === 'shootout' && this.spot % RACK === 0);
     let d = FREE_THROW_DISTANCE,
       angle = 0;
     if (mode === 'shootout') [d, angle] = SHOOTOUT_SPOTS[rack]!;
@@ -383,7 +400,7 @@ export class Shooting implements Session {
   private bounced = 0;
 
   /** How far up you look, or looked when you let go. */
-  private up(pitch = this.ctx.player.pitch()) {
+  protected up(pitch = this.ctx.player.pitch()) {
     return clamp(pitch + this.lift, -1, 1.1);
   }
 
@@ -518,7 +535,10 @@ export class Shooting implements Session {
     f.launch(vx, vy, vz, ...spin);
   }
   /** The part of the bar that is good for the way you look now. */
-  private zones(yaw = this.ctx.player.yaw(), pitch = this.ctx.player.pitch()) {
+  protected zones(
+    yaw = this.ctx.player.yaw(),
+    pitch = this.ctx.player.pitch(),
+  ) {
     const key = yaw * 131 + pitch * 1777 + this.spot;
     if (Math.abs(key - this.zoneFor) < 0.05) return;
     this.zoneFor = key;
@@ -634,7 +654,9 @@ export class Shooting implements Session {
     else if (air) you.look.set(air.f.x, air.f.y, air.f.z);
     if (this.phase === 'menu') return;
     // ---- the way of the body into the shot follows the bar
-    const down = charger.value > 0 && mine && !this.fired && left < 0.3;
+    // (never still on the run: he would stay down, too far from his place).
+    const there = Math.hypot(you.at.x - goal.x, you.at.z - goal.z) < 0.3;
+    const down = charger.value > 0 && mine && !this.fired && there;
     if (down && !makes && !(you.busy && you.motion === TAKE)) h.act(shot);
     if (you.motion === shot && you.busy && !this.fired && mine) {
       const low = shot.contact * 0.48;
@@ -813,8 +835,12 @@ export class Shooting implements Session {
     this.words();
   }
 
+  /** The shot, once the button is let go. */
+  protected aimed(can: boolean): Shot | undefined {
+    return this.charger.fire(this.ctx.input, can, KEEP);
+  }
   private button(dt: number) {
-    const { ctx, you, goal, mode } = this;
+    const { you, goal, mode } = this;
     const mine = this.ball('you');
     if (this.fired) {
       this.leave -= dt;
@@ -824,13 +850,13 @@ export class Shooting implements Session {
     // You may hold the button while the ball is still coming. As far as the
     // knees bend (shoots) the ball must leave too, or nobody ever gets up again.
     const near = Math.hypot(you.at.x - goal.x, you.at.z - goal.z) < 0.32;
-    const shot = this.charger.fire(ctx.input, Boolean(mine) && near, KEEP);
+    const shot = this.aimed(Boolean(mine) && near);
     if (!shot) return;
     this.fired = shot;
     this.zones(shot.yaw, shot.pitch);
     const [from, to] = this.zone.green;
     this.green = shot.power >= from && shot.power <= to;
-    this.screen.letGo(shot.power, this.zone);
+    if (this.mine) this.screen.letGo(shot.power, this.zone);
     // An early one starts when the ball is there.
     this.leave = LEAVE - Math.min(shot.ago, dt);
     const m = mode === 'freethrows' ? SET_SHOT : JUMPER;
@@ -903,7 +929,8 @@ export class Shooting implements Session {
       ),
     );
     this.aimPoint(mark.position);
-    mark.visible = this.phase === 'play' && Boolean(this.ball('you'));
+    mark.visible =
+      this.mine && this.phase === 'play' && Boolean(this.ball('you'));
     mark.quaternion.copy(this.ctx.camera.quaternion);
   }
 
@@ -944,7 +971,7 @@ export class Shooting implements Session {
     stage.film(dt, at, look, 52, 7, 16 + 60 * clamp(this.here - 0.5, 0, 1));
   }
 
-  private finish() {
+  protected finish() {
     const s = this.state;
     if (s.made >= s.attempts / 2)
       this.stage.sound('applause', this.friend.at, { strength: 0.5 });
@@ -959,19 +986,12 @@ export class Shooting implements Session {
 
   // ----------------------------------------------------------------- screen
 
-  private words() {
-    const { screen, state: s, told } = this;
-    if (this.phase === 'menu') {
-      screen.duel(undefined);
-      screen.keys(NONE);
-      screen.big('');
-      screen.forget();
-      screen.shot(undefined, 0);
-      return;
-    }
+  /** The strip under the picture. */
+  protected board(): Duel {
+    const s = this.state;
     const free = s.mode === 'freethrows';
     const rack = Math.floor(this.spot / RACK) % SHOOTOUT_SPOTS.length;
-    screen.duel({
+    return {
       us: {
         name: free ? 'In' : 'Points',
         score: free ? s.made : s.points,
@@ -996,7 +1016,19 @@ export class Shooting implements Session {
         : [String(Math.ceil(s.clock)), 'seconds'],
       marks: this.marks.slice(-9),
       colors: COLORS,
-    });
+    };
+  }
+  private words() {
+    const { screen, state: s, told } = this;
+    if (this.phase === 'menu') {
+      screen.duel(undefined);
+      screen.keys(NONE);
+      screen.big('');
+      screen.forget();
+      screen.shot(undefined, 0);
+      return;
+    }
+    screen.duel(this.board());
     if (this.toldFor > 0)
       screen.big(
         told.word,
@@ -1005,7 +1037,7 @@ export class Shooting implements Session {
         `${told.sort} is-court`.trim(),
       );
     else screen.big('');
-    const shows = this.ball('you') && !s.over && !this.fired;
+    const shows = this.mine && this.ball('you') && !s.over && !this.fired;
     if (shows) this.zones();
     const { green } = this.zone;
     screen.shot(

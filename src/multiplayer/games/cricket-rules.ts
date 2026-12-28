@@ -5,13 +5,13 @@ import {
   newMatch,
   nextInnings,
   now,
-} from '../match/cricket/match';
+} from '../../minigames/cricket/match';
 import type {
   BallResult,
   Match as Score,
   OutBy,
   Side,
-} from '../match/cricket/match';
+} from '../../minigames/cricket/match';
 import type { Match, Member } from '../protocol';
 import { placeFor } from './order';
 

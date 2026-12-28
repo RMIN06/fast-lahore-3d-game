@@ -28,6 +28,9 @@ export const driver: {
   seat?: { at: Vec3; yaw: number; walks: boolean } | undefined;
   /** Somebody puts the player elsewhere: the ride is over. */
   drop?: (() => void) | undefined;
+  /** Cars of friends (src/multiplayer): E sits down in one, a teleport ends it. */
+  friends?:
+    { near(feet: Vec3): readonly Interactable[]; drop(): void } | undefined;
   /** People who jump aside. */
   dodge?: ((id: string) => Dodge | undefined) | undefined;
   /** What the walk lends to driving. */

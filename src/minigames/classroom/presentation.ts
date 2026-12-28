@@ -140,6 +140,10 @@ export class Presentation implements Session {
   private inhaled = false;
   choices: Choice[] = [];
   private struck: number[] = [];
+  /** For friends: 10 × slide + the wrong sentence, or 100 + a slide that is told. */
+  private readonly said: number[] = [];
+  /** Sentences that did not work for a friend. */
+  private readonly bad = new Set<string>();
   private walked = 0;
   private stepped = 0;
   private breath = 0;
@@ -360,6 +364,7 @@ export class Presentation implements Session {
             ctx.random,
           );
           this.struck = [];
+          this.cross();
           this.cut = true;
           this.go('choose');
         }
@@ -402,6 +407,7 @@ export class Presentation implements Session {
             ctx.random,
           );
           this.struck = [];
+          this.cross();
           this.go('question');
         }
         break;
@@ -534,6 +540,30 @@ export class Presentation implements Session {
     }
   }
 
+  /** One talk for all: what went wrong for a friend you need not say again. */
+  forFriends() {
+    return this.said;
+  }
+  fromFriend(fact: number, name: string) {
+    const { stage, nerves } = this;
+    if (fact >= 100) {
+      nerves.fear = Math.max(0.12, nerves.fear - 0.06);
+      stage.talk.cheer(
+        `${name} has told slide ${fact - 99}. You can do it, too!`,
+      );
+      return true;
+    }
+    const text = this.talkNow.slides[Math.floor(fact / 10)]?.wrong[fact % 10];
+    if (text) this.bad.add(text);
+    this.cross();
+    return true;
+  }
+  private cross() {
+    this.choices.forEach((c, i) => {
+      if (this.bad.has(c.text) && !this.struck.includes(i)) this.struck.push(i);
+    });
+  }
+
   private say(i: number | undefined) {
     const { stage, nerves, teacher } = this;
     const picked = i === undefined ? undefined : this.choices[i];
@@ -572,13 +602,18 @@ export class Presentation implements Session {
     }
     if (picked?.right) {
       sayRight(nerves);
+      this.said.push(100 + this.slide);
       stage.talk.cheer(PRAISE[this.slide]!, true, 1.6);
       stage.sound('ui-confirm', undefined, 0, 0, 0.5);
       stage.react('study.write', 5 + this.slide * 3, 3.2, this.ctx.random);
       if (this.slide >= 2) this.friend.body.play(NOD);
       return this.go('said');
     }
-    if (i !== undefined) this.struck.push(i);
+    if (i !== undefined) {
+      this.struck.push(i);
+      const k = this.talkNow.slides[this.slide]!.wrong.indexOf(picked!.text);
+      if (k >= 0) this.said.push(this.slide * 10 + k);
+    }
     this.go('oops');
   }
 

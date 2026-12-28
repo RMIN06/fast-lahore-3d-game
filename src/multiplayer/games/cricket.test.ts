@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import campusJson from '../../../data/campus.json';
-import { reachOf } from '../match/cricket/ai';
-import { DEG, wrap } from '../match/cricket/batting';
-import { batPlane } from '../match/cricket/bowling';
-import { scoreOf } from '../match/cricket/match';
+import { reachOf } from '../../minigames/cricket/ai';
+import { DEG, wrap } from '../../minigames/cricket/batting';
+import { batPlane } from '../../minigames/cricket/bowling';
+import { scoreOf } from '../../minigames/cricket/match';
 import { Robot } from '../../minigames/sports/robot';
 import { venueOf } from '../../minigames/venue';
 import { rng } from '../../systems/npc';
@@ -45,11 +45,13 @@ interface Options {
 function hands(f: Friend) {
   const { game: g, robot: r } = f;
   if (f.idle) return;
+  if (g.asking.step === 'ask')
+    r.once('review', g.at, () => r.press(r.now + 0.5, 'KeyE'));
   if (!g.batting) {
     if (g.phase !== 'ready' || g['wait'] > 0) return;
     // Again when he had to stop.
     r.once('bowl', `${g.at}`, () => {
-      r.press(r.now, `Digit${1 + (g.at % 4)}`);
+      r.press(r.now, `Digit${1 + (g.at % 8)}`);
       r.look(...g.viewFor(batPlane(g.ground) - 5, -0.05));
       r.charge(r.now + 0.7, 1.9);
     });
@@ -76,7 +78,7 @@ function hands(f: Friend) {
       r.look(g.yawFor(aim));
     });
   if (g.phase !== 'play') return;
-  r.once('hit', g.at, () => r.press(r.now + g.play.plan.bat - g.clock));
+  r.once('hit', g.at, () => r.press(r.now + g.play.moment - g.clock));
   if (g.play.phase === 'live' && !g.play.running && g.play.spare() > 0.35)
     r.once('run', `${g.at}:${g.play.legs}`, () => r.press(r.now, 'KeyW'));
 }
@@ -230,7 +232,7 @@ function same(r: Room) {
 /** Balls that somebody has seen end in another way than the log says. */
 function watch(differ: Set<string>) {
   return ({ id, game }: Friend) => {
-    const { log, at, seen } = game;
+    const { log, at, saw: seen } = game;
     if (seen && log.length > at && seen !== log[at])
       differ.add(`${id} ${at}: ${seen}, not ${log[at]}`);
   };
@@ -241,13 +243,25 @@ beforeAll(() => {
 });
 
 describe('cricket together', () => {
+  let reviews = 0;
   for (const n of [1, 2, 3, 4, 5, 6, 7, 8])
     test(`${n} friends play a whole match and see the same balls`, () => {
       const r = room(n);
-      const differ = new Set<string>();
-      r.run(600, watch(differ));
+      const differ = new Set<string>(),
+        shows = new Map<string, Set<number>>(
+          r.list.map((f) => [f.id, new Set()]),
+        );
+      const watches = watch(differ);
+      r.run(900, (f) => {
+        watches(f);
+        if (f.game.phase === 'review') shows.get(f.id)!.add(f.game.at);
+      });
       const log = same(r);
       expect([...differ]).toEqual([]);
+      // Whoever asked: all have seen the same pictures.
+      const [first, ...others] = [...shows.values()].map((x) => [...x].join());
+      for (const o of others) expect(o).toBe(first);
+      reviews += first ? first.split(',').length : 0;
       // Everybody has had every ball on the screen.
       for (const f of r.list) expect(f.scores.size).toBe(log.length);
       console.info(
@@ -255,6 +269,10 @@ describe('cricket together', () => {
       );
       r.dispose();
     }, 120_000);
+
+  test('some of them have asked for a review', () => {
+    expect(reviews).toBeGreaterThan(0);
+  });
 
   test('many matches on a bad line with holes: one score at the end', () => {
     let balls = 0,
@@ -316,12 +334,17 @@ describe('cricket together', () => {
     test(`three friends and a computer player, the host leaves ${moment}`, () => {
       // He says goodbye, or his line is cut and the room does not know it yet.
       for (const quits of [true, false]) {
-        const r = room(3);
-        const host = r.list[0]!;
-        while (!now(host.game)) {
+        // In some matches the wickets fall before the moment comes.
+        let r = room(3),
+          seed = 79;
+        while (!now(r.list[0]!.game)) {
           r.run(0.05);
-          expect(r.now()).toBeLessThan(600);
+          if (!r.list[0]!.game.result()) continue;
+          r.dispose();
+          expect((seed += 1)).toBeLessThan(90);
+          r = room(3, { seed });
         }
+        const host = r.list[0]!;
         host.gone = true;
         if (quits)
           r.patch({

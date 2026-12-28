@@ -48,7 +48,9 @@ function court(
     const yours = f.game.hud().status.startsWith('Your turn');
     if (hand.from < 0 && yours && f.game['ball']('you') && !idle.has(f.id)) {
       hand.from = now;
-      hand.hold = 0.62 + random() * 0.22;
+      // Near the green, a little beside it now and then.
+      const [low, high] = f.game['zone'].green;
+      hand.hold = ((low + high) / 2 + (random() - 0.5) * 0.5) * 1.1;
       input.down('Mouse0', now * 1000);
     } else if (hand.from >= 0 && now - hand.from > hand.hold) {
       input.up('Mouse0', now * 1000);

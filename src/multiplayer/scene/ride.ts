@@ -1,4 +1,5 @@
 import type { Object3D } from 'three';
+import type { Cabin } from '../../driving/api';
 import { Garage } from '../../driving/model';
 import type { Lamps, VehicleModel } from '../../driving/model';
 import { Motion } from '../../driving/motion';
@@ -15,7 +16,7 @@ import type { TrackPoint } from '../net/track';
 const clamp = (v: number, most: number) => Math.min(most, Math.max(-most, v));
 
 class Ride {
-  private readonly motion: Motion;
+  readonly motion: Motion;
   private readonly rider: Rider;
   private readonly lamps: Lamps = {
     head: 0,
@@ -24,7 +25,7 @@ class Ride {
     back: 0,
     blink: 0,
   };
-  private model: VehicleModel | undefined;
+  model: VehicleModel | undefined;
   private gone = false;
   private fresh = true;
 
@@ -135,6 +136,12 @@ export class Rides {
     }
     return ride.move(p, dt);
   }
+  /** The vehicle of a friend, for those who sit in it with him. */
+  cabin(id: string): Cabin | undefined {
+    const ride = this.list.get(id);
+    if (!ride?.model) return undefined;
+    return { spec: ride.motion.spec, motion: ride.motion, model: ride.model };
+  }
   leave(id: string) {
     this.list.get(id)?.dispose();
     this.list.delete(id);
@@ -144,3 +151,5 @@ export class Rides {
     this.garage.dispose();
   }
 }
+
+export { Passengers } from './passengers';

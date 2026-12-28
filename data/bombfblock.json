@@ -79,6 +79,82 @@
       "cover": "cone"
     }
   ],
+  "friendHides": [
+    {
+      "id": "juice",
+      "where": "behind the juice corner",
+      "at": { "ref": "area:juice-corner", "aside": [4, -5] },
+      "cover": "crate"
+    },
+    {
+      "id": "lawn-middle",
+      "where": "on the lawn in the middle",
+      "at": { "ref": "area:lawns-central", "aside": [-9, -8] },
+      "cover": "buckets"
+    },
+    {
+      "id": "cafe",
+      "where": "behind the cafe",
+      "at": { "ref": "area:new-cafe", "aside": [9, 8] },
+      "cover": "carton"
+    },
+    {
+      "id": "g5",
+      "where": "beside Gate 5",
+      "at": { "ref": "gate:G5", "aside": [7, -5] },
+      "cover": "cone"
+    },
+    {
+      "id": "fountain2",
+      "where": "by the second fountain",
+      "at": { "ref": "area:fountain-2", "aside": [-6, 3] },
+      "cover": "pot",
+      "lift": 0.5
+    },
+    {
+      "id": "court",
+      "where": "at the edge of the badminton court",
+      "at": { "ref": "area:badminton", "aside": [9, -8] },
+      "cover": "cloth"
+    },
+    {
+      "id": "c-door",
+      "where": "next to the door of C Block",
+      "at": { "ref": "entry:C/main", "aside": [6, -4] },
+      "cover": "buckets"
+    },
+    {
+      "id": "d-door",
+      "where": "next to the main door of D Block",
+      "at": { "ref": "entry:D/main", "aside": [-5, 4] },
+      "cover": "carton"
+    },
+    {
+      "id": "a-side",
+      "where": "at the gate side of A Block",
+      "at": { "ref": "entry:A/gate-side", "aside": [5, 5] },
+      "cover": "crate"
+    },
+    {
+      "id": "b-side",
+      "where": "at the highway side of B Block",
+      "at": { "ref": "entry:B/highway-side", "aside": [-5, -5] },
+      "cover": "cone"
+    },
+    {
+      "id": "lawn",
+      "where": "on the south lawn",
+      "at": { "ref": "area:lawns-south", "aside": [10, 6] },
+      "cover": "pot",
+      "lift": 0.6
+    },
+    {
+      "id": "ground",
+      "where": "at the far end of the cricket ground",
+      "at": { "ref": "area:cricket-ground", "aside": [-26, 20] },
+      "cover": "cloth"
+    }
+  ],
   "corners": [
     {
       "id": "north",

@@ -109,6 +109,7 @@ export class ParkingSession implements Session {
   private rolling = 0;
   private message = '';
   private out = 0;
+  private readonly facts: number[] = [];
 
   constructor(
     private readonly ctx: MiniGameContext,
@@ -209,7 +210,12 @@ export class ParkingSession implements Session {
       release: () => this.release(),
       key: (code) => this.key(code),
     });
-    this.level = Math.min(STARTS[mode], LEVELS.length - 1);
+    // Friends begin at different yards of the one car park.
+    const { count, index } = ctx.friends ?? { count: 1, index: 0 };
+    this.level =
+      (Math.min(STARTS[mode], LEVELS.length - 1) +
+        Math.floor((index * LEVELS.length) / count)) %
+      LEVELS.length;
     this.load(this.level);
     this.film(0);
   }
@@ -217,6 +223,33 @@ export class ParkingSession implements Session {
   private own<T extends THREE.BufferGeometry>(g: T): T {
     this.owned.push(g);
     return g;
+  }
+
+  // ------------------------------------------------------------ with friends
+
+  forFriends() {
+    return this.facts;
+  }
+  /** One car park for all: nobody has to free the same bike again. */
+  fromFriend(fact: number, name: string) {
+    // Not while your own bike rolls out.
+    if (this.phase === 'leaving') return false;
+    const level = Math.floor(fact / 1000);
+    this.free(level, fact % 1000);
+    if (this.phase === 'play' && level === this.level) this.goOn();
+    this.message = `${name} freed the bike of yard ${level + 1}.`;
+    return true;
+  }
+  private free(level: number, moves: number) {
+    this.solved.set(level, Math.min(this.solved.get(level) ?? Infinity, moves));
+  }
+  /** To the next yard; with friends to one that nobody has done. */
+  private goOn() {
+    if (!this.ctx.friends) return this.load(this.level + 1);
+    for (let i = 1; i <= LEVELS.length; i += 1)
+      if (!this.solved.has((this.level + i) % LEVELS.length))
+        return this.load(this.level + i);
+    this.phase = 'done';
   }
 
   // ----------------------------------------------------------------- playing
@@ -458,7 +491,7 @@ export class ParkingSession implements Session {
     this.time += dt;
     this.t += dt;
     if (this.phase === 'won') {
-      if (input.consume('choice1')) this.load(this.level + 1);
+      if (input.consume('choice1')) this.goOn();
       else if (input.consume('choice2')) this.load(this.level);
       else if (input.consume('choice3')) this.phase = 'done';
     } else
@@ -547,10 +580,8 @@ export class ParkingSession implements Session {
     this.out = Math.min(4.6, 0.9 * s * s + 0.5 * s);
     if (t < 3.1) return;
     const best = LEVELS[this.level]!.moves;
-    this.solved.set(
-      this.level,
-      Math.min(this.solved.get(this.level) ?? Infinity, this.game.moves),
-    );
+    this.free(this.level, this.game.moves);
+    this.facts.push(this.level * 1000 + Math.min(999, this.game.moves));
     this.phase = 'won';
     this.watchers.applaud();
     playSound(this.game.moves <= best ? 'applause' : 'ui-confirm', {

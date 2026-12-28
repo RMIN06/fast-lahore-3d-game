@@ -61,12 +61,12 @@ import { torchModel, TorchLight } from './torch';
 
 export const start = (ctx: MiniGameContext) => new AfterDark(ctx);
 
-type Story = Generator<number | (() => boolean), void, void>;
+export type Story = Generator<number | (() => boolean), void, void>;
 
 const KEY = 'afterdark';
 /** Twenty to ten in the evening. */
 const LATE = 21 * 60 + 40;
-const REACH = 2.1;
+export const REACH = 2.1;
 const GUARD = 'Chacha Rafiq';
 const TORCH = 5.5;
 const EYES = 1.56;
@@ -87,24 +87,24 @@ const MAKE: Record<Job, string> = {
 
 type Hands = 'none' | 'walk' | 'work' | 'lever' | 'cord' | 'empty';
 
-class AfterDark extends WorldGame {
+export class AfterDark extends WorldGame {
   override freeMovement = false;
   override ownsCamera = true;
   private readonly shop = new Workshop();
-  private readonly boxes: Cabinet[];
-  private readonly beacon: Beacon;
+  protected readonly boxes: Cabinet[];
+  protected readonly beacon: Beacon;
   private readonly body: Body;
   private readonly friendName: string;
   private readonly limbs: OwnLimbs;
   private readonly torch = torchModel(this.shop);
   private readonly light: TorchLight;
   private readonly players = new Players();
-  private readonly friend: Athlete;
+  protected readonly friend: Athlete;
   private readonly guard: Athlete;
   private readonly guardTorch = torchModel(this.shop);
   private readonly paper: Athlete;
-  private readonly board = new Group();
-  private readonly bin: Bin;
+  protected readonly board = new Group();
+  protected readonly bin: Bin;
   private readonly cat: NightCat;
   private readonly mop: Mesh;
   private readonly generator: Dynamo;
@@ -125,34 +125,34 @@ class AfterDark extends WorldGame {
   private boost = 0;
   /** The light comes from somebody else's torch. */
   private stranger = false;
-  private done = 0;
+  protected done = 0;
   private dark = false;
-  private open: Cabinet | undefined;
-  private lever: Lever | undefined;
-  private cord: Cord | undefined;
+  protected open: Cabinet | undefined;
+  protected lever: Lever | undefined;
+  protected cord: Cord | undefined;
   private lastCord = 0;
   private sparked = 0;
-  private wrongs = 0;
-  private quietSince = 0;
-  private together = false;
+  protected wrongs = 0;
+  protected quietSince = 0;
+  protected together = false;
   private guardHere = false;
   private talk: { key: number; who?: string; text: string; until: number }[] =
     [];
   private key = 0;
-  private goal = 'Enjoy the quiet evening.';
-  private todo = 'watch';
+  protected goal = 'Enjoy the quiet evening.';
+  protected todo = 'watch';
   /** Hand on the plate of a box: right of the middle, and height. */
   private readonly pointer = new Vector2(0, 1);
   private readonly hand = new Vector3(0, 1, -0.05);
   private picked = -1;
-  private near = false;
+  protected near = false;
   private readonly now = { at: new Vector3(), look: new Vector3() };
   private readonly from = { at: new Vector3(), look: new Vector3() };
   private readonly to = { at: new Vector3(), look: new Vector3() };
   private shotT = 1;
   private shotLong = 1;
   private turning: { yaw: number; left: number } | undefined;
-  private flash: { t: number; zone: number }[] = [];
+  protected flash: { t: number; zone: number }[] = [];
   private mopT = -1;
   private boardT = -1;
   /** It comes to lie on the steps behind it: their slope (radians). */
@@ -515,7 +515,7 @@ class AfterDark extends WorldGame {
     this.cinema = false;
     this.t = 0;
   }
-  private message(text: string, who?: string, seconds = 5) {
+  protected message(text: string, who?: string, seconds = 5) {
     this.key += 1;
     this.talk = [
       ...this.talk.filter((l) => l.until > this.t),
@@ -536,7 +536,7 @@ class AfterDark extends WorldGame {
     });
   }
 
-  private *night(): Story {
+  protected *night(): Story {
     this.message(
       'A quiet evening. The last class ended long ago …',
       undefined,
@@ -589,7 +589,10 @@ class AfterDark extends WorldGame {
       7,
     );
     this.loops.crickets.set({ gain: 0.22 });
-
+    yield* this.shift();
+  }
+  /** The four boxes, one after the other, and the light that comes back. */
+  protected *shift(): Story {
     yield* this.walkTo(0);
     yield* this.unlock(0);
     yield* this.repair(0);
@@ -690,7 +693,7 @@ class AfterDark extends WorldGame {
     return [];
   }
   /** Until the player stands before the box and opens it. */
-  private *walkTo(i: number): Story {
+  protected *walkTo(i: number): Story {
     const box = this.boxes[i]!;
     this.next(i);
     this.ctx.input.consume('interact');
@@ -713,7 +716,7 @@ class AfterDark extends WorldGame {
     this.near = false;
     this.beacon.group.visible = false;
   }
-  private *unlock(i: number, surprise?: Story): Story {
+  protected *unlock(i: number, surprise?: Story): Story {
     const box = this.boxes[i]!;
     this.open = box;
     this.todo = 'watch';
@@ -735,7 +738,7 @@ class AfterDark extends WorldGame {
     this.inBox(box, [0.02, 1.2, -0.84], [0, 0.98, 0.02], 0.5);
     yield 0.4;
   }
-  private *repair(i: number): Story {
+  protected *repair(i: number): Story {
     const box = this.boxes[i]!;
     this.hands = 'work';
     this.goal = MAKE[box.job];
@@ -753,7 +756,7 @@ class AfterDark extends WorldGame {
     this.todo = 'watch';
     yield 0.5;
   }
-  private *pull(i: number): Story {
+  protected *pull(i: number): Story {
     const box = this.boxes[i]!;
     this.inBox(box, [-0.3, 1.42, -0.98], [-0.47, 1.0, -0.12], 0.55);
     this.hands = 'lever';
@@ -769,7 +772,7 @@ class AfterDark extends WorldGame {
     shake(0.05, 0.25);
     this.todo = 'watch';
     this.goal = 'Look at the lamps!';
-    this.done += 1;
+    this.switchedOn(i);
     if (i === 3) return;
     box.light(true);
     yield 0.35;
@@ -799,9 +802,24 @@ class AfterDark extends WorldGame {
     yield* this.home(0.6);
   }
 
+  protected switchedOn(i: number) {
+    void i;
+    this.done += 1;
+  }
+  protected isOn(i: number) {
+    return i < this.done;
+  }
+  /** The box one has to go to. */
+  protected get goesTo() {
+    return this.done;
+  }
+  protected newCord() {
+    return new Cord();
+  }
+
   // -------------------------------------------------------------- the frights
 
-  private *catJumps(): Story {
+  protected *catJumps(): Story {
     const { bin } = this,
       p = bin.group.position,
       at: Vec3 = [p.x, p.y, p.z];
@@ -856,7 +874,7 @@ class AfterDark extends WorldGame {
     this.next(1);
   }
 
-  private *paperTeacher(): Story {
+  protected *paperTeacher(): Story {
     const p = this.board.position,
       at: Vec3 = [p.x, p.y, p.z];
     yield () => this.away(at) < 8.5 || this.away(this.boxes[1]!.at) < 3;
@@ -911,7 +929,7 @@ class AfterDark extends WorldGame {
     this.glare = 0.42;
   }
 
-  private *mopFalls(): Story {
+  protected *mopFalls(): Story {
     const box = this.boxes[2]!;
     yield 0.42;
     this.mopT = 0;
@@ -934,7 +952,7 @@ class AfterDark extends WorldGame {
     yield 0.6;
   }
 
-  private *bhao(): Story {
+  protected *bhao(): Story {
     const box = this.boxes[2]!;
     this.hands = 'empty';
     this.goal = 'Who breathes there?';
@@ -972,7 +990,7 @@ class AfterDark extends WorldGame {
 
   // -------------------------------------------------------------- the last box
 
-  private *startIt(): Story {
+  protected *startIt(): Story {
     const box = this.boxes[3]!,
       { generator: g } = this;
     const [gx, gz] = GENERATOR;
@@ -980,7 +998,7 @@ class AfterDark extends WorldGame {
     this.hands = 'cord';
     this.goal = MAKE.generator;
     this.todo = 'cord';
-    this.cord = new Cord();
+    this.cord = this.newCord();
     this.ctx.input.clear();
     const { cord } = this;
     const eye = box.world(gx - 0.18, 1.45, -1.3, new Vector3());
@@ -1073,7 +1091,7 @@ class AfterDark extends WorldGame {
     this.message('Now the big one. The main lever!', GUARD, 4);
   }
 
-  private *finale(): Story {
+  protected *finale(): Story {
     const box = this.boxes[3]!;
     // For a moment even the last lamps go out.
     this.hands = 'none';
@@ -1164,7 +1182,7 @@ class AfterDark extends WorldGame {
 
   private swing = 0;
   private slap = 0;
-  private steps = false;
+  protected steps = false;
 
   /** The eyes go there by themselves; the feet stay free. */
   private lookAt(at: readonly number[]) {
@@ -1754,7 +1772,8 @@ class AfterDark extends WorldGame {
     }
   }
   protected extra(): Omit<WorldHud, 'brief' | 'flash'> {
-    const box = this.boxes[this.done];
+    const { goesTo } = this;
+    const box = this.boxes[goesTo];
     return {
       captions: this.talk.map(({ key, who, text }) => ({
         key,
@@ -1763,14 +1782,13 @@ class AfterDark extends WorldGame {
       })),
       marks: this.boxes.map((_, i) => ({
         label: `Box ${i + 1}`,
-        state:
-          i < this.done ? 'on' : i === this.done && this.dark ? 'now' : 'next',
+        state: this.isOn(i) ? 'on' : i === goesTo && this.dark ? 'now' : 'next',
       })),
       ...(this.torchOn && box && !this.cinema && this.todo !== 'watch'
         ? {
             arrow: {
               angle: this.toward(box.at),
-              text: `Box ${this.done + 1} · ${Math.round(this.away(box.at))} m`,
+              text: `Box ${goesTo + 1} · ${Math.round(this.away(box.at))} m`,
             },
           }
         : {}),

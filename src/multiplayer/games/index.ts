@@ -76,7 +76,7 @@ export const SHARED_GAMES: readonly SharedGame[] = [
   },
   {
     id: 'basketball',
-    modes: ['freethrows', 'shootout'],
+    modes: ['duel', 'freethrows', 'shootout'],
     sides: 'two',
     start: later('basketball', () =>
       import('./basketball').then((m) => m.startBasketball),
@@ -128,9 +128,23 @@ export const SHARED_GAMES: readonly SharedGame[] = [
   each('sneakphone', 'khansi', 'achanak', 'radar'),
   each('raindash'),
   each('photohunt'),
-  each('fogfriend'),
+  {
+    id: 'fogfriend',
+    modes: MINIGAMES.fogfriend.modes.map((m) => m.id),
+    sides: 'each',
+    start: later('fogfriend', () =>
+      import('./fogfriend').then((m) => m.startFog),
+    ),
+  },
   each('ghostrace'),
-  each('afterdark'),
+  {
+    id: 'afterdark',
+    modes: MINIGAMES.afterdark.modes.map((m) => m.id),
+    sides: 'each',
+    start: later('afterdark', () =>
+      import('./afterdark').then((m) => m.startNight),
+    ),
+  },
   each('parkingpuzzle'),
   each('bikerepair'),
   each('chairush', 'friday'),
@@ -140,5 +154,12 @@ export const SHARED_GAMES: readonly SharedGame[] = [
   each('rumours'),
   each('farewell'),
   each('societyweek'),
-  each('bombfblock'),
+  {
+    id: 'bombfblock',
+    modes: ['boom'],
+    sides: 'each',
+    start: later('bombfblock', () =>
+      import('./bombfblock').then((m) => m.startBomb),
+    ),
+  },
 ];

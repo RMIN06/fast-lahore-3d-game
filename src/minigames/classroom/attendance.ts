@@ -130,6 +130,9 @@ const BUMPED_F = [
   'Yaar, the class will not run away!',
 ];
 
+/** A friend in the room wins so many seconds for you. */
+const TALKS = 4;
+
 export class AttendanceRush implements Session {
   private readonly talk = new Talk();
   private readonly who: Teacher;
@@ -162,6 +165,7 @@ export class AttendanceRush implements Session {
   private spare = 0;
   private outcome: MiniGameResult | undefined;
   private won = false;
+  private there = false;
 
   /** World place of the feet in this frame, and the last one. */
   private readonly feet = new Vector3();
@@ -1058,11 +1062,24 @@ export class AttendanceRush implements Session {
 
   // --------------------------------------------------------------- in the room
 
+  /** Whoever is there talks with the teacher until his friends come. */
+  forFriends() {
+    return this.there ? [1] : [];
+  }
+  fromFriend(_fact: number, name: string) {
+    if (!this.roll) return false;
+    if (this.roll.over) return true;
+    this.roll.next += TALKS;
+    this.talk.cheer(`${name} is there and talks with the teacher: +${TALKS} s`);
+    return true;
+  }
+
   /** Through the door: on the knees, or on the last breath. */
   private enter(slide: boolean) {
     const { roll } = this;
     this.spare = secondsLeft(roll);
     arrive(roll);
+    this.there = true;
     this.from.copy(this.feet);
     this.long =
       this.from.distanceTo(this.through) + this.through.distanceTo(this.inside);

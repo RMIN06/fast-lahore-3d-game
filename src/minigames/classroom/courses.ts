@@ -24,6 +24,9 @@ export class Registration {
   private away = 0;
   private typed = 0;
 
+  /** `slow`: several who register together have more to type. */
+  constructor(private readonly slow = 1) {}
+
   get complete(): boolean {
     return this.done >= COURSES.length;
   }
@@ -35,7 +38,8 @@ export class Registration {
   get left(): number {
     let sum = 0;
     for (let i = this.done; i < COURSES.length; i += 1)
-      sum += COURSE_SECONDS[i]! * (i === this.done ? 1 - this.part : 1);
+      sum +=
+        this.slow * COURSE_SECONDS[i]! * (i === this.done ? 1 - this.part : 1);
     return sum;
   }
 
@@ -48,7 +52,7 @@ export class Registration {
       return undefined;
     }
     this.away = 0;
-    this.part += dt / COURSE_SECONDS[this.done]!;
+    this.part += dt / (this.slow * COURSE_SECONDS[this.done]!);
     this.typed += dt;
     if (this.part >= 1) {
       this.part = 0;

@@ -34,11 +34,7 @@ A room for 5 or 8 friends on the same campus, by code or invite link. One of the
 
 ## What friends do not have yet
 
-Cricket, futsal, basketball, badminton and table tennis with friends run the older match code in `match/`. What came into `src/minigames/` later is only for one player so far (joined on 27 December 2026):
-
-- **Cricket:** appeals and reviews, the own field (F) and the leg side field, front and back foot, special strokes (Shift + click), eight kinds of balls (friends have four), the new keeper and dives, the choice of light and night match, commentary.
-- **Futsal:** view from the side with W A S D and J K L, help on Easy, referee, commentary.
-- **Basketball, badminton, table tennis:** one against one with the new bar, smash and soft strokes, commentary.
+Cricket, futsal, badminton, table tennis, the free throws and the shootout, and Bomb F Block run the same match as for one player: the class for friends extends the one in `src/minigames/`, so what comes there later comes to friends too. What friends miss (28 December 2026):
 
 What the campus itself got later also stays on the own computer:
 
@@ -47,7 +43,19 @@ What the campus itself got later also stays on the own computer:
 - **Fights:** only with people of the campus, never with a friend. The others see neither the blows nor the man who fights, nor the guard.
 - **Round map:** it shows no friends.
 
-To bring one over: first the rule in `match/`, then what it needs on the line. A review, for example, is a decision of one friend that all computers must hear before the next ball, and a field must be sent before the bowler runs in.
+Seven more games for one are shared through the same hooks (`forFriends`, `fromFriend`): **book hunt** (one list, three more books for each friend, a wrong shelf costs all of them 5 s), **photo hunt** (one album, a photograph of 70 points or more counts for all), **chai rush** (one till and one goal; who leaves a friend hungry makes the others impatient), **bike repair** (one row of bikes), **parking puzzle** (one car park, everybody begins at another yard), **rain dash** (who is there keeps the office open 10 s longer) and **ghost race** (a ring before the jogger is 1 s less for all). Three stories are shared as well: **FYP demo** (one machine: a part is repaired once for all, a spark brings the judges sooner to everybody), **radio** (one audience hears the right buttons and the slips of all) and **rumours** (a wrong guess is crossed out for all, the right one begins to shimmer). Exam week, farewell and society week are still played side by side. The table shows what everybody did himself.
+
+Friends ride in one vehicle (`scene/passengers.ts`): E beside the slow car of a friend, three beside and behind the driver, one on a motorbike, E again to get out. Every page puts them into the vehicle as it is seen there; over the line goes only "sits with p3 on seat 1" in the sample that is there already (`scene/taken.ts`), so the rooms server stays as it is.
+
+In the class games what one does helps or troubles the others (`forFriends` and `fromFriend` of a `Session`, carried by `games/each.ts`): one quiz paper that all tick, five lab programs that are split up, one registration on the phone where a question for the teacher (F) covers the friends and a caught friend makes the teacher look, one block of paper and one list of targets, a talk where a sentence that failed for one is crossed out for all, and a friend in the class who wins four seconds for those who still run.
+
+"Lost in the fog" is one search for all (`games/fogfriend.ts`): the same Zain, a stranger who was asked is ruled out for everybody, a thing that was found shows everybody the way, and whoever finds Zain finds him for the group.
+
+"Campus after dark" is one night for all (`games/afterdark.ts`): three boxes in any order and by anybody, also two friends at one box, and a generator that needs the pulls of all who are there. Everybody repeats all he knows, and it only ever grows.
+
+In basketball one against one everybody moves his own body and sends it. Only the computer of whoever had the ball last says what becomes of it, every such word has a number, and the others ask it (`games/basketball-duel.ts`). With more than two friends the next pair comes on after every basket.
+
+In cricket the umpire sees the same on all screens (`chance` in `games/cricket.ts`). Whoever lost his decision may ask for a review, and his word (`ask`) goes to everybody. The bowler sends the five places of his field, so his own field works too.
 
 A game says its keys in `keys` or in `help`. The bar shows only words with a key; all other words of `help` (your team, when you play) go to the card at the right (`notesOf` in `games/order.ts`).
 

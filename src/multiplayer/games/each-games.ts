@@ -124,7 +124,13 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
   // The sign counts ticks; what is right shows when the papers come back.
   quiz: { ...lesson('quiz', 600), final: (r) => r.score.correct ?? 0 },
   labdebug: lesson('labdebug', 600),
-  bookhunt: { open: same('bookhunt'), place: placeInRoom },
+  bookhunt: {
+    open: same('bookhunt'),
+    place: placeInRoom,
+    // One list for all; the table shows who found how many.
+    points: (s) => (s.forFriends?.() ?? []).filter((f) => f < 100).length,
+    unit: 'books',
+  },
   // One class: 128 s at most, one scolding and the way to the office.
   sneakphone: lesson('sneakphone', 200),
   // Fourteen sheets, and nobody is in a hurry.
@@ -162,11 +168,12 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
   photohunt: {
     open: same('photohunt'),
     place: placeAtHost,
+    // One album; the table shows what everybody gave to it.
+    points: (s) =>
+      (s.forFriends?.() ?? []).reduce((sum, f) => sum + (f % 1000), 0),
     unit: 'points',
     limit: 480,
   },
-  // Three rounds of 2, 2.5 and 3 minutes at most.
-  fogfriend: { open: same('fogfriend'), unit: 'points', limit: 500 },
   ghostrace: {
     open: same('ghostrace'),
     // A hundred for each ring, and ten for each second before the ghost goes home.
@@ -178,26 +185,13 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
     unit: 'points',
     limit: 330,
   },
-  afterdark: {
-    open: same('afterdark'),
-    // A hundred for each breaker; with all four, the time that is left as well.
-    points: (s) => {
-      const { time, mistakes = 0 } = s.result()?.score ?? {};
-      const on = pointsIn(s.hud().score);
-      return (
-        on * 100 + (time === undefined ? 0 : left(600, time + 5 * mistakes))
-      );
-    },
-    unit: 'points',
-    limit: 660,
-  },
   parkingpuzzle: {
     open: async (ctx, mode) => {
       const game = await import('../../minigames/parkingpuzzle/game');
       return new game.ParkingSession(ctx, mode as ParkingMode);
     },
     // One yard after the other until the time is over.
-    points: (s) => (s as ParkingSession).solved.size,
+    points: (s) => (s as ParkingSession).forFriends().length,
     unit: 'yards',
     hides: true,
   },
@@ -235,7 +229,9 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
       'fypdemo',
       (s) => {
         const { answer = 0, sparks } = s.result()?.score ?? {};
-        return pointsIn(s.hud().score) * 2 + answer + (sparks === 0 ? 1 : 0);
+        // One machine for all; the table shows who repaired what.
+        const own = (s.forFriends?.() ?? []).filter((f) => f < 10).length;
+        return own * 2 + answer + (sparks === 0 ? 1 : 0);
       },
       'points',
       480,
@@ -282,17 +278,6 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
       return seconds === undefined ? wahs : left(660, seconds);
     },
   },
-  bombfblock: {
-    ...story(
-      'bombfblock',
-      // A hundred for the boom, less for each time the guard caught you.
-      scored(({ points = 0, caught = 0 }) =>
-        points ? Math.max(10, 100 - caught * 10) : 0,
-      ),
-      'points',
-      900,
-    ),
-  },
   streetcricket: {
     open: async (ctx) => {
       const game = await import('../../minigames/streetcricket/game');
@@ -315,7 +300,8 @@ async function begin(
 ): Promise<Session> {
   const back = keepAside();
   try {
-    const { seed } = ctx.match;
+    const { seed, teams } = ctx.match;
+    const ids = teams[0].flatMap((m) => ('id' in m ? [m.id] : []));
     const session = await game.open(
       // A plain object: some games hand on a copy of it.
       {
@@ -323,6 +309,7 @@ async function begin(
         venue,
         from: [venue.center[0], venue.y, venue.center[1]],
         luck: (what) => rng(hash(`${seed}:${what}`)),
+        friends: { count: ids.length, index: ids.indexOf(ctx.you) },
       },
       mode,
     );

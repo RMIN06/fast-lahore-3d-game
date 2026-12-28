@@ -868,3 +868,12 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **At most one lightning in 1.4 s**, as everywhere in the game.
 - **The save is written before the opening** and not during it: whoever closes the page in the night finds the first morning with Continue, and does not see the opening again.
 - **Three students still wait at the first place** (`npcWaits`), so that the morning is not empty.
+## MP friends play for and against each other — 2026-12-28
+
+- **A friends' game is always the class of the single player game**, extended through small `protected` hooks whose defaults change nothing alone. A new version of a game is so the new version for friends as well.
+- **Basketball one against one:** the next pair plays after every basket; the computer takes a missing side. One page at a time keeps the ball and says what happens to it, the others ask.
+- **Campus after dark, Lost in the fog and the class games** repeat what is done, and that only grows. Nobody is the server, and a lost message comes again.
+- **Alone the class games are as before.** With friends: twenty sheets of paper for all, a longer registration on the phone (0.6 more for each friend), and F to ask the teacher.
+- **Friends in one car:** the page of each player puts the passengers into the vehicle as it is seen there. On the line it is a sitting player with one number more, so the rooms server did not change.
+- **In the friends' night cricket the lamps are on.**
+- **Book hunt, photo hunt, chai rush, bike repair, parking puzzle, rain dash, ghost race, FYP demo, radio and rumours are shared too.** What a friend did is a number that is sent again and again, so a lost message does no harm. The numbers for them (3 books, 10 s, 1 s) are guesses until friends have played.

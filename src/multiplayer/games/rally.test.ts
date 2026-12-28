@@ -1,7 +1,7 @@
 import { Group, PerspectiveCamera } from 'three';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import campusJson from '../../../data/campus.json';
-import { BADMINTON, TABLE_TENNIS } from '../match/rally';
+import { BADMINTON, TABLE_TENNIS } from '../../minigames/rally';
 import type { MiniGameContext } from '../../minigames/types';
 import { venueOf } from '../../minigames/venue';
 import { InputState } from '../../systems/input-map';
@@ -136,7 +136,7 @@ function room(friends: number, sport: Sport, lag: () => number = () => 0.15) {
   /** Clicks as a person does: a little beside the right moment. */
   function play(f: Friend) {
     const { game, input } = f;
-    input.up('Mouse0');
+    for (const b of ['Mouse0', 'Mouse2', 'Space']) input.up(b);
     if (f.idle) return;
     const ball = `${game.at}:${game.stroke}`;
     if (ball !== f.ball) {
@@ -147,10 +147,18 @@ function room(friends: number, sport: Sport, lag: () => number = () => 0.15) {
     }
     const ready =
       game.phase === 'serve-you'
-        ? game['t'] > 0.8
+        ? game['t'] > 0.8 && game['placed']
         : game.phase === 'to-you' &&
-          game['t'] > (game['meet']?.time ?? Infinity) + f.click - f.frame / 2;
-    if (ready) input.down('Mouse0');
+          game['t'] >
+            (game['meet']?.time ?? Infinity) -
+              game.sport.ahead +
+              f.click -
+              f.frame / 2;
+    // Sometimes the harder one, sometimes the soft one.
+    if (ready)
+      input.down(
+        random() < 0.6 ? 'Mouse0' : random() < 0.5 ? 'Mouse2' : 'Space',
+      );
   }
 
   return {

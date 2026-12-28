@@ -101,6 +101,12 @@ class LazySession implements Session {
   act(id: string) {
     this.inner?.act?.(id);
   }
+  forFriends() {
+    return this.inner?.forFriends?.() ?? [];
+  }
+  fromFriend(fact: number, name: string) {
+    return this.inner?.fromFriend?.(fact, name) ?? false;
+  }
   dispose() {
     this.gone = true;
     this.inner?.dispose();

@@ -106,19 +106,19 @@ export interface GuardPlan {
 export class Guard {
   readonly body: Somebody;
   private readonly light: THREE.Mesh;
-  private readonly long: number;
+  protected readonly long: number;
   /** Metres for which his light was made. */
   private readonly reach: number;
-  private along: number;
+  protected along: number;
   private wait = 0;
   /** Corners until he looks back; under 0 never. */
   private due = -1;
   /** Seconds left of looking back, the cough included. */
-  private back = 0;
+  protected back = 0;
   /** He coughs: the one sign that he will turn round. */
   onCough?: () => void;
-  private swing = 0;
-  private way: 'round' | 'after' = 'round';
+  protected swing = 0;
+  protected way: 'round' | 'after' = 'round';
   private readonly ray;
   private cloth?: THREE.MeshStandardMaterial | undefined;
   private gone = false;
@@ -131,8 +131,8 @@ export class Guard {
     private readonly ctx: MiniGameContext,
     parent: THREE.Object3D,
     /** His round, closed. */
-    private readonly round: readonly Vec3[],
-    private plan: GuardPlan,
+    protected readonly round: readonly Vec3[],
+    protected plan: GuardPlan,
     from = 0,
   ) {
     this.long = wayLength(round);
@@ -224,70 +224,11 @@ export class Guard {
   }
 
   update(dt: number, player: readonly number[]) {
-    const { body, plan } = this;
     this.swing += dt;
-    if (this.way === 'after') {
-      const [x, y, z] = body.at,
-        d = Math.hypot(player[0]! - x, player[2]! - z);
-      this.yaw = Math.atan2(-(player[0]! - x), -(player[2]! - z));
-      if (d > 1.7) {
-        const s = Math.min(d - 1.6, 5.2 * dt) / d;
-        body.goto(
-          [
-            [x, y, z],
-            [x + (player[0]! - x) * s, y, z + (player[2]! - z) * s],
-          ],
-          5.2,
-        );
-      } else body.face(player);
-    } else {
-      this.wait -= dt;
-      const before = pointAlong(this.round, this.along);
-      if (this.wait <= 0) {
-        const step = plan.pace * dt;
-        this.along = (this.along + step) % this.long;
-        const now = pointAlong(this.round, this.along);
-        body.goto([body.at, now.at], plan.pace);
-        // At every corner he stands and looks around.
-        const turn = Math.abs(Math.sin((now.yaw - before.yaw) / 2));
-        if (turn > 0.45) {
-          this.wait = 2.2;
-          if (this.due === 0) {
-            this.wait = this.back = COUGH + LOOK_BACK;
-            this.onCough?.();
-          }
-          if (this.due >= 0) this.due -= 1;
-        }
-      }
-      const ahead = pointAlong(this.round, (this.along + 1.5) % this.long).yaw;
-      const looks = this.looksBack;
-      if (this.back > 0) {
-        this.back -= dt;
-        // His feet turn as well: one can see it from far away.
-        if (looks)
-          body.face([
-            body.at[0] + Math.sin(ahead),
-            0,
-            body.at[2] + Math.cos(ahead),
-          ]);
-      }
-      const want = looks
-        ? ahead +
-          Math.PI +
-          (Math.sin((1 - this.back / LOOK_BACK) * Math.PI * 2) *
-            (SWING * Math.PI)) /
-            180
-        : ahead +
-          Math.sin(this.swing * (this.wait > 0 ? 1.9 : 0.8)) *
-            (this.wait > 0 ? 0.75 : 0.22);
-      this.yaw +=
-        Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) *
-        Math.min(1, dt * (looks ? 8 : 3.2));
-      const s = seen(body.at, this.yaw, player, plan.sees, plan.wide);
-      this.sure =
-        s > 0 && this.clear(player)
-          ? Math.min(1, this.sure + dt * s * 2.3)
-          : Math.max(0, this.sure - dt * 0.7);
+    if (this.way === 'after') this.run(dt, player);
+    else {
+      this.walk(dt);
+      this.watch(dt, player);
     }
     this.shine(dt);
   }
@@ -298,15 +239,90 @@ export class Guard {
       Math.min(1, dt * quick);
     this.shine(dt);
   }
-  private shine(dt: number) {
-    this.body.update(dt);
-    const [x, y, z] = this.body.at;
+  /** After somebody. */
+  protected run(dt: number, player: readonly number[]) {
+    const { body } = this;
+    const [x, y, z] = body.at,
+      d = Math.hypot(player[0]! - x, player[2]! - z);
+    this.yaw = Math.atan2(-(player[0]! - x), -(player[2]! - z));
+    if (d > 1.7) {
+      const s = Math.min(d - 1.6, 5.2 * dt) / d;
+      body.goto(
+        [
+          [x, y, z],
+          [x + (player[0]! - x) * s, y, z + (player[2]! - z) * s],
+        ],
+        5.2,
+      );
+    } else body.face(player);
+  }
+  /** On his round. */
+  protected walk(dt: number) {
+    const { body, plan } = this;
+    this.wait -= dt;
+    const before = pointAlong(this.round, this.along);
+    if (this.wait <= 0) {
+      const step = plan.pace * dt;
+      this.along = (this.along + step) % this.long;
+      const now = pointAlong(this.round, this.along);
+      body.goto([body.at, now.at], plan.pace);
+      // At every corner he stands and looks around.
+      const turn = Math.abs(Math.sin((now.yaw - before.yaw) / 2));
+      if (turn > 0.45) {
+        this.wait = 2.2;
+        if (this.due === 0) {
+          this.wait = this.back = COUGH + LOOK_BACK;
+          this.onCough?.();
+        }
+        if (this.due >= 0) this.due -= 1;
+      }
+    }
+    const ahead = pointAlong(this.round, (this.along + 1.5) % this.long).yaw;
+    const looks = this.looksBack;
+    if (this.back > 0) {
+      this.back -= dt;
+      // His feet turn as well: one can see it from far away.
+      if (looks)
+        body.face([
+          body.at[0] + Math.sin(ahead),
+          0,
+          body.at[2] + Math.cos(ahead),
+        ]);
+    }
+    const want = looks
+      ? ahead +
+        Math.PI +
+        (Math.sin((1 - this.back / LOOK_BACK) * Math.PI * 2) *
+          (SWING * Math.PI)) /
+          180
+      : ahead +
+        Math.sin(this.swing * (this.wait > 0 ? 1.9 : 0.8)) *
+          (this.wait > 0 ? 0.75 : 0.22);
+    this.yaw +=
+      Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) *
+      Math.min(1, dt * (looks ? 8 : 3.2));
+  }
+  /** Is somebody in his light? `keen`: how much he minds, 0..1. */
+  protected watch(dt: number, player: readonly number[], keen = 1) {
+    const { body, plan } = this;
+    const s = keen && seen(body.at, this.yaw, player, plan.sees, plan.wide);
+    this.sure =
+      s > 0 && this.clear(player)
+        ? Math.min(1, this.sure + dt * s * 2.3 * keen)
+        : Math.max(0, this.sure - dt * 0.7);
+  }
+  /** `lamp`: his torch is the one that lights the campus. */
+  protected shine(dt: number, lamp = true) {
+    const { body } = this;
+    body.update(dt);
+    const [x, y, z] = body.at;
     const hx = x + Math.cos(this.yaw) * 0.24 - Math.sin(this.yaw) * 0.3,
       hz = z - Math.sin(this.yaw) * 0.24 - Math.cos(this.yaw) * 0.3;
     this.light.position.set(hx, y + 1.12, hz);
     this.light.rotation.y = this.yaw;
     (this.light.material as THREE.ShaderMaterial).uniforms.uWarn!.value =
       this.sure;
+    if (!lamp) return;
     // The one torch that lights the campus is his.
     air.uTorch.value.set(hx, y + 1.12, hz, 6);
     air.uTorchDir.value.set(

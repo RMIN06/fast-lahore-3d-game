@@ -21,6 +21,8 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 export class Entrance {
   t = 0;
+  /** Men shake hands, others greet with the hand on the heart. */
+  men: boolean;
   private met = false;
   private apart = false;
 
@@ -28,7 +30,9 @@ export class Entrance {
     private readonly stage: Stage,
     /** The place where they meet, along the court. */
     private readonly a: number,
-  ) {}
+  ) {
+    this.men = stage.avatar.body === 'male';
+  }
 
   begin(you: Man, them: Man) {
     const { stage, a } = this;
@@ -75,7 +79,7 @@ export class Entrance {
     }
     if (near && !this.met) {
       this.met = greets = true;
-      const men = stage.avatar.body === 'male';
+      const { men } = this;
       for (const m of [you, them]) {
         m.h.pose = 'free';
         m.h.act(men ? SHAKE_HANDS : HAND_ON_HEART);

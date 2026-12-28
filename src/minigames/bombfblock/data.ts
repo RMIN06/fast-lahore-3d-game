@@ -6,6 +6,16 @@ import { COVERS } from './covers';
 // data/bombfblock.json: places by ids of campus.json, never by coordinates.
 
 const end = z.union([z.literal(0), z.literal(1)]);
+const hide = z.strictObject({
+  id: z.string(),
+  /** "One is hidden …" */
+  where: z.string(),
+  at: place,
+  /** What it is hidden under or behind (covers.ts). */
+  cover: z.enum(COVERS),
+  /** So high above the ground, on a low wall (m). */
+  lift: z.number().min(0.4).max(1.2).optional(),
+});
 export const bombSchema = z.strictObject({
   version: z.literal(1),
   note: z.string(),
@@ -13,20 +23,9 @@ export const bombSchema = z.strictObject({
   block: z.string(),
   start: place,
   /** More than four, so that finding the rest is never a dead end. */
-  hides: z
-    .array(
-      z.strictObject({
-        id: z.string(),
-        /** "One is hidden …" */
-        where: z.string(),
-        at: place,
-        /** What it is hidden under or behind (covers.ts). */
-        cover: z.enum(COVERS),
-        /** So high above the ground, on a low wall (m). */
-        lift: z.number().min(0.4).max(1.2).optional(),
-      }),
-    )
-    .min(12),
+  hides: z.array(hide).min(12),
+  /** Other places, for a group of friends. */
+  friendHides: z.array(hide).min(10),
   corners: z
     .array(
       z.strictObject({

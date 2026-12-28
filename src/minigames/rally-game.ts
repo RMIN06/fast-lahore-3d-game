@@ -201,7 +201,12 @@ export interface RallySport {
   /** More to do after a lost point, where the place allows it. */
   moods?(game: RallyGame, side: Side): readonly Move[];
   /** With S held: the same ball taken further back. */
-  retreat?(game: RallyGame, meet: Meet, now: number): Meet | undefined;
+  retreat?(
+    game: RallyGame,
+    side: Side,
+    meet: Meet,
+    now: number,
+  ): Meet | undefined;
   canFetch(a: number, b: number): boolean;
   /** How it is taken off the ground; from `hands` on it is in the left hand. */
   take: { move: Move; near: number; by: 'palm' | 'racket'; hands: number };
@@ -292,7 +297,7 @@ const PROUD: readonly Move[] = [ARMS_UP, FIST];
 const SAD: readonly Move[] = [LOOK_STRINGS, HEAD_BACK, HANG, SHADOW, WIPE_BROW];
 const FAIR: readonly Move[] = [CLAP_STRINGS, NOD];
 
-interface Call {
+export interface Call {
   winner: Side;
   how: HowWon;
   stroke: string;
@@ -320,30 +325,34 @@ export class RallyGame implements Session {
   /** Strokes in this rally, the serve included. */
   length = 0;
 
-  private readonly rules: RallyRules;
-  private readonly rally: Rally = newRally();
+  /** Speed of the flight; with friends far away it waits a little for their word. */
+  protected rate = 1;
+  protected readonly rules: RallyRules;
+  protected readonly rally: Rally = newRally();
   private readonly screen: DuelScreen;
   private readonly pause: Pause;
   private readonly arrival = new Arrival();
-  private readonly tape: Tape;
+  protected tape: Tape;
   readonly greeting: Greeting;
   private readonly fetching: Fetching;
-  private readonly foes: Athlete[];
-  private readonly rackets: Object3D[] = [];
-  private readonly lefts: Object3D[] = [];
-  private chosen: { level: number; foe: number; points: number };
+  protected readonly foes: Athlete[];
+  private readonly rackets = new Map<
+    Athlete,
+    readonly [right: Object3D, left: Object3D]
+  >();
+  protected chosen: { level: number; foe: number; points: number };
 
-  private readonly shown: Object3D;
+  protected readonly shown: Object3D;
   private readonly streak: Streak;
   private readonly launch: Launch = { v: [0, 0, 0], spin: [0, 0, 0] };
   /** Seconds since the phase began or the ball was hit, at the end of the frame. */
-  private t = 0;
-  private meet: Meet | undefined;
+  protected t = 0;
+  protected meet: Meet | undefined;
   /** Ball held in the hand before a serve. */
-  private held = true;
+  protected held = true;
   /** Counts down to the moment the racket meets the ball. */
-  private hitIn = Infinity;
-  private after:
+  protected hitIn = Infinity;
+  protected after:
     | { good: true; shot: Shot }
     | {
         good: false;
@@ -354,14 +363,14 @@ export class RallyGame implements Session {
     | undefined;
   private swung = false;
   /** You have stepped back from this one. */
-  private fled = false;
+  protected fled = false;
   /** A serve asked for before they were in place. */
   private early: Button | undefined;
   /** Decided when you hit: will the opponent get it back? */
   private theirs: 'return' | 'loose' | 'miss' | 'out' = 'return';
-  private fallen: Call | undefined;
+  protected fallen: Call | undefined;
   private last: Call | undefined;
-  private lastShot: Shot | undefined;
+  protected lastShot: Shot | undefined;
   /** What you did last, in two words, and for how long it stays. */
   private word = '';
   private wordLeft = 0;
@@ -369,23 +378,23 @@ export class RallyGame implements Session {
     { word: string; sub: string; tone: Tone; sort: string } | undefined;
   private barAt: number | undefined;
   /** How far you have to stretch for this one: the window gets smaller. */
-  private stretch = 0;
+  protected stretch = 0;
   private readonly habits: [Habit, Habit] = [new Habit(), new Habit()];
   /** Where both were when they last hit (metres), and when: see `whereIs`. */
-  private readonly posts: [number, number, number][] = [
+  protected readonly posts: [number, number, number][] = [
     [0, 0, -9],
     [0, 0, -9],
   ];
   /** Seconds of play, counted from hit to hit. */
-  private beat = 0;
+  protected beat = 0;
   private marks: ('us' | 'them')[] = [];
   /** Yaw of the view that aims at the middle. */
   private middle = 0;
-  private readonly ring: Mesh;
+  protected readonly ring: Mesh;
   private readonly ringLook: MeshBasicMaterial;
-  private done: MiniGameResult | undefined;
+  protected done: MiniGameResult | undefined;
   /** Where each player is going. */
-  private readonly goal: [Vector3, Vector3] = [new Vector3(), new Vector3()];
+  protected readonly goal: [Vector3, Vector3] = [new Vector3(), new Vector3()];
   private readonly leaps: { v: number; t: number }[] = [
     { v: 0, t: 9 },
     { v: 0, t: 9 },
@@ -397,7 +406,7 @@ export class RallyGame implements Session {
   /** The hit that decided the point, on the clock of the tape. */
   private hitAt = 0;
   private encore = 0;
-  private fetched = false;
+  protected fetched = false;
   /** Where the ball left the hand of the one who serves. */
   private readonly tossed = new Vector3();
   private leftHand = false;
@@ -413,7 +422,7 @@ export class RallyGame implements Session {
       points: Math.max(0, sport.points.indexOf(target)),
     };
     this.rules = { ...sport.rules, target };
-    const stage = (this.stage = new Stage(ctx, sport.court(ctx), 3));
+    const stage = (this.stage = new Stage(ctx, sport.court(ctx), 5));
     stage.hidePlayer();
     stage.watch(sport.name);
     stage.equip(sport.name, () => ({
@@ -441,20 +450,10 @@ export class RallyGame implements Session {
     this.foes = sport.foes.map((f) =>
       stage.athlete(f.id, f.shirt, walk, 'other', f.bib, f.pants),
     );
-    [you, ...this.foes].forEach((who, i) => {
-      const side = (i ? 1 : 0) as Side;
-      const right = sport.racket(stage, side),
-        left = sport.racket(stage, side);
-      who.holdThing(right);
-      this.rackets.push(right);
-      // The second one, for the left hand, when the right one is given.
-      const o = this.leftOf(left);
-      who.wear(o, 'hand_l', 'middle_01_l');
-      left.visible = false;
-      this.lefts.push(left);
-    });
-    this.players = [you, this.foes[this.chosen.foe]!];
-    this.tape = new Tape(this.players, [ball, this.rackets[0]!]);
+    this.arm(you, 0);
+    this.foes.forEach((who) => this.arm(who, 1));
+    this.players = [you, this.foes[this.chosen.foe] ?? this.foes[0]!];
+    this.tape = new Tape(this.players, [ball, this.racketOf(you)]);
     this.greeting = new Greeting(this, sport.meeting);
     this.fetching = new Fetching(this);
     this.screen = new DuelScreen(sport.name);
@@ -503,6 +502,16 @@ export class RallyGame implements Session {
     this.open();
   }
 
+  /** A racket for the right hand, and one for the left when the right is given. */
+  protected arm(who: Athlete, side: Side) {
+    const right = this.sport.racket(this.stage, side),
+      left = this.sport.racket(this.stage, side);
+    who.holdThing(right);
+    who.wear(this.leftOf(left), 'hand_l', 'middle_01_l');
+    left.visible = false;
+    this.rackets.set(who, [right, left]);
+  }
+  protected racketOf = (who: Athlete) => this.rackets.get(who)![0];
   private leftOf(o: Object3D): Object3D {
     const { at: place, turn } = this.sport.left;
     const holder = new Mesh();
@@ -514,15 +523,15 @@ export class RallyGame implements Session {
   }
   /** The racket goes to the other hand: the right one greets. */
   carry(side: Side, where: 'left' | 'right') {
-    const i = side ? 1 + this.chosen.foe : 0;
-    this.rackets[i]!.visible = where === 'right';
-    this.lefts[i]!.visible = where === 'left';
+    const [right, left] = this.rackets.get(this.players[side])!;
+    right.visible = where === 'right';
+    left.visible = where === 'left';
     this.leftHand = where === 'left';
   }
 
   // ------------------------------------------------------------ before the match
 
-  private open() {
+  protected open() {
     this.phase = 'menu';
     this.t = 0;
     freeMouse();
@@ -533,7 +542,7 @@ export class RallyGame implements Session {
     const { stage, sport } = this;
     this.foes.forEach((f, i) => (f.root.visible = i === this.chosen.foe));
     this.players[1] = this.foes[this.chosen.foe]!;
-    this.tape.cast(1, this.players[1], this.rackets[1 + this.chosen.foe]!);
+    this.tape.cast(1, this.players[1], this.racketOf(this.players[1]));
     sport.poses.forEach(([a, b], s) => {
       const who = this.players[s as Side];
       stage.p(a, b, 0, spot);
@@ -595,11 +604,27 @@ export class RallyGame implements Session {
   private get level() {
     return LEVELS[LEVEL_IDS[this.chosen.level]!];
   }
+  /** Whom the camera goes with: the figure of the one at this keyboard. */
+  get viewer(): Athlete {
+    return this.players[0];
+  }
+  /** Side 0 is played from this keyboard now. */
+  protected get mine() {
+    return true;
+  }
+  /** What the screen calls a side. */
+  protected sideName(side: Side) {
+    return side ? this.foe.name : 'You';
+  }
+  /** Both may shake hands; otherwise they greet with the hand on the heart. */
+  get men() {
+    return this.stage.avatar.body === 'male';
+  }
   get foe(): Foe {
     return this.sport.foes[this.chosen.foe]!;
   }
 
-  private walkIn() {
+  protected walkIn() {
     const { stage, sport } = this;
     this.rules.target = sport.points[this.chosen.points]!;
     this.phase = 'walk';
@@ -608,8 +633,8 @@ export class RallyGame implements Session {
     sport.views.walk(this, 0, at, look);
     stage.cutTo(at, look);
     this.tell(
-      `You – ${this.foe.name}`,
-      `First to ${this.rules.target}. Click to skip`,
+      `${this.sideName(0)} – ${this.sideName(1)}`,
+      `First to ${this.rules.target}${this.leave}`,
     );
     stage.crowd?.applaud();
     stage.sound('applause', stage.p(0, 0, 1, spot), { strength: 0.5 });
@@ -617,7 +642,7 @@ export class RallyGame implements Session {
     this.forget();
   }
   /** The first point, also after a restart. */
-  private start() {
+  protected start() {
     this.rules.target = this.sport.points[this.chosen.points]!;
     Object.assign(this.rally, newRally());
     this.marks = [];
@@ -627,11 +652,11 @@ export class RallyGame implements Session {
     this.done = undefined;
     this.carry(0, 'right');
     this.carry(1, 'right');
-    this.toServe(true);
+    this.next(true);
     aimWithMouse(this.ctx);
     this.happens({
       kind: 'begin',
-      foe: this.foe.name,
+      foe: this.sideName(1),
       points: this.rules.target,
     });
   }
@@ -647,7 +672,9 @@ export class RallyGame implements Session {
   private forget() {
     for (const a of ACTION_IDS) this.ctx.input.consume(a);
   }
-  private get skips() {
+  /** Said where a click skips what is shown. */
+  protected readonly leave: string = '. Click to skip';
+  protected get skips() {
     let yes = false;
     for (const a of ['primary', 'jump', 'interact'] as const)
       if (this.ctx.input.consume(a)) yes = true;
@@ -667,7 +694,7 @@ export class RallyGame implements Session {
     this.word = word;
     this.wordLeft = seconds;
   }
-  private tell(word: string, sub = '', tone: Tone = 'plain', sort = '') {
+  protected tell(word: string, sub = '', tone: Tone = 'plain', sort = '') {
     this.told = { word, sub, tone, sort };
   }
 
@@ -677,7 +704,11 @@ export class RallyGame implements Session {
     return this.rally.server;
   }
 
-  private toServe(jump: boolean) {
+  /** On to the next point. */
+  protected next(jump = false) {
+    this.toServe(jump);
+  }
+  protected toServe(jump: boolean) {
     const { sport, stage } = this;
     const server = this.rally.server;
     // Even points from the right side, odd ones from the left, as in both games.
@@ -737,6 +768,7 @@ export class RallyGame implements Session {
     const { phase } = this;
     this.ring.visible =
       size > 0 &&
+      this.mine &&
       (phase === 'serve-you' ||
         phase === 'to-you' ||
         (phase === 'to-them' && !this.fallen));
@@ -766,7 +798,7 @@ export class RallyGame implements Session {
    * Begin a serve: the ball leaves the hand and is hit at contact. It began
    * `ago` seconds before the end of this frame of `dt`.
    */
-  private serve(
+  protected serve(
     side: Side,
     kind: ServeKind,
     b: number,
@@ -792,7 +824,7 @@ export class RallyGame implements Session {
   // ------------------------------------------------------------------- the rally
 
   /** The ball is met: it gets a new path. */
-  private strike(side: Side) {
+  protected strike(side: Side) {
     const { sport, flight: f, stage, launch, after } = this;
     this.after = undefined;
     this.hitIn = Infinity;
@@ -861,8 +893,8 @@ export class RallyGame implements Session {
     if (!this.players[to].busy) this.leap(to, 1.05);
   }
 
-  /** Will they get it back? */
-  private decide(shot: Shot) {
+  /** Will the other side get back what `by` has hit? */
+  protected decide(shot: Shot, by: Side = 0) {
     const { random, level, foe } = this;
     const { stroke, attack } = shot.choice;
     const chance = comesBack({
@@ -870,7 +902,7 @@ export class RallyGame implements Session {
       attack: attack * (shot.loose ? 0.4 : 1),
       quality: shot.quality,
       stretch: this.stretch,
-      known: this.habits[0].known(stroke),
+      known: this.habits[by].known(stroke),
     });
     const luck = random();
     if (luck < chance) {
@@ -936,11 +968,11 @@ export class RallyGame implements Session {
   }
 
   /** The rally is decided; the point counts once the ball is down. */
-  private fall(call: Call) {
+  protected fall(call: Call) {
     this.fallen = call;
   }
 
-  private award(call: Call) {
+  protected award(call: Call) {
     const { winner, how } = call;
     const { stage, rally, rules } = this;
     const score = rally.score;
@@ -963,7 +995,7 @@ export class RallyGame implements Session {
       this.tell(shout, call.why, 'plain', winner === 0 ? 'is-us' : 'is-them');
     else
       this.tell(
-        winner === 0 ? 'Your point' : `${this.foe.name}'s point`,
+        winner === 0 ? 'Your point' : `${this.sideName(1)}'s point`,
         call.why,
         winner === 0 ? 'good' : 'bad',
       );
@@ -1032,7 +1064,7 @@ export class RallyGame implements Session {
   update(dt: number) {
     if (this.done) return;
     if (this.pause.holds(dt)) return;
-    this.t += dt;
+    this.t += dt * this.rate;
     this.wordLeft -= dt;
     const { phase } = this;
     if (phase === 'menu') this.waits();
@@ -1060,12 +1092,12 @@ export class RallyGame implements Session {
       if (!players[s].busy) this.react(s, [LOOK_STRINGS, SHADOW, WIPE_BROW]);
     }
   }
-  private walks(dt: number) {
+  protected walks(dt: number) {
     this.greeting.update(dt);
     if (this.greeting.over || (this.t > 0.4 && this.skips)) this.start();
   }
   /** After the last point: the hands over the net, then the result. */
-  private ends(dt: number) {
+  protected ends(dt: number) {
     this.greeting.update(dt);
     if (this.t < 1 || !(this.greeting.over || this.skips)) return;
     const w = winnerOf(this.rally, this.rules);
@@ -1078,6 +1110,24 @@ export class RallyGame implements Session {
 
   private plays(dt: number) {
     this.follow();
+    const flying = dt * this.rate;
+    if (this.phase === 'point') this.rests(dt);
+    else this.turns(flying);
+    if (this.phase === 'replay' || this.phase === 'end') return;
+    this.move(dt);
+    this.fly(flying);
+    if (this.fallen) {
+      const f = this.fallen;
+      f.wait -= dt;
+      if (this.landed) f.wait = Math.min(f.wait, 0.25);
+      if (f.wait <= 0) {
+        this.fallen = undefined;
+        this.award(f);
+      }
+    }
+  }
+  /** The one whose turn it is does something. */
+  protected turns(dt: number) {
     const { phase, sport } = this;
     if (phase === 'serve-you') {
       if (this.hitIn === Infinity && this.t > 0.45) {
@@ -1094,50 +1144,42 @@ export class RallyGame implements Session {
           );
       }
     } else if (phase === 'serve-them') {
-      if (this.hitIn === Infinity && this.t > 1.2 && this.placed) {
-        const kind =
-          sport.serves[BUTTONS[Math.floor(this.random() * BUTTONS.length)]!];
-        this.serve(1, kind, (this.random() * 2 - 1) * 0.7, 0, dt);
-      }
+      this.theirServe(dt);
     } else if (phase === 'to-you' && !this.fallen) this.yourTurn(dt);
     else if (phase === 'to-them' && !this.fallen) this.theirTurn(dt);
-    else if (phase === 'point') this.rests(dt);
-    if (this.phase === 'replay' || this.phase === 'end') return;
-    this.move(dt);
-    this.fly(dt);
-    if (this.fallen) {
-      const f = this.fallen;
-      f.wait -= dt;
-      if (this.landed) f.wait = Math.min(f.wait, 0.25);
-      if (f.wait <= 0) {
-        this.fallen = undefined;
-        this.award(f);
-      }
-    }
+  }
+  protected theirServe(dt: number, side: Side = 1) {
+    if (this.hitIn !== Infinity || this.t <= 1.2 || !this.placed) return;
+    const { serves } = this.sport;
+    const kind = serves[BUTTONS[Math.floor(this.random() * BUTTONS.length)]!];
+    this.serve(side, kind, (this.random() * 2 - 1) * 0.7, 0, dt);
   }
   /** Both stand where the serve finds them. */
-  private get placed() {
+  protected get placed() {
     return this.players.every((p, i) => {
       const g = this.goal[i as Side];
       return Math.hypot(g.x - p.at.x, g.z - p.at.z) < 0.3;
     });
   }
 
+  /** Back from the table for this one; false when it is too late for that. */
+  protected flee(side: Side) {
+    const { sport, meet } = this;
+    this.fled = true;
+    const later = meet && sport.retreat?.(this, side, meet, this.t);
+    if (!later) return false;
+    this.meet = later;
+    this.send(side, later);
+    // One step back is a second more to get there.
+    this.stretch *= 0.4;
+    this.players[side].relax();
+    return true;
+  }
+
   private yourTurn(dt: number) {
     const { meet, ctx, sport, random } = this;
     if (!meet || this.swung) return;
-    if (sport.retreat && !this.fled && ctx.input.isHeld('moveBack')) {
-      const later = sport.retreat(this, meet, this.t);
-      this.fled = true;
-      if (later) {
-        this.meet = later;
-        this.send(0, later);
-        // One step back is a second more to get there.
-        this.stretch *= 0.4;
-        this.players[0].relax();
-        return;
-      }
-    }
+    if (!this.fled && ctx.input.isHeld('moveBack') && this.flee(0)) return;
     const window = this.window;
     const now = this.t - (meet.time - sport.ahead);
     const you = this.players[0];
@@ -1218,16 +1260,16 @@ export class RallyGame implements Session {
     this.hitIn = Math.max(0, wait + dt);
   }
 
-  private theirTurn(dt: number) {
+  protected theirTurn(dt: number, side: Side = 1) {
     const { meet, random, sport, level, foe } = this;
     if (!meet || this.swung) return;
     const left = meet.time - this.t;
-    const them = this.players[1];
+    const them = this.players[side];
     const late = this.theirs === 'miss' ? 0.17 : 0;
     if (left > meet.motion.contact + 0.05) return;
     this.swung = true;
     // Their choice: clever as their level, coloured by what they like.
-    const [a, b] = this.whereIs(0);
+    const [a, b] = this.whereIs(otherOf(side));
     const wide = sport.wide * (b > 0 ? -0.8 : 0.8);
     const quality = 0.62 + random() * 0.36;
     const button = best(
@@ -1235,7 +1277,7 @@ export class RallyGame implements Session {
       { a, b, run: sport.pace, reach: sport.reach, skill: 0.9 },
       quality,
       wide,
-      this.habits[1],
+      this.habits[side],
       foe.likes,
       () => (random() - 0.5) * level.wild,
     );
@@ -1247,28 +1289,11 @@ export class RallyGame implements Session {
         ? sport.lob
         : undefined;
     const choice = lob ?? sport.table[meet.coming]![button];
-    const move = sport.move(this, 1, choice, meet);
+    const move = sport.move(this, side, choice, meet);
     // Too late: the racket comes through behind the ball.
     them.playFor(move, left + late);
     if (late) {
-      const mine = this.lastShot!;
-      const { attack, stroke } = mine.choice;
-      this.fall({
-        winner: 0,
-        how: mine.serve
-          ? 'ace'
-          : attack > 0.5
-            ? 'smash'
-            : this.stretch > 0.3
-              ? 'winner'
-              : 'missed',
-        stroke,
-        why:
-          attack > 0.5 || this.stretch > 0.3
-            ? `${mine.choice.name}: ${foe.name} could not reach it`
-            : `${foe.name} missed it`,
-        wait: 1.5,
-      });
+      this.fall(this.missed(side, foe.name));
       return;
     }
     // Clever ones play away from you, the others somewhere.
@@ -1300,6 +1325,28 @@ export class RallyGame implements Session {
     this.hitIn = left + dt;
   }
 
+  /** `name` on `side` did not get the last shot back. */
+  protected missed(side: Side, name: string): Call {
+    const { choice, serve } = this.lastShot!;
+    const { attack, stroke } = choice;
+    return {
+      winner: otherOf(side),
+      how: serve
+        ? 'ace'
+        : attack > 0.5
+          ? 'smash'
+          : this.stretch > 0.3
+            ? 'winner'
+            : 'missed',
+      stroke,
+      why:
+        attack > 0.5 || this.stretch > 0.3
+          ? `${choice.name}: ${name} could not reach it`
+          : `${name} missed it`,
+      wait: 1.5,
+    };
+  }
+
   // ------------------------------------------------------------ between two rallies
 
   private get great() {
@@ -1310,7 +1357,10 @@ export class RallyGame implements Session {
       (this.sport.shout[c.stroke] !== undefined || this.length > 9)
     );
   }
-  private rests(dt: number) {
+  protected fetch() {
+    return this.fetching.begin();
+  }
+  protected rests(dt: number) {
     const skip = this.t > 0.35 && this.skips;
     if (this.rally.over) {
       if (this.great && !this.encore && this.t > 0.9 && !skip)
@@ -1318,16 +1368,16 @@ export class RallyGame implements Session {
       if (this.t > 1.6 || skip) this.finish();
       return;
     }
-    if (skip) return this.toServe(false);
+    if (skip) return this.next();
     if (this.great && !this.encore && this.t > 0.95) return this.again();
     if (this.t < 1.5) return;
     if (!this.fetched) {
       this.fetched = true;
       this.told = undefined;
-      if (!this.fetching.begin()) return this.toServe(false);
+      if (!this.fetch()) return this.next();
     }
     this.fetching.update(dt);
-    if (this.fetching.step === 'done') this.toServe(false);
+    if (this.fetching.step === 'done') this.next();
   }
   private finish() {
     const won = winnerOf(this.rally, this.rules) === 0;
@@ -1341,8 +1391,8 @@ export class RallyGame implements Session {
       strength: 0.8,
     });
     this.tell(
-      won ? 'You win!' : `${this.foe.name} wins`,
-      `${a} – ${b}. Click to go on`,
+      won ? 'You win!' : `${this.sideName(1)} wins`,
+      `${a} – ${b}${this.leave && '. Click to go on'}`,
       'plain',
       won ? 'is-us' : 'is-them',
     );
@@ -1365,9 +1415,9 @@ export class RallyGame implements Session {
     stage.cutTo(at, look);
     // Small and low: the picture belongs to the stroke.
     this.told = undefined;
-    this.say('Again, slowly · click to skip', 9);
+    this.say(this.leave ? 'Again, slowly · click to skip' : 'Again, slowly', 9);
   }
-  private repeats(dt: number) {
+  protected repeats(dt: number) {
     const { stage, shown, sport } = this;
     this.tape.show(this.encore + this.t * SLOW);
     const fov = sport.views.encore(this, this.last!.winner, at, look);
@@ -1414,7 +1464,7 @@ export class RallyGame implements Session {
     }
   }
 
-  private move(dt: number) {
+  protected move(dt: number) {
     const { sport, phase, stage } = this;
     const between = phase === 'point';
     const { ready, low, walk } = sport.stances;
@@ -1616,20 +1666,20 @@ export class RallyGame implements Session {
     const running = phase === 'to-you' || phase === 'to-them';
     screen.duel({
       us: {
-        name: 'You',
+        name: this.sideName(0),
         score: rally.score[0],
         note: this.serving === 0 ? 'serve' : '',
         on: this.serving === 0,
       },
       them: {
-        name: this.foe.name,
+        name: this.sideName(1),
         score: rally.score[1],
         note: this.serving === 1 ? 'serves' : '',
         on: this.serving === 1,
       },
       middle:
         point !== undefined && !running
-          ? ['Match point', point === 0 ? 'for you' : `for ${this.foe.name}`]
+          ? ['Match point', point === 0 ? 'for you' : `for ${this.sideName(1)}`]
           : this.length > 1
             ? [`Rally ${this.length}`, `first to ${this.rules.target}`]
             : [`To ${this.rules.target}`, 'points'],
@@ -1637,19 +1687,19 @@ export class RallyGame implements Session {
       marks: this.marks,
       colors: [sport.you.bib.color, this.foe.bib?.color ?? this.foe.shirt],
     });
-    screen.word(
-      this.wordLeft > 0
-        ? this.word
-        : phase === 'serve-you' && this.hitIn === Infinity
-          ? 'Your serve'
-          : '',
-    );
+    screen.word(this.wordLeft > 0 ? this.word : this.prompt());
     screen.keys(this.keys());
     this.drawBar();
   }
+  /** While there is nothing else to say. */
+  protected prompt(): string {
+    return this.phase === 'serve-you' && this.hitIn === Infinity
+      ? 'Your serve'
+      : '';
+  }
   private drawBar() {
     const { meet, sport, screen } = this;
-    if (this.phase !== 'to-you' || !meet) {
+    if (this.phase !== 'to-you' || !meet || !this.mine) {
       screen.bar(undefined);
       return;
     }
@@ -1665,6 +1715,7 @@ export class RallyGame implements Session {
   }
   private keys(): readonly Key[] {
     const { sport, phase, meet } = this;
+    if (!this.mine) return [];
     if (phase === 'serve-you' && this.hitIn === Infinity) return this.serveKeys;
     if (phase !== 'to-you' || !meet || this.fallen || this.swung) return [];
     if (this.keysFor === meet) return this.keyList;

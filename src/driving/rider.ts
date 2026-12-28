@@ -47,6 +47,19 @@ interface Pose {
 
 const FORWARD = -Math.PI / 2;
 
+/** How many can be taken along. */
+export const seatsOf = (spec: VehicleSpec): number =>
+  spec.kind === 'bike' ? 1 : 3;
+/** Hips of a passenger: 1 beside the driver (or behind, on a motorbike), 2 and 3 on the back seat. */
+export function placeOf(
+  { kind, seat: [x, y, z] }: VehicleSpec,
+  seat: number,
+): readonly [number, number, number] {
+  if (kind === 'bike') return [x - 0.42, y + 0.05, 0];
+  if (seat === 1) return [x, y, -z];
+  return [x - 0.84, y + 0.03, seat === 2 ? -z : z];
+}
+
 export class Rider {
   private readonly players = new Players();
   readonly figure: Figure;
@@ -140,6 +153,39 @@ export class Rider {
     else this.inCar(spec, m, k);
     this.gaze += (glance - this.gaze) * Math.min(1, dt * 6);
     this.apply(k, stand);
+    this.figure.tick?.(dt);
+  }
+
+  private beside:
+    { spec: VehicleSpec; seat: number; own: VehicleSpec } | undefined;
+  /** A friend who is taken along: hands on the knees, feet on the floor or the pegs. */
+  along(
+    spec: VehicleSpec,
+    m: Motion,
+    seat: number,
+    glance: number,
+    dt: number,
+  ): void {
+    if (!this.cloth) this.dress();
+    if (this.beside?.spec !== spec || this.beside.seat !== seat)
+      this.beside = { spec, seat, own: { ...spec, seat: placeOf(spec, seat) } };
+    const { own } = this.beside;
+    const [x, y, z] = own.seat;
+    const p = this.pose;
+    const bike = spec.kind === 'bike';
+    if (bike) this.onBike(own, m, 1, dt);
+    else this.inCar(own, m, 1);
+    const front = !bike && seat === 1;
+    for (const side of [0, 1] as const) {
+      const out = side ? 1 : -1;
+      p.hands[side].set(x + 0.34, y + 0.17, z + out * 0.13);
+      p.reach[side] = 1;
+      if (bike) p.feet[side].set(x + 0.32, 0.32, out * 0.17);
+      else p.feet[side].x = x + (front ? 0.62 : 0.42);
+      p.toes[side] = 0;
+    }
+    this.gaze += (glance - this.gaze) * Math.min(1, dt * 6);
+    this.apply(1, 0);
     this.figure.tick?.(dt);
   }
 

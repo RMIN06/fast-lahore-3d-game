@@ -75,6 +75,9 @@ const SUNK = 0.44;
 
 const MACHINES = { chai: ChaiMachine, bus: BusMachine, plant: PlantMachine };
 
+/** Facts for friends: sparks from here on. */
+const SPARKS = 10;
+
 export class ProjectDemo implements Session {
   readonly freeMovement = false;
   readonly ownsCamera = true;
@@ -449,7 +452,40 @@ export class ProjectDemo implements Session {
     }
   }
 
+  /** Parts repaired by you (0 to 4) and your sparks (from SPARKS), for friends. */
+  private readonly facts: number[] = [];
+  forFriends() {
+    return this.facts;
+  }
+  /** One machine for all: a part is repaired only once, and every bang is heard. */
+  fromFriend(fact: number, name: string) {
+    if (this.act_ !== 'work') return true;
+    if (fact >= SPARKS) {
+      this.hurry();
+      this.set.talk.cheer(`${name} touched a live wire!`, false, 1.6);
+      return true;
+    }
+    const p = this.machine.parts[fact];
+    if (!p || p.done) return true;
+    const { grabbed } = this;
+    this.repaired(p, 'tight');
+    // Your own hand stays where it is, unless it was the same part.
+    if (grabbed !== p) this.grabbed = grabbed;
+    this.set.talk.cheer(`${name}: ${this.fixed} of 5 done`, true, 1.6);
+    return true;
+  }
   private finish(p: Part, sound: string) {
+    this.facts.push(this.machine.parts.indexOf(p));
+    this.repaired(p, sound);
+  }
+  /** The judges have heard that, and come sooner. */
+  private hurry() {
+    this.judges.t = Math.min(
+      TIME - 1.5,
+      this.judges.t + SHOCK * (this.judges.t < TIME - 10 ? 1 : 0),
+    );
+  }
+  private repaired(p: Part, sound: string) {
     p.done = true;
     if (p.tape) p.tape.share = 1;
     if (p.screw) p.screw.turned = Math.PI * 5;
@@ -500,11 +536,9 @@ export class ProjectDemo implements Session {
   /** A hand on something that has power. */
   private shock(p: Part) {
     this.sparksMade += 1;
+    this.facts.push(SPARKS + this.sparksMade);
     this.jerk = 0.7;
-    this.judges.t = Math.min(
-      TIME - 1.5,
-      this.judges.t + SHOCK * (this.judges.t < TIME - 10 ? 1 : 0),
-    );
+    this.hurry();
     this.stage.play('spark', p.at, 1);
     this.stage.world(p.at, this.tmp);
     this.sparks.emit(this.tmp, 0, 1.6, 0.3, 26, 3, 0.004);
