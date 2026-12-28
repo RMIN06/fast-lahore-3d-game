@@ -19,6 +19,25 @@ export interface ExitWorld {
   open(from: Spot, to: Spot): boolean;
 }
 
+/** The nearest of a kind within `reach` and on this floor: motorbikes stand side by side. */
+export function nearestOf<T>(
+  list: Iterable<T>,
+  place: (one: T) => Spot | undefined,
+  { x, y, z }: Spot,
+  reach = 1.5,
+): T | undefined {
+  let best: T | undefined;
+  for (const one of list) {
+    const p = place(one);
+    if (!p || Math.abs(p.y - y) >= 1.5) continue;
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (d >= reach) continue;
+    reach = d;
+    best = one;
+  }
+  return best;
+}
+
 const GAP = 0.42;
 
 /** Places round a vehicle, the best first: [along the nose, to the right]. */

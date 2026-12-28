@@ -129,10 +129,12 @@ test.each(SPORTS)(
     const room = open(sport, { choice: { points: 2 } });
     room.run(4, player());
     const target = { badminton: 11, tabletennis: 11 }[sport];
-    for (const s of room.list) {
-      expect(s.game['rules'].target).toBe(target);
-      expect(scoreOf(s)).toBe('Lions 0 – 0 Eagles');
-    }
+    for (const s of room.list) expect(s.game['rules'].target).toBe(target);
+    // Everybody sees which side is his own.
+    expect(room.list.map(scoreOf)).toEqual([
+      'Lions (you) 0 – 0 Eagles',
+      'Lions 0 – 0 Eagles (you)',
+    ]);
   },
 );
 

@@ -663,7 +663,8 @@ export function PlayerRig() {
       dz = feet[2] - prev[2];
     let moved = Math.hypot(dx, dz);
     if (moved > 2 || (ride && !ride.walks)) moved = 0;
-    lastFeet.current = feet;
+    // From the seat to the ground beside the door is no step either.
+    lastFeet.current = ride && !ride.walks ? undefined : feet;
     if (ride) {
       // The way to the door turns the body as well.
     } else if (moved / Math.max(delta, 1e-3) > 0.3) {

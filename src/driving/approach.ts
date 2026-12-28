@@ -244,3 +244,159 @@ export class Walk {
     return this.end === undefined || Math.abs(wrap(this.end - this.yaw)) < 0.02;
   }
 }
+
+/** What stands round a vehicle (around.ts), as far as feet care. */
+export interface Room {
+  free(x: number, y: number, z: number): boolean;
+  open(
+    from: { x: number; y: number; z: number },
+    to: { x: number; y: number; z: number },
+  ): boolean;
+}
+const opens = (room: Room, y: number) => (a: Point, b: Point) =>
+  room.open({ x: a[0], y, z: a[1] }, { x: b[0], y, z: b[1] });
+
+/** Is nothing in this way, neither the body nor a wall? */
+function clear(
+  spec: VehicleSpec,
+  v: Stands,
+  from: Point,
+  way: readonly Point[],
+  open: (a: Point, b: Point) => boolean,
+): boolean {
+  let at = from;
+  for (const to of way) {
+    if (through(spec, into(v, ...at), into(v, ...to)) || !open(at, to))
+      return false;
+    at = to;
+  }
+  return true;
+}
+
+const MOVED = 0.2,
+  TURNED = 0.08;
+
+/**
+ * To a door of a vehicle that may still roll: the way is made anew then, and the
+ * body never goes over the feet. Shut in on that side, one gets in by the other door.
+ */
+export class DoorWalk {
+  /** The vehicle with the door that is used. */
+  door: VehicleSpec;
+  private readonly stood = { x: 0, z: 0, yaw: 0 };
+  /** Whoever stood in it from the start comes out by himself. */
+  private inside: boolean;
+
+  /** @param own the vehicle with the seat and the door of this person. */
+  constructor(
+    private readonly walk: Walk,
+    private own: VehicleSpec,
+    v: Stands,
+    private readonly room?: Room,
+  ) {
+    this.door = own;
+    this.inside = this.depth(v) !== undefined;
+    this.plan(v);
+  }
+
+  /** Is that the door on the other side? */
+  get other(): boolean {
+    return this.door !== this.own;
+  }
+
+  /** Another seat. */
+  to(own: VehicleSpec, v: Stands): void {
+    this.own = own;
+    this.plan(v);
+  }
+
+  private plan(v: Stands): void {
+    const { own, room, walk } = this;
+    const [x, y, z] = walk.at;
+    const open = room ? opens(room, y) : undefined;
+    const way = (door: VehicleSpec) =>
+      wayRound(own, v, [x, z], outOf(v, besideDoor(door)), open);
+    let best = way(own);
+    this.door = own;
+    if (room && open) {
+      const good = (p: [number, number][]) => {
+        const [gx, gz] = p.at(-1)!;
+        return room.free(gx, y, gz) && clear(own, v, [x, z], p, open);
+      };
+      if (!good(best)) {
+        const other = otherDoor(own),
+          round = way(other);
+        if (good(round)) {
+          best = round;
+          this.door = other;
+        }
+      }
+    }
+    this.stood.x = v.x;
+    this.stood.z = v.z;
+    this.stood.yaw = v.yaw;
+    walk.go(best, v.yaw + facingDoor(this.door));
+  }
+
+  /** How far to go along x and z, to be beside the body again. */
+  private depth(v: Stands): Point | undefined {
+    const { half, mid } = this.own;
+    const [ax, az] = into(v, this.walk.at[0], this.walk.at[2]);
+    const x = half[0] - Math.abs(ax - mid),
+      z = half[1] - Math.abs(az);
+    if (x <= 0 || z <= 0) return undefined;
+    return x < z ? [ax < mid ? -x : x, 0] : [0, az < 0 ? -z : z];
+  }
+
+  /** True when the feet are at the door and the eyes look at it. */
+  step(
+    dt: number,
+    v: Stands,
+    floor: (x: number, z: number, y: number) => number | undefined,
+  ): boolean {
+    const { stood, walk } = this;
+    if (
+      Math.hypot(v.x - stood.x, v.z - stood.z) > MOVED ||
+      Math.abs(Math.sin(v.yaw - stood.yaw)) > TURNED
+    )
+      this.plan(v);
+    const there = walk.step(dt, floor);
+    const out = this.depth(v);
+    if (!out) this.inside = false;
+    else if (!this.inside) {
+      const [x, z] = into(v, walk.at[0], walk.at[2]);
+      [walk.at[0], walk.at[2]] = outOf(v, [x + out[0], z + out[1]]);
+      this.plan(v);
+      return false;
+    }
+    return there;
+  }
+}
+
+/**
+ * Out of a vehicle with this free place: the door, where the feet stand first
+ * and where they go from there. With a wall before the door nobody walks out of
+ * the wall: then the feet are at the free place at once.
+ */
+export function wayFrom(
+  spec: VehicleSpec,
+  v: Stands,
+  free: Vec3,
+  room: Room,
+): { door: VehicleSpec; at: Vec3; yaw: number; to: Vec3; way: Point[] } {
+  const door = doorTowards(spec, v, free[0], free[2]);
+  const yaw = v.yaw + facingDoor(door);
+  const y = free[1],
+    beside = besideDoor(door);
+  const [x, z] = outOf(v, beside);
+  const at: Vec3 = [x, y, z];
+  const open = opens(room, y);
+  if (open(outOf(v, [beside[0], 0]), [x, z])) {
+    if (Math.hypot(x - free[0], z - free[2]) < 0.6 && room.free(x, y, z))
+      return { door, at, yaw, to: at, way: [] };
+    const way = wayRound(spec, v, [x, z], [free[0], free[2]], open);
+    if (clear(spec, v, [x, z], way, open))
+      return { door, at, yaw, to: free, way };
+  }
+  return { door, at: free, yaw, to: free, way: [] };
+}
