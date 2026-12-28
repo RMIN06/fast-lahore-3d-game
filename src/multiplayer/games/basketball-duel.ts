@@ -59,6 +59,11 @@ const LOST = 1.5;
 const LATER = { plays: 0.1, watches: 0.35 };
 /** The ball stays in the hand so long without an answer of its keeper (s). */
 const WISH = 0.8;
+/** So long one may keep the ball without a shot; the last seconds are counted (s). */
+const LIMIT = 20,
+  COUNTED = 5;
+/** Whoever stands with the ball in both hands begins to dribble: then it can be stolen (s). */
+const STANDS = 1.5;
 
 const num = z.number().min(-1e4).max(1e4);
 const count = z.number().int().min(0).max(9999);
@@ -132,6 +137,8 @@ export const duelEvent = z.discriminatedUnion('k', [
     /** Who plays: places in the teams. */
     pair,
     log,
+    /** The other one had the ball for too long. */
+    late: z.literal(true).optional(),
   }),
   z.strictObject({
     k: z.literal('shot'),
@@ -265,6 +272,10 @@ export class SharedDuel extends Duel {
   private spoke = false;
   private sent = '';
   private asked = 0;
+  /** Which ball it is, since when he has it, and the second that was counted last. */
+  private readonly has = { c: -1, since: 0, told: 0 };
+  /** For so long you stand with the ball in both hands (s). */
+  private stands = 0;
   private readonly own: Team;
   /** First to so many points. */
   private readonly points: number;
@@ -621,6 +632,7 @@ export class SharedDuel extends Duel {
     this.wish = undefined;
     if (e.k === 'check') {
       this.open(e.ball, e.pair, e.log);
+      if (e.late) this.tellLate();
       return;
     }
     // Your own throw to him may still be in the air here.
@@ -692,15 +704,61 @@ export class SharedDuel extends Duel {
   // ---------------------------------------------------------------- the ball
 
   /** Only the keeper begins a new ball; the others wait for his word. */
-  protected override check(ball: Side) {
+  protected override check(ball: Side, late = false) {
     if (!this.leads || !this.ready) return;
     // The first ball is for the first team, on every screen.
     const t = this.n ? this.teamOf(this.man(ball)) : 0;
     const { log } = this;
     const pair = this.nextPair();
     this.count();
-    this.send({ k: 'check', s: this.stamp, c: this.c, ball: t, pair, log });
+    this.send({
+      k: 'check',
+      s: this.stamp,
+      c: this.c,
+      ball: t,
+      pair,
+      log,
+      ...(late ? { late } : {}),
+    });
     this.open(t, pair, log);
+    if (late) this.tellLate();
+  }
+  private tellLate() {
+    const ball = this.man(this.attack);
+    const mine = ball === this.you && this.active;
+    this.tell(
+      'Time is up',
+      mine ? 'Your ball' : `Ball for ${this.nameAt(this.teamOf(ball))}`,
+      'plain',
+      '',
+      1.8,
+    );
+  }
+  /**
+   * Between friends no computer shoots after a while: without a limit the match
+   * could stand still for ever. Everybody counts, the keeper decides.
+   */
+  private limit() {
+    const { has, owner, phase } = this;
+    // Whoever plays alone against the computer has all the time he wants.
+    const friends = this.roster.flat().filter((m) => this.there(m)).length > 1;
+    if (!friends || phase !== 'live' || !owner || has.c !== this.c) {
+      has.c = this.c;
+      has.since = this.time;
+      has.told = COUNTED + 1;
+      return;
+    }
+    if (owner.shot) return;
+    const left = LIMIT - this.time + has.since;
+    if (left <= 0) {
+      this.check(otherSide(this.attack), true);
+      return;
+    }
+    const n = Math.ceil(left);
+    if (n >= has.told) return;
+    has.told = n;
+    const mine = owner === this.you && this.active;
+    this.say(`${mine ? 'Shoot' : 'Time to shoot'}: ${n} s`, 1.1);
   }
   /** The own clock, for the others. */
   private get stamp() {
@@ -882,8 +940,16 @@ export class SharedDuel extends Duel {
   // -------------------------------------------------------------- the bodies
 
   protected override play(dt: number) {
-    if (this.active) super.play(dt);
-    else this.follow(dt, this.you);
+    if (!this.active) {
+      this.follow(dt, this.you);
+      return;
+    }
+    super.play(dt);
+    const { you } = this;
+    const { h, who } = you;
+    const both = this.owner === you && h.pose === 'hold' && !who.busy;
+    this.stands = both && !you.shot ? this.stands + dt : 0;
+    if (this.stands > STANDS && !this.robot) h.put(h.side);
   }
   protected override think(dt: number) {
     if (this.robot && this.moves(this.them)) super.think(dt);
@@ -1134,6 +1200,7 @@ export class SharedDuel extends Duel {
     const keeper = this.memberOf(this.keeper);
     const gone = this.n > 0 && keeper && 'id' in keeper && !this.there(keeper);
     super.update(dt);
+    this.limit();
     if (this.phase === 'live') {
       this.measure(dt);
       this.tellBodies();

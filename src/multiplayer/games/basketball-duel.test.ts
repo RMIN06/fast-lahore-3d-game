@@ -11,10 +11,18 @@ import { friendsRoom } from './friends-room';
 // Whole matches one against one between computers that are only simulated.
 
 const venue = venueOf(campus, layouts, { area: 'area:basketball' })!;
-function court(n: number, line: { lag?: number; loss?: number } = {}) {
+function court(
+  n: number,
+  line: { lag?: number; loss?: number } = {},
+  seed?: number,
+) {
   const r = friendsRoom<SharedDuel>(
     n,
-    { id: 'basketball', mode: 'duel' },
+    {
+      id: 'basketball',
+      mode: 'duel',
+      ...(seed === undefined ? {} : { seed }),
+    },
     (ctx) => startBasketball(Object.assign(ctx, { venue })) as SharedDuel,
     line,
   );
@@ -221,4 +229,120 @@ describe('one against one with friends', () => {
         r.run(40, r.play);
         expect(left!.game.log.length).toBeGreaterThan(before + 1);
       }, 60_000);
+});
+
+const VIEW = { yaw: 0, pitch: 0 };
+/** His fingers are off the keys: only the time goes on. */
+const idle = ({ ctx }: Court['list'][number], now: number) =>
+  ctx.input.frame(now * 1000, 1 / 15, VIEW);
+
+/** Up to him, and F when the hint for it is there. */
+const thief = ({ game: g, ctx }: Court['list'][number], now: number) => {
+  const { you, them, f: ball, stage } = g;
+  const da = stage.a(them.at.x, them.at.z) - stage.a(you.at.x, you.at.z);
+  for (const [code, on] of [
+    ['KeyW', da > 0.95],
+    ['KeyS', da < -0.95],
+  ] as const)
+    ctx.input[on ? 'down' : 'up'](code, now * 1000, VIEW);
+  const near = Math.hypot(ball.x - you.at.x, ball.z - you.at.z);
+  if (g.owner !== them || them.h.inHand || near > 1.25) return;
+  if (you.calm > 0 || you.stun > 0) return;
+  ctx.input.down('KeyF', now * 1000, VIEW);
+  ctx.input.up('KeyF', now * 1000 + 1, VIEW);
+};
+
+describe('somebody stands with the ball and does nothing', () => {
+  /** Until the first ball is in somebody's hands. */
+  const begun = (r: Court) => {
+    r.run(
+      60,
+      (f) => idle(f, r.now()),
+      () => r.list.every((f) => f.game.phase === 'live' && f.game.owner),
+    );
+    return r.list[0]!.game;
+  };
+  test('after a while the ball goes to the other one, on both screens', () => {
+    const r = open(2, { lag: 0.1 });
+    const g = begun(r);
+    const turns: number[] = [];
+    const words = r.list.map(() => new Set<string>());
+    let at = r.now(),
+      n = g.n;
+    r.run(
+      100,
+      (f) => idle(f, r.now()),
+      () => {
+        agree(r);
+        r.list.forEach(({ game }, i) =>
+          words[i]!.add(game['hint']).add(game['told'].word),
+        );
+        if (g.n !== n) {
+          turns.push(r.now() - at);
+          at = r.now();
+          n = g.n;
+        }
+        return false;
+      },
+    );
+    expect(turns.length).toBeGreaterThan(2);
+    for (const s of turns) expect(s).toBeLessThan(25);
+    for (const w of words)
+      for (const word of ['Shoot: 5 s', 'Time to shoot: 1 s', 'Time is up'])
+        expect([...w]).toContain(word);
+    for (const f of r.list) {
+      const balls = r.seen.get(f.id)!.filter((m) => m.what === 'check');
+      const by = balls.map((m) => f.game['teamOf'](f.game['man'](m.ball)));
+      expect(by.slice(0, 4), f.id).toEqual([0, 1, 0, 1]);
+      expect(f.game.log).toBe('');
+    }
+  }, 60_000);
+
+  test('alone against the computer nobody counts the time', () => {
+    const r = open(1);
+    const g = begun(r);
+    const words: string[] = [];
+    const { n } = g;
+    r.run(
+      60,
+      (f) => idle(f, r.now()),
+      () => {
+        words.push(g['told'].word, g['hint']);
+        expect(g.owner === g.you && g.you.h.pose).not.toBe('dribble');
+        return g.n !== n;
+      },
+    );
+    expect(g.n).toBe(n);
+    expect(words.join(' ')).not.toMatch(/Time|Shoot/);
+  }, 60_000);
+
+  test('the friend can steal it from him', () => {
+    const tries: number[] = [];
+    for (let i = 0; i < 12; i += 1) {
+      const r = open(2, { lag: 0.05 + i * 0.015 }, 70 + i);
+      const g = begun(r);
+      const [holds, takes] = r.list.map((f) => f.id);
+      expect(g.owner).toBe(g.you);
+      const from = r.now();
+      let stolen: number | undefined;
+      r.run(
+        18,
+        (f) => {
+          if (f.id === takes) thief(f, r.now());
+          idle(f, r.now());
+        },
+        () => {
+          const by = r.seen.get(holds!)!.find((m) => m.what === 'steal');
+          if (by) stolen = r.now() - from;
+          return Boolean(by);
+        },
+      );
+      tries.push(stolen ?? Infinity);
+      r.list.forEach((f) => f.game.dispose());
+      last = undefined;
+    }
+    if (process.env.TELL)
+      console.log('stolen after', tries.map((s) => s.toFixed(1)).join(' '));
+    expect(tries.filter((s) => s < 18).length).toBeGreaterThan(9);
+  }, 60_000);
 });
