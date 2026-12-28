@@ -427,6 +427,14 @@ html:has(.friends-side > .talk[data-open='true'])
     .friends-line:nth-last-child(n + 2) {
     display: none;
   }
+  /* The keys at the left leave room for the talk or for who is next. */
+  html:has(.keys-bar.at-left)
+    .friends-side[data-playing='true']:has(.talk .friends-line)
+    .friends-turn
+    p
+    + p:not(.friends-turn__captain) {
+    display: none;
+  }
   .friends-side[data-playing='true'] .talk[data-open='true'] .talk__lines {
     max-height: 66px;
   }

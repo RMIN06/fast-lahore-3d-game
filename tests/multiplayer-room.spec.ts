@@ -14,6 +14,7 @@ import type {
 } from '../src/multiplayer/protocol';
 import { waitForGame } from './helpers';
 import {
+  CLOUDFLARE,
   ROOMS,
   enterRoom,
   openFriends,
@@ -228,6 +229,7 @@ for (const [n, sizes] of [
   });
 
 test('only pages of the game, and only rooms', async () => {
+  test.skip(!CLOUDFLARE, 'worker.ts keeps other pages out: needs wrangler');
   const get = (path: string, origin: string) =>
     fetch(`${ROOMS.replace('ws', 'http')}/${path}`, {
       headers: { Origin: origin },

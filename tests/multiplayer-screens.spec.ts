@@ -245,6 +245,11 @@ test('two friends press every button', async ({ browser }) => {
     // Nobody is ready yet, so there is nothing to start.
     await expect(a.getByTestId('lobby-go')).toBeDisabled();
     await expect(a.getByTestId('lobby-note')).toContainText('Bilal K');
+    // Enter is the big button, never "Call it off" beside it.
+    await a.keyboard.press('Enter');
+    await a.waitForTimeout(500);
+    await expect(lobby(a)).toBeVisible();
+    await expect(edge(b)).toBeVisible();
     // The leader calls it off with N.
     await a.keyboard.press('n');
     await expect(edge(b)).toHaveCount(0);
@@ -268,6 +273,7 @@ test('two friends press every button', async ({ browser }) => {
     // Who looks at the tutorial is waited for.
     await b.getByTestId('ground-keys').getByRole('button').click();
     await expect(does(a, 'Bilal K')).toContainText('Watching the tutorial');
+    await expect(b.getByTestId('tutorial')).toBeVisible({ timeout: 20_000 });
     await b.keyboard.press('Escape');
     await expect(does(a, 'Bilal K')).toContainText('Choosing');
     await b.keyboard.press('Enter');
