@@ -16,6 +16,9 @@ import type { Rider } from './rider';
 /** From the saddle: a little behind the own eyes, wide and lower, so that bars and hands show. */
 export const ON_BIKE = { back: 0.12, up: 0.03, down: -0.52, wide: 8 };
 
+/** Eyes of somebody who stands (m). */
+const EYES = 1.62;
+
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const blend = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
@@ -110,7 +113,8 @@ export class RideCamera {
     look.yaw += wrap(m.yaw - this.lastYaw);
     this.lastYaw = m.yaw;
     const sitting = phase === 'drive' || phase === 'stop';
-    const inside = mode === 'first' && phase !== 'walk';
+    const onFoot = phase === 'walk' || phase === 'away';
+    const inside = mode === 'first' && !onFoot;
     const drift =
       m.speed > 3 && !inside ? wrap(Math.atan2(-m.vz, m.vx) - m.yaw) : 0;
     const behind =
@@ -122,12 +126,16 @@ export class RideCamera {
     if (inside !== this.wasInside) {
       this.wasInside = inside;
       this.wide = inside && bike ? ON_BIKE.wide : 0;
-      if (phase !== 'out') {
+      if (phase !== 'out' && phase !== 'away') {
         look.yaw = behind;
         look.pitch = down;
       }
     }
-    if (phase !== 'out' && this.idle > (inside ? 1.6 : 1.2)) {
+    if (
+      phase !== 'out' &&
+      phase !== 'away' &&
+      this.idle > (inside ? 1.6 : 1.2)
+    ) {
       const k = blend(sitting && m.speed > 0.6 ? 3 : 1.6, dt);
       look.yaw += wrap(behind - look.yaw) * k;
       look.pitch += (down - look.pitch) * k;
@@ -158,11 +166,18 @@ export class RideCamera {
       );
       return true;
     }
+    if (phase === 'away' && mode === 'first') {
+      // Already with the own eyes, on the few steps away from the door.
+      const [x, y, z] = now.feet;
+      camera.position.set(x, y + EYES, z);
+      camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ');
+      return true;
+    }
     const back = bike ? 3.3 : spec.kind === 'suv' ? 5.9 : 5.4;
-    const high = phase === 'walk' ? 1.45 : bike ? 1.4 : spec.height + 0.12;
+    const high = onFoot ? 1.45 : bike ? 1.4 : spec.height + 0.12;
     const [fx, , fz] = now.feet;
     // From the walk to the vehicle and back it glides.
-    const k = phase === 'walk' ? blend(9, dt) : blend(sitting ? 30 : 7, dt);
+    const k = onFoot ? blend(9, dt) : blend(sitting ? 30 : 7, dt);
     if (this.arm === 0) {
       this.pivot[0] = fx;
       this.pivot[2] = fz;
@@ -183,7 +198,7 @@ export class RideCamera {
       -Math.sin(look.pitch),
       Math.cos(look.yaw) * cp,
     ];
-    const want = phase === 'walk' ? 3.5 : back + 1.5 * fast;
+    const want = onFoot ? 3.5 : back + 1.5 * fast;
     const free = cameraArmLength(
       ref.R,
       ref.world,

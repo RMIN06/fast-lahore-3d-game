@@ -60,6 +60,8 @@ export function whenReady(f: () => void): void {
 export const current = (): VehicleNow | undefined => drive?.now();
 /** For friends who sit in it: how it moves and the body they belong to. */
 export const cabin = (): Cabin | undefined => drive?.cabin();
+/** Ground, free places and open ways round a vehicle; undefined before driving is there. */
+export const surroundings = () => drive?.surroundings;
 /** Is the player at the wheel, and are the keys those of the vehicle? */
 export const isDriving = (): boolean => drive?.driving ?? false;
 

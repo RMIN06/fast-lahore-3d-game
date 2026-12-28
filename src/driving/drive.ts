@@ -24,6 +24,18 @@ import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
 import { gamePeople, letDrive, mayDrive, mayUseKey } from './api';
 import type { PlacedVehicle, VehicleNow } from './api';
+import {
+  besideDoor,
+  doorTowards,
+  facingDoor,
+  outOf,
+  partsIn,
+  partsOut,
+  secondsIn,
+  secondsOut,
+  Walk,
+  wayRound,
+} from './approach';
 import { Around } from './around';
 import { HURRY_OUT, isBurning, isDead } from './burn';
 import { bushes } from './bushes';
@@ -51,6 +63,7 @@ import { rampFloors, rampFrom, rampMouth } from './ramp';
 import type { RampEnd } from './ramp';
 import { RampSigns } from './signs';
 import { KMH } from './specs';
+import type { VehicleSpec } from './specs';
 import { useDriveStore } from './store';
 import { vehicleLines } from './walls';
 
@@ -58,12 +71,9 @@ import { vehicleLines } from './walls';
 // are in motion.ts, around.ts, dodge.ts and exit.ts, the pictures in model.ts,
 // rider.ts and effects.ts; this brings them together, once per picture.
 
-export type Phase = 'walk' | 'in' | 'drive' | 'stop' | 'out';
+/** On foot in 'walk' (to the door) and in 'away' (from the door to a free place). */
+export type Phase = 'walk' | 'in' | 'drive' | 'stop' | 'out' | 'away';
 
-/** Seconds the ways in and out take. */
-const IN = { car: 1.35, bike: 1.15 },
-  OUT = { car: 1.15, bike: 0.95 };
-const HURRY = 3.4;
 /** The screen needs this long to go dark (s). */
 const FADE = 0.36;
 const LINES = [
@@ -108,7 +118,7 @@ export class Drive {
     back: 0,
     blink: 0,
   };
-  private readonly seat: { at: Vec3; yaw: number; walks: boolean } = {
+  private readonly seat: NonNullable<typeof driver.seat> = {
     at: [0, 0, 0],
     yaw: 0,
     walks: false,
@@ -118,9 +128,11 @@ export class Drive {
     feet: this.seat.at,
     rider: undefined,
   };
-  /** The way to the door, corner by corner. */
-  private readonly path: [number, number][] = [];
+  /** The feet on the way to the door and away from it. */
+  private walk = new Walk(this.seat.at, 0);
   private exit: Vec3 | undefined;
+  /** The door one gets out of: that of the driver, or the one on the other side. */
+  private outSpec: VehicleSpec | undefined;
   private publish = 0;
   private seconds = 0;
   private readonly eye = new Vector3();
@@ -356,15 +368,20 @@ export class Drive {
     m.settleNow(this.around);
     if (!this.sounds.has(v)) this.sounds.set(v, new VehicleSound(v.spec.kind));
     const feet = ref.player.feet();
-    this.plan(v, feet);
     this.phase = 'walk';
     this.t = 0;
     this.seconds = 0;
     this.wasDark = false;
     this.ownLights = false;
     [this.seat.at[0], this.seat.at[1], this.seat.at[2]] = feet;
-    this.seat.yaw = ref.player.yaw();
+    this.seat.yaw = driver.rig?.body?.() ?? ref.player.yaw();
     this.seat.walks = true;
+    this.seat.out = undefined;
+    this.walk = new Walk(this.seat.at, this.seat.yaw);
+    this.walk.go(
+      this.way(v, outOf(m, besideDoor(v.spec))),
+      m.yaw + facingDoor(v.spec),
+    );
     driver.seat = this.seat;
     this.eyes.begin(m.yaw, feet[1]);
     this.effects.lift();
@@ -393,24 +410,32 @@ export class Drive {
     }
   }
 
-  /** Round the vehicle to its door, never through it. */
-  private plan(v: Vehicle, feet: Vec3): void {
-    const { spec, motion: m } = v;
-    const cos = Math.cos(m.yaw),
-      sin = Math.sin(m.yaw);
-    const ax = (feet[0] - m.x) * cos - (feet[2] - m.z) * sin,
-      az = (feet[0] - m.x) * sin + (feet[2] - m.z) * cos;
-    const [dx, dz] = spec.door;
-    const to = (x: number, z: number) =>
-      this.path.push([m.worldX(x, z), m.worldZ(x, z)]);
-    this.path.length = 0;
-    const [hx, hz] = spec.half;
-    if (Math.sign(az) !== Math.sign(dz) || Math.abs(az) < hz) {
-      const end = (Math.abs(ax - dx) > 0 && ax < 0 ? -1 : 1) * (hx + 0.45);
-      if (Math.abs(az) >= hz) to(end, Math.sign(az) * (hz + 0.4));
-      to(end, Math.sign(dz) * (hz + 0.4));
-    }
-    to(dx - (spec.kind === 'bike' ? 0 : 0.25), dz);
+  /** Round the vehicle, never through it, and past its neighbours if that goes. */
+  private way(v: Vehicle, goal: readonly [number, number]) {
+    const [x, y, z] = this.seat.at;
+    return wayRound(v.spec, v.motion, [x, z], goal, (a, b) =>
+      this.around.open({ x: a[0], y, z: a[1] }, { x: b[0], y, z: b[1] }),
+    );
+  }
+  /** What the feet stand on there. */
+  readonly floor = (x: number, z: number, y: number) =>
+    this.around.floor(x, z, y);
+  /** Free places and ways round a vehicle, for those who are taken along. */
+  get surroundings(): Around {
+    return this.around;
+  }
+
+  /** The feet will stand beside the door, or go on from there to the free place. */
+  private stepOut(v: Vehicle, at: Vec3): void {
+    const { motion: m } = v;
+    this.outSpec = doorTowards(v.spec, m, at[0], at[2]);
+    const [x, z] = outOf(m, besideDoor(this.outSpec));
+    const near = Math.hypot(x - at[0], z - at[2]) < 0.6;
+    this.exit = near && this.around.free(x, at[1], z) ? [x, at[1], z] : at;
+    this.seat.out = {
+      at: [x, at[1], z],
+      yaw: m.yaw + facingDoor(this.outSpec),
+    };
   }
 
   private ignite(v: Vehicle): void {
@@ -448,7 +473,8 @@ export class Drive {
     return physicsRef.current?.world === this.world;
   }
 
-  private finish(at: Vec3 | undefined): void {
+  /** @param body the way the body looks then; undefined: as the eyes. */
+  private finish(at: Vec3 | undefined, body?: number): void {
     const v = this.vehicle!;
     const m = v.motion;
     m.vx = m.vz = m.spin = 0;
@@ -461,6 +487,7 @@ export class Drive {
     this.vehicle = undefined;
     if (this.alive()) this.fleet.settle(v);
     driver.seat = undefined;
+    this.seat.out = undefined;
     dashOff();
     air.uTorch.value.set(0, -1000, 0, 0);
     const { mode, setMode } = usePlayerStore.getState();
@@ -480,7 +507,7 @@ export class Drive {
     if (at && player) {
       const yaw = player.yaw();
       player.teleport(at);
-      driver.rig?.setBody(yaw);
+      driver.rig?.setBody(body ?? yaw);
     } else if (this.alive()) this.world.step();
     gameInput.consume('jump');
     gameInput.consume('interact');
@@ -590,9 +617,10 @@ export class Drive {
       this.toDoor(v, dt);
       sits = 0;
     } else if (this.phase === 'in') {
-      const long = bike ? IN.bike : IN.car;
+      const long = secondsIn(spec);
       sits = Math.min(1, this.t / long);
-      v.door = bike ? 0 : hump(sits, 0, 0.16, 0.8, 0.98);
+      const parts = partsIn(spec, sits);
+      v.door = parts.door;
       if (this.crossed(sits, dt / long, 0.02) && !bike)
         fxPlay('fx-drive-door-open', { at: [m.x, m.y + 0.8, m.z] });
       // It gives a little on its springs under the driver.
@@ -601,7 +629,7 @@ export class Drive {
         fxPlay('fx-drive-door-shut', { at: [m.x, m.y + 0.8, m.z] });
       if (this.crossed(sits, dt / long, 0.9) && bike)
         fxPlay('fx-drive-stand', { at: [m.x, m.y + 0.2, m.z] });
-      if (bike) v.stand = 1 - smooth((sits - 0.78) / 0.22);
+      if (bike) v.stand = parts.stand;
       if (sits >= 1) {
         this.phase = 'drive';
         this.t = 0;
@@ -646,7 +674,7 @@ export class Drive {
         const at = this.placeToStand(v);
         if (at) {
           m.vx = m.vz = m.spin = 0;
-          this.exit = at;
+          this.stepOut(v, at);
           this.phase = 'out';
           this.t = 0;
           v.engine = false;
@@ -657,12 +685,13 @@ export class Drive {
           this.hint('No room to get out here. Drive a little further.');
         }
       }
-    } else {
-      const long = isBurning(m) ? HURRY_OUT : bike ? OUT.bike : OUT.car;
+    } else if (this.phase === 'out') {
+      const long = isBurning(m) ? HURRY_OUT : secondsOut(spec);
       const k = Math.min(1, this.t / long);
       sits = 1 - k;
-      v.door = bike ? 0 : hump(k, 0, 0.18, 0.78, 1);
-      if (bike) v.stand = smooth(k / 0.25);
+      const parts = partsOut(spec, k);
+      v.door = parts.door;
+      if (bike) v.stand = parts.stand;
       if (this.crossed(k, dt / long, 0.45) && !bike) m.shove(-0.2, 0.04);
       if (this.crossed(k, dt / long, 0.03))
         fxPlay(bike ? 'fx-drive-stand' : 'fx-drive-door-open', {
@@ -670,7 +699,30 @@ export class Drive {
         });
       if (k >= 1) {
         if (!bike) fxPlay('fx-drive-door-shut', { at: [m.x, m.y + 0.8, m.z] });
-        this.finish(this.exit);
+        const { out } = this.seat;
+        if (isBurning(m) || !out) {
+          this.finish(this.exit);
+          this.draw(v, dt, 0);
+          return;
+        }
+        // The own body stands beside the door, and walks on if it must.
+        this.phase = 'away';
+        this.t = 0;
+        [this.seat.at[0], this.seat.at[1], this.seat.at[2]] = out.at;
+        this.seat.yaw = out.yaw;
+        this.seat.walks = true;
+        this.seat.out = undefined;
+        this.walk = new Walk(this.seat.at, out.yaw);
+        const [x, , z] = this.exit ?? out.at;
+        if (Math.hypot(x - out.at[0], z - out.at[2]) > 0.05)
+          this.walk.go(this.way(v, [x, z]));
+      }
+    } else {
+      sits = 0;
+      const there = this.walk.step(dt, this.floor);
+      this.seat.yaw = this.walk.yaw;
+      if (there || this.t > 6) {
+        this.finish([...this.seat.at], this.seat.yaw);
         this.draw(v, dt, 0);
         return;
       }
@@ -701,7 +753,7 @@ export class Drive {
     else sound.blow(false, m);
     const inside = usePlayerStore.getState().mode === 'first';
     sound.update(m, dt, inside && !bike, m.gas);
-    if (this.phase !== 'walk') {
+    if (!this.seat.walks) {
       this.seat.at[0] = m.x;
       this.seat.at[1] = m.y;
       this.seat.at[2] = m.z;
@@ -724,29 +776,10 @@ export class Drive {
 
   /** On foot to the door; the walking body of the player goes there itself. */
   private toDoor(v: Vehicle, dt: number): void {
-    const { at } = this.seat;
-    let left = HURRY * dt;
-    while (left > 0 && this.path.length) {
-      const [x, z] = this.path[0]!;
-      const dx = x - at[0],
-        dz = z - at[2],
-        d = Math.hypot(dx, dz);
-      if (d <= left) {
-        at[0] = x;
-        at[2] = z;
-        left -= d;
-        this.path.shift();
-      } else {
-        at[0] += (dx / d) * left;
-        at[2] += (dz / d) * left;
-        this.seat.yaw = Math.atan2(-dx, -dz);
-        left = 0;
-      }
-    }
-    const y = this.around.floor(at[0], at[2], at[1]);
-    if (y !== undefined) at[1] = y;
+    const there = this.walk.step(dt, this.floor);
+    this.seat.yaw = this.walk.yaw;
     // The model may still be on its way: wait at the door.
-    if (!this.path.length && (v.model || this.t > 6)) {
+    if (there && (v.model || this.t > 6)) {
       this.phase = 'in';
       this.t = 0;
       this.seat.walks = false;
@@ -833,14 +866,19 @@ export class Drive {
     const rider = this.rider;
     const first = usePlayerStore.getState().mode === 'first';
     if (rider && model) {
-      const on = this.phase !== 'walk' && this.vehicle === v;
+      // In the first picture of 'away' the own body is not drawn yet.
+      const on =
+        (!this.seat.walks || (this.phase === 'away' && this.t === 0)) &&
+        this.vehicle === v;
       rider.sit(model.body);
       rider.show(on, first);
       if (on) {
         const look = wrap(driver.rig!.look().yaw - (m.yaw - Math.PI / 2));
         const back = m.reversing && m.ahead < -0.3 && !first ? 1.1 : 0;
         rider.update(
-          spec,
+          this.phase === 'out' || this.phase === 'away'
+            ? (this.outSpec ?? spec)
+            : spec,
           m,
           sits,
           v.stand,
@@ -899,7 +937,7 @@ export class Drive {
   private readonly movers: Vehicle['motion'][] = [];
   private crowd(dt: number): void {
     const v = this.vehicle;
-    const drives = v && this.phase !== 'walk' ? v.motion : undefined;
+    const drives = v && !this.seat.walks ? v.motion : undefined;
     this.movers.length = 0;
     for (const r of this.fleet.real) this.movers.push(r.motion);
     this.people.update(dt, this.walkers, drives, this.movers);
@@ -1009,11 +1047,3 @@ export class Drive {
     this.garage.dispose();
   }
 }
-
-const smooth = (k: number) => {
-  const t = Math.min(1, Math.max(0, k));
-  return t * t * (3 - 2 * t);
-};
-/** 0, up between a and b, down between c and d. */
-const hump = (k: number, a: number, b: number, c: number, d: number) =>
-  smooth((k - a) / (b - a)) * (1 - smooth((k - c) / (d - c)));
