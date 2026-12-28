@@ -218,6 +218,18 @@ describe('watching', () => {
     side().playSolo('cricket', 'match', s);
     expect(side().solo?.settings).toEqual(s);
   });
+  it('forgets who looks on when nothing is heard of him', () => {
+    welcome();
+    side().playSolo('cricket', 'match');
+    const { id } = side().solo!.match;
+    for (let i = 0; i < 4; i += 1) {
+      note(2, { k: 'view', id });
+      vi.advanceTimersByTime(2500);
+    }
+    expect(side().viewers).toEqual(['p2']);
+    vi.advanceTimersByTime(12_000);
+    expect(side().viewers).toEqual([]);
+  });
   it('who plays alone tells it and knows who looks on; a match of the room ends it', () => {
     welcome();
     side().playSolo('cricket', 'match');
