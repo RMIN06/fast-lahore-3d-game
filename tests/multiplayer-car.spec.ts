@@ -240,7 +240,10 @@ function walked(
   expect(way.length).toBeGreaterThan(5);
   for (const [i, { took, at }] of way.entries()) {
     expect(Math.abs(at[1]! - ground)).toBeLessThan(0.15);
-    expect(inCar(at, car), `in the car at ${at.join()}`).toBe(false);
+    expect(
+      inCar(at, car),
+      `picture ${i} of ${way.length}: at ${at.join()}, the car at ${car.at.join()}`,
+    ).toBe(false);
     if (!i) continue;
     const was = way[i - 1]!.at;
     const step = Math.hypot(at[0]! - was[0]!, at[2]! - was[2]!);
@@ -263,8 +266,8 @@ test('everybody walks round the car to the door, and out on foot', async ({
     const { fleet, around } = drive;
     // Seven metres of free road round the car, near the parked ones.
     const roomy = (x: number, y: number, z: number) => {
-      for (let dx = -7; dx <= 7; dx += 1)
-        for (let dz = -7; dz <= 7; dz += 1) {
+      for (let dx = -7; dx <= 7; dx += 0.5)
+        for (let dz = -7; dz <= 7; dz += 0.5) {
           const floor = around.floor(x + dx, z + dz, y);
           if (
             floor === undefined ||
@@ -298,7 +301,7 @@ test('everybody walks round the car to the door, and out on foot', async ({
       .getState()
       .requestTeleport({ position: feet, yaw: yaw - Math.PI / 2 });
     (window as { __car?: unknown }).__car = v;
-    return { at: mid, yaw, eye: spot(-4.5, 4) };
+    return { at: mid, yaw, eye: spot(-4.5, 4), side: spot(-0.6, 2.3) };
   });
   const see = (page: Page, eye: number[], at: readonly number[]) =>
     page.evaluate(
@@ -316,15 +319,18 @@ test('everybody walks round the car to the door, and out on foot', async ({
   await a.waitForTimeout(1500);
   const ground = (await place(a)).at[1];
 
+  const boarded = (page: Page) =>
+    page.evaluate(() => window.__friends!()[0]!.boards);
+  /** Pictures of both pages until it is over; a slow computer needs longer. */
   const film = async (
     name: string,
     act: () => Promise<unknown>,
-    ms: number,
+    over: () => Promise<boolean>,
   ) => {
     await Promise.all([look(a), look(b)]);
     await act();
-    const end = Date.now() + ms;
-    for (let i = 0; Date.now() < end; i += 1) {
+    const end = Date.now() + 25_000;
+    for (let i = 0; Date.now() < end && !(await over()); i += 1) {
       const n = String(i).padStart(2, '0');
       await Promise.all([
         a.screenshot({
@@ -356,7 +362,7 @@ test('everybody walks round the car to the door, and out on foot', async ({
       a.evaluate(() =>
         (window as unknown as { __car: { enter(): void } }).__car.enter(),
       ),
-    6500,
+    async () => (await boarded(b)) === 1 && (await place(a)).rides,
   );
   const toDoor = own.filter((l) => l.walks);
   walked(
@@ -377,14 +383,21 @@ test('everybody walks round the car to the door, and out on foot', async ({
   boards(seen, 'in');
   expect((await place(a)).rides).toBe(true);
 
-  // The friend beside him.
+  // It has not moved: nothing pushed it away.
+  const stands = await a.evaluate(() => (window as Handle).__drive!.now()!);
+  expect(
+    Math.hypot(stands.position[0] - car.at[0], stands.position[2] - car.at[2]),
+  ).toBeLessThan(0.05);
+
+  // The friend beside him: he stands at the side of the driver, his door is on the other one.
+  await see(b, car.side, car.at);
   await expect
     .poll(async () => (await place(b)).focus, { timeout: 20_000 })
     .toBe(`ride:${friends!.ids[0]}`);
   const [seenB, ownB] = await film(
     'along',
     () => b.keyboard.press('KeyE'),
-    6000,
+    async () => (await boarded(a)) === 1 && (await place(b)).rides,
   );
   const toSeat = ownB.filter((l) => l.walks);
   walked(
@@ -400,7 +413,7 @@ test('everybody walks round the car to the door, and out on foot', async ({
   const [outSeen, outOwn] = await film(
     'out-friend',
     () => b.keyboard.press('KeyE'),
-    3500,
+    async () => !(await boarded(a)) && !(await place(b)).rides,
   );
   boards(outSeen, 'out');
   expect(outOwn.map((l) => l.animation)).not.toContain('jump');
@@ -410,7 +423,7 @@ test('everybody walks round the car to the door, and out on foot', async ({
   const [, outDriver] = await film(
     'out-driver',
     () => a.keyboard.press('KeyE'),
-    3500,
+    async () => !(await boarded(b)) && !(await place(a)).rides,
   );
   boards(outDriver, 'out');
   await expect.poll(async () => (await place(a)).rides).toBe(false);
