@@ -313,7 +313,7 @@ test('everybody walks round the car to the door, and out on foot', async ({
       .getState()
       .requestTeleport({ position: feet, yaw: yaw - Math.PI / 2 });
     (window as { __car?: unknown }).__car = v;
-    return { at: mid, yaw, eye: spot(-4.5, 4), side: spot(-0.6, 2.3) };
+    return { at: mid, yaw, eye: spot(-4.5, 4), side: spot(-0.6, 2) };
   }, road);
   const see = (page: Page, eye: number[], at: readonly number[]) =>
     page.evaluate(
