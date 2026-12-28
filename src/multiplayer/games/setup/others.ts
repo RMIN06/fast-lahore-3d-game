@@ -11,7 +11,7 @@ interface Choice {
   of: readonly (readonly [string, number])[];
 }
 const level: Choice = {
-  label: 'The computer plays',
+  label: 'Computer players',
   first: 1,
   of: [
     ['Easy', 0],

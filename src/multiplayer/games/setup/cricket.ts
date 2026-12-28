@@ -15,7 +15,7 @@ export const setup: readonly SetupRow[] = [
   {
     id: 'level',
     label: 'Computer players',
-    options: ['Easy', 'Normal', 'Hard'],
+    options: ['Easy', 'Medium', 'Hard'],
     first: 1,
   },
   {
