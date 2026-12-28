@@ -56,7 +56,7 @@ RECIPES["sports"] = {
     "ball-kick": lambda: [bounce(k, n, 0.24, high=45) for k, n in KICKS]
     + [bounce("58196449", 0, 0.24, high=45), bounce("edf69533", 0, 0.2, high=45)],
     "ball-catch": lambda: [bounce("04191959", n, 0.16, high=90, low=5200) for n in (12, 17, 20, 21, 25)],
-    "goal-post": lambda: [post(234, 0.45), post(235, 0.5), post(1773, 0.62), post(1772, 0.55)],
+    "goal-post": lambda: [post(234, 0.45), post(235, 0.5), post(1773, 0.62)],
     "goal-net": lambda: [netting(k) for k in range(4)],
     "bounce-futsal-turf": lambda: [bounce(1045, n, 0.2, high=50, low=2600) for n in (0, 2, 4)],
     "bounce-futsal-grass": "bounce-futsal-turf",
@@ -97,7 +97,7 @@ RECIPES["sports"] = {
     "bounce-basketball-tile": "bounce-basketball-concrete",
     "bounce-basketball-wood": "bounce-basketball-concrete",
     "basket-board": lambda: [
-        bent(at("61b91ac0", 0.045, 0.5, high=60, fall=0.4, rate=r)) for r in (1.0, 0.95, 1.06)
+        bent(at("61b91ac0", 0.078, 0.5, high=60, fall=0.4, rate=r)) for r in (1.0, 0.95, 1.06)
     ],
     "racket-hit": lambda: [bounce(537, n, 0.16, high=250) for n in range(4)],
     # The referee
@@ -131,13 +131,19 @@ def spots(name, seconds, long, **how):
     return [hit(name, n, long, **how) for n in seconds]
 
 
+def shut(k: int, door: int) -> np.ndarray:
+    """The handle, the leaf that swings, and it shuts: when the picture shows it (0.575 s)."""
+    handle = hit(2418 + k % 3, 0, 0.2, high=200, low=4000, fall=0.15)
+    air = level(at(1795, 0.0, 0.5, high=60, low=420, rise=0.4, fall=0.06))
+    return mix((handle, 0.09), (air, 0.08, 0.07), (hit(door, 1 if door == 2423 else 0, 0.8, high=50, low=6500, fall=0.5), 1, 0.5735))
+
+
 # Soft, short clicks of real switches and pens
 RECIPES["start"] = {
     "ui-click": lambda: [hit(n, 0, 0.09, high=300, low=5200, fall=0.07) for n in (1735, 1738, 1742)],
-    "ui-toggle": lambda: spots(540, (0, 2, 4), 0.1, high=250, low=4800, fall=0.08),
+    "ui-toggle": lambda: spots(540, (0, 6, 8), 0.1, high=250, low=4800, fall=0.08),
     "door-open": lambda: [hit(n, 0, 0.9, high=70, low=6500, fall=0.4) for n in (2418, 2419, 2420)],
-    "door-close": lambda: [hit(n, k, 0.8, high=50, low=6500, fall=0.5)
-                           for n, k in ((2421, 0), (2422, 0), (2423, 0), (2424, 0))],
+    "door-close": lambda: [shut(n, k) for n, k in enumerate((2421, 2422, 2423, 2424))],
     "air": (lambda: [bed(904, 100, 30, high=70, low=900)], {"loop": 1.5, "rate": 40}),
     "leaves": (lambda: [bed(904, 40, 32, high=250, low=7000)], {"loop": 1.5, "rate": 56}),
 }
@@ -198,8 +204,14 @@ RECIPES["birds"] = {
 RECIPES["night"] = {
     "crickets": (lambda: [bed(1469, 20, 36, high=300, low=7500)], {"loop": 2, "rate": 64}),
 }
+def drops(x: np.ndarray) -> np.ndarray:
+    """Single drops right on the microphone are brought back among the others."""
+    most = 5 * np.sqrt((x * x).mean())
+    return most * np.tanh(x / most)
+
+
 RECIPES["rain"] = {
-    "rain": (lambda: [bed(1289, 20, 32, high=90, low=8000)], {"loop": 2, "rate": 64}),
+    "rain": (lambda: [drops(bed(1289, 20, 32, high=90, low=8000))], {"loop": 2, "rate": 64}),
     "room-rain": (lambda: [bed(1019, 30, 30, high=60, low=1300)], {"loop": 2, "rate": 40}),
     "thunder": (lambda: [
         at(2718, 0.35, 12, high=25, low=2600, rise=0.25, fall=6),
@@ -356,7 +368,8 @@ RECIPES["fx-drive"] = {
     "fx-drive-idle-van": (lambda: [idle(966, 24, 9, 0.94 / 0.74, 1350)], ENGINE),
     "fx-drive-road": (lambda: [bed(505, 5, 16, high=50, low=700)], {"loop": 1, "rate": 40}),
     "fx-drive-starter": lambda: [
-        at(189, 1.05, 0.95, high=80, low=5500, rise=0.01, fall=0.2, rate=r) for r in (1, 0.94, 1.05)],
+        hit(966, 0, 0.82, high=80, low=6000, fall=0.12), hit(189, 0, 0.75, high=80, low=6000, fall=0.12),
+        hit(966, 0, 0.84, high=80, low=6000, fall=0.12, rate=0.93)],
     "fx-drive-door-shut": lambda: [
         near(971, s, 0.5) for s in (0.30, 4.41, 8.45)] + [near(1276, s, 0.5) for s in (2.97, 6.85)],
     "fx-drive-door-open": lambda: [near(971, s, 0.4) for s in (2.46, 6.51)]

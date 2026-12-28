@@ -62,7 +62,7 @@ export function levelFor(samples: Float32Array): number {
  * From a dry room to the masts of a ground: no rumble, a little less air above, words
  * brought forward, quiet ends of a sentence lifted, and the far side answering softly.
  */
-function loudspeakers(ctx: AudioContext, to: AudioNode): AudioNode {
+export function loudspeakers(ctx: BaseAudioContext, to: AudioNode): AudioNode {
   const filter = (type: BiquadFilterType, hz: number, gain = 0, q = 0.7) => {
     const node = ctx.createBiquadFilter();
     node.type = type;
