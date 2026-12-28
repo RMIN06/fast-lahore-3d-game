@@ -868,6 +868,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **At most one lightning in 1.4 s**, as everywhere in the game.
 - **The save is written before the opening** and not during it: whoever closes the page in the night finds the first morning with Continue, and does not see the opening again.
 - **Three students still wait at the first place** (`npcWaits`), so that the morning is not empty.
+
 ## MP friends play for and against each other — 2026-12-28
 
 - **A friends' game is always the class of the single player game**, extended through small `protected` hooks whose defaults change nothing alone. A new version of a game is so the new version for friends as well.
@@ -889,3 +890,13 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Voices go before notes.** The server lets only three speakers through at a time, so a watched match is sent less often while two talk and waits while three talk. A chat line that did not get through within 8 seconds says "not sent". When three talk without any pause, chat waits; only a change of the server could help there.
 - **Who walked away is not kept in the room by notes:** after 8 minutes without a key or the mouse, or with a hidden page, nothing is said again and watching ends.
 - **Basketball between friends: a ball may be kept for 20 seconds,** then the other side gets it, and who stands with it for 1.5 seconds dribbles, so that it can be stolen. Before, a match could stand still for ever. Both numbers are a guess (`LIMIT` and `STANDS` in `basketball-duel.ts`); alone against the computer nothing changed.
+
+## Futsal feels like the big football games — 2026-12-29
+
+- **The keys stay, holding them gives more:** J tapped plays to the feet, J held plays into the run (the ring runs ahead to the place). K let go early bends the ball with the inside of the foot, later it is hit with the laces and dips. Space while J or K is held lifts the ball.
+- **What you do with the ball is never decided for you.** Before, the computer could pass it on in the very picture in which you got it.
+- **The goal of a match is 3.40 m wide and 2.30 m high** (`FUTSAL_GOAL`, before 3.00 and 2.05; owner: "a little bigger"). The match draws its own frames and hides those of the campus. Outside a match the campus still has the old size: its part is baked (`art/south.py`, `data/details/south.json`).
+- **What a room sends is unchanged.** The page of the leader decides every goal; a friend with an old page plays along and only sees the smaller goal. A bent shot is worked out from the kind of kick, so nothing new is sent.
+- **A kick of a guest that the leader cannot play at once is tried again for 0.3 s** (`OWED`), and after a pause of the page the clock of the others catches up at up to five times the speed.
+- **How well it plays is measured:** `QUALITY=8 npx vitest run --reporter=verbose src/minigames/futsal/quality.test.ts` lets the computer play against itself and counts passes, shots, goals and crowding; `LEVELS=8` does the same for the three levels (`level.test.ts`).
+- **The picture stands still for 0.02 to 0.05 s when a shot is hit hard**, only alone: in a room the time of the others goes on.
