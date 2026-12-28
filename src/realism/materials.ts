@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { air, FAST_NOISE_GLSL } from './atmosphere';
 import { facadeMaterial } from './facade-materials';
+import { GRAIN_M } from './grain';
 import { LAWN_GLSL } from './lawn';
 import { picture } from './pictures';
 import { powered } from './power';
@@ -38,6 +39,37 @@ const inject = (s: { fragmentShader: string }, chunk: string, code: string) => {
     `#include <${chunk}>\n${code}`,
   );
 };
+
+/**
+ * Grains, pits and specks of the last few metres before the eye (grain.ts), and gloss that is not
+ * the same everywhere: ground is a little polished where feet pass. Must come before other looks.
+ */
+const fine =
+  (wall: boolean): Patch =>
+  (s) => {
+    inject(s, 'common', 'uniform sampler2D uGrain;');
+    inject(
+      s,
+      'map_fragment',
+      `
+    vec4 fGrain = texture2D(uGrain, ${wall ? 'vec2(vW.x * 0.76 + vW.z * 0.65, vW.y)' : 'vW.xz'} / ${GRAIN_M.toFixed(3)}) - 0.5;
+    float fNear = smoothstep(9.0, 1.5, distance(vW, cameraPosition));
+    fGrain *= fNear;
+    diffuseColor.rgb *= 1.0 + fGrain.b * ${wall ? '0.7' : '0.85'};`,
+    );
+    inject(
+      s,
+      'roughnessmap_fragment',
+      `roughnessFactor = clamp(roughnessFactor * ${wall ? '1.0' : 'mix(1.0, 0.72, smoothstep(0.42, 0.66, nValue(vW.xz * 0.45) * 0.7 + nValue(vW.xz * 2.3) * 0.3))'} + fGrain.a * 0.35, 0.05, 1.0);`,
+    );
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <normal_fragment_maps>',
+      THREE.ShaderChunk.normal_fragment_maps.replace(
+        'mapN.xy *= normalScale;',
+        'mapN.xy = mapN.xy * normalScale + fGrain.xy * vec2(1.0, -1.0);',
+      ),
+    );
+  };
 
 /** Large-scale noise breaks up texture tiling; walls also get damp, dusty feet. */
 const weather =
@@ -124,15 +156,12 @@ const EXTRA: Record<string, string> = {
     vec2 pj = 0.5 - abs(fract(vMapUv) - 0.5);
     diffuseColor.rgb *= mix(0.74, 1.0, smoothstep(0.0012, 0.0045, min(pj.x, pj.y)));
     diffuseColor.rgb *= mix(vec3(1.0), vec3(0.8, 0.78, 0.75), smoothstep(0.5, 0.75, nFbm(vW.xz * 0.7 + 3.0)));`,
-  // Sports ground: green tufts, straw-coloured dry patches and trodden earth, two texture scales against tiling.
+  // Sports ground: grass in lush and straw-coloured patches, trodden earth between; the blades (plants-grass.ts) know the same places.
   grass_dry: `
-    diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(map, mat2(0.8, -0.6, 0.6, 0.8) * vMapUv * 0.43).rgb * diffuse, 0.5);
-    float gl = dot(diffuseColor.rgb, vec3(0.32, 0.5, 0.18));
-    float gp = nFbm(vW.xz * 0.09 + 5.0) * 0.55 + nFbm(vW.xz * 0.47 + 1.0) * 0.3 + nFbm(vW.xz * 2.1) * 0.15;
-    vec3 lush = mix(diffuseColor.rgb, gl * vec3(0.78, 1.22, 0.36), 0.72);
-    vec3 straw = mix(diffuseColor.rgb, gl * vec3(1.3, 1.12, 0.6), 0.8);
-    diffuseColor.rgb = mix(lush, straw, smoothstep(0.4, 0.55, gp));
-    diffuseColor.rgb = mix(diffuseColor.rgb, LAWN_SOIL * (0.7 + 0.9 * gl), smoothstep(0.57, 0.68, gp) * 0.7);`,
+    vec3 field = fieldState(vW.xz);
+    vec3 fGrass = texture2D(uLawn, mat2(0.8, -0.6, 0.6, 0.8) * vW.xz / 2.3).rgb * mix(vec3(1.0), LAWN_DRY, field.x) * field.z;
+    float fSoil = dot(diffuseColor.rgb, vec3(0.32, 0.5, 0.18));
+    diffuseColor.rgb = mix(fGrass, LAWN_SOIL * (0.55 + 1.6 * fSoil), field.y);`,
   // Large cream, beige and tan marble tiles (0.62 m, every other row shifted) with thin joints.
   terrace: `
     vec2 tt = vMapUv / 0.62; float tw = max(fwidth(tt.x), fwidth(tt.y)); tt.x += 0.5 * mod(floor(tt.y), 2.0);
@@ -340,25 +369,46 @@ export function worldMaterial(
   const wire = WIRE[name];
   if (wire) return wireMaterial(name, wire);
   if (name === 'turf_light' || name === 'turf_dark') {
-    // Artificial grass: short plastic blades with dark gaps, sand in the pile, faint seams from the rolls.
+    // Artificial grass: short shiny plastic blades with dark gaps, sand in the pile, faint seams from the rolls.
     const m = new THREE.MeshStandardMaterial({
       name,
-      color: name === 'turf_light' ? 0x88a630 : 0x40613a,
-      roughness: 0.9,
+      color: name === 'turf_light' ? 0x869b35 : 0x46583c,
+      roughness: 0.62,
       envMapIntensity: 0.6,
+      normalMap: picture('lawn', 'n', aniso),
+      normalScale: new THREE.Vector2(0.9, 0.9),
     });
     m.defines = { ...m.defines, SOFT_GROUND: '' };
-    patch(m, 'turf', (s) =>
+    patch(m, 'turf', (s) => {
+      // The blades of the lawn picture, at 40 % of their size; their own colour is taken out.
+      s.uniforms.uLawn = { value: picture('lawn', 'c', aniso) };
+      inject(s, 'common', 'uniform sampler2D uLawn;');
       inject(
         s,
         'map_fragment',
         `
-      vec2 tc = vW.xz * 110.0; float tf = 1.0 - smoothstep(0.35, 1.2, fwidth(tc.x) + fwidth(tc.y));
-      float th = nHash(floor(tc)), tn = nFbm(vW.xz * 14.0), tw = nFbm(vW.xz * 0.6 + 9.0);
-      diffuseColor.rgb *= 1.0 + tf * (th - 0.5) * 0.55 + (tn - 0.47) * 0.5 + (tw - 0.47) * 0.4;
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.40, 0.24), smoothstep(0.56, 0.8, tw) * 0.16);`,
-      ),
-    );
+      vec2 tAt = vW.xz / 1.2;
+      vec3 tBlade = texture2D(uLawn, tAt).rgb / vec3(0.118, 0.163, 0.036);
+      float tPile = dot(tBlade, vec3(0.3, 0.6, 0.1)), tn = nFbm(vW.xz * 5.0), tw = nFbm(vW.xz * 0.6 + 9.0);
+      // Which way the pile lies changes in soft patches where people run.
+      float tLie = nValue(vW.xz * 1.7 + 3.0);
+      diffuseColor.rgb *= mix(1.0, tPile, 0.85) * (1.0 + (tn - 0.47) * 0.32 + (tw - 0.47) * 0.4 + (tLie - 0.5) * 0.12);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * tBlade / max(tPile, 0.05), 0.3);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.40, 0.24), smoothstep(0.56, 0.8, tw) * 0.13);`,
+      );
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <normal_fragment_maps>',
+        THREE.ShaderChunk.normal_fragment_maps.replace(
+          'texture2D( normalMap, vNormalMapUv )',
+          'texture2D( normalMap, tAt )',
+        ),
+      );
+      inject(
+        s,
+        'lights_fragment_end',
+        'reflectedLight.directSpecular *= 0.3;\nreflectedLight.indirectSpecular *= 0.3;',
+      );
+    });
     return m;
   }
   const row = SETS[name];
@@ -377,6 +427,14 @@ export function worldMaterial(
     const extra = EXTRA[name];
     // Loose ground drinks the water: no puddles there (wet.ts).
     if (SOFT.test(name)) m.defines = { ...m.defines, SOFT_GROUND: '' };
+    // Grass all over: bumps of the lawn picture, no gloss and shade of single twigs.
+    if (name === 'grass_dry')
+      Object.assign(m, {
+        normalMap: picture('lawn', 'n', aniso),
+        roughnessMap: null,
+        aoMap: null,
+        roughness: 0.92,
+      });
     if (name === 'terrace')
       Object.assign(m, {
         roughnessMap: null,
@@ -389,6 +447,10 @@ export function worldMaterial(
     patch(m, `w-${kind}`, (s) => {
       if (name === 'grass' || name === 'grass_dry') {
         inject(s, 'packing', LAWN_GLSL);
+        if (name === 'grass_dry') {
+          s.uniforms.uLawn = { value: picture('lawn', 'c', aniso) };
+          inject(s, 'common', 'uniform sampler2D uLawn;');
+        }
         // A lawn does not mirror the sky at low angles as a flat floor would; same as the blades.
         inject(
           s,
@@ -396,6 +458,8 @@ export function worldMaterial(
           'reflectedLight.directSpecular *= 0.1;\nreflectedLight.indirectSpecular *= 0.15;',
         );
       }
+      // Injected first, it stands last: the looks below set the colour, this one varies it.
+      if (!SOFT.test(name)) fine(wall)(s);
       if (extra) inject(s, 'map_fragment', extra);
       if (amount) weather(amount, wall)(s);
     });
@@ -579,29 +643,6 @@ export function worldMaterial(
 }
 
 const sun = 'normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz)';
-
-/** Fresnel rim on people, plus soft red light bleed through skin. */
-export function personMaterial(
-  mat: THREE.MeshStandardMaterial,
-  skin: boolean,
-): void {
-  patch(mat, skin ? 'skin' : 'cloth', (s) =>
-    inject(
-      s,
-      'lights_fragment_end',
-      `
-    { vec3 L = ${sun}; float ndl = dot(normal, L);
-      float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 4.0);
-      reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.72, 0.5) * rim * (0.35 + 0.65 * saturate(ndl + 0.5));
-      ${
-        skin
-          ? `float wrap = saturate((ndl + 0.45) / 1.45) - saturate(ndl);
-      reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.95, 0.30, 0.17) * wrap * 0.8;`
-          : ''
-      } }`,
-    ),
-  );
-}
 
 /** Leaves: glow when lit from behind, and sway in the wind. */
 export function leafMaterial(

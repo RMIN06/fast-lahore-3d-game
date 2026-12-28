@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { LATTICE, LATTICE_DATA } from '../fx/water-shape';
+import { gradeColours } from './grade';
+import { grainPicture } from './grain';
 import { installShadowReads } from './shadow-reads';
 import { BAND_GLSL, makeStars } from './stars';
 import { MIRROR_GLSL, WET_GLSL, WET_PARS_GLSL } from './wet';
@@ -18,6 +20,57 @@ function lattice(): THREE.DataTexture {
   return t;
 }
 
+/** Cells and texels along one side of the picture of `nFbm`. */
+const CLOUDY = 64,
+  CLOUDY_PX = 512;
+
+/**
+ * Four layers of that noise in one picture. A shader that asks for `nFbm` ten times (the ground
+ * does) then reads ten texels and not forty: on a small graphics chip half of the ground's cost.
+ */
+export function layered(): Float32Array {
+  const out = new Float32Array(CLOUDY_PX * CLOUDY_PX);
+  let share = 0.5;
+  for (let layer = 0, cells = CLOUDY; layer < 4; layer += 1, cells *= 2) {
+    // Each layer from its own corner of the lattice, repeating with the picture.
+    const at = (x: number, y: number) =>
+      LATTICE_DATA[
+        (((y % cells) + layer * 37) % LATTICE) * LATTICE +
+          (((x % cells) + layer * 59) % LATTICE)
+      ]! / 255;
+    const k = cells / CLOUDY_PX;
+    for (let y = 0; y < CLOUDY_PX; y += 1) {
+      const v = y * k,
+        j = Math.floor(v),
+        g = (v - j) ** 2 * (3 - 2 * (v - j));
+      for (let x = 0; x < CLOUDY_PX; x += 1) {
+        const u = x * k,
+          i = Math.floor(u),
+          f = (u - i) ** 2 * (3 - 2 * (u - i));
+        const top = at(i, j) + (at(i + 1, j) - at(i, j)) * f,
+          low = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * f;
+        out[y * CLOUDY_PX + x]! += share * (top + (low - top) * g);
+      }
+    }
+    share *= 0.5;
+  }
+  return out;
+}
+
+function layers(): THREE.DataTexture {
+  const t = new THREE.DataTexture(
+    Uint16Array.from(layered(), (v) => THREE.DataUtils.toHalfFloat(v)),
+    CLOUDY_PX,
+    CLOUDY_PX,
+    THREE.RedFormat,
+    THREE.HalfFloatType,
+  );
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 /**
  * Sun, haze and sky state shared by every realistic material. The scene (or the
  * game clock) changes these values; the shaders read them as live uniforms.
@@ -25,6 +78,9 @@ function lattice(): THREE.DataTexture {
 export const air = {
   /** See FAST_NOISE_GLSL. */
   uNoise: { value: lattice() },
+  uLayers: { value: layers() },
+  /** Grains and pits for what is near the eye (grain.ts). */
+  uGrain: { value: grainPicture() },
   /** Unit vector from the ground towards the sun (or moon). */
   uSunDir: { value: new THREE.Vector3(-0.62, 0.52, 0.6).normalize() },
   uSunColor: { value: new THREE.Color(1.0, 0.87, 0.7) },
@@ -87,14 +143,14 @@ float nFbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a
 #endif
 `;
 
-/** The same noise as NOISE_GLSL for materials that carry the `air` uniforms: one texture read per octave. */
+/** The same noise as NOISE_GLSL for materials that carry the `air` uniforms: one texture read each, `nFbm` as well. */
 export const FAST_NOISE_GLSL = /* glsl */ `
 #ifndef HAS_NOISE
 #define HAS_NOISE
-uniform sampler2D uNoise;
+uniform sampler2D uNoise, uLayers;
 float nHash(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
 float nValue(vec2 p){ vec2 i = floor(p), f = p - i; return textureLod(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${LATTICE}.0, 0.0).r; }
-float nFbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * nValue(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
+float nFbm(vec2 p){ return textureLod(uLayers, p / ${CLOUDY}.0, 0.0).r; }
 #endif
 `;
 
@@ -166,6 +222,7 @@ export function installHaze(): void {
   if (installed) return;
   installed = true;
   installShadowReads();
+  gradeColours();
   // Every material that keeps the default hook gets the live sun values.
   THREE.Material.prototype.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, air);

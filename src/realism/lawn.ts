@@ -12,4 +12,10 @@ vec3 lawnState(vec2 p) {
 }
 const vec3 LAWN_DRY = vec3(2.1, 1.42, 2.5); // pale straw
 const vec3 LAWN_SOIL = vec3(0.272, 0.216, 0.14); // dusty grey-brown
-const vec3 LAWN_MEAN = vec3(0.118, 0.163, 0.036);`;
+const vec3 LAWN_MEAN = vec3(0.118, 0.163, 0.036);
+// The sports ground and the strips beside the roads: lush, straw and trodden parts.
+vec3 fieldState(vec2 p) {
+  float gp = nFbm(p * 0.09 + 5.0) * 0.55 + nFbm(p * 0.47 + 1.0) * 0.3 + nFbm(p * 2.1) * 0.15;
+  float c = nFbm(p * 1.3 + 9.0);
+  return vec3(smoothstep(0.42, 0.62, gp) * 0.85, smoothstep(0.575, 0.68, gp) * 0.75, 0.74 + 0.5 * c);
+}`;

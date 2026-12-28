@@ -142,6 +142,7 @@ export const MIRROR_GLSL = /* glsl */ `
     if (uMirrorInfo.y > 0.0) {
       // The picture is finished for the screen: back to light (the film curve turned round).
       wetSeen = pow(wetSeen, vec3(2.2)) * 0.97;
+      wetSeen = mix(vec3(dot(wetSeen, vec3(0.21, 0.72, 0.07))), wetSeen, 0.88); // grade.ts
       wetSeen = (0.59 * wetSeen - 0.03 + sqrt(max(vec3(0.0), (0.03 - 0.59 * wetSeen) * (0.03 - 0.59 * wetSeen) + 0.56 * wetSeen * (2.51 - 2.43 * wetSeen)))) / (2.0 * (2.51 - 2.43 * wetSeen)) / uMirrorInfo.y;
     }
     // Water has a skin of its own over the stone: at a flat angle it shines much
