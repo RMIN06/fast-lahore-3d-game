@@ -571,7 +571,9 @@ test('two real pages play a whole match: the same score after every ball', async
   );
   console.info(results.join('\n---\n'));
   // The teams have names, or are "You" and "They" on each side.
-  const said = results.map((s) => /(\S+) win|A tie/.exec(s)![0]);
+  const said = results.map(
+    (s) => /(\S+) win|A tie/.exec(s.replaceAll(' (you)', ''))![0],
+  );
   const other = said[1]!.replace(/^(You|They)/, swap);
   expect(other).toBe(said[0]);
   const [a, b] = await Promise.all(pages.map(scoresOf));
