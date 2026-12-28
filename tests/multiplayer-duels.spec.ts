@@ -40,9 +40,9 @@ async function prepare(page: Page) {
     const tick = () => {
       requestAnimationFrame(tick);
       const g = sessionRef.current?.inner as
-        (SharedRally & SharedArm) | undefined;
-      if (g?.room?.watching) return;
-      if (g?.flight) {
+        SharedRally | SharedArm | undefined;
+      if (!g || g.room?.watching) return;
+      if ('flight' in g) {
         const key = `${g.at}:${g.stroke}`;
         const meet = g['meet'];
         const ready =
@@ -55,7 +55,7 @@ async function prepare(page: Page) {
         done = key;
         press('mousedown');
         press('mouseup');
-      } else if (g?.round) {
+      } else if (g.round) {
         const { beat } = g.round;
         const holds = beat.kind === 'hold' && beat.t > 0.3;
         if (holds !== held) press(holds ? 'mousedown' : 'mouseup');
@@ -75,9 +75,9 @@ async function prepare(page: Page) {
 const stateOf = (page: Page) =>
   page.evaluate(() => {
     const g = (window as unknown as { __duel: () => unknown }).__duel() as
-      (SharedRally & SharedArm) | undefined;
+      SharedRally | SharedArm | undefined;
     if (!g) return '';
-    return g.flight
+    return 'flight' in g
       ? `${g.phase} ${g.at}:${g.stroke}`
       : `${g.phase} ${g.round.beat.kind}`;
   });
