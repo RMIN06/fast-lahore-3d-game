@@ -26,7 +26,6 @@ import { useLeaderName, useNameOf } from './names';
 import { offerToAll } from './start';
 import { Talk } from './Talk';
 import { TeamBoard } from './TeamBoard';
-import { useVenue } from './venue';
 import { howTo, me, modeLabel } from './words';
 import '../../ui/ground-menu.css';
 
@@ -163,7 +162,6 @@ export function Lobby({ offer, id }: { offer: Offer; id: MiniGameId }) {
   const leader = useLeaderName();
   const nameOf = useNameOf();
   const left = useLeft(offer);
-  const { here, place } = useVenue(id);
   const { answer, begin } = useRoomStore.getState();
   const { choose, chooseOwn } = useSideStore.getState();
   const leads = leaderId === you;
@@ -217,7 +215,7 @@ export function Lobby({ offer, id }: { offer: Offer; id: MiniGameId }) {
         },
       }}
       leave={close}
-      help={`Esc: walk about while the others get ready${here ? '' : ` · ${place}`}`}
+      help="Arrow keys choose, Enter is the big button. Esc: walk about while the others get ready."
     >
       <aside className="lobby__people" data-testid="lobby-people">
         <h3>Who plays</h3>
