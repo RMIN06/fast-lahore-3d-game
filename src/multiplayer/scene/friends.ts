@@ -221,7 +221,9 @@ export class Friends {
       there.every(
         (f) => Math.hypot(f.feet[0] - at[0]!, f.feet[2] - at[2]!) > gap,
       );
-    if (free(feet, ON_THE_SPOT) || useTaskStore.getState().seated) return;
+    // Who sits, on a chair or in a car, is not pulled out of it.
+    const sits = driver.seat ?? useTaskStore.getState().seated;
+    if (sits || free(feet, ON_THE_SPOT)) return;
     usePlayerStore.getState().requestTeleport({
       position: placeRound(loadedCampus.campus, feet, 1, (at) => free(at, 1)),
       yaw: player.yaw(),
