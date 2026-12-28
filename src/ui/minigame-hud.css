@@ -273,9 +273,11 @@
   color: var(--sun, #ffc978);
 }
 
-/* One thing at a time: the score waits behind a card, a result behind a talk. */
+/* One thing at a time: the score waits behind a card, a result
+   behind a talk, the first keys behind the page of the friends. */
 body:has(.start-card) .minigame-hud:not(.minigame-hud--result),
-body:has(.dialogue) .minigame-hud--result {
+body:has(.dialogue) .minigame-hud--result,
+body:has(.panel[role='dialog']) .controls-hint {
   opacity: 0;
   pointer-events: none;
 }

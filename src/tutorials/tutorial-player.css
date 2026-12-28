@@ -249,6 +249,13 @@
 .tutorial__go button:active:enabled {
   transform: translateY(2px) scale(0.985);
 }
+.tutorial__go kbd {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+}
 .tutorial__film {
   display: flex;
   align-items: center;

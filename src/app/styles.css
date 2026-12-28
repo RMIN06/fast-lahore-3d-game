@@ -51,6 +51,7 @@
   --screen-h: calc(100vh / var(--ui));
   /* The side: from the left edge to the seam, and the room its words keep. */
   --side-w: 690px;
+  --cover: 345px;
   --ui-edge: 56px;
   --ui-free: 150px;
   --ui-title: 62px;
@@ -74,6 +75,7 @@
 @media (max-width: 1280px) {
   :root {
     --side-w: 590px;
+    --cover: 270px;
     --ui-edge: 40px;
     --ui-free: 120px;
   }
@@ -450,13 +452,13 @@ input[type='range']::-moz-range-thumb {
   box-shadow:
     0 0 0 6px var(--kit),
     180px 0 0 6px var(--kit),
-    270px 0 0 6px var(--kit),
+    var(--cover) 0 0 6px var(--kit),
     0 34px 0 6px var(--kit),
     180px 34px 0 6px var(--kit),
-    270px 34px 0 6px var(--kit),
+    var(--cover) 34px 0 6px var(--kit),
     0 -10px 10px 4px var(--kit),
     180px -10px 10px 4px var(--kit),
-    270px -10px 10px 4px var(--kit);
+    var(--cover) -10px 10px 4px var(--kit);
 }
 .panel fieldset,
 .time-panel fieldset,
