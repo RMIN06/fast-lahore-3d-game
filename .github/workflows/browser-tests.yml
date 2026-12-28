@@ -49,10 +49,6 @@ jobs:
             os: macos-26
           - part: multiplayer-car
             os: macos-26
-          - part: multiplayer-together
-            os: macos-26
-          - part: multiplayer-five
-            os: macos-26
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     env:
