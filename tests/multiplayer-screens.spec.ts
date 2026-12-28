@@ -617,7 +617,7 @@ test('a friend plays alone and the other one watches', async ({ browser }) => {
     await expect(start.getByRole('button')).toContainText([
       'Ask Friend 1 to start it for all',
       'Play alone, friends can watch',
-      'Practice alone',
+      'Practise alone',
       'Not now',
     ]);
     await both('solo-card', [b]);

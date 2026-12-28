@@ -27,11 +27,10 @@ import { walkMap } from '../../state/npc-store';
 import { playSound } from '../../systems/audio-events';
 import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
-import { hiddenFriends } from '../scene/hidden';
 import { other } from './rally-rules';
 import type { Team } from './rally-rules';
 import { chosen } from './setup/others';
-import { Crew, LOOKS_ON, teamName } from './table';
+import { Crew, LOOKS_ON, sideName } from './table';
 
 // All kites of two teams in one sky. Everybody flies his own kite and says
 // where it is; what a crossing does to a line is decided on the computer of
@@ -218,7 +217,8 @@ export class SharedKites extends KiteDuel {
     );
     // His eyes are yours.
     const first = this.memberOf(this.own);
-    if (this.crew.watching && 'id' in first) hiddenFriends.add(first.id);
+    if (this.crew.watching && 'id' in first)
+      this.undo.push(this.crew.hide([first.id]));
     playSound('go-start');
     room.onEvent((id, raw) => this.hear(id, raw));
   }
@@ -306,7 +306,7 @@ export class SharedKites extends KiteDuel {
   // ------------------------------------------------------------- every frame
 
   protected override play(dt: number) {
-    this.crew.time += dt;
+    this.crew.tick(dt);
     // The same gusts for all.
     this.clock = this.t;
     const wind = windAt(this.t);
@@ -528,7 +528,11 @@ export class SharedKites extends KiteDuel {
     this.finish({
       summary: crew.summary(
         a === b ? undefined : a > b ? 0 : 1,
-        a === b ? `${a} kites each` : `${mine} to ${theirs} kites`,
+        a === b
+          ? `${a} kites each`
+          : crew.watching
+            ? `${Math.max(a, b)} to ${Math.min(a, b)} kites`
+            : `${mine} to ${theirs} kites`,
       ),
       score: { a, b },
       details: crew.details((t) => {
@@ -551,7 +555,8 @@ export class SharedKites extends KiteDuel {
     const { crew, flyers } = this;
     const by = flyers.map((f) => f.by);
     const [us, them] = [crew.team, other(crew.team)].map(
-      (t) => [teamName(this.room, t), pointsOf(flyers, by, t)] as const,
+      (t) =>
+        [sideName(this.room, t, crew.team), pointsOf(flyers, by, t)] as const,
     ) as [readonly [string, number], readonly [string, number]];
     return crew.watching || this.room.teamNames
       ? `${us.join(' ')} – ${[...them].reverse().join(' ')}`

@@ -199,7 +199,7 @@ function room(friends: number, sport: Sport, lag: () => number = () => 0.15) {
           f.stands = f.game['rate'] < 0.1 ? f.stands + dt : 0;
           f.stood = Math.max(f.stood, f.stands);
           if (f.game.phase === 'point')
-            f.scores.set(f.game.at, f.game.hud().score);
+            f.scores.set(f.game.at, f.game.hud().score.replace(' (you)', ''));
         }
         if (until?.() || list.every((f) => f.gone || f.game.result())) return;
       }

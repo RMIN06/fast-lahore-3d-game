@@ -11,6 +11,15 @@ const MOST = 0.45;
 const COUNTED = 16;
 /** The clock of the picture goes this much faster or slower to stay behind. */
 const HASTE = 0.12;
+/** After a pause it catches up quicker, the later it is (1/s), but nobody races (share). */
+const CATCH = 1,
+  RACE = 0.35;
+/**
+ * So many messages in a row all came later than any before by this much (s): his
+ * page stood still for a moment, or the line is slower now. That is no unevenness.
+ */
+const SHIFTED = 5,
+  SHIFT = 0.1;
 /** Nobody runs faster; a small gap is never closed faster than this (m/s). */
 export const SPRINT = 5.5;
 /** From here on it is more important to be at the right place (m), more and more (1/s). */
@@ -46,6 +55,15 @@ export class Line {
         needs.shift();
     }
     this.sent = sent;
+    const lately = Math.min(...offs.slice(-SHIFTED));
+    if (offs.length > SHIFTED && lately > this.quickest + SHIFT) {
+      const shift = lately - this.quickest;
+      offs.splice(0, offs.length - SHIFTED);
+      // The pause itself is over: only what came after it says how even the line is.
+      const after = needs.slice(1 - SHIFTED);
+      needs.length = 0;
+      for (const need of after) needs.push(need - shift);
+    }
     return same;
   }
   private get quickest() {
@@ -74,7 +92,8 @@ export class Line {
     }
     this.at += dt;
     const late = want - this.at;
-    this.at += Math.min(HASTE * dt, Math.max(-HASTE * dt, late));
+    const haste = Math.min(RACE, Math.max(HASTE, late * CATCH));
+    this.at += Math.min(haste * dt, Math.max(-HASTE * dt, late));
   }
 }
 

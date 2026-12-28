@@ -430,7 +430,10 @@ function Together({ leads }: { leads: boolean }) {
       {busy ? (
         <p>The next game can start after this one.</p>
       ) : !leads ? (
-        <p>The leader chooses the game. You get a line to join.</p>
+        <p>
+          The leader starts the games. Then you can join from the line at the
+          left edge.
+        </p>
       ) : !friends ? (
         <p>You choose the games here as soon as a friend is in the room.</p>
       ) : (

@@ -1,20 +1,20 @@
 import { cardOf } from '../../minigames/cards';
+import { keysWithFriends } from '../../minigames/futsal/card';
+import { VIEWS } from '../../minigames/futsal/control';
 import { MINIGAMES } from '../../minigames/registry';
 import type { MiniGameId } from '../../minigames/schema';
 import type { GameCard } from '../../minigames/types';
 import { titleOf } from '../games';
+import { isRollNumber } from '../net/notes';
 import type { Member } from '../protocol';
 import { NAME_LENGTH, nameSchema, PHRASE_IDS } from '../protocol';
 import type { PhraseId } from '../protocol';
 
 // Small rules of the screens, without React.
 
-/** Anything that looks like a roll number, also as in the e-mail address: never sent as a name. */
-const ROLL = /\d{2}\s*[a-z]\s*-?\s*\d{4}|[a-z]\s*\d{2}\s*-?\s*\d{4}/i;
-
 /** The name of the profile for the room, or nothing. */
 export const firstName = (displayName: string | undefined): string =>
-  displayName && !ROLL.test(displayName)
+  displayName && !isRollNumber(displayName)
     ? displayName.trim().slice(0, NAME_LENGTH).trim()
     : '';
 
@@ -23,7 +23,7 @@ export const me: { name?: string } = {};
 
 /** Why this name cannot be used, in words. */
 export function nameProblem(name: string): string | undefined {
-  if (ROLL.test(name)) return 'Do not use your roll number.';
+  if (isRollNumber(name)) return 'Do not use your roll number.';
   return nameSchema.safeParse(name).success
     ? undefined
     : 'Write a name for the room first.';
@@ -64,9 +64,16 @@ const NOT_HERE: Partial<Record<string, readonly string[]>> = {
   chess: ['H', 'U'],
   carrom: ['H', 'U'],
 };
-/** The aim of the game and its keys, for the start screen with friends. */
-export function howTo(id: MiniGameId, mode: string): GameCard | undefined {
+/** The aim of the game and its keys, for the start screen with friends. `view`: the option of that row. */
+export function howTo(
+  id: MiniGameId,
+  mode: string,
+  view = 0,
+): GameCard | undefined {
   const card = cardOf(MINIGAMES[id], mode);
+  // The card itself follows the last match that ran here.
+  if (card && id === 'futsal')
+    return { ...card, keys: keysWithFriends(VIEWS[view] ?? 'side') };
   const not = NOT_HERE[id];
   return card && not
     ? { ...card, keys: card.keys.filter(([key]) => !not.includes(key)) }

@@ -33,7 +33,14 @@ import type {
   SharedSession,
 } from '../contract';
 import type { Match, Peer } from '../protocol';
-import { choiceOf, firstSettings, useSideStore, watchedMatch } from '../side';
+import {
+  choiceOf,
+  firstSettings,
+  namesOf,
+  tidy,
+  useSideStore,
+  watchedMatch,
+} from '../side';
 import type { Note, Settings } from '../net/notes';
 import { settingsSchema } from '../net/notes';
 import { useRoomStore, wire } from '../store';
@@ -143,11 +150,17 @@ export class Host {
     this.relay(from, event);
   };
 
-  /** An event of a match that you only watch. */
-  hearNote = (_: string, note: Note) => {
+  /**
+   * An event of a match that you only watch. `from` is the sender as the server
+   * names him: only the host of the match, or whoever plays alone, tells of it.
+   */
+  hearNote = (from: string, note: Note) => {
     if (note.k !== 'play') return;
     const now = current();
     if (now?.part !== 'watch' || now.match.id !== note.m) return;
+    this.look();
+    const { watching } = useSideStore.getState();
+    if (from !== (watching === 'room' ? this.court?.host : watching)) return;
     this.take(now.match, now.part);
     this.receive(note.from, note.e);
   };
@@ -161,7 +174,7 @@ export class Host {
     }
     if (event.k !== SET) return false;
     const s = 's' in event && settingsSchema.safeParse(event.s).data;
-    if (s && from === match.host) this.settings ??= s;
+    if (s && from === match.host) this.settings ??= tidy(from, s);
     return true;
   }
   private tellSettings(match: Match) {
@@ -307,7 +320,9 @@ export class Host {
             summary:
               this.part === 'watch'
                 ? 'The game you watched is over.'
-                : 'The game is over for everybody.',
+                : you
+                  ? 'The game is over for everybody.'
+                  : 'You are no longer in the room, so the game ended.',
             finished: !this.left,
           },
         });
@@ -507,7 +522,10 @@ export class Host {
         return this.part === 'solo' || wire.sendPlay(event);
       },
       choice: (row) => choiceOf(first.game, settings, row),
-      teamNames: settings.names,
+      /** The plain ones as long as their writer is muted. */
+      get teamNames() {
+        return namesOf(first.host, settings.names);
+      },
       watching,
       onEvent: (fn) => {
         this.listener = fn;

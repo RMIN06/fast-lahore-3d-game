@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { showKeysOf } from '../../minigames/futsal/card';
 import { SHARED_GAMES } from '../games';
 import { PHRASE_IDS } from '../protocol';
 import {
@@ -43,6 +44,15 @@ describe('words of the friends screens', () => {
     expect(howTo('raindash', 'gate-library')?.keys.length).toBeGreaterThan(0);
     expect(howTo('societyweek', 'poems')?.goal).toBeTruthy();
     expect(howTo('cricket', 'match')?.keys.length).toBeGreaterThan(3);
+    const futsal = (view: number) =>
+      howTo('futsal', '3v3', view)!.keys.map(([key]) => key);
+    // A game for one before it had another view, and there one changes players.
+    showKeysOf('behind');
+    expect(futsal(0)).toEqual(['W A S D', 'J', 'K', 'Space', 'Shift', 'V']);
+    expect(futsal(1)).toContain('Hold left mouse');
+    expect(futsal(1)).toContain('V');
+    expect(futsal(1)).not.toContain('E');
+    showKeysOf('side');
     const chess = howTo('chess', 'medium')!.keys.map(([key]) => key);
     expect(chess).toContain('Drag');
     expect(chess).not.toContain('H');
