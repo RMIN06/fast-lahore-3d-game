@@ -2,6 +2,7 @@ import { actFor } from './acts';
 import type { Act, ActName, HeldSpec } from './acts';
 import { mixClip } from './people-clips';
 import type { Clip, ClipName, ClipSet, PoseBuffer } from './people-clips';
+import { Inertia } from './people-inertia';
 import {
   isFolded,
   isUpright,
@@ -92,6 +93,22 @@ const SEATED: ReadonlySet<Clip['name']> = new Set([
   'SitDown',
   'StandUp',
 ]);
+/** Between these the body swings over by itself (people-inertia.ts) instead of fading. */
+const QUICK: ReadonlySet<Clip['name']> = new Set([
+  'Idle',
+  'IdleShift',
+  'IdleLook',
+  'Talk',
+  'Turn',
+  'JumpAir',
+  'JumpLand',
+  'Kick',
+  'Swing',
+]);
+/** Half of the difference is gone after this share of the time a fade took. */
+const HALF = 0.3;
+/** Nobody walks on the spot: without way for so long, a walk is over (s). */
+const HALT = 0.035;
 const NOTHING: readonly HeldSpec[] = [];
 const IDLES: readonly ClipName[] = ['Idle', 'IdleShift', 'Idle', 'IdleLook'];
 const LAYERS = 4;
@@ -124,12 +141,19 @@ const between = (x: number, a: number, b: number) =>
 export class PersonMotion {
   /** Gait cycle 0..1; the left foot is furthest forward at 0. */
   phase = FIRST_STEP;
+  /** On stairs the steps are this much shorter; the rig moves the feet to it. */
+  short = 1;
   /** How much of the current picture is the phone clip (the phone is shown with it). */
   phone = 0;
   /** Lean towards somebody shorter who is looked at (radians). */
   bend = 0;
   /** How much of the pose belongs to sitting on something. */
   sits = 0;
+  /** How much of the pose stands or walks on its feet, and how much walks. */
+  stands = 1;
+  walks = 0;
+  /** The foot that goes first when somebody sets off: 0 left, 1 right. */
+  first: 0 | 1;
   /** How much each hand is held at a table or board by an act. */
   readonly reach = { l: 0, r: 0 };
   /** The act that is mostly seen now. */
@@ -155,6 +179,12 @@ export class PersonMotion {
   private prayed = 0;
   /** Seconds since someone early sat down on the mat; nothing while standing. */
   private rested: number | undefined;
+  /** Seconds without any way while walking. */
+  private halted = 0;
+  /** A motion began at once: what is left of the one before dies away with this half-life (s). */
+  private cut = 0;
+  private since = 0;
+  private readonly inertia: Inertia;
 
   constructor(
     private readonly set: ClipSet,
@@ -170,6 +200,8 @@ export class PersonMotion {
     private readonly fit: (act: Act) => Clip = (act) => act.clip,
   ) {
     this.idle = Math.floor(seed * 97) % IDLES.length;
+    this.first = (seed * 53) % 1 < 0.5 ? 0 : 1;
+    this.inertia = new Inertia(set.skeleton.names.length);
     const clip = set.clips[IDLES[this.idle]!];
     this.layers = Array.from({ length: LAYERS }, () => ({
       clip,
@@ -195,7 +227,13 @@ export class PersonMotion {
   /** Fade over to a clip. */
   private show(clip: Clip, gait: boolean, time: number, act?: Act): void {
     const after = this.clip;
-    const last = this.layers[this.count - 1]!.act;
+    const under = this.layers[this.count - 1]!;
+    const last = under.act;
+    const quick =
+      !act &&
+      !last &&
+      (gait || QUICK.has(clip.name)) &&
+      (under.gait || QUICK.has(under.clip.name));
     if (this.count === LAYERS) {
       const first = this.layers[0]!;
       for (let i = 1; i < LAYERS; i += 1) this.layers[i - 1] = this.layers[i]!;
@@ -213,7 +251,16 @@ export class PersonMotion {
     layer.act = act;
     if (act) layer.fade = act.fade;
     if (last) layer.fade = Math.max(layer.fade, gait ? FADE_ACT : last.fade);
+    if (quick && this.started) {
+      layer.weight = 1;
+      this.cut = layer.fade * HALF;
+    }
     this.count += 1;
+  }
+
+  /** Somebody was put elsewhere: nothing of what was before is carried on. */
+  forget(): void {
+    this.inertia.forget();
   }
 
   /** Follow the group's prayer; false for someone who cannot. */
@@ -314,10 +361,15 @@ export class PersonMotion {
       name === 'SitIdle' ||
       name === 'SitTalk' ||
       top.act?.spec.posture === 'sit';
-    switch (input.state) {
+    // Whoever stands still stops at once, not in the middle of a step.
+    const state =
+      this.halted > HALT && (input.state === 'walk' || input.state === 'run')
+        ? 'idle'
+        : input.state;
+    switch (state) {
       case 'walk':
       case 'run':
-        if (!top.gait) this.phase = FIRST_STEP;
+        if (!top.gait) this.phase = FIRST_STEP + (this.first ? 0 : 0.5);
         this.play('Walk', true);
         return;
       case 'jump':
@@ -399,6 +451,8 @@ export class PersonMotion {
       const most = PICK_UP * dt;
       this.speed += Math.min(Math.max(change, -most), most);
     }
+    this.halted = distance > 1e-4 ? 0 : this.halted + dt;
+    this.since += dt;
     this.air = input.state === 'jump' ? this.air + dt : this.air;
     this.follow(input);
     this.choose(input);
@@ -451,7 +505,10 @@ export class PersonMotion {
       }
       this.count -= lowest;
     }
-    this.phase += distance / this.stride();
+    // Until it is sure that somebody stopped the limbs go on; the feet are held (people-feet.ts).
+    const way =
+      this.halted > 0 && this.halted <= HALT ? this.speed * dt * 0.7 : distance;
+    this.phase += way / (this.stride() * this.short);
     this.phase -= Math.floor(this.phase);
   }
 
@@ -531,6 +588,15 @@ export class PersonMotion {
       }
     }
     this.sits = sits;
+    this.stands = stands;
+    this.walks = walks;
     applyStyle(out, this.set, this.style, stands, walks, free, this.bend);
+    if (this.cut > 0) {
+      // A gait has a swing of its own; everything else takes over the old one.
+      this.inertia.start(out, this.cut, walks > 0 ? 0 : 0.6);
+      this.cut = 0;
+    }
+    this.inertia.apply(out, this.since);
+    this.since = 0;
   }
 }
