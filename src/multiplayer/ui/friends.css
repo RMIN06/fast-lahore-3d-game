@@ -261,6 +261,12 @@ html:has(.panel[role='dialog']) .friends-side {
   align-items: center;
   gap: 4px 12px;
 }
+.friends-line--do > span {
+  flex-basis: 100%;
+}
+.friends-line--do kbd {
+  margin-right: 2px;
+}
 .friends-line--do button {
   padding: 2px 0;
   border: 0;
@@ -298,6 +304,11 @@ html:is([data-photo], [data-camera]) .friends-side {
   color: var(--glaze-light);
   font: 600 17px var(--sign);
   cursor: pointer;
+}
+.friends summary small {
+  margin-left: 4px;
+  color: #c9d1ef;
+  font: 400 14px var(--sign);
 }
 .friends details h3 {
   margin-top: 12px;

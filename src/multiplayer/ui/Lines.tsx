@@ -36,6 +36,7 @@ export function OfferLine({ offer, keys }: { offer: Offer; keys: boolean }) {
   const peers = useRoomStore((s) => s.peers);
   const films = useSideStore((s) => s.films);
   const playing = useMiniGameStore((s) => Boolean(s.active));
+  const watching = useSideStore((s) => s.watching !== undefined);
   const leader = useLeaderName();
   const words = gameWords(offer.game, offer.mode);
   const line =
@@ -48,6 +49,7 @@ export function OfferLine({ offer, keys }: { offer: Offer; keys: boolean }) {
       you,
       waits: waitsFor(offer, peers, films).map((p) => p.name),
       playing,
+      watching,
     });
   const yes = () => words && openLobby(words.id);
   const no = () => useRoomStore.getState().answer(false);

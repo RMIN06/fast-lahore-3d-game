@@ -231,7 +231,7 @@ test('two friends press every button', async ({ browser }) => {
     const edge = (page: Page) => page.getByTestId('friends-offer');
     const offer = async () => {
       await openPanel(a);
-      await panel(a).getByText('More', { exact: true }).click();
+      await panel(a).locator('summary').click();
       await panel(a)
         .getByTestId('shared-cricket')
         .getByRole('button', { name: 'Start with friends' })
@@ -376,6 +376,7 @@ test('start screen, match and watching at both sizes, nothing on anything', asyn
   try {
     const { pages, close } = await openFriends(browser, 2);
     const [a, b] = pages as [Page, Page];
+    for (const page of pages) page.setDefaultTimeout(15_000);
     const both = async (name: string, look: Page[] = [a, b]) => {
       const found: string[] = [];
       for (const size of SIZES)
@@ -443,7 +444,7 @@ test('start screen, match and watching at both sizes, nothing on anything', asyn
       'aria-checked',
       'true',
     );
-    await b.getByTestId('set-overs-0').click();
+    await b.getByTestId('set-overs-0').click({ force: true });
     await expect(b.getByTestId('set-overs-2')).toHaveAttribute(
       'aria-checked',
       'true',

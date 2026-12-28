@@ -96,6 +96,7 @@ describe('the line at the edge', () => {
       you: 'p2',
       waits: [],
       playing: false,
+      watching: false,
       ...more,
     });
   it('asks once, says in a game of your own that it ends, and is gone after a no', () => {
@@ -107,6 +108,10 @@ describe('the line at the edge', () => {
     expect(line(offer(['p1']), { playing: true })).toEqual({
       text: 'Ali starts Cricket',
       yes: 'Join (your game ends)',
+    });
+    expect(line(offer(['p1']), { playing: true, watching: true })).toEqual({
+      text: 'Ali starts Cricket',
+      yes: 'Join',
     });
     expect(line(offer(['p1'], ['p2']))).toBeUndefined();
   });

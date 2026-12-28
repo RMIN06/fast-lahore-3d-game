@@ -276,7 +276,9 @@ function Room() {
         </button>
       </div>
       <details className="friends__part">
-        <summary>More</summary>
+        <summary>
+          More <small>games, voice, keys</small>
+        </summary>
         <Together leads={leads} />
         <VoiceMode />
         <p className="panel__hint">

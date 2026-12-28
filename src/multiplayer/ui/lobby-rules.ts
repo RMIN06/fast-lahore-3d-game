@@ -103,8 +103,9 @@ export function offerLine(p: {
   offer: Pick<Offer, 'joined' | 'declined'>;
   you: string;
   waits: readonly string[];
-  /** A game of your own is on. */
+  /** A game is on: your own, or one that you only watch. */
   playing: boolean;
+  watching: boolean;
 }): { text: string; yes: string; no?: string } | undefined {
   const { offer, you, waits } = p;
   if (offer.declined.includes(you)) return undefined;
@@ -121,7 +122,7 @@ export function offerLine(p: {
     };
   return {
     text: `${p.leader} starts ${p.title}`,
-    yes: p.playing ? 'Join (your game ends)' : 'Join',
+    yes: p.playing && !p.watching ? 'Join (your game ends)' : 'Join',
     // In a game of your own the letters belong to it; only Y is free everywhere.
     ...(!p.playing && { no: 'Not now' }),
   };
