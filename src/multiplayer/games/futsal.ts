@@ -31,6 +31,7 @@ import type { Avatar } from '../../systems/save';
 import type { SharedContext } from '../contract';
 import { hiddenFriends } from '../scene/hidden';
 import { useSideStore } from '../side';
+import { CLICK, MouseAsk } from './futsal-mouse';
 import { Line, Track, newMark, stride } from './futsal-smooth';
 import type { Mark } from './futsal-smooth';
 import {
@@ -234,6 +235,7 @@ export class SharedFutsal extends FutsalMatch {
   private readonly words: WireTold[] = [];
   /** Who has just fallen for your trick; -1: nobody. */
   private fooled = -1;
+  private mouse: MouseAsk | undefined;
   private readonly cards = new Map<readonly Key[], readonly Key[]>();
   /** So far the ball on the screen is from where it should be; soon it is there. */
   private readonly off = new Vector3();
@@ -319,6 +321,7 @@ export class SharedFutsal extends FutsalMatch {
     this.voices();
     this.see(this.mode);
     globalThis.document?.addEventListener('keydown', this.onKey);
+    this.mouse = new MouseAsk(room);
   }
 
   // ------------------------------------------------- what everybody has alone
@@ -408,7 +411,9 @@ export class SharedFutsal extends FutsalMatch {
   /** Whose match counts: the host's, or that of the first friend who is there. */
   private leader(but?: string): string {
     const { match, you } = this.room;
-    if (match.host !== but && this.there(match.host, LEADERLESS, WAIT))
+    // His first picture may take five seconds: he is loading, not away.
+    const silent = this.time < WAIT ? WAIT : LEADERLESS;
+    if (match.host !== but && this.there(match.host, silent, WAIT))
       return match.host;
     for (const id of this.crew)
       if (id !== but && this.there(id, LEADERLESS, WAIT)) return id!;
@@ -548,8 +553,10 @@ export class SharedFutsal extends FutsalMatch {
    */
   private receiveState(e: FutsalState, id: string) {
     const line = this.lineOf(id, e.t);
-    // Whoever leads again is ahead of what is still on its way to him.
-    this.n = e.n + (this.leading ? PER_SECOND : 0);
+    // Whoever leads again is ahead of what is still on its way to him. Not who
+    // led meanwhile: he would not hear the next second of the leader.
+    const again = this.leading && this.leader() === this.room.you;
+    this.n = e.n + (again ? PER_SECOND : 0);
     e.m.forEach(([a, b, yaw, va, vb, motion, t, on], i) =>
       this.tracks[i]!.add(
         line,
@@ -788,6 +795,7 @@ export class SharedFutsal extends FutsalMatch {
     if (begun === 2 && this.intro) {
       this.intro = false;
       this.shown.visible = true;
+      this.lift = true;
     }
     if (e.c !== this.c) {
       // Everybody is put to his place, and that counts one more.
@@ -822,6 +830,7 @@ export class SharedFutsal extends FutsalMatch {
     if (this.party && (now === 'play' || now === 'restart')) {
       this.party = undefined;
       this.shown.visible = true;
+      this.lift = true;
       this.screen.again(false);
     }
     const r = match.restart;
@@ -1063,6 +1072,8 @@ export class SharedFutsal extends FutsalMatch {
   }
 
   protected override lineUp() {
+    // A button from the time of the joy is still down: letting it go is no shot.
+    if (this.party) this.lift = true;
     this.party = undefined;
     // Only your own man takes you with him to his place.
     for (const m of this.men) m.you = m === this.you;
@@ -1634,6 +1645,13 @@ export class SharedFutsal extends FutsalMatch {
     if (!teamNames) return this.watches ? ['Team A', 'Team B'] : super.sides;
     return this.our ? [teamNames[1], teamNames[0]] : teamNames;
   }
+  /** On the strip everybody sees which team is his. */
+  protected override get strip(): readonly [string, string] {
+    const { sides } = this;
+    return this.watches || !(this.ctx as SharedContext).teamNames
+      ? sides
+      : [`${sides[0]} (you)`, sides[1]];
+  }
   protected override whose(team: Team) {
     return this.watches ? `for ${this.sides[team]}` : super.whose(team);
   }
@@ -1681,23 +1699,25 @@ export class SharedFutsal extends FutsalMatch {
       ];
       this.cards.set(all, own);
     }
+    // From the side line the keys do it all.
+    if (!this.side && this.mouse?.missing) return [CLICK, ...own];
     return own;
   }
 
   override hud(): MiniGameHud {
     const hud = super.hud();
-    const { you, started, ours, sides, watches } = this;
+    const { you, started, ours, strip, watches } = this;
     const status = started ? hud.status : WAITING;
     const score =
       watches || this.room.teamNames
-        ? `${sides[0]} ${ours[0]} – ${ours[1]} ${sides[1]}`
+        ? `${strip[0]} ${ours[0]} – ${ours[1]} ${strip[1]}`
         : hud.score;
     if (watches)
       return {
         ...hud,
         score,
         status,
-        help: 'You watch this match · V: nearer or farther · Esc: leave',
+        help: 'You watch this match · V: nearer or farther · Esc: stop watching',
       };
     const part = you.keeper
       ? `You are the keeper in ${you.team ? 'green' : 'yellow'}, you catch by yourself near the goal`
@@ -1714,6 +1734,7 @@ export class SharedFutsal extends FutsalMatch {
 
   override dispose() {
     globalThis.document?.removeEventListener('keydown', this.onKey);
+    this.mouse?.dispose();
     this.hidden.forEach((id) => hiddenFriends.delete(id));
     super.dispose();
   }

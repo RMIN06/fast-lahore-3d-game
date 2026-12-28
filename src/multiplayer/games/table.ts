@@ -1,6 +1,6 @@
 import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
-import { hiddenFriends } from '../scene/hidden';
+import { Hiding } from '../scene/hidden';
 import { TEAM } from './rally-rules';
 import type { Team } from './rally-rules';
 
@@ -24,8 +24,11 @@ const COMPUTER_THINKS = 1.2;
 /** What this team is called, as the leader wrote it. */
 export const teamName = ({ teamNames }: SharedContext, t: Team) =>
   teamNames?.[t] ?? TEAM[t];
+/** The same in a score: everybody sees which side is his own. */
+export const sideName = (room: SharedContext, t: Team, own: Team) =>
+  `${teamName(room, t)}${t === own && !room.watching ? ' (you)' : ''}`;
 /** What stands where a player reads his keys. */
-export const LOOKS_ON = 'You look on. Esc leaves.';
+export const LOOKS_ON = 'You look on · Esc: stop watching';
 
 export class Crew {
   time = 0;
@@ -104,10 +107,15 @@ export class Crew {
   }
 
   /** All sit at one spot: the others are not drawn there. Gives back the way out. */
-  hide() {
-    const ids = this.friends().filter((id) => id !== this.room.you);
-    ids.forEach((id) => hiddenFriends.add(id));
-    return () => ids.forEach((id) => hiddenFriends.delete(id));
+  hide(ids = this.friends().filter((id) => id !== this.room.you)) {
+    const hiding = new Hiding(ids);
+    this.hiding = hiding;
+    return () => hiding.end();
+  }
+  private hiding: Hiding | undefined;
+  tick(dt: number) {
+    this.time += dt;
+    this.hiding?.update(this.room.present(), this.time);
   }
 }
 

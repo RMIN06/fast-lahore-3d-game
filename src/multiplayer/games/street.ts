@@ -21,7 +21,7 @@ import type { TurnSign } from './order';
 import { other } from './rally-rules';
 import type { Team } from './rally-rules';
 import { chosen } from './setup/others';
-import { LOOKS_ON, teamName } from './table';
+import { LOOKS_ON, sideName, teamName } from './table';
 import { Turns, fair } from './turns';
 
 // Street cricket for two teams: one bats, one of the other team bowls to him
@@ -615,7 +615,7 @@ export class SharedStreet extends StreetSession {
               : `${this.who(batter)} bats, ${this.who(bowler)} bowls`;
     return {
       score: room.teamNames
-        ? `${room.teamNames[0]} ${a} – ${b} ${room.teamNames[1]}`
+        ? `${sideName(room, 0, turns.team)} ${a} – ${b} ${sideName(room, 1, turns.team)}`
         : `A ${a} – ${b} B`,
       status:
         `${now} · ball ${s[inn].balls + 1} of ${fair(size, this.balls)} · ${s[inn].outs} of ${wickets(size)} out${target}` +
@@ -624,10 +624,10 @@ export class SharedStreet extends StreetSession {
       help: room.watching
         ? LOOKS_ON
         : bowls
-          ? 'W A S D: where the ball lands (green ring). 1 fast, 2 slow, 3 turning: bowls. Esc leaves.'
+          ? 'W A S D: where the ball lands (green ring). 1 fast, 2 slow, 3 turning: bowls. Esc: leave'
           : bats
-            ? 'Mouse or A D: where to. Left click or Space: hit hard. Right click: soft push. Swing when the ball is at the bat, the arrow turns green. On the full to a wall is out. Esc leaves.'
-            : `You are in ${teamName(room, turns.team)}, which ${turns.team === side ? 'bats' : 'fields'} now. Past the line 1, side 2, lost ball 3, far fence 4. Esc leaves.`,
+            ? 'Mouse or A D: where to. Left click or Space: hit hard. Right click: soft push. Swing when the ball is at the bat, the arrow turns green. On the full to a wall is out. Esc: leave'
+            : `You are in ${teamName(room, turns.team)}, which ${turns.team === side ? 'bats' : 'fields'} now. Past the line 1, side 2, lost ball 3, far fence 4. Esc: leave`,
     };
   }
 

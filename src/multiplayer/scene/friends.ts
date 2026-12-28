@@ -20,6 +20,7 @@ import { SPECS } from '../../driving/specs';
 import { driver } from '../../driving/hook';
 import { atDoor } from './boarding';
 import { motionOf, vehicleOf } from './gait';
+import { lastOf } from './heard';
 import { hiddenFriends } from './hidden';
 import type { Passengers, Rides } from './ride';
 import { takenAlong } from './taken';
@@ -276,9 +277,10 @@ export class Friends {
         this.list.push(f);
       }
       f.peer = peer;
-      if (peer.last && peer.last[0] > f.newest) {
-        f.track.push([peer.last], now);
-        f.newest = peer.last[0];
+      const last = lastOf(peer);
+      if (last && last[0] > f.newest) {
+        f.track.push([last], now);
+        f.newest = last[0];
       }
     }
     this.list.forEach((f, i) => (f.rig.minLevel = i < FULL_DETAIL ? 0 : 1));

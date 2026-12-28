@@ -242,7 +242,7 @@ export const FIELDING = ['bowl', 'field', 'keep'] as const;
 
 /**
  * Who runs at the other end: the friend who asked for it, else the next friend
- * after the batter. Undefined: a computer player runs, and the batter decides.
+ * after the batter who does not want to wait. Undefined: a computer player runs, and the batter decides.
  */
 export function runnerOf(
   team: readonly Member[],
@@ -252,7 +252,30 @@ export function runnerOf(
   const after = team
     .map((_, i) => (bat + 1 + i) % team.length)
     .filter((i) => i !== bat && 'id' in team[i]!);
-  return after.find((i) => wishes[i] === 'run') ?? after[0];
+  return (
+    after.find((i) => wishes[i] === 'run') ??
+    after.find((i) => wishes[i] !== 'wait') ??
+    after[0]
+  );
+}
+/**
+ * Who comes in when the batter or the bowler wants another part: the friend who
+ * has that part now, else the next friend, else the next of the computer.
+ */
+export function insteadOf(
+  team: readonly Member[],
+  who: number,
+  role: Role,
+  wishes: Wishes = [],
+): number | undefined {
+  if (team.length < 2) return undefined;
+  const now =
+    role === 'run'
+      ? runnerOf(team, who, wishes)
+      : role === 'keep'
+        ? keeperOf(team, who, wishes)
+        : undefined;
+  return now ?? runnerOf(team, who) ?? (who + 1) % team.length;
 }
 /** Who keeps wicket; undefined: the computer, as long as no friend wants to. */
 export function keeperOf(

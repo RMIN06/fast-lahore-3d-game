@@ -39,10 +39,15 @@ async function prepare(page: Page) {
     useFriendsStore.getState().close();
     const { sessionRef } = await at('/src/state/minigame-store.ts');
     const { useSideStore } = await at('/src/multiplayer/side.ts');
-    const press = (type: string) =>
-      window.dispatchEvent(new MouseEvent(type, { button: 0 }));
+    // On the picture, as a hand does it: arm wrestling hears a click only there.
+    const press = (type: string, button = 0) =>
+      document
+        .querySelector('canvas')!
+        .dispatchEvent(new MouseEvent(type, { button, bubbles: true }));
     let done = '',
-      held = false;
+      held = false,
+      beat: object | undefined,
+      was = 0;
     const w = window as unknown as Record<string, unknown>;
     w.__duel = () => sessionRef.current?.inner;
     w.__side = useSideStore;
@@ -65,13 +70,15 @@ async function prepare(page: Page) {
         press('mousedown');
         press('mouseup');
       } else if (g.round) {
-        const { beat } = g.round;
-        const holds = beat.kind === 'hold' && beat.t > 0.3;
-        if (holds !== held) press(holds ? 'mousedown' : 'mouseup');
+        const now = g.round.beat;
+        const step = now === beat ? now.t - was : 0;
+        [beat, was] = [now, now.t];
+        const holds = now.kind === 'hold' && now.t > 0.3;
+        // The right button holds, the left one pushes.
+        if (holds !== held) press(holds ? 'mousedown' : 'mouseup', 2);
         held = holds;
-        const key = `${g.nth}:${beat.at}:${beat.kind}`;
-        if (beat.kind !== 'push' || beat.t < beat.at || done === key) return;
-        done = key;
+        // With 4 pictures a second the one after the ring is too late.
+        if (now.kind !== 'push' || now.hit || now.t + step / 2 < now.at) return;
         press('mousedown');
         press('mouseup');
       }
@@ -80,7 +87,10 @@ async function prepare(page: Page) {
   });
 }
 
-/** What the game on this page shows, in a few words. */
+/**
+ * What the game on this page shows, in a few words. Who watches arm wrestling
+ * has no ring of his own: the number of pushes that were seen tells it.
+ */
 const stateOf = (page: Page) =>
   page.evaluate(() => {
     const g = (window as unknown as { __duel: () => unknown }).__duel() as
@@ -88,7 +98,7 @@ const stateOf = (page: Page) =>
     if (!g) return '';
     return 'flight' in g
       ? `${g.phase} ${g.at}:${g.stroke}`
-      : `${g.phase} ${g.round.beat.kind}`;
+      : `${g.phase} ${g.round.beat.kind} ${g['poses'][0].seen + g['poses'][1].seen}`;
   });
 
 /** Pictures of both screens, side by side in time. */
@@ -144,7 +154,7 @@ for (const [id, mode, n, gap] of GAMES)
     await guest.waitForFunction(() => window.__room!.store.getState().offer);
     await guest.evaluate(() => window.__room!.store.getState().answer(true));
     await startTeams(host, 2);
-    const playing = id === 'armwrestling' ? /push|hold/ : /:[2-9]/;
+    const playing = id === 'armwrestling' ? /^play \w+ [1-9]/ : /:[2-9]/;
     for (const page of friends.pages)
       await expect
         .poll(() => stateOf(page), { timeout: 60_000 })
@@ -177,6 +187,20 @@ for (const [id, mode, n, gap] of GAMES)
         .poll(() => stateOf(page), { timeout: 60_000 })
         .toMatch(playing);
     await film(friends.pages, `${id}-watch`, n, gap);
+    // The shortest game is seen to its end; the other two take minutes.
+    if (id === 'armwrestling') {
+      for (const page of friends.pages)
+        await expect(page.getByTestId('mg-last')).toHaveText(`${id}:finished`, {
+          timeout: 90_000,
+        });
+      // Who pushes at the right moment and holds has the better arm.
+      const end = /won 1–0 against Computer player/;
+      const [mine, his] = await Promise.all(
+        friends.pages.map((p) => p.getByTestId('mg-result').textContent()),
+      );
+      expect(mine).toMatch(end);
+      expect(his).toMatch(end);
+    }
     expect(errors).toEqual([]);
     await friends.close();
   });

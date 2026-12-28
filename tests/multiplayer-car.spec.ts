@@ -69,22 +69,60 @@ async function two(browser: Browser): Promise<Friends> {
   return friends;
 }
 
+/** Free road near the parked cars, outdoors. */
+const freeRoad = (page: Page) =>
+  page.evaluate(async () => {
+    const at = (file: string) => import(/* @vite-ignore */ file);
+    const drive = (window as Handle).__drive!;
+    const { leave } = await at('/src/driving/api.ts');
+    leave(true);
+    const { fleet, around } = drive;
+    const { loadedCampus } = await at('/src/world/campus.ts');
+    const { pointInPolygon } = await at('/src/systems/campus-geometry.ts');
+    // The furniture of a block is there only while somebody is inside: a hall
+    // looks free from far away, and then the car stands in a table.
+    const indoors = (x: number, z: number) =>
+      (
+        loadedCampus.campus.buildings as { footprint?: [number, number][] }[]
+      ).some((b) => b.footprint && pointInPolygon([x, z], b.footprint));
+    // Seven metres of free road round the car, near the parked ones.
+    const roomy = (x: number, y: number, z: number) => {
+      for (let dx = -7; dx <= 7; dx += 0.5)
+        for (let dz = -7; dz <= 7; dz += 0.5) {
+          const floor = around.floor(x + dx, z + dz, y);
+          if (
+            floor === undefined ||
+            Math.abs(floor - y) > 0.1 ||
+            indoors(x + dx, z + dz) ||
+            !around.free(x + dx, floor, z + dz)
+          )
+            return false;
+        }
+      return true;
+    };
+    let mid: [number, number, number] | undefined;
+    for (const p of fleet.parked)
+      for (let k = 0; k < 24 && !mid; k += 1) {
+        const far = 9 + 5 * Math.floor(k / 8);
+        const x = p.x + Math.cos((k * Math.PI) / 4) * far,
+          z = p.z + Math.sin((k * Math.PI) / 4) * far;
+        const y = around.floor(x, z, p.y);
+        if (y !== undefined && roomy(x, y, z)) mid = [x, y, z];
+      }
+    if (!mid) throw new Error('no free road for the car');
+    return mid;
+  });
+
 test('a friend rides along', async ({ browser }) => {
   test.setTimeout(400_000);
   const { pages, ids } = await two(browser);
   const [a, b] = pages as [Page, Page];
   const [idA] = ids as [string, string];
-  // A car of his own on the free ground before him.
+  // A car of his own on free road, away from the doors of the blocks.
   const start = await place(a);
-  const car = await a.evaluate(async () => {
-    const player = '/src/state/player-store.ts';
-    const { usePlayerStore } = await import(/* @vite-ignore */ player);
-    const { position, yaw } = usePlayerStore.getState();
-    const at: [number, number, number] = [
-      position[0] - Math.sin(yaw) * 5,
-      position[1],
-      position[2] - Math.cos(yaw) * 5,
-    ];
+  const road = await freeRoad(a);
+  const car = await a.evaluate((at) => {
+    const yaw = 0.4;
     const v = (window as Handle).__drive!.place(
       'sedan',
       at,
@@ -92,8 +130,8 @@ test('a friend rides along', async ({ browser }) => {
       0x9c1a1c,
     );
     v.enter(true);
-    return { at, yaw: yaw as number };
-  });
+    return { at, yaw };
+  }, road);
   expect(start.rides).toBe(false);
   await expect
     .poll(() => b.evaluate(() => window.__friends?.()[0]?.drives ?? false), {
@@ -257,37 +295,11 @@ test('everybody walks round the car to the door, and out on foot', async ({
   test.setTimeout(240_000);
   const [a, b] = (await two(browser)).pages as [Page, Page];
   // A new car on free ground; A stands at its left side, the door is on the right.
-  const car = await a.evaluate(async () => {
+  const road = await freeRoad(a);
+  const car = await a.evaluate(async (mid) => {
     const at = (file: string) => import(/* @vite-ignore */ file);
     const { usePlayerStore } = await at('/src/state/player-store.ts');
     const drive = (window as Handle).__drive!;
-    const { leave } = await at('/src/driving/api.ts');
-    leave(true);
-    const { fleet, around } = drive;
-    // Seven metres of free road round the car, near the parked ones.
-    const roomy = (x: number, y: number, z: number) => {
-      for (let dx = -7; dx <= 7; dx += 0.5)
-        for (let dz = -7; dz <= 7; dz += 0.5) {
-          const floor = around.floor(x + dx, z + dz, y);
-          if (
-            floor === undefined ||
-            Math.abs(floor - y) > 0.1 ||
-            !around.free(x + dx, floor, z + dz)
-          )
-            return false;
-        }
-      return true;
-    };
-    let mid: [number, number, number] | undefined;
-    for (const p of fleet.parked)
-      for (let k = 0; k < 24 && !mid; k += 1) {
-        const far = 9 + 5 * Math.floor(k / 8);
-        const x = p.x + Math.cos((k * Math.PI) / 4) * far,
-          z = p.z + Math.sin((k * Math.PI) / 4) * far;
-        const y = around.floor(x, z, p.y);
-        if (y !== undefined && roomy(x, y, z)) mid = [x, y, z];
-      }
-    if (!mid) throw new Error('no free road for the car');
     const yaw = 0.4;
     const [x, y, z] = mid;
     const spot = (ahead: number, right: number) => [
@@ -302,7 +314,7 @@ test('everybody walks round the car to the door, and out on foot', async ({
       .requestTeleport({ position: feet, yaw: yaw - Math.PI / 2 });
     (window as { __car?: unknown }).__car = v;
     return { at: mid, yaw, eye: spot(-4.5, 4), side: spot(-0.6, 2.3) };
-  });
+  }, road);
   const see = (page: Page, eye: number[], at: readonly number[]) =>
     page.evaluate(
       async ([from, to]) => {

@@ -81,6 +81,7 @@ async function prepare(page: Page) {
       past.push({
         t: Date.now(),
         men: g.men.map((m) => [m.who.at.x, m.who.at.z]),
+        phase: `${g.match.phase} ${g.match.restart?.kind ?? ''}`.trim(),
       });
       if (past.length > 2000) past.shift();
     };
@@ -262,8 +263,14 @@ async function play(host: Side, guest: Side) {
   );
   const far: number[] = [];
   const each: number[][] = [];
+  const gaps: string[] = [];
   let k = 0;
+  let shown = 0;
   for (const m of theirs!) {
+    // After a pause of the guest's page (a screenshot) this may still be the
+    // picture from before it, with the time of now.
+    const pause = m.t - shown;
+    shown = m.t;
     // Before that everybody walked in by himself.
     if (m.t < before[0]!.t) continue;
     while (k + 1 < ours!.length && ours![k + 1]!.t <= m.t) k += 1;
@@ -272,6 +279,7 @@ async function play(host: Side, guest: Side) {
     const from = ours![k]!,
       to = ours![k + 1];
     if (!to || from.t > m.t || to.t - from.t > 120) continue;
+    const old = pause > 120 || (m.behind ?? 0) > 60;
     const part = (m.t - from.t) / (to.t - from.t || 1);
     m.men.forEach(([x, z], i) => {
       const [ax, az] = from.men[i]!,
@@ -280,6 +288,11 @@ async function play(host: Side, guest: Side) {
         x - ax - (bx - ax) * part,
         z - az - (bz - az) * part,
       );
+      if (gap > 1.2)
+        gaps.push(
+          `${((m.t - before[0]!.t) / 1000).toFixed(2)} s, man ${i}: ${gap.toFixed(2)} m, host ${ax.toFixed(1)} ${az.toFixed(1)} (${from.phase ?? '?'}), guest ${x.toFixed(1)} ${z.toFixed(1)} (${m.phase ?? '?'}), pause ${pause.toFixed(0)} ms${old ? ', old picture' : ''} ${m.line ?? ''}`,
+        );
+      if (old) return;
       far.push(gap);
       (each[i] ??= []).push(gap);
     });
@@ -292,6 +305,13 @@ async function play(host: Side, guest: Side) {
   console.log(
     `each man, 95% under: ${men.map((m) => m.toFixed(2)).join(' ')}; host is ${(await seen(host))!.you}, guest ${(await seen(guest))!.you}`,
   );
+  if (gaps.length)
+    console.log(
+      `${gaps.length} gaps over 1.2 m:\n${gaps
+        .filter((_, i) => i < 24 || i % 8 === 0)
+        .slice(0, 90)
+        .join('\n')}`,
+    );
   const fps = [ours!, theirs!].map((l) =>
     Math.round((1000 * l.length) / (l.at(-1)!.t - l[0]!.t)),
   );
@@ -301,6 +321,8 @@ async function play(host: Side, guest: Side) {
   );
   expect(far.length).toBeGreaterThan(100);
   expect(at(0.95)).toBeLessThan(0.7);
+  // One man alone does not show in the number for all of them.
+  men.forEach((m, i) => expect(m, `man ${i}`).toBeLessThan(1));
   for (const r of rates) {
     expect(r.messages).toBeLessThan(20);
     expect(r.most).toBeLessThan(1600);
@@ -380,14 +402,18 @@ async function play(host: Side, guest: Side) {
   expect((await seen(host))!.late).toBe(0);
 
   // The host leaves with Esc; the match goes on where it was.
-  const { clock } = (await seen(host))!;
+  const { clock, score: left } = (await seen(host))!;
   await host.keyboard.press('Escape');
   await expect
     .poll(async () => (await seen(guest))?.leading, { timeout: 10_000 })
     .toBe(true);
   await guest.waitForTimeout(4000);
   const alone = (await seen(guest))!;
-  expect(alone.score).toBe(score);
+  // No goal is lost; in these seconds one more may fall.
+  const goals = (score: string) => score.split('-').map(Number);
+  const more = goals(alone.score).map((n, i) => n - goals(left)[i]!);
+  expect(Math.min(...more)).toBeGreaterThanOrEqual(0);
+  expect(more[0]! + more[1]!).toBeLessThanOrEqual(1);
   expect(alone.clock).toBeLessThan(clock);
   expect(alone.clock).toBeGreaterThan(clock - 20);
   await shoot(guest, 'guest-alone');
@@ -440,7 +466,9 @@ async function against(browser: Browser, leads: 'page' | 'friend') {
       most: 5,
     });
     await page.waitForFunction(() => window.__room!.store.getState().offer);
-    await page.evaluate(() => window.__room!.store.getState().answer(true));
+    // As a friend does it: Y opens the start screen, a click says ready.
+    await page.keyboard.press('KeyY');
+    await page.getByTestId('lobby-go').click();
     await play(plain, page);
   }
   expect(errors).toEqual([]);

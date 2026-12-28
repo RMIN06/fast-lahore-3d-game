@@ -21,6 +21,7 @@ import { pushOut } from './dodge';
 import { exitPlace } from './exit';
 import { Fleet, placeInView } from './fleet';
 import type { Vehicle } from './fleet';
+import type { Contact } from './motion';
 import { SPECS } from './specs';
 import { vehicleLines } from './walls';
 import { driver } from './hook';
@@ -335,4 +336,48 @@ describe('E at every parked vehicle', () => {
     }
     expect(never).toEqual([]);
   });
+});
+
+test('nobody who gets in finds it somewhere else: what is parked stays where it stands', () => {
+  const { campus } = loadedCampus;
+  const around = new Around(
+    rapier,
+    world,
+    undefined,
+    vehicleLines(campus, interiorLayouts(campus)),
+  );
+  around.nameOf = fleet.nameOf;
+  around.isThing = fleet.isThing;
+  const touched: Contact[] = Array.from({ length: 16 }, () => ({
+    nx: 0,
+    nz: 0,
+    depth: 0,
+    px: 0,
+    pz: 0,
+    what: '',
+  }));
+  const jumps: string[] = [];
+  let bikes = 0;
+  for (const p of fleet.parked.filter((q) => !q.gone)) {
+    furniture.update([p.x, p.y, p.z]);
+    const v = fleet.take(p),
+      { motion: m } = v;
+    fleet.free(v);
+    world.step();
+    m.settleNow(around);
+    const close = around.contacts(m, touched);
+    // As in drive.ts: the handbrake holds it until the engine runs.
+    for (let i = 0; i < 90; i += 1)
+      m.step(1 / 60, { gas: 0, brake: 0, steer: 0, hand: i < 38 }, around);
+    const far = Math.hypot(m.x - p.x, m.z - p.z);
+    // A few motorbikes stand so close that they touch: a hand's breadth apart.
+    if (p.kind === 'bike' && close && far < 0.12) bikes += 1;
+    else if (far > 0.02) jumps.push(`${p.id} ${p.kind} ${far.toFixed(2)} m`);
+    fleet.remove(v);
+    fleet.back(p.id);
+    world.step();
+  }
+  furniture.update([0, 0, 0]);
+  expect(jumps).toEqual([]);
+  expect(bikes).toBeLessThan(10);
 });

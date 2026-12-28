@@ -5,6 +5,7 @@ import {
   LEVELS,
   newDuel,
   otherSide,
+  winnerOf,
 } from '../../minigames/basketball/duel-rules';
 import type { Side } from '../../minigames/basketball/duel-rules';
 import { CROSS } from '../../minigames/basketball/hooper';
@@ -26,12 +27,14 @@ import type { Member } from '../protocol';
 import { hiddenFriends } from '../scene/hidden';
 import { BodyTrack, Clock, turned } from './basketball-line';
 import type { Shown } from './basketball-line';
+import { CLICK, MouseAsk } from './futsal-mouse';
 import { Names } from './names';
 import { placeFor } from './order';
 import type { TurnSign } from './order';
 import { TEAM } from './rally-rules';
 import type { Team } from './rally-rules';
 import { FIRST, LEVELS as LEVEL_IDS, POINTS } from './setup/basketball';
+import { sideName } from './table';
 
 // One against one for friends, on the match of the game for one. With more
 // friends the next two come on after every basket. Everybody moves his own body
@@ -56,6 +59,11 @@ const LOST = 1.5;
 const LATER = { plays: 0.1, watches: 0.35 };
 /** The ball stays in the hand so long without an answer of its keeper (s). */
 const WISH = 0.8;
+/** So long one may keep the ball without a shot; the last seconds are counted (s). */
+const LIMIT = 20,
+  COUNTED = 5;
+/** Whoever stands with the ball in both hands begins to dribble: then it can be stolen (s). */
+const STANDS = 1.5;
 
 const num = z.number().min(-1e4).max(1e4);
 const count = z.number().int().min(0).max(9999);
@@ -129,6 +137,8 @@ export const duelEvent = z.discriminatedUnion('k', [
     /** Who plays: places in the teams. */
     pair,
     log,
+    /** The other one had the ball for too long. */
+    late: z.literal(true).optional(),
   }),
   z.strictObject({
     k: z.literal('shot'),
@@ -244,6 +254,7 @@ export class SharedDuel extends Duel {
   /** Your hand is on the loose ball; its keeper has not said yet that it is yours. */
   private wish: { m: Man; until: number } | undefined;
   private readonly labels: Names;
+  private mouse: MouseAsk | undefined;
   private time = 0;
   private nextBody = 0;
   /** Who had the ball in the last picture, and how. */
@@ -257,8 +268,14 @@ export class SharedDuel extends Duel {
   private nextNow = 0;
   /** Since when the keeper speaks of words that have not come. */
   private lostSince: number | undefined;
+  /** The last word was yours: you repeat it, also when the ball is his now. */
+  private spoke = false;
   private sent = '';
   private asked = 0;
+  /** Which ball it is, since when he has it, and the second that was counted last. */
+  private readonly has = { c: -1, since: 0, told: 0 };
+  /** For so long you stand with the ball in both hands (s). */
+  private stands = 0;
   private readonly own: Team;
   /** First to so many points. */
   private readonly points: number;
@@ -310,6 +327,7 @@ export class SharedDuel extends Duel {
     );
     room.onEvent((id, e) => this.listen(id, e));
     if (!room.watching) aimWithMouse(room);
+    this.mouse = new MouseAsk(room);
   }
   // Called by the constructor of the match for one, before the fields are here.
   protected override people(): [Man, readonly Man[]] {
@@ -387,6 +405,10 @@ export class SharedDuel extends Duel {
   }
   private teamName(t: Team) {
     return this.room.teamNames?.[t] ?? TEAM[t];
+  }
+  /** Everybody sees which side is his own. */
+  private inScore(t: Team) {
+    return sideName(this.room, t, this.own);
   }
   /** One alone has his own name, more of them that of the team. */
   private called(t: Team) {
@@ -484,7 +506,7 @@ export class SharedDuel extends Duel {
         let i = queue.length;
         while (i > 0 && queue[i - 1]!.s > e.s) i -= 1;
         queue.splice(i, 0, e);
-        if (this.mine(e)) for (const w of queue.splice(0)) this.hear(w);
+        if (this.mine(e)) for (const w of queue.splice(0)) this.hear(id, w);
       }
     }
   }
@@ -509,7 +531,7 @@ export class SharedDuel extends Duel {
   }
   /** What the others have said is heard when their clock comes to it. */
   private playback(dt: number) {
-    for (const { clock, queue } of this.wires.values()) {
+    for (const [id, { clock, queue }] of this.wires) {
       clock.tick(dt, this.time);
       while (queue.length) {
         const e = queue[0]!;
@@ -517,12 +539,12 @@ export class SharedDuel extends Duel {
         // The word before it may come from somebody else, on a slower line.
         if (late < 0 || (e.k === 'begin' && e.c > this.c && late < 0.5)) break;
         queue.shift();
-        this.hear(e);
+        this.hear(id, e);
       }
     }
   }
-  private hear(e: Timed) {
-    if (e.k === 'now') this.adopt(e);
+  private hear(id: string, e: Timed) {
+    if (e.k === 'now') this.adopt(id, e);
     else if (e.k !== 'begin') {
       if (e.c <= this.c) return;
       this.early.set(e.c, e);
@@ -535,22 +557,31 @@ export class SharedDuel extends Duel {
     }
   }
   /** Whoever comes in the middle, or has lost words, goes on from here. */
-  private adopt(e: Of<'now'>) {
+  private adopt(id: string, e: Of<'now'>) {
     const { f } = this;
-    if (e.c <= this.c) return;
-    if (
+    if (e.c < this.c) return;
+    if (e.c === this.c) {
+      // While the line was cut each played on by himself, and both came to the
+      // same number: what the first of the list says counts.
+      const other = e.log !== this.log || e.keeper !== this.teamOf(this.keeper);
+      if (!other || this.placeOf(id) > this.placeOf(this.room.you)) return;
+    } else if (
       !this.room.watching &&
       (this.lostSince ??= this.time) > this.time - LOST
     )
       return;
-    if (e.n !== this.n) {
+    // After a cut line both may have come to the same number by themselves.
+    if (e.n !== this.n || e.log !== this.log) {
       this.c = e.n;
       this.open(e.ball, e.pair, e.log);
     }
     this.c = e.c;
+    this.spoke = false;
     this.lostSince = undefined;
     for (const c of this.early.keys()) if (c <= e.c) this.early.delete(c);
     this.wish = undefined;
+    // It was the last basket that was missed.
+    if (winnerOf(this.match)) return this.goOn();
     this.phase = 'live';
     this.t = 0;
     this.attack = this.sideOf(e.ball);
@@ -564,6 +595,11 @@ export class SharedDuel extends Duel {
       for (const m of this.men) m.h.pose = 'free';
     } else this.take(this.man(this.sideOf(e.owner)), 0.1);
     this.cleared = e.cleared;
+  }
+  /** In the list of all players; who only watches comes last. */
+  private placeOf(id: string) {
+    const i = this.roster.flat().findIndex((m) => 'id' in m && m.id === id);
+    return i < 0 ? Infinity : i;
   }
   private raise(m: Man, how: z.infer<typeof shotStart>) {
     m.h.side = how.side;
@@ -585,6 +621,7 @@ export class SharedDuel extends Duel {
       if (!e) break;
       early.delete(e.c);
       this.c = e.c;
+      this.spoke = false;
       this.lostSince = undefined;
       this.apply(e);
     }
@@ -595,6 +632,7 @@ export class SharedDuel extends Duel {
     this.wish = undefined;
     if (e.k === 'check') {
       this.open(e.ball, e.pair, e.log);
+      if (e.late) this.tellLate();
       return;
     }
     // Your own throw to him may still be in the air here.
@@ -666,15 +704,61 @@ export class SharedDuel extends Duel {
   // ---------------------------------------------------------------- the ball
 
   /** Only the keeper begins a new ball; the others wait for his word. */
-  protected override check(ball: Side) {
+  protected override check(ball: Side, late = false) {
     if (!this.leads || !this.ready) return;
     // The first ball is for the first team, on every screen.
     const t = this.n ? this.teamOf(this.man(ball)) : 0;
     const { log } = this;
     const pair = this.nextPair();
-    this.c += 1;
-    this.send({ k: 'check', s: this.stamp, c: this.c, ball: t, pair, log });
+    this.count();
+    this.send({
+      k: 'check',
+      s: this.stamp,
+      c: this.c,
+      ball: t,
+      pair,
+      log,
+      ...(late ? { late } : {}),
+    });
     this.open(t, pair, log);
+    if (late) this.tellLate();
+  }
+  private tellLate() {
+    const ball = this.man(this.attack);
+    const mine = ball === this.you && this.active;
+    this.tell(
+      'Time is up',
+      mine ? 'Your ball' : `Ball for ${this.nameAt(this.teamOf(ball))}`,
+      'plain',
+      '',
+      1.8,
+    );
+  }
+  /**
+   * Between friends no computer shoots after a while: without a limit the match
+   * could stand still for ever. Everybody counts, the keeper decides.
+   */
+  private limit() {
+    const { has, owner, phase } = this;
+    // Whoever plays alone against the computer has all the time he wants.
+    const friends = this.roster.flat().filter((m) => this.there(m)).length > 1;
+    if (!friends || phase !== 'live' || !owner || has.c !== this.c) {
+      has.c = this.c;
+      has.since = this.time;
+      has.told = COUNTED + 1;
+      return;
+    }
+    if (owner.shot) return;
+    const left = LIMIT - this.time + has.since;
+    if (left <= 0) {
+      this.check(otherSide(this.attack), true);
+      return;
+    }
+    const n = Math.ceil(left);
+    if (n >= has.told) return;
+    has.told = n;
+    const mine = owner === this.you && this.active;
+    this.say(`${mine ? 'Shoot' : 'Time to shoot'}: ${n} s`, 1.1);
   }
   /** The own clock, for the others. */
   private get stamp() {
@@ -723,7 +807,7 @@ export class SharedDuel extends Duel {
     if (this.leads) {
       const rebound = Boolean(this.from);
       super.got(m, soft);
-      this.c += 1;
+      this.count();
       this.send({
         k: 'take',
         s: this.stamp,
@@ -783,7 +867,7 @@ export class SharedDuel extends Duel {
     this.tellLoose('block');
   }
   private tellLoose(what: 'steal' | 'block') {
-    this.c += 1;
+    this.count();
     this.send({
       k: 'loose',
       s: this.stamp,
@@ -791,6 +875,11 @@ export class SharedDuel extends Duel {
       what,
       ...this.flight(),
     });
+  }
+  /** The next word is yours. */
+  private count() {
+    this.c += 1;
+    this.spoke = true;
   }
   private flight() {
     const { x, y, z: h, vx, vy, vz, wx, wy, wz } = this.f;
@@ -818,7 +907,7 @@ export class SharedDuel extends Duel {
     super.letGo(m);
     // A computer's hand may have been on it at once: that word has gone out.
     if (this.owner || this.c !== c) return;
-    this.c += 1;
+    this.count();
     this.send({
       k: 'shot',
       s: this.stamp,
@@ -835,7 +924,7 @@ export class SharedDuel extends Duel {
       this.place = 'dead';
       return;
     }
-    this.c += 1;
+    this.count();
     this.send({
       k: 'basket',
       s: this.stamp,
@@ -851,8 +940,16 @@ export class SharedDuel extends Duel {
   // -------------------------------------------------------------- the bodies
 
   protected override play(dt: number) {
-    if (this.active) super.play(dt);
-    else this.follow(dt, this.you);
+    if (!this.active) {
+      this.follow(dt, this.you);
+      return;
+    }
+    super.play(dt);
+    const { you } = this;
+    const { h, who } = you;
+    const both = this.owner === you && h.pose === 'hold' && !who.busy;
+    this.stands = both && !you.shot ? this.stands + dt : 0;
+    if (this.stands > STANDS && !this.robot) h.put(h.side);
   }
   protected override think(dt: number) {
     if (this.robot && this.moves(this.them)) super.think(dt);
@@ -1046,7 +1143,7 @@ export class SharedDuel extends Duel {
   }
   /** How things stand: whoever comes in the middle needs no other word. */
   private tellNow() {
-    if (!this.leads || this.time < this.nextNow) return;
+    if (!(this.leads || this.spoke) || this.time < this.nextNow) return;
     this.nextNow = this.time + NOW;
     const { owner } = this;
     this.send({
@@ -1103,11 +1200,14 @@ export class SharedDuel extends Duel {
     const keeper = this.memberOf(this.keeper);
     const gone = this.n > 0 && keeper && 'id' in keeper && !this.there(keeper);
     super.update(dt);
+    this.limit();
     if (this.phase === 'live') {
       this.measure(dt);
       this.tellBodies();
-      this.tellNow();
     }
+    // The last basket is told again and again: no other word comes after it.
+    if (this.phase === 'live' || (this.n && winnerOf(this.match)))
+      this.tellNow();
     // The keeper has left, or one of the two: a new ball for the same side.
     const lost = [this.you, this.them].some((m) => {
       const who = this.memberOf(m);
@@ -1207,7 +1307,7 @@ export class SharedDuel extends Duel {
     const { own } = this;
     const far = own ? 0 : 1;
     return [
-      [this.teamName(own), this.nameAt(own)],
+      [this.inScore(own), this.nameAt(own)],
       [this.teamName(far), this.nameAt(far)],
     ];
   }
@@ -1219,8 +1319,9 @@ export class SharedDuel extends Duel {
   }
   protected override words() {
     super.words();
-    if (this.active || this.phase === 'walk') return;
-    this.screen.keys([]);
+    if (this.phase === 'walk') return;
+    if (!this.active) this.screen.keys([]);
+    else if (this.mouse?.missing) this.screen.keys([CLICK]);
   }
 
   private readonly seat = { a: 0, b: 0, set: false };
@@ -1243,7 +1344,7 @@ export class SharedDuel extends Duel {
     stage.p(hoop.a - 5 + (seat.a - hoop.a + 4.5) * 0.4, -half + 0.2, 2.7, at);
     inside(stage.court, at, 0.35);
     stage.p(seat.a, seat.b, 1.35, look);
-    return 50;
+    return 56;
   }
 
   override hud(): MiniGameHud {
@@ -1255,7 +1356,7 @@ export class SharedDuel extends Duel {
     const ball = this.nameAt(this.teamOf(this.man(this.attack)));
     return {
       ...hud,
-      score: `${this.teamName(0)} ${a} – ${b} ${this.teamName(1)}`,
+      score: `${this.inScore(0)} ${a} – ${b} ${this.inScore(1)}`,
       ...(this.active
         ? {}
         : { status: `First to ${to} · ${ball} has the ball` }),
@@ -1263,8 +1364,10 @@ export class SharedDuel extends Duel {
         ? [...(hud.keys ?? []).filter((k) => k[0] !== 'Esc'), leave]
         : [leave],
       help: this.active
-        ? (hud.help ?? '').replace('Esc pause', 'Esc exit')
-        : `You watch${watching ? '' : ': your turn comes'} · Esc exit`,
+        ? (hud.help ?? '').replace('Esc pause', 'Esc: leave')
+        : watching
+          ? 'You watch · Esc: stop watching'
+          : 'You watch: your turn comes · Esc: leave',
     };
   }
   protected override finish() {
@@ -1287,6 +1390,7 @@ export class SharedDuel extends Duel {
     for (const m of this.roster.flat())
       if ('id' in m) hiddenFriends.delete(m.id);
     this.labels.dispose();
+    this.mouse?.dispose();
     super.dispose();
   }
 }

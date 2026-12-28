@@ -199,7 +199,7 @@ function room(friends: number, sport: Sport, lag: () => number = () => 0.15) {
           f.stands = f.game['rate'] < 0.1 ? f.stands + dt : 0;
           f.stood = Math.max(f.stood, f.stands);
           if (f.game.phase === 'point')
-            f.scores.set(f.game.at, f.game.hud().score);
+            f.scores.set(f.game.at, f.game.hud().score.replace(' (you)', ''));
         }
         if (until?.() || list.every((f) => f.gone || f.game.result())) return;
       }
@@ -317,6 +317,47 @@ describe('a match together', () => {
     });
     expect(balls).toBeGreaterThan(100);
   });
+});
+
+describe('the ball stands only while a word is on its way', () => {
+  test('not while a serve waits until all are at their places', () => {
+    const r = room(2, 'badminton');
+    const [one, two] = r.list as [Friend, Friend];
+    let waits = 0;
+    r.run(200, () => {
+      const g = one.game;
+      // He comes late to every point.
+      two.asleep = !g.stroke && g['time'] - g['struckAt'] < 1.5 && g.at > 0;
+      if (/^serve/.test(g.phase) && !g['placed']) {
+        waits += 1;
+        expect(g['rate']).toBe(1);
+      }
+      return false;
+    });
+    expect(waits).toBeGreaterThan(100);
+  }, 60_000);
+
+  test('a friend whose page draws nothing for a while: a second is not seen, and then no longer than he needs', () => {
+    for (const [pause, from, to] of [
+      [1, 0, 0.1],
+      [2, 0.5, 1.1],
+    ] as const) {
+      const r = room(2, 'badminton', () => 0.02);
+      const [one, two] = r.list as [Friend, Friend];
+      r.run(60, () => one.game.at === 2 && one.game.stroke === 0);
+      r.run(60, () => two.game.phase === 'to-you' && two.game['t'] > 0.3);
+      expect(one.stood).toBe(0);
+      two.asleep = true;
+      r.run(pause);
+      two.asleep = false;
+      r.run(5, () => one.game.stroke > 1 || one.game.phase === 'point');
+      expect(one.stood).toBeGreaterThanOrEqual(from);
+      expect(one.stood).toBeLessThan(to);
+      expect(two.stood).toBe(0);
+      r.run(900);
+      same(r, 'badminton');
+    }
+  }, 60_000);
 });
 
 describe('nobody waits for ever', () => {

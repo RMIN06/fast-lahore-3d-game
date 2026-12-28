@@ -45,6 +45,7 @@ export function Talk() {
         {lines.map((l) => (
           <p className="friends-line" key={l.key}>
             <b>{l.from === you ? 'You' : l.name}:</b> {l.text}
+            {l.unsent && <i> not sent</i>}
           </p>
         ))}
       </div>

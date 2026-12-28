@@ -76,6 +76,8 @@ async function prepare(page: Page) {
     let motion: unknown;
     let last = performance.now();
     let trick = 0;
+    let blocked = 0;
+    let grab = 0;
     const duel = (g: SharedDuel, dt: number, now: number) => {
       const { you, them, f, hoop: ring, stage } = g;
       if (g.phase !== 'live') {
@@ -104,6 +106,8 @@ async function prepare(page: Page) {
         hold('KeyD', tb - b > 0.25);
         hold('KeyA', tb - b < -0.25);
       };
+      if (g.owner !== you || !g.cleared) blocked = now;
+      hold('KeyF', now < grab + 60);
       if (g.owner === you) {
         if (you.shot) {
           if (you.shot.t / you.bar > 0.78) hold('Mouse0', false);
@@ -113,10 +117,16 @@ async function prepare(page: Page) {
         else go(ring.a - 0.5, Math.sin(now / 700) * 2);
         hold('Space', now > trick && now < trick + 60);
         if (now > trick + 1100) trick = now;
-        if (g.cleared && Math.hypot(ring.a - a, b) < 4) hold('Mouse0', true);
-      } else if (g.owner === them)
+        // Whoever does not get past shoots from where he is.
+        const d = Math.hypot(ring.a - a, b);
+        if (g.cleared && (d < 4 || (d < 7 && now - blocked > 4000)))
+          hold('Mouse0', true);
+      } else if (g.owner === them) {
         go(stage.a(x, z) + 0.9, stage.b(x, z) * 0.85);
-      else go(stage.a(f.x, f.z), stage.b(f.x, f.z));
+        const near = Math.hypot(f.x - you.at.x, f.z - you.at.z) < 1.2;
+        const tries = near && !them.shot && !them.h.inHand;
+        if (tries && now > grab + 2500) grab = now;
+      } else go(stage.a(f.x, f.z), stage.b(f.x, f.z));
     };
     const shooting = (g: SharedShooting) => {
       const mine =
@@ -244,7 +254,7 @@ test('basketball: one against one is the same on both screens', async ({
       expect(seen.away).toBeLessThan(1.2);
     }
     await expect(a.getByTestId('mg-score')).toHaveText(
-      /^Team A \d+ – \d+ Team B$/,
+      /^Team A \(you\) \d+ – \d+ Team B$/,
     );
   });
   expect(errors).toEqual([]);
