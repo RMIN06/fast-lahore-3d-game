@@ -33,6 +33,16 @@ import type {
   SharedSession,
 } from '../contract';
 import type { Match, Peer } from '../protocol';
+import {
+  choiceOf,
+  firstSettings,
+  namesOf,
+  tidy,
+  useSideStore,
+  watchedMatch,
+} from '../side';
+import type { Note, Settings } from '../net/notes';
+import { settingsSchema } from '../net/notes';
 import { useRoomStore, wire } from '../store';
 import { hiddenFriends } from '../scene/hidden';
 import { placeAside } from './aside';
@@ -52,8 +62,45 @@ const HOST_ENDS_MS = 3000;
 const LEAVE_MS = 10_000;
 /** Friends are drawn again when the news has come that they stepped aside. */
 const ASIDE_MS = 1000;
+/** Without the settings of the host the game begins with the usual ones. */
+const SETTINGS_MS = 5000;
+const ASK_MS = 1000;
 
-class Host {
+/**
+ * Events of the host component itself, before a game hears anything: the
+ * settings of the leader for this match, and the question for them.
+ */
+const SET = '~set',
+  ASK = '~ask';
+
+/** 'in' the match of the room, 'solo' against the computer, or you only 'watch'. */
+type Part = 'in' | 'solo' | 'watch';
+
+/** What runs on this computer now. The match with friends comes first. */
+function current(): { match: Match; part: Part } | undefined {
+  const { match, you } = useRoomStore.getState();
+  if (!you) return undefined;
+  if (match && isIn(match, you)) return { match, part: 'in' };
+  const { solo } = useSideStore.getState();
+  if (solo) return { match: solo.match, part: 'solo' };
+  const watched = watchedMatch();
+  return watched && !isIn(watched, you)
+    ? { match: watched, part: 'watch' }
+    : undefined;
+}
+
+/** Your number at this game: first those who play, then all the others of the room. */
+function placeIn(match: Match, { you, peers }: RoomState): number {
+  const all = [...match.teams, ...(match.second ?? [])].flat();
+  const at = all.findIndex((m) => 'id' in m && m.id === you);
+  if (at >= 0) return at;
+  const others = [you!, ...peers.map((p) => p.id)].filter(
+    (id) => !isIn(match, id),
+  );
+  return all.length + others.sort().indexOf(you!);
+}
+
+export class Host {
   readonly root = new Group();
   private readonly runner = new MiniGameRunner(
     () => physicsRef.current?.world,
@@ -62,6 +109,8 @@ class Host {
   );
   /** The match on this computer; the others it has heard of are over. */
   private id: number | undefined;
+  /** How this computer has it: whoever has left a match may watch it. */
+  private as: Part | undefined;
   private over = false;
   private finished = 0;
   /** You are out of the match, and the others play on. */
@@ -79,6 +128,11 @@ class Host {
   private there: ReadonlySet<string> = new Set();
   /** The match of the own court, of this moment. */
   private court: Match | undefined;
+  private part: Part = 'in';
+  private settings: Settings | undefined;
+  /** Since when this computer waits for the settings, and when it asked last. */
+  private waits = 0;
+  private asked = 0;
 
   constructor(
     private readonly camera: Camera,
@@ -88,27 +142,90 @@ class Host {
   }
 
   hear = (from: string, event: unknown) => {
-    const { match } = useRoomStore.getState();
-    if (!match) return;
-    this.take(match);
+    const { match, you } = useRoomStore.getState();
+    if (!match || !isIn(match, you)) return;
+    this.take(match, 'in');
+    if (this.about(match, from, event)) return;
+    this.receive(from, event);
+    this.relay(from, event);
+  };
+
+  /**
+   * An event of a match that you only watch. `from` is the sender as the server
+   * names him: only the host of the match, or whoever plays alone, tells of it.
+   */
+  hearNote = (from: string, note: Note) => {
+    if (note.k !== 'play') return;
+    const now = current();
+    if (now?.part !== 'watch' || now.match.id !== note.m) return;
+    this.look();
+    const { watching } = useSideStore.getState();
+    if (from !== (watching === 'room' ? this.court?.host : watching)) return;
+    this.take(now.match, now.part);
+    this.receive(note.from, note.e);
+  };
+
+  /** The settings of the match, which the game itself never hears of. */
+  private about(match: Match, from: string, event: unknown): boolean {
+    if (!(event instanceof Object) || !('k' in event)) return false;
+    if (event.k === ASK) {
+      if (match.host === useRoomStore.getState().you) this.tellSettings(match);
+      return true;
+    }
+    if (event.k !== SET) return false;
+    const s = 's' in event && settingsSchema.safeParse(event.s).data;
+    if (s && from === match.host) this.settings ??= tidy(from, s);
+    return true;
+  }
+  private tellSettings(match: Match) {
+    this.settings ??= this.chosen(match);
+    wire.sendPlay({ k: SET, s: this.settings });
+  }
+  private chosen(match: Match): Settings {
+    const { settings } = useSideStore.getState();
+    return settings?.id === match.id ? settings.s : firstSettings(match.game);
+  }
+
+  /** The host of a match and whoever plays alone hand on what happens to those who watch. */
+  private relay(from: string, event: unknown) {
+    const { viewers } = useSideStore.getState();
+    const { court, part } = this;
+    if (!viewers.length || !court || part === 'watch') return;
+    if (part === 'in' && court.host !== useRoomStore.getState().you) return;
+    if (!isIn(court, from)) return;
+    const kind = event instanceof Object && 'k' in event ? String(event.k) : '';
+    const live = SHARED_GAMES.find((g) => g.id === court.game)?.live;
+    wire.sendNote(
+      { k: 'play', m: court.id, from, e: event },
+      live?.includes(kind) ? `${from} ${kind}` : undefined,
+    );
+  }
+
+  private receive(from: string, event: unknown) {
     this.look();
     if (this.over || !this.court || !isIn(this.court, from)) return;
     if (this.listener) this.listener(from, event);
     else if (this.queue.length < 500) this.queue.push([from, event]);
-  };
+  }
 
-  private take(match: Match) {
-    if (match.id === this.id) return;
+  private take(match: Match, part: Part) {
+    if (match.id === this.id && part === this.as) return;
     this.id = match.id;
+    this.as = part;
     this.over = this.left = false;
     this.brought = this.finished = 0;
     this.broughtAt = -Infinity;
     this.queue = [];
     this.listener = undefined;
+    this.settings = undefined;
+    this.waits = this.asked = 0;
   }
 
   private look() {
-    const { peers, match, you } = useRoomStore.getState();
+    const { peers, you } = useRoomStore.getState();
+    const now = current();
+    const match = now?.match;
+    if (now) this.part = now.part;
     if (peers === this.seen.peers && match === this.seen.match) return;
     this.seen = { peers, match };
     const here = [you!, ...peers.filter((p) => !p.away).map((p) => p.id)];
@@ -123,8 +240,17 @@ class Host {
 
   /** Also while this tab is hidden and draws nothing. */
   watch = ({ match, you }: RoomState) => {
-    if (match && you && match.id === this.id) this.left = !isIn(match, you);
+    if (match && you && match.id === this.id && this.part === 'in')
+      this.left = !isIn(match, you);
   };
+
+  /** Out of what runs here, whatever it is. */
+  private leave() {
+    const side = useSideStore.getState();
+    if (this.part === 'solo') side.endSolo();
+    else if (this.part === 'watch') side.stopWatching();
+    else useRoomStore.getState().quitMatch();
+  }
 
   private stop(aside = true) {
     this.listener = undefined;
@@ -160,15 +286,15 @@ class Host {
   /** Out of a match that does not work here. */
   private giveUp(why: string) {
     this.over = true;
-    useRoomStore.getState().quitMatch();
+    this.leave();
     useTaskStore.getState().notify(why);
   }
 
   frame(delta: number) {
     const room = useRoomStore.getState();
     const { you } = room;
-    const match =
-      room.match && you && isIn(room.match, you) ? room.match : undefined;
+    const now = current();
+    const match = now?.match;
     const games = useMiniGameStore.getState();
     const { session } = this.runner;
     if (session) {
@@ -179,7 +305,7 @@ class Host {
         this.over = true;
         if (games.last && !games.last.title)
           useMiniGameStore.setState({ last: { ...games.last, title } });
-        if (match?.id === this.id) room.quitMatch();
+        if (match?.id === this.id) this.leave();
         return;
       }
       if (match?.id !== this.id) {
@@ -191,7 +317,12 @@ class Host {
           last: {
             id,
             title,
-            summary: 'The game is over for everybody.',
+            summary:
+              this.part === 'watch'
+                ? 'The game you watched is over.'
+                : you
+                  ? 'The game is over for everybody.'
+                  : 'You are no longer in the room, so the game ended.',
             finished: !this.left,
           },
         });
@@ -200,17 +331,22 @@ class Host {
       this.play(delta);
       return;
     }
-    if (!match) return;
-    this.take(match);
+    if (!now || !match) {
+      // The next room counts from 1 again, and one may watch the same game twice.
+      this.id = undefined;
+      return;
+    }
+    this.take(match, now.part);
+    this.part = now.part;
     if (!this.over) this.begin(match);
     else if (this.finished) {
       const waited = performance.now() - this.finished;
       // With a second court nobody ends it for the others.
-      const ends = match.host === you && !match.second;
+      const ends = this.part === 'in' && match.host === you && !match.second;
       if (waited > (ends || match.second ? HOST_ENDS_MS : LEAVE_MS)) {
         this.finished = 0;
         if (ends) room.endMatch();
-        else room.quitMatch();
+        else this.leave();
       }
     }
   }
@@ -223,6 +359,7 @@ class Host {
         g.modes.includes(match.mode),
     );
     if (!game) return this.giveUp('Your game does not know this game yet.');
+    if (!this.agree(match)) return;
     const games = useMiniGameStore.getState();
     if (games.active || games.request) return games.exit();
     if (!physicsRef.current || useGuideStore.getState().dark) return;
@@ -234,6 +371,34 @@ class Host {
     this.brought += 1;
     if (this.brought > BRINGS || !useGuideStore.getState().goNow(game.id))
       this.giveUp('You could not be brought to the game.');
+  }
+
+  /** Everybody plays with the settings of the host; false while they are on their way. */
+  private agree(match: Match): boolean {
+    if (this.settings) return true;
+    const side = useSideStore.getState();
+    if (this.part === 'solo') this.settings = side.solo!.settings;
+    else if (this.part === 'watch')
+      this.settings =
+        side.watching === 'room'
+          ? side.settings?.id === match.id
+            ? side.settings.s
+            : undefined
+          : side.solos[side.watching!]?.settings;
+    else if (match.host === useRoomStore.getState().you)
+      this.tellSettings(match);
+    if (this.settings) return true;
+    const now = performance.now();
+    this.waits ||= now;
+    if (now - this.waits > SETTINGS_MS) {
+      this.settings = this.chosen(match);
+      return true;
+    }
+    if (this.part === 'in' && now - this.asked > ASK_MS) {
+      this.asked = now;
+      wire.sendPlay({ k: ASK });
+    }
+    return false;
   }
 
   private start(game: SharedGame, match: Match, venue: Venue) {
@@ -273,9 +438,7 @@ class Host {
     this.show();
     this.look();
     const court = this.court!;
-    this.place = [...match.teams, ...(match.second ?? [])]
-      .flat()
-      .findIndex((m) => 'id' in m && m.id === useRoomStore.getState().you);
+    this.place = placeIn(match, useRoomStore.getState());
     let session;
     try {
       session = this.runner.start(
@@ -320,6 +483,8 @@ class Host {
     };
     const look = () => this.look();
     const now = () => this.court;
+    const settings = this.settings!;
+    const watching = this.part === 'watch';
     known.clear();
     remember();
     let match = first;
@@ -350,7 +515,18 @@ class Host {
         if (!known.has(m.id)) remember();
         return known.get(m.id)?.look;
       },
-      send: (event) => wire.sendPlay(event),
+      send: (event) => {
+        if (watching) return false;
+        this.relay(you, event);
+        // Alone nobody has to hear it.
+        return this.part === 'solo' || wire.sendPlay(event);
+      },
+      choice: (row) => choiceOf(first.game, settings, row),
+      /** The plain ones as long as their writer is muted. */
+      get teamNames() {
+        return namesOf(first.host, settings.names);
+      },
+      watching,
       onEvent: (fn) => {
         this.listener = fn;
         const waiting = this.queue;
@@ -425,7 +601,11 @@ export function SharedGameHost() {
   const { camera, gl } = useThree();
   const host = useMemo(() => new Host(camera, gl), [camera, gl]);
   useEffect(() => {
-    const stops = [wire.onPlay(host.hear), useRoomStore.subscribe(host.watch)];
+    const stops = [
+      wire.onPlay(host.hear),
+      wire.onNote(host.hearNote),
+      useRoomStore.subscribe(host.watch),
+    ];
     return () => {
       stops.forEach((stop) => stop());
       host.dispose();

@@ -25,11 +25,21 @@ export interface Friend<S extends Session> {
 
 export function friendsRoom<S extends Session>(
   count: number,
-  game: { id: string; mode: string; seed?: number },
+  game: {
+    id: string;
+    mode: string;
+    seed?: number;
+    /** Options of the start screen, by row. */
+    choices?: Readonly<Record<string, number>>;
+    names?: readonly [string, string];
+    /** This one is in no team and looks on. */
+    eyes?: boolean;
+  },
   start: (ctx: SharedContext) => S,
   line: { lag?: number; loss?: number } = {},
 ) {
   const { lag = 0.15, loss = 0 } = line;
+  const EYES = 'eyes';
   const ids = Array.from({ length: count }, (_, i) => `p${i + 1}`);
   const seed = game.seed ?? 40 + count;
   let match: Match = {
@@ -48,8 +58,9 @@ export function friendsRoom<S extends Session>(
   const list: Friend<S>[] = [];
   const listeners = new Map<string, (from: string, e: unknown) => void>();
   const traffic = { most: 0, count: 0 };
-  ids.forEach((id, i) => {
+  [...ids, ...(game.eyes ? [EYES] : [])].forEach((id, i) => {
     const me = () => list[i];
+    const watching = id === EYES;
     const ctx: SharedContext = {
       ...bareContext(seed),
       get match() {
@@ -61,11 +72,14 @@ export function friendsRoom<S extends Session>(
         new Set(
           ids.filter((o, k) => o === id || !(list[k]?.gone || list[k]?.cut)),
         ),
+      choice: (row) => game.choices?.[row],
+      ...(game.names ? { teamNames: game.names } : {}),
+      ...(watching ? { watching } : {}),
       nameOf: (m: Member) =>
         !('id' in m) ? 'Computer player' : m.id === id ? 'You' : m.id,
       lookOf: (m: Member) => ('id' in m ? DEFAULT_AVATAR : undefined),
       send: (e: unknown) => {
-        if (me()?.cut) return false;
+        if (watching || me()?.cut) return false;
         const text = JSON.stringify(e);
         traffic.most = Math.max(traffic.most, text.length);
         traffic.count += 1;
@@ -73,6 +87,9 @@ export function friendsRoom<S extends Session>(
         for (const to of ids)
           if (to !== id && luck() >= loss)
             post.push({ at: now + lag * (0.5 + luck()), to, from: id, text });
+        // By way of the host: later, and more of it is lost.
+        if (game.eyes && luck() >= loss + 0.05)
+          post.push({ at: now + lag * (1 + luck()), to: EYES, from: id, text });
         return true;
       },
       onEvent: (fn) => void listeners.set(id, fn),

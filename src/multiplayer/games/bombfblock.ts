@@ -7,10 +7,11 @@ import { NEED } from '../../minigames/bombfblock/rules';
 import type { Step } from '../../minigames/bombfblock/rules';
 import { ToyBox } from '../../minigames/bombfblock/toy';
 import { ground, pointAlong } from '../../minigames/world/routes';
-import type { Vec3 } from '../../minigames/types';
+import type { Session, Vec3 } from '../../minigames/types';
 import { walkMap } from '../../state/npc-store';
 import { fxPlay } from '../../fx/sound';
 import type { SharedContext } from '../contract';
+import { Onlooker } from './onlooker';
 import { named } from './turns';
 
 // Bomb F Block for a group: one mission, not one for each. A box that one finds
@@ -683,4 +684,5 @@ export class SharedBomb extends BombGame {
   }
 }
 
-export const startBomb = (ctx: SharedContext) => new SharedBomb(ctx);
+export const startBomb = (ctx: SharedContext): Session =>
+  ctx.watching ? new Onlooker() : new SharedBomb(ctx);

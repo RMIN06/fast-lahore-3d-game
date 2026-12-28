@@ -15,7 +15,12 @@ import {
   saw,
   windAt,
 } from '../../minigames/world/kites/rules';
-import type { Hands, Kite, Mind } from '../../minigames/world/kites/rules';
+import type {
+  Hands,
+  Kite,
+  Mind,
+  Rival,
+} from '../../minigames/world/kites/rules';
 import { PaperKite } from '../../minigames/world/kites/sky';
 import type { MiniGameHud, Session, Vec3 } from '../../minigames/types';
 import { walkMap } from '../../state/npc-store';
@@ -24,14 +29,15 @@ import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
 import { other } from './rally-rules';
 import type { Team } from './rally-rules';
-import { Crew } from './table';
+import { chosen } from './setup/others';
+import { Crew, LOOKS_ON, sideName } from './table';
 
 // All kites of two teams in one sky. Everybody flies his own kite and says
 // where it is; what a crossing does to a line is decided on the computer of
 // whoever holds that line. Every kite that is lost is a point for the other
 // team. These counts only grow, so a lost word changes nothing.
 
-/** The kites fly so long (s). */
+/** The kites fly so long, when the leader has chosen nothing else (s). */
 export const FLY_S = 180;
 /** Nobody can be cut at the start, and for a moment with every new kite (s). */
 export const SAFE = { start: 10, next: 4 };
@@ -49,8 +55,6 @@ const CLOCK = 0.4;
 const ROW = 70;
 /** Nobody cut it: the line snapped, or the kite came down. */
 const ALONE = 8;
-/** The computer flies like this one. */
-const COMPUTER = RIVALS[1]!;
 
 const some = z.number().min(-200).max(200);
 const counts = z.array(z.number().int().min(0).max(999)).length(ALONE + 1);
@@ -126,10 +130,14 @@ export function rowOf(teams: SharedContext['match']['teams']) {
 }
 const inRow = (room: SharedContext) => {
   const row = rowOf(room.match.teams);
-  const you = row.findIndex(({ team, place }) => {
-    const m = room.match.teams[team][place]!;
-    return 'id' in m && m.id === room.you;
-  });
+  // Who only looks on stands where the first one of the row stands.
+  const you = Math.max(
+    0,
+    row.findIndex(({ team, place }) => {
+      const m = room.match.teams[team][place]!;
+      return 'id' in m && m.id === room.you;
+    }),
+  );
   // Beside you there is always somebody of the other team.
   const rival = you + 1 < row.length ? you + 1 : you - 1;
   return { row, you, rival };
@@ -147,6 +155,9 @@ export class SharedKites extends KiteDuel {
   readonly crew: Crew;
   readonly flyers: Flyer[];
   private readonly own: Flyer;
+  /** The computer flies like this one, and all fly so long (s). */
+  private readonly computer: Rival;
+  private readonly long: number;
   /** The one of the other team who is nearest to your kite. */
   private near: Flyer;
   private nextWord = 0;
@@ -156,12 +167,14 @@ export class SharedKites extends KiteDuel {
 
   constructor(readonly room: SharedContext) {
     const { row, you, rival } = inRow(room);
-    super(room, 'day', {
+    super(room, chosen(room, 'kites', 'light') ? 'dusk' : 'day', {
       you: row[you]!.x,
       rival: row[rival]!.x,
       people: false,
     });
     this.crew = new Crew(room);
+    const computer = (this.computer = RIVALS[chosen(room, 'kites', 'level')]!);
+    this.long = chosen(room, 'kites', 'time');
     const { right } = this.wind;
     this.flyers = row.map(({ team, place, x }, i): Flyer => {
       const kite = i === you ? this.me : i === rival ? this.he : newKite();
@@ -188,7 +201,7 @@ export class SharedKites extends KiteDuel {
         wait: 0,
         safe: SAFE.start,
         touching: false,
-        mind: newMind(COMPUTER),
+        mind: newMind(computer),
       };
     });
     this.own = this.flyers[you]!;
@@ -196,10 +209,16 @@ export class SharedKites extends KiteDuel {
     // Nobody reads while the others fly already: the keys stand below.
     this.phase = 'play';
     this.say(
-      'Cut the lines of the other team! A D: turn · W: pull · S: give line',
+      this.crew.watching
+        ? 'You look on: each team cuts the lines of the other one.'
+        : 'Cut the lines of the other team! A D: turn · W: pull · S: give line',
       'plain',
       8,
     );
+    // His eyes are yours.
+    const first = this.memberOf(this.own);
+    if (this.crew.watching && 'id' in first)
+      this.undo.push(this.crew.hide([first.id]));
     playSound('go-start');
     room.onEvent((id, raw) => this.hear(id, raw));
   }
@@ -217,6 +236,7 @@ export class SharedKites extends KiteDuel {
   }
   /** Is it flown on this computer? */
   private flown(f: Flyer) {
+    if (this.crew.watching) return false;
     return f === this.own || (this.crew.leads && this.alone(f));
   }
 
@@ -286,11 +306,11 @@ export class SharedKites extends KiteDuel {
   // ------------------------------------------------------------- every frame
 
   protected override play(dt: number) {
-    this.crew.time += dt;
+    this.crew.tick(dt);
     // The same gusts for all.
     this.clock = this.t;
     const wind = windAt(this.t);
-    const over = this.t >= FLY_S;
+    const over = this.t >= this.long;
     this.meet = undefined;
     for (const f of this.flyers) {
       if (this.flown(f)) this.steer(f, wind, dt, over);
@@ -310,7 +330,8 @@ export class SharedKites extends KiteDuel {
   }
 
   private steer(f: Flyer, wind: number, dt: number, over: boolean) {
-    const { kite } = f;
+    const { kite } = f,
+      { computer } = this;
     f.safe = Math.max(0, f.safe - dt);
     if (f.wait > 0) {
       f.wait = Math.max(0, f.wait - dt);
@@ -325,7 +346,7 @@ export class SharedKites extends KiteDuel {
       over ? REST : byHand ? this.hands(dt) : this.think(f, dt),
       wind,
       dt,
-      byHand ? 1 : COMPUTER.turn,
+      byHand ? 1 : computer.turn,
     );
     if (!over) {
       if (event && byHand)
@@ -361,7 +382,7 @@ export class SharedKites extends KiteDuel {
     const goal = this.nearest(f);
     return goal
       ? decide(
-          COMPUTER,
+          this.computer,
           f.mind,
           f.kite,
           f.x,
@@ -390,7 +411,7 @@ export class SharedKites extends KiteDuel {
       }
       // Only this line: the other one is worn down where it is held.
       const { health } = o.kite;
-      saw(f.kite, o.kite, dt, 1, this.alone(o) ? COMPUTER.edge : 1);
+      saw(f.kite, o.kite, dt, 1, this.alone(o) ? this.computer.edge : 1);
       o.kite.health = health;
       if (f.kite.health > 0) continue;
       this.lost(f, o.i, `${this.nameOf(o)} cut your line!`);
@@ -422,7 +443,7 @@ export class SharedKites extends KiteDuel {
     to.line += to.run * dt;
     to.side += (to.vs * dt) / (to.line * Math.max(0.3, Math.cos(to.up)));
     to.up += (to.vu * dt) / to.line;
-    const k = f.paper.loose ? 1 : 1 - Math.exp(-dt * 8);
+    const k = f.paper.loose ? 1 : 1 - Math.exp(-dt * 5);
     for (const key of [
       'side',
       'up',
@@ -443,7 +464,7 @@ export class SharedKites extends KiteDuel {
     if (f.wait > 0 && !paper.loose) {
       paper.cut(this.wind);
       playSound('line-cut');
-      if (f.team !== this.own.team) {
+      if (f.team !== this.own.team || this.crew.watching) {
         playSound('duff-win', { delay: 0.25 });
         this.say(`Bo kata! ${this.nameOf(f)} lost a kite.`, 'good', 2.2);
       }
@@ -507,7 +528,11 @@ export class SharedKites extends KiteDuel {
     this.finish({
       summary: crew.summary(
         a === b ? undefined : a > b ? 0 : 1,
-        a === b ? `${a} kites each` : `${mine} to ${theirs} kites`,
+        a === b
+          ? `${a} kites each`
+          : crew.watching
+            ? `${Math.max(a, b)} to ${Math.min(a, b)} kites`
+            : `${mine} to ${theirs} kites`,
       ),
       score: { a, b },
       details: crew.details((t) => {
@@ -529,13 +554,21 @@ export class SharedKites extends KiteDuel {
   protected override score() {
     const { crew, flyers } = this;
     const by = flyers.map((f) => f.by);
-    return `Your team ${pointsOf(flyers, by, crew.team)} – ${pointsOf(flyers, by, other(crew.team))}`;
+    const [us, them] = [crew.team, other(crew.team)].map(
+      (t) =>
+        [sideName(this.room, t, crew.team), pointsOf(flyers, by, t)] as const,
+    ) as [readonly [string, number], readonly [string, number]];
+    return crew.watching || this.room.teamNames
+      ? `${us.join(' ')} – ${[...them].reverse().join(' ')}`
+      : `Your team ${us[1]} – ${them[1]}`;
   }
   protected override status() {
-    const left = Math.max(0, Math.ceil(FLY_S - this.t));
+    const left = Math.max(0, Math.ceil(this.long - this.t));
     const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
     if (!left) return 'The time is over: the kites are counted…';
     const { own } = this;
+    if (this.crew.watching)
+      return `${clock} · You look on beside ${this.nameOf(own)}`;
     if (own.wait > 0) return `${clock} · Your next kite comes`;
     return own.safe > 0
       ? `${clock} · Nobody can cut you for ${Math.ceil(own.safe)} s`
@@ -549,6 +582,7 @@ export class SharedKites extends KiteDuel {
     meters[3] = { ...meters[3]!, label: `Line of ${this.nameOf(this.near)}` };
     return {
       ...base,
+      ...(this.crew.watching ? { keys: [], help: LOOKS_ON } : {}),
       world: {
         ...world,
         meters,

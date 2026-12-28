@@ -3,6 +3,8 @@ import { create } from 'zustand';
 import { useAppStore } from '../state/app-store';
 import type { RoomState, RoomWire } from './contract';
 import { RoomLine } from './net/line';
+import { isNote, NoteReader, NoteSender, Places } from './net/notes';
+import type { HowToSend, Note } from './net/notes';
 import {
   BEAT_MS,
   MAX_EVENT,
@@ -19,6 +21,7 @@ import type {
   Sample,
   ServerMessage,
 } from './protocol';
+import { Turn } from './voice/turn';
 
 // The room as the rest of the game sees it. Nothing here throws: what fails
 // ends in `problem`, and the game goes on alone.
@@ -84,6 +87,30 @@ const ears = <T extends unknown[]>() => {
 const moves = ears<[id: string, samples: Sample[]]>();
 const plays = ears<[from: string, event: unknown]>();
 const voices = ears<[from: string, sound: Uint8Array]>();
+const notes = ears<[from: string, note: Note]>();
+/** When a piece of your own voice went out last. */
+let spoke = -Infinity;
+const readers = new Map<string, NoteReader>();
+const places = new Places();
+const sendBytes = (packet: Uint8Array) =>
+  line?.sendBytes(packet as Uint8Array<ArrayBuffer>);
+const sender: NoteSender = new NoteSender(
+  sendBytes,
+  () => Date.now() - spoke < 500,
+  () => Date.now(),
+  places,
+  () => useRoomStore.getState().status === 'in',
+);
+const turn = new Turn((packet) => {
+  if (line && line.waiting() < MAX_WAITING) sendBytes(packet);
+}, places.full);
+/** Nothing of one room goes into the next. */
+const forgetLine = () => {
+  sender.clear();
+  turn.clear();
+  places.clear();
+  readers.clear();
+};
 
 export const useRoomStore = create<RoomState>((set, get) => {
   const enter = (
@@ -102,6 +129,7 @@ export const useRoomStore = create<RoomState>((set, get) => {
     set({ ...ALONE, status: 'joining', problem: undefined });
     out = hiddenSince = undefined;
     clearInterval(beat);
+    forgetLine();
     beat = setInterval(onBeat, BEAT_MS);
     line = new RoomLine(
       roomsUrl,
@@ -112,12 +140,20 @@ export const useRoomStore = create<RoomState>((set, get) => {
         message: hear,
         voice: (packet) => {
           const from = get().peers.find((p) => speakerByte(p.id) === packet[0]);
-          if (from) voices.tell(from.id, packet.subarray(1));
+          if (!from) return;
+          const bytes = packet.subarray(1);
+          places.hear(from.id, !isNote(bytes));
+          if (!isNote(bytes)) return voices.tell(from.id, bytes);
+          let reader = readers.get(from.id);
+          if (!reader) readers.set(from.id, (reader = new NoteReader()));
+          const note = reader.read(bytes);
+          if (note) notes.tell(from.id, note);
         },
         lost: () => set({ status: 'lost' }),
         ended: (problem) => {
           line = undefined;
           clearInterval(beat);
+          forgetLine();
           set({ ...ALONE, problem });
         },
       },
@@ -149,6 +185,8 @@ export const useRoomStore = create<RoomState>((set, get) => {
       case 'gone':
         if (m.id === get().you)
           return line?.end('Nothing happened for a long time, so you left.');
+        readers.delete(m.id);
+        places.forget(m.id);
         return set({ peers: peers.filter((p) => p.id !== m.id) });
       case 'leader':
         return set({ leader: m.id });
@@ -225,6 +263,7 @@ export const useRoomStore = create<RoomState>((set, get) => {
       line?.close();
       line = undefined;
       clearInterval(beat);
+      forgetLine();
       set({ ...ALONE, problem: undefined });
     },
     say: (phrase) => send({ t: 'say', phrase }),
@@ -256,7 +295,15 @@ export const useRoomStore = create<RoomState>((set, get) => {
   };
 });
 
-export const wire: RoomWire = {
+/** What the core of the rooms knows beside the rest of the game. */
+export interface CoreWire extends RoomWire {
+  sendNote: (note: Note, key?: string, how?: HowToSend) => void;
+  /** When your own voice went out last (Date.now()). */
+  spoke: () => number;
+  /** Three others have the line: nothing else comes through. */
+  full: () => boolean;
+}
+export const wire: CoreWire = {
   sendMoves: (s) => void line?.send({ t: 'move', s }),
   sendPlay: (e) => {
     const { match } = useRoomStore.getState();
@@ -265,12 +312,19 @@ export const wire: RoomWire = {
     return line.send({ t: 'play', match: match.id, e });
   },
   sendVoice: (sound) => {
-    if (line && line.waiting() < MAX_WAITING)
-      line.sendBytes(sound as Uint8Array<ArrayBuffer>);
+    spoke = Date.now();
+    if (line) turn.send(sound);
   },
+  spoke: () => spoke,
+  full: places.full,
   onMoves: moves.on,
   onPlay: plays.on,
   onVoice: voices.on,
+  sendNote: (note, key, how) => {
+    if (line) sender.send(note, key, how);
+    else how?.done?.(false);
+  },
+  onNote: notes.on,
 };
 
 declare global {

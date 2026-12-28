@@ -27,6 +27,7 @@ import {
 import type { Vec3 } from '../systems/player-controller';
 import { MAX_FRAME } from '../systems/input-map';
 import { ArrowTurn } from '../systems/arrow-turn';
+import { ViewKeeper } from './view-keeper';
 import { keepsKey } from '../ui/arrow-focus';
 import {
   freeFeet,
@@ -207,6 +208,7 @@ export function PlayerRig() {
   const look = useRef({ yaw: 0, pitch: 0 });
   const bodyYaw = useRef(0);
   const arrowTurn = useMemo(() => new ArrowTurn(), []);
+  const keeper = useMemo(() => new ViewKeeper(), []);
   const lastFeet = useRef<Vec3>();
   const publishTimer = useRef(0);
   const focusTimer = useRef(0);
@@ -365,6 +367,7 @@ export function PlayerRig() {
           setBody: (yaw) => {
             bodyYaw.current = yaw;
           },
+          body: () => bodyYaw.current,
           clearFurniture: (model, x, z) => furniture.remove(model, x, z),
         };
         applyGates(colliders, useClockStore.getState().gatesOpen);
@@ -548,6 +551,10 @@ export function PlayerRig() {
     input.frame(clock.oldTime, Math.min(delta, MAX_FRAME), look.current);
     const s = sim.current;
     if (!s) return;
+    keeper.step(
+      Boolean(useMiniGameStore.getState().active?.ownsCamera),
+      look.current,
+    );
     const state = usePlayerStore.getState();
     const app = useAppStore.getState();
     const toggle = (o: Overlay) => {
@@ -632,7 +639,7 @@ export function PlayerRig() {
     }
     if (ride) {
       s.player.teleport(ride.at);
-      if (!ride.walks) bodyYaw.current = ride.yaw;
+      bodyYaw.current = ride.yaw;
     } else if (current !== 'free' && !useTaskStore.getState().seated)
       for (let i = 0; i < steps; i += 1) {
         s.player.step(stepper.dt, {
@@ -656,8 +663,11 @@ export function PlayerRig() {
       dz = feet[2] - prev[2];
     let moved = Math.hypot(dx, dz);
     if (moved > 2 || (ride && !ride.walks)) moved = 0;
-    lastFeet.current = feet;
-    if (moved / Math.max(delta, 1e-3) > 0.3) {
+    // From the seat to the ground beside the door is no step either.
+    lastFeet.current = ride && !ride.walks ? undefined : feet;
+    if (ride) {
+      // The way to the door turns the body as well.
+    } else if (moved / Math.max(delta, 1e-3) > 0.3) {
       bodyYaw.current = towards(bodyYaw.current, Math.atan2(-dx, -dz), delta);
     } else if (current === 'first') bodyYaw.current = look.current.yaw;
     else if (arrowTurn.turning)
@@ -672,7 +682,8 @@ export function PlayerRig() {
     animator.update({
       distance: moved,
       dt,
-      grounded: s.player.grounded,
+      // Carried along, the feet are put down in every picture and never "land".
+      grounded: Boolean(ride) || s.player.grounded,
       ...(action ? { action } : {}),
     });
     motion.state = animator.state;

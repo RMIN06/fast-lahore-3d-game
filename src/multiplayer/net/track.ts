@@ -75,7 +75,13 @@ export class Track {
     if (b) {
       const from = b[0] - a[0] > GAP_MS ? b[0] - SAMPLE_MS : a[0];
       f = Math.min(1, Math.max(0, (this.shown - from) / (b[0] - from)));
-      if (Math.hypot(b[1] - a[1], b[2] - a[2], b[3] - a[3]) > JUMP_M) f = 0;
+      // Only those in a vehicle have a seventh number, and their place is that of
+      // the vehicle: nobody slides from its door into its middle.
+      if (
+        a.length !== b.length ||
+        Math.hypot(b[1] - a[1], b[2] - a[2], b[3] - a[3]) > JUMP_M
+      )
+        f = 0;
     }
     const to = b ?? a;
     out.x = a[1] + (to[1] - a[1]) * f;

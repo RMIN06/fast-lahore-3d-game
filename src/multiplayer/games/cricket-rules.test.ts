@@ -6,16 +6,23 @@ import type { Match, Member } from '../protocol';
 import {
   LOG,
   LONGEST,
+  RULES,
   clean,
   codeOf,
   isOver,
+  keeperOf,
   merge,
+  partsOf,
   resultOf,
   rolesOf,
+  rulesFor,
+  runnerOf,
   scoreAfter,
   scoreBefore,
   viewOf,
+  wished,
 } from './cricket-rules';
+import type { Rules } from './cricket-rules';
 
 const team = (n: number, from: number): Member[] =>
   Array.from({ length: n }, (_, i) => ({ id: `p${from + i}` }));
@@ -40,6 +47,71 @@ describe('cricket of two teams', () => {
     expect(codeOf({ runs: 1, out: 'runout', partner: undefined })).toBe(
       codeOf({ runs: 1, out: 'runout', partner: false }),
     );
+  });
+
+  test('who runs and who keeps wicket: a friend who asks, else the next one', () => {
+    const four = team(4, 1);
+    const mixed: Member[] = [{ id: 'a' }, { bot: 1 }, { id: 'b' }];
+    expect([0, 1, 2, 3].map((b) => runnerOf(four, b))).toEqual([1, 2, 3, 0]);
+    expect(runnerOf(four, 0, [null, null, null, 'run'])).toBe(3);
+    // He bats himself: the next one runs.
+    expect(runnerOf(four, 3, [null, null, null, 'run'])).toBe(0);
+    expect(runnerOf(mixed, 0)).toBe(2);
+    expect(runnerOf([{ id: 'a' }], 0)).toBeUndefined();
+    expect(runnerOf([{ id: 'a' }, { bot: 1 }], 0)).toBeUndefined();
+    expect(keeperOf(four, 0)).toBeUndefined();
+    expect(keeperOf(four, 0, [null, null, 'keep'])).toBe(2);
+    expect(keeperOf(four, 2, [null, null, 'keep'])).toBeUndefined();
+    // One pair of gloves: the last one who asks has them.
+    expect(wished(wished([], 2, 'keep'), 0, 'keep')).toEqual([
+      'keep',
+      null,
+      null,
+    ]);
+    expect(partsOf(four, 1, 2, true)).toEqual(['wait', 'bat', 'run', 'wait']);
+    expect(partsOf(four, 1, undefined, false)).toEqual([
+      'field',
+      'bowl',
+      'field',
+      'field',
+    ]);
+  });
+
+  test('five or ten overs: the order goes round with every over', () => {
+    const five = rulesFor(1, 1),
+      ten = rulesFor(2, 0);
+    expect([five, ten, rulesFor()]).toEqual([
+      { overs: 5, wickets: 5 },
+      { overs: 10, wickets: 3 },
+      RULES,
+    ]);
+    const m = matchOf(3);
+    const names = (rules: Rules, role: 'batter' | 'bowler') =>
+      Array.from({ length: rules.overs * 6 }, (_, k) =>
+        name(rolesOf(m, c(1).repeat(k), rules)[role]),
+      );
+    const bats = names(five, 'batter');
+    expect(bats.filter((_, k) => k % 6 === 0)).toEqual([
+      'p1',
+      'p2',
+      'p3',
+      'p1',
+      'p2',
+    ]);
+    expect(new Set(bats.slice(0, 6)).size).toBe(1);
+    expect(new Set(names(ten, 'bowler')).size).toBe(3);
+    const full = c(1).repeat(30);
+    expect(rolesOf(m, full, five).side).toBe(1);
+    expect(isOver(full + OUT.repeat(4), five)).toBe(false);
+    expect(isOver(full + OUT.repeat(5), five)).toBe(true);
+    // The score puts the same batter at the bat as the turns.
+    const view = viewOf(m, 0, name, () => undefined, five);
+    expect(now(scoreBefore(full, view)).batters).toHaveLength(6);
+    expect(now(scoreAfter(c(1).repeat(19), view)).striker).toBe(0);
+    // The longest match fits on the line.
+    let log = '';
+    while (!isOver(log, ten)) log += rolesOf(m, log, ten).helped ? c(0) : WIDE;
+    expect(LOG.test(log)).toBe(true);
   });
 
   test('two overs and three wickets, then the others with a target', () => {

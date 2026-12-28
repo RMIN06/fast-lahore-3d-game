@@ -13,11 +13,14 @@ import { Bundler } from '../net/bundle';
 import { Track } from '../net/track';
 import type { TrackPoint } from '../net/track';
 import { PHRASES, SAMPLE_MS } from '../protocol';
-import type { Peer } from '../protocol';
+import type { Peer, Sample } from '../protocol';
 import { useRoomStore, wire } from '../store';
 import * as driving from '../../driving/api';
 import { SPECS } from '../../driving/specs';
+import { driver } from '../../driving/hook';
+import { atDoor } from './boarding';
 import { motionOf, vehicleOf } from './gait';
+import { lastOf } from './heard';
 import { hiddenFriends } from './hidden';
 import type { Passengers, Rides } from './ride';
 import { takenAlong } from './taken';
@@ -46,6 +49,10 @@ interface Friend {
   /** Time of the newest sample that is known. */
   newest: number;
   point: TrackPoint;
+  /** Where he was seen on foot last. */
+  foot: TrackPoint | undefined;
+  /** Seconds until the next look for a vehicle near him. */
+  next: number;
   /** Where the body stands; the same array as long as the friend is there. */
   feet: [number, number, number];
   known: boolean;
@@ -112,9 +119,13 @@ export class Friends {
         this.forget(f);
         continue;
       }
-      this.move(f, dt);
       const taken = takenAlong(f.point);
+      const inside = Boolean(taken || vehicleOf(f.point.state));
+      this.move(f, dt, inside);
       const drives = this.ride(f, dt, camera);
+      if (!inside) f.foot = Object.assign(f.foot ?? { ...f.point }, f.point);
+      // His vehicle is still being fetched: he waits at the door, or is not seen.
+      else if (!drives && !atDoor(f.foot, f.point)) group.visible = false;
       if (drives) group.visible = false;
       // Doors open for friends, and their chairs are taken: the game asks this
       // list, which the crowd (src/game/Npcs.tsx) writes anew in every frame.
@@ -179,6 +190,10 @@ export class Friends {
       clip: f.rig.motion?.clip,
       visible: f.rig.group.visible && f.rig.ready,
       drives: this.scene.getObjectByName(`ride:${f.peer.id}`) !== undefined,
+      /** 0 beside the door … 1 sits. */
+      boards:
+        this.along?.k(f.peer.id) ??
+        (this.rides instanceof Object ? this.rides.k(f.peer.id) : undefined),
       sign: f.sign.sprite.visible ? { ...f.sign.words } : undefined,
     }));
   }
@@ -206,7 +221,9 @@ export class Friends {
       there.every(
         (f) => Math.hypot(f.feet[0] - at[0]!, f.feet[2] - at[2]!) > gap,
       );
-    if (free(feet, ON_THE_SPOT) || useTaskStore.getState().seated) return;
+    // Who sits, on a chair or in a car, is not pulled out of it.
+    const sits = driver.seat ?? useTaskStore.getState().seated;
+    if (sits || free(feet, ON_THE_SPOT)) return;
     usePlayerStore.getState().requestTeleport({
       position: placeRound(loadedCampus.campus, feet, 1, (at) => free(at, 1)),
       yaw: player.yaw(),
@@ -221,20 +238,31 @@ export class Friends {
     if (!this.body?.parent)
       this.body = this.scene.getObjectByName('player-body');
     if (!this.body || !usePlayerStore.getState().ready) return;
-    const wheel = driving.current();
-    const bundle = this.bundler.add(
-      wheel
-        ? driverSample(now - this.joined, wheel)
-        : (this.along?.sample(now - this.joined) ??
-            ownSample(
-              now - this.joined,
-              this.body.position,
-              this.body.rotation.y,
-              usePlayerStore.getState().animation,
-              useTaskStore.getState().seated,
-            )),
-    );
+    const bundle = this.bundler.add(this.own(now - this.joined, this.body));
     if (bundle) wire.sendMoves(bundle);
+  }
+
+  private own(ms: number, body: Object3D): Sample {
+    const { seat } = driver;
+    // Getting out: the others play that themselves, up to where the feet will stand.
+    if (seat?.out) {
+      const [x, y, z] = seat.out.at;
+      return ownSample(ms, { x, y, z }, seat.out.yaw, 'idle');
+    }
+    // On the way to the door one is on foot, for everybody.
+    if (seat && !seat.walks) {
+      const wheel = driving.current();
+      if (wheel) return driverSample(ms, wheel);
+      const along = this.along?.sample(ms);
+      if (along) return along;
+    }
+    return ownSample(
+      ms,
+      body.position,
+      body.rotation.y,
+      usePlayerStore.getState().animation,
+      useTaskStore.getState().seated,
+    );
   }
 
   private sync(peers: readonly Peer[], now: number): void {
@@ -251,9 +279,10 @@ export class Friends {
         this.list.push(f);
       }
       f.peer = peer;
-      if (peer.last && peer.last[0] > f.newest) {
-        f.track.push([peer.last], now);
-        f.newest = peer.last[0];
+      const last = lastOf(peer);
+      if (last && last[0] > f.newest) {
+        f.track.push([last], now);
+        f.newest = last[0];
       }
     }
     this.list.forEach((f, i) => (f.rig.minLevel = i < FULL_DETAIL ? 0 : 1));
@@ -273,6 +302,8 @@ export class Friends {
       track: new Track(),
       newest: -1,
       point: { x: 0, y: 0, z: 0, yaw: 0, state: 'idle' },
+      foot: undefined,
+      next: 0,
       feet: [0, 0, 0],
       known: false,
       speed: 0,
@@ -286,16 +317,24 @@ export class Friends {
   private ride(f: Friend, dt: number, camera: Camera): boolean {
     const kind = vehicleOf(f.point.state);
     const { id, look } = f.peer;
-    if (!kind) {
-      if (this.rides instanceof Object) this.rides.leave(id);
-      // He sits in your car, or in that of another friend.
-      else if (takenAlong(f.point)) this.fetchRides(camera);
+    // The code comes with the first friend, and the model when he walks up to a car:
+    // then he gets in at once.
+    if (!(this.rides instanceof Object)) {
+      this.fetchRides(camera);
       return false;
     }
-    if (this.rides instanceof Object)
-      return this.rides.move(id, look, kind, f.point, dt);
-    this.fetchRides(camera);
-    return false;
+    if (kind) return this.rides.move(id, look, kind, f.point, dt, f.foot);
+    if (takenAlong(f.point)) {
+      this.rides.leave(id);
+      return false;
+    }
+    const [x, y, z] = f.feet;
+    if ((f.next -= dt) < 0) {
+      f.next = 0.4;
+      const near = driving.nearest([x, y, z], 4);
+      if (near) this.rides.garage.want(near.kind);
+    }
+    return this.rides.out(id, f.point, dt);
   }
   private fetchRides(camera: Camera): void {
     if (!this.rides) {
@@ -312,19 +351,26 @@ export class Friends {
     }
   }
 
-  private move(f: Friend, dt: number): void {
-    const { point: p, rig, motion, feet } = f;
-    let moved = Math.hypot(p.x - feet[0], p.z - feet[2]);
+  private move(f: Friend, dt: number, inside: boolean): void {
+    const { rig, motion, feet, point } = f;
+    // In a vehicle the walking body waits unseen where he got in.
+    const waits = inside && f.foot !== undefined;
+    const p = waits ? f.foot! : point;
+    const state = waits ? 'idle' : point.state;
+    let moved = Math.hypot(
+      p.x - rig.group.position.x,
+      p.z - rig.group.position.z,
+    );
     if (moved > 2) moved = 0; // a teleport is not a step
-    feet[0] = p.x;
-    feet[1] = p.y;
-    feet[2] = p.z;
+    feet[0] = point.x;
+    feet[1] = point.y;
+    feet[2] = point.z;
     if (dt > 0) f.speed += (moved / dt - f.speed) * Math.min(1, dt * 10);
     const turn = p.yaw - rig.group.rotation.y;
     rig.group.position.set(p.x, p.y, p.z);
     rig.group.rotation.y = p.yaw;
-    const praying = p.state === 'pray';
-    motion.state = motionOf(p.state, f.speed);
+    const praying = state === 'pray';
+    motion.state = motionOf(state, f.speed);
     motion.distance = moved;
     motion.dt = dt;
     motion.turning =

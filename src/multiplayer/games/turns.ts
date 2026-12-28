@@ -4,9 +4,10 @@ import { DEFAULT_AVATAR, OUTFIT_COLORS } from '../../systems/save';
 import type { Avatar } from '../../systems/save';
 import type { SharedContext } from '../contract';
 import type { Match, Member, PeerLook } from '../protocol';
-import { hiddenFriends } from '../scene/hidden';
-import { TEAM, other } from './rally-rules';
+import { Hiding } from '../scene/hidden';
+import { other } from './rally-rules';
 import type { Team } from './rally-rules';
+import { teamName } from './table';
 
 // Games of two teams that go turn by turn: basketball, arm wrestling, street
 // cricket. The match is a log with one letter for every turn that is over;
@@ -55,9 +56,6 @@ export interface TurnRules<W> {
   hear: (p: number, word: W, from: string) => void;
 }
 
-/** Whoever leaves first steps aside, then he is seen again (s). */
-const ASIDE = 1;
-
 export class Turns<W> {
   log = '';
   /** Decided once by the chief, for games that need more than the seed. */
@@ -70,8 +68,7 @@ export class Turns<W> {
   private readonly heard = new Map<string, number>();
   private readonly logs = new Map<string, string>();
   private readonly answered = new Set<string>();
-  /** When each was last in the match (s): who has left is drawn again. */
-  private readonly lastHere = new Map<string, number>();
+  private readonly hiding: Hiding;
   private nextHere = 0;
   private cut = false;
   private begun = false;
@@ -85,7 +82,7 @@ export class Turns<W> {
     this.roster = [[...teams[0]], [...teams[1]]];
     this.team = teams[1].some((m) => this.isYou(m)) ? 1 : 0;
     this.ids = teams.flat().flatMap((m) => ('id' in m ? [m.id] : []));
-    for (const id of this.ids) if (id !== room.you) hiddenFriends.add(id);
+    this.hiding = new Hiding(this.ids.filter((id) => id !== room.you));
   }
   /** Not in the constructor: words that waited are heard at once. */
   listen() {
@@ -110,9 +107,10 @@ export class Turns<W> {
     if (this.there(match.host)) return match.host;
     return this.ids.find((id) => this.there(id)) ?? you;
   }
-  /** You decide what nobody else decides; not while your own line is cut. */
+  /** You decide what nobody else decides; not while your own line is cut, or you only watch. */
   get isChief() {
-    return !this.cut && this.chief === this.room.you;
+    const { you, watching } = this.room;
+    return !this.cut && !watching && this.chief === you;
   }
   /** This computer moves this player. */
   decides(m: Member | undefined) {
@@ -135,6 +133,11 @@ export class Turns<W> {
         (id) => id === you || !present().has(id) || this.heard.has(id),
       );
     return this.begun;
+  }
+
+  /** What a team is called. */
+  teamName(t: Team): string {
+    return teamName(this.room, t);
   }
 
   /** The body of a place in a team; `body` for a player of the computer. */
@@ -200,14 +203,7 @@ export class Turns<W> {
 
   tick(dt: number) {
     this.time += dt;
-    const here = this.room.present();
-    for (const id of this.ids)
-      if (id === this.room.you) continue;
-      else if (here.has(id)) {
-        hiddenFriends.add(id);
-        this.lastHere.set(id, this.time);
-      } else if (this.time > (this.lastHere.get(id) ?? 0) + ASIDE)
-        hiddenFriends.delete(id);
+    this.hiding.update(this.room.present(), this.time);
     if (this.fullAt === undefined && this.rules.over(this.log))
       this.fullAt = this.time;
     if (this.time < this.nextHere) return;
@@ -217,7 +213,8 @@ export class Turns<W> {
     // The others get time to be heard again after a pause of the line.
     if (sent && this.cut)
       for (const id of this.ids) this.heard.set(id, this.time);
-    this.cut = !sent;
+    // Nobody hears those who only watch.
+    this.cut = !sent && !room.watching;
   }
 
   /** Seconds since the last turn was decided. */
@@ -272,7 +269,7 @@ export class Turns<W> {
       details: [
         ...([0, 1] as const).map(
           (t) =>
-            `${TEAM[t]}: ${score[t]} · ${teams[t].map(room.nameOf).join(', ')}`,
+            `${this.teamName(t)}: ${score[t]} · ${teams[t].map(room.nameOf).join(', ')}`,
         ),
         ...details,
       ],
@@ -280,7 +277,7 @@ export class Turns<W> {
   }
 
   dispose() {
-    for (const id of this.ids) hiddenFriends.delete(id);
+    this.hiding.end();
   }
 }
 

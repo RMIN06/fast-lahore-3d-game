@@ -242,6 +242,9 @@ const SLOW = 0.32,
 /** Where the green lies on the bar. */
 const GREEN_AT = 0.78;
 
+/** Of whom: "Ali's", "the Lions'". */
+const ownOf = (name: string) => `${name}'${name.endsWith('s') ? '' : 's'}`;
+
 export const LEVELS = {
   easy: {
     name: 'Easy',
@@ -269,6 +272,10 @@ export const LEVELS = {
   },
 } as const;
 type Level = keyof typeof LEVELS;
+/** What a level changes. */
+export type Strength = Readonly<
+  Record<'window' | 'skill' | 'wild' | 'slow' | 'run', number>
+>;
 const LEVEL_IDS = Object.keys(LEVELS) as Level[];
 
 const setupSchema = z.object({
@@ -428,6 +435,9 @@ export class RallyGame implements Session {
     stage.equip(sport.name, () => ({
       left: String(this.rally.score[0]),
       right: String(this.rally.score[1]),
+      ...(this.looksOn && {
+        names: [this.sideName(0), this.sideName(1)] as const,
+      }),
       line: `First to ${this.rules.target}`,
     }));
     const { ball, net } = sport.build(stage);
@@ -601,8 +611,14 @@ export class RallyGame implements Session {
     if (row !== 'points') writeKept(`${this.sport.name}-setup`, { level, foe });
     if (row === 'foe') this.pose();
   }
-  private get level() {
+  protected get level(): Strength {
     return LEVELS[LEVEL_IDS[this.chosen.level]!];
+  }
+  /** One wins, a team win. */
+  protected readonly wins: string = 'wins';
+  /** Somebody only looks on: nobody on the court is "you". */
+  protected get looksOn() {
+    return false;
   }
   /** Whom the camera goes with: the figure of the one at this keyboard. */
   get viewer(): Athlete {
@@ -638,7 +654,7 @@ export class RallyGame implements Session {
     );
     stage.crowd?.applaud();
     stage.sound('applause', stage.p(0, 0, 1, spot), { strength: 0.5 });
-    aimWithMouse(this.ctx);
+    if (!this.looksOn) aimWithMouse(this.ctx);
     this.forget();
   }
   /** The first point, also after a restart. */
@@ -653,7 +669,7 @@ export class RallyGame implements Session {
     this.carry(0, 'right');
     this.carry(1, 'right');
     this.next(true);
-    aimWithMouse(this.ctx);
+    if (!this.looksOn) aimWithMouse(this.ctx);
     this.happens({
       kind: 'begin',
       foe: this.sideName(1),
@@ -685,7 +701,11 @@ export class RallyGame implements Session {
     this.onMoment?.(m);
     if (m.kind === 'match-point')
       this.say(
-        m.side === 0 ? 'Match point for you' : 'Match point for them',
+        this.looksOn
+          ? `Match point for ${this.sideName(m.side)}`
+          : m.side === 0
+            ? 'Match point for you'
+            : 'Match point for them',
         2.4,
       );
     else if (m.kind === 'deuce') this.say('Deuce: two points in a row', 2.4);
@@ -995,7 +1015,9 @@ export class RallyGame implements Session {
       this.tell(shout, call.why, 'plain', winner === 0 ? 'is-us' : 'is-them');
     else
       this.tell(
-        winner === 0 ? 'Your point' : `${this.sideName(1)}'s point`,
+        winner === 0 && !this.looksOn
+          ? 'Your point'
+          : `${ownOf(this.sideName(winner))} point`,
         call.why,
         winner === 0 ? 'good' : 'bad',
       );
@@ -1391,7 +1413,9 @@ export class RallyGame implements Session {
       strength: 0.8,
     });
     this.tell(
-      won ? 'You win!' : `${this.sideName(1)} wins`,
+      won && !this.looksOn
+        ? 'You win!'
+        : `${this.sideName(won ? 0 : 1)} ${this.wins}`,
       `${a} – ${b}${this.leave && '. Click to go on'}`,
       'plain',
       won ? 'is-us' : 'is-them',
@@ -1679,7 +1703,12 @@ export class RallyGame implements Session {
       },
       middle:
         point !== undefined && !running
-          ? ['Match point', point === 0 ? 'for you' : `for ${this.sideName(1)}`]
+          ? [
+              'Match point',
+              point === 0 && !this.looksOn
+                ? 'for you'
+                : `for ${this.sideName(point)}`,
+            ]
           : this.length > 1
             ? [`Rally ${this.length}`, `first to ${this.rules.target}`]
             : [`To ${this.rules.target}`, 'points'],
@@ -1796,12 +1825,14 @@ export class RallyGame implements Session {
       score: `You ${a} – ${b} Them`,
       status:
         phase === 'serve-you'
-          ? 'Your serve'
+          ? this.looksOn
+            ? `${this.sideName(0)} serves`
+            : 'Your serve'
           : phase === 'serve-them'
             ? `${this.foe.name} serves`
             : phase === 'point' || phase === 'end'
               ? `${this.told?.word ?? 'Next point'}`
-              : phase === 'to-you' && !this.fallen
+              : phase === 'to-you' && !this.fallen && !this.looksOn
                 ? 'Your turn: hit when the needle is in the green'
                 : `Rally ${this.length}`,
       keys: this.around(),

@@ -29,7 +29,7 @@ import { batPlane, delivery, forecast, KINDS, letGo, release } from './bowling';
 import { groundOf } from './ground';
 import { BOWLERS, THEM } from './people';
 import { FIELDING, Play } from './play';
-import type { Setup } from './play';
+import type { Input, Setup } from './play';
 import { again, judge } from './review';
 
 const ground = groundOf(cricketCourt({ y: 0 } as Venue));
@@ -543,4 +543,109 @@ test('who runs on YES is not told to go back; who runs on NO is', () => {
   expect(yes.share).toBeLessThan(0.05);
   expect(no.ran).toBeGreaterThan(10);
   expect(no.share).toBeGreaterThan(0.5);
+});
+
+describe('a friend in the field', () => {
+  /** A ball that is hit softly along the ground, and the man who gets it. */
+  const softly = (loft = false) => {
+    const setup: Setup = {
+      ...base,
+      delivery: delivery(ground, 'fast', 4, -0.15),
+    };
+    const first = new Play(setup);
+    first.swing(first.moment, 0.6, loft ? 'loft' : 'ground');
+    const run = (inputs: Input[] = []) => {
+      const p = new Play(setup);
+      p.swing(p.moment, 0.6, loft ? 'loft' : 'ground');
+      for (const i of inputs) p.feed(i);
+      return p;
+    };
+    while (first.phase === 'flight') first.step();
+    return { run, first };
+  };
+  const at = (p: Play, k: number) => p.men[k]!;
+
+  test('runs, picks up and throws where he wants; the same inputs, the same ball', () => {
+    const { run } = softly();
+    const p = run();
+    while (p.holder < 0 && p.phase !== 'dead') p.step();
+    expect(p.phase).toBe('live');
+    const man = p.holder,
+      when = p.t;
+    const { x, z } = at(p, man);
+    const inputs: Input[] = [];
+    // He runs there himself, a little earlier than the figure would.
+    const q = run();
+    while (q.phase === 'flight') q.step();
+    const from = { ...at(q, man) },
+      start = q.t;
+    const n = Math.ceil((when - start) / 0.1);
+    for (let i = 0; i <= n + 5; i += 1) {
+      const k = Math.min(1, i / n);
+      inputs.push({
+        at: start + i * 0.1,
+        do: 'go',
+        man,
+        x: from.x + (x - from.x) * k,
+        z: from.z + (z - from.z) * k,
+        vx: 0,
+        vz: 0,
+      });
+    }
+    const without = run(inputs);
+    without.until(when + 0.1);
+    // Nobody does it for him.
+    expect(without.holder).toBe(-1);
+    const all: Input[] = [
+      ...inputs,
+      { at: when + 0.05, do: 'take', man, x, z, said: when },
+      { at: when + 0.4, do: 'throw', man, end: -1 },
+    ];
+    const end = [0, 1].map(() => {
+      const b = run(all);
+      const seen: string[] = [];
+      b.on = (e) => {
+        if (e.type === 'pick' || e.type === 'throw')
+          seen.push(`${e.type} ${e.man}${e.type === 'throw' ? e.end : ''}`);
+      };
+      b.until(when + 3);
+      return JSON.stringify([seen, b.ball.x, b.ball.z, b.done]);
+    });
+    expect(end[0]).toBe(end[1]);
+    expect(end[0]).toContain(`pick ${man}`);
+    expect(end[0]).toContain(`throw ${man}-1`);
+  });
+
+  test('a click far from the ball, or after it was over, takes nothing', () => {
+    const { run } = softly();
+    const p = run();
+    while (p.phase === 'flight') p.step();
+    const t = p.t + 0.3;
+    p.feed({
+      at: t,
+      do: 'take',
+      man: 0,
+      x: at(p, 0).x,
+      z: at(p, 0).z,
+      said: t,
+    });
+    p.feed({ at: t, do: 'take', man: 1, x: p.ball.x, z: p.ball.z, said: t });
+    p.until(t + 0.05);
+    expect(p.holder).toBe(-1);
+    expect(p.phase).toBe('live');
+  });
+
+  test('he runs and stops: after a second the figure goes on by itself', () => {
+    const { run } = softly();
+    const p = run();
+    while (p.phase === 'flight') p.step();
+    const { chaser } = p;
+    const { x, z } = at(p, chaser);
+    p.feed({ at: p.t, do: 'go', man: chaser, x, z, vx: 0, vz: 0 });
+    p.until(p.t + 0.5);
+    expect(p.steers(chaser)).toBe(true);
+    p.until(p.t + 12);
+    expect(p.steers(chaser)).toBe(false);
+    expect(p.phase).toBe('dead');
+  });
 });

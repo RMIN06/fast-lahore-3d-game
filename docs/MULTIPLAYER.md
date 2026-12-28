@@ -5,7 +5,7 @@ A room for 5 or 8 friends on the same campus, by code or invite link. One of the
 ## What travels, and what does not
 
 - The game stays a static page on Vercel. Rooms live in a small program of their own on Cloudflare (`src/multiplayer/server/`, a Worker with Durable Objects). Without it, or without internet, the game is played alone as always.
-- The room gets: the name typed in the panel, the look of the avatar, position and pose, ready phrases, events of a game, and the voice while somebody talks. It never gets the roll number, the department or anything of the saved game, and it writes down nothing about players.
+- The room gets: the name typed in the panel, the look of the avatar, position and pose, ready phrases, typed talk, events of a game, and the voice while somebody talks. It never gets the roll number, the department or anything of the saved game, and it writes down nothing about players.
 - There are no direct connections between players, so nobody sees the internet address of another. Voices are passed on and never recorded.
 - `src/multiplayer/protocol.ts` holds every message with its Zod schema. Both sides check what arrives and drop the rest.
 
@@ -19,7 +19,8 @@ A room for 5 or 8 friends on the same campus, by code or invite link. One of the
 | Cloudflare around it                          | `server/worker.ts`, `server/wrangler.jsonc`                                        |
 | Connection, coming back, smooth movement      | `net/`, `store.ts`                                                                 |
 | Bodies, names, seats, clock                   | `scene/`, `MultiplayerScene.tsx`                                                   |
-| Panel, phrases, cards                         | `ui/`, `MultiplayerHud.tsx`                                                        |
+| Start screen, panel, talk, small lines        | `ui/`, `MultiplayerHud.tsx`                                                        |
+| Settings, watching, talk (what the notes say) | `side.ts`, `net/notes.ts`                                                          |
 | Voice                                         | `voice/`                                                                           |
 | Matches of the five team sports               | `match/`                                                                           |
 | Shared games                                  | `games/`                                                                           |
@@ -27,10 +28,40 @@ A room for 5 or 8 friends on the same campus, by code or invite link. One of the
 
 - **Clock:** in a room everybody has real Lahore time. The own clock comes back on leaving.
 - **Crowd:** every computer moves its own students, so they differ from friend to friend. Friends walk through each other.
-- **Games:** the leader offers, everybody says yes or not now. In a game of two teams the leader then makes the teams, names the captains and starts; an empty place gets a computer player, and who finds no place (badminton and table tennis take two a side) plays on a second court at the same time (`server/teams.ts`, `ui/Offer.tsx`). A computer that leaves hands its work to the next friend.
-- **Turns:** a game with turns says who plays now and who is next (`turnSign`, `ui/TurnCard.tsx`). A captain puts in somebody else with B: the message `pick` goes to the room server, which adds it to the match for all (`games/order.ts`).
+- **Games:** the leader offers, everybody says Ready or not now on the start screen (below). In a game of two teams the leader makes the teams, names the captains and starts; an empty place gets a computer player, and who finds no place (badminton and table tennis take two a side) plays on a second court at the same time (`server/teams.ts`, `ui/TeamBoard.tsx`). A computer that leaves hands its work to the next friend.
+- **Turns:** a game with turns says who plays now and who is next (`turnSign`, `ui/TurnCard.tsx`): big for 2.5 seconds when your turn begins, then a small sign. A captain puts in somebody else with B: the message `pick` goes to the room server, which adds it to the match for all (`games/order.ts`).
+- **More keys in a room:** O the panel (also during a game), I writes to the friends, Y opens the start screen of an offered game, J watches a friend who plays alone. O offers a draw in chess, and I and O give change in chai rush; there the friends have no key, only the button.
 - **Keys C and Z** belong to two things. In a room C opens the phrases and Z talks, as before; a fight then starts with R only. While a fight goes on, C kicks and Z jumps aside, and there is no talking by key (`friends` in `fight/hook.ts`). At the wheel C is the view, so there are no phrases there. Outside a room nothing changes.
-- **Vehicles:** the pose of a friend says bike or kind of car; `scene/ride.ts` draws it. The parked car he took still stands there for the others: parking places are not shared.
+- **Vehicles:** the pose of a friend says bike or kind of car; `scene/ride.ts` draws it. The parked car he took goes away for the others too, and stands where he leaves it (`takeAlong` and `standsHere` in `driving/drive.ts`).
+
+## The start screen with friends
+
+The offer of the room server is the start screen (`ui/Lobby.tsx`, rules in `ui/lobby-rules.ts`). It looks like the blue screen of the game for one and uses its parts (`Rows` and `KeysBoard` of `src/ui/GroundMenu.tsx`).
+
+- `offer.joined` means Ready, `answer(false)` means not now. The leader is in it from the start; his screen opens by itself. When he leaves, the next leader says Ready first and can then start. The others see one line, "Ali starts Cricket. Y Join", and walk on until they press Y. Esc goes for a walk again while the others get ready.
+- The rows come from `setup` of the shared game (`contract.ts`). The leader changes them and everybody sees it at once; a row with `mine` is for everybody himself. The first row is the way to play, when there is more than one: another way is the same offer made again.
+- Two teams: the leader writes their names (up to 12 letters) and moves people.
+- Everybody is seen as Ready, Watching the tutorial, Choosing or Not playing. The leader is told who is waited for and can start anyway. A game where everybody plays for himself begins when all have answered.
+- The server ends an offer after its time. While somebody still watches the tutorial, the computer of the leader makes the same offer again, at most five times, and everybody's answer stays (`side.ts`).
+
+## Notes
+
+What the room server does not know (settings, names of teams, who watches a tutorial, typed talk, who plays alone) goes as a **note** over the line of the voice: the server passes it on and does not read it (`net/notes.ts`). So the server stayed as it was. A note is checked with Zod where it arrives, and one that is not right is dropped. Whoever comes later gets the state told again.
+
+## Watching
+
+- A game with `alone` can be played against the computer while friends look on: "Play alone, friends can watch". "Practise alone" is the game for one with everything it has; nobody sees it.
+- Friends get one line, "Watch Ali's cricket game", with J, and a button in the panel. The same goes for the match of the room when you said no or came later.
+- Who watches has no turn and changes nothing. Esc stops, when nothing else is open. "Campus after dark", "Bomb F Block" and "Lost in the fog" cannot be watched. Who is watched reads "2 friends watch".
+
+## Typed talk
+
+Only between friends in a private room, for those without a microphone (owner's decision of 28 December 2026).
+
+- **I** opens one line at the lower left, also during a game. Enter sends, Esc closes. While it is open no key reaches the game (`ui/typing.ts`).
+- The last lines are seen for 8 seconds, all of them while the line is open. The ready phrases (C) are in the same list.
+- Nothing is stored, not on the server and not in the browser: leaving the room forgets it.
+- Text is shown as text only, links cannot be clicked. Muting somebody in the panel hides his lines too.
 
 ## What friends do not have yet
 

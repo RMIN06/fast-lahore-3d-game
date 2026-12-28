@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { placeOf } from '../../minigames/places';
 import { rng } from '../../systems/npc';
 import { DEFAULT_AVATAR } from '../../systems/save';
@@ -194,4 +194,25 @@ describe('nobody waits for ever', () => {
     r.run(900, r.play);
     same(r);
   }, 60_000);
+});
+
+test('who leaves the match is no longer drawn at the table, and seen on the campus', () => {
+  const r = (last = table(4));
+  const play = () => undefined;
+  r.run(5, play);
+  const { game } = r.list[0]!;
+  const waits = () => {
+    const put = vi.spyOn(game['bench'], 'put');
+    game['wait'](game.bouts[0]!);
+    return [...put.mock.lastCall![0].keys()];
+  };
+  const [first] = waits().filter((id) => id !== 'p1');
+  expect(first).toBeDefined();
+  const put = vi.spyOn(game['bench'], 'put');
+  put.mockClear();
+  r.leave(first!);
+  r.run(1.5, play);
+  expect(put).toHaveBeenCalledOnce();
+  expect([...put.mock.lastCall![0].keys()]).not.toContain(first);
+  expect(hiddenFriends.has(first!)).toBe(false);
 });

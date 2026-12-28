@@ -320,3 +320,58 @@ test('friends pray, jump, kick, climb stairs and share no chair', async ({
     ),
   ).toBeGreaterThan(0.4);
 });
+
+test('after a game with its own camera one looks as before, not up from the shoes', async ({
+  page,
+}) => {
+  test.setTimeout(200_000);
+  await startNewGame(page);
+  await room(page);
+  const view = () =>
+    page.evaluate(async () => {
+      const at = (file: string) => import(/* @vite-ignore */ file);
+      const { driver } = await at('/src/driving/hook.ts');
+      const { useMiniGameStore } = await at('/src/state/minigame-store.ts');
+      const { active } = useMiniGameStore.getState();
+      return {
+        pitch: driver.rig.look().pitch as number,
+        owns: Boolean(active?.ownsCamera),
+        plays: Boolean(active),
+      };
+    });
+  await page.evaluate(async () => {
+    const at = (file: string) => import(/* @vite-ignore */ file);
+    const { useGuideStore } = await at('/src/state/guide-store.ts');
+    useGuideStore.getState().goNow('kites');
+  });
+  await page.waitForTimeout(2500);
+  const before = (await view()).pitch;
+  // The room would offer it to all: here it is the game for one.
+  await page.evaluate(async () => {
+    const at = (file: string) => import(/* @vite-ignore */ file);
+    const { friendsFirst, useMiniGameStore } = await at(
+      '/src/state/minigame-store.ts',
+    );
+    friendsFirst.current = undefined;
+    useMiniGameStore.getState().start('kites', 'day');
+  });
+  await expect
+    .poll(async () => (await view()).owns, { timeout: 60_000 })
+    .toBe(true);
+  // A minute of play: the mouse goes up and up.
+  await page.evaluate(async () => {
+    const path = '/src/driving/hook.ts';
+    const { driver } = await import(/* @vite-ignore */ path);
+    driver.rig.look().pitch = 1.4;
+  });
+  await page.waitForTimeout(500);
+  await page.evaluate(async () => {
+    const path = '/src/state/minigame-store.ts';
+    const { useMiniGameStore } = await import(/* @vite-ignore */ path);
+    useMiniGameStore.getState().exit();
+  });
+  await expect.poll(async () => (await view()).plays).toBe(false);
+  await expect.poll(async () => (await view()).pitch).toBeCloseTo(before, 1);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/after-a-game.png` });
+});

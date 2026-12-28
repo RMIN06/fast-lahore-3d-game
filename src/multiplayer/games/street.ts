@@ -18,8 +18,10 @@ import type { SharedContext } from '../contract';
 import type { Member } from '../protocol';
 import { does, placeFor } from './order';
 import type { TurnSign } from './order';
-import { TEAM, other } from './rally-rules';
+import { other } from './rally-rules';
 import type { Team } from './rally-rules';
+import { chosen } from './setup/others';
+import { LOOKS_ON, sideName, teamName } from './table';
 import { Turns, fair } from './turns';
 
 // Street cricket for two teams: one bats, one of the other team bowls to him
@@ -68,7 +70,7 @@ export interface Standing {
   now: 0 | 1 | 2;
 }
 /** One letter for every ball; everybody of a team of `size` bats equally often. */
-export function standing(log: string, size: number): Standing {
+export function standing(log: string, size: number, about = BALLS): Standing {
   const blank = (): Innings => ({ runs: 0, balls: 0, outs: 0 });
   const s: Standing = { innings: [blank(), blank()], now: 0 };
   for (const c of log) {
@@ -78,7 +80,7 @@ export function standing(log: string, size: number): Standing {
     if (/\d/.test(c)) i.runs += Number(c);
     else i.outs += 1;
     if (
-      i.balls >= fair(size, BALLS) ||
+      i.balls >= fair(size, about) ||
       i.outs >= wickets(size) ||
       (s.now === 1 && i.runs > s.innings[0].runs)
     )
@@ -138,6 +140,9 @@ const FOLLOW = 3;
 /** No ball takes longer (s). */
 const LONGEST = 35;
 
+/** How far from the right moment the computer may swing (s): easy, medium, hard. */
+const MISTIMES = [0.24, 0.15, 0.09] as const;
+
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
 export class SharedStreet extends StreetSession {
@@ -146,6 +151,9 @@ export class SharedStreet extends StreetSession {
   /** The ball on this screen, counted over both innings. */
   turn = 0;
   readonly size: number;
+  /** Balls for a team, about. */
+  readonly balls: number;
+  private readonly mistimes: number;
   private readonly men: [Athlete[], Athlete[]];
   private readonly bats = new Map<Athlete, { visible: boolean }>();
   /** Boys of the street where a team is too small. */
@@ -185,10 +193,12 @@ export class SharedStreet extends StreetSession {
     });
     this.luck = luck;
     this.size = Math.max(teams[0].length, teams[1].length);
+    this.balls = chosen(room, 'streetcricket', 'balls');
+    this.mistimes = MISTIMES[chosen(room, 'streetcricket', 'level')]!;
     const turns = (this.turns = new Turns<StreetWord>(room, {
       words: streetWord,
       letters: /^[0-4bwoch]*$/,
-      over: (log) => standing(log, this.size).now === 2,
+      over: (log) => this.count(log).now === 2,
       owner: (p) => this.roles(p).batter,
       hear: (p, w, from) => {
         const { batter, bowler } = this.roles(p);
@@ -229,15 +239,16 @@ export class SharedStreet extends StreetSession {
     this.mark.renderOrder = 4;
     stage.root.add(this.mark);
     this.come();
-    aimWithMouse(room);
+    if (!room.watching) aimWithMouse(room);
     turns.listen();
   }
 
   // --------------------------------------------------------------------- roles
 
+  private count = (log: string) => standing(log, this.size, this.balls);
   private roles(p: number) {
     const { teams, seed, picks } = this.room.match;
-    const s = standing(this.turns.log.slice(0, p), this.size);
+    const s = this.count(this.turns.log.slice(0, p));
     const first = (seed % 2) as Team;
     const inn: 0 | 1 = s.now === 0 ? 0 : 1;
     const side = inn ? other(first) : first;
@@ -257,13 +268,13 @@ export class SharedStreet extends StreetSession {
   }
   /** Who bats and bowls now and next; the captain may put in others for the next ball. */
   turnSign(): TurnSign | undefined {
-    const { turns, size } = this;
+    const { turns } = this;
     const { log, team } = turns;
     if (this.over) return undefined;
     const p = log.length;
     const r = this.roles(p);
-    const ends = standing(`${log}0`, size).now !== r.inn;
-    const count = standing(log, size).innings[r.inn].balls + 1;
+    const ends = this.count(`${log}0`).now !== r.inn;
+    const count = this.count(log).innings[r.inn].balls + 1;
     const { teams, picks } = this.room.match;
     const then = (t: Team, role: 'bat' | 'bowl') =>
       placeFor(picks, t, role, p + 1, count, teams[t].length);
@@ -283,7 +294,7 @@ export class SharedStreet extends StreetSession {
           : !ends && (turns.isYou(bat) || turns.isYou(bowl))
             ? 'next'
             : undefined,
-      ...(ends
+      ...(ends || this.room.watching
         ? {}
         : {
             pick: {
@@ -298,7 +309,7 @@ export class SharedStreet extends StreetSession {
   }
   private who = (m: Member | undefined) => this.room.nameOf(m ?? { bot: 1 });
   private get over() {
-    return standing(this.turns.log, this.size).now === 2;
+    return this.count(this.turns.log).now === 2;
   }
 
   /** The next ball, with the next batter and bowler. */
@@ -428,7 +439,7 @@ export class SharedStreet extends StreetSession {
     super.click();
     if (!turns.decides(batter)) return undefined;
     this.plan ??= {
-      error: (own() + own() - 1) * 0.15,
+      error: (own() + own() - 1) * this.mistimes,
       click: { ago: 0, hard: own() < 0.7, aim: (own() - 0.5) * 1.1 },
     };
     return this.t >= this.right + this.plan.error ? this.plan.click : undefined;
@@ -560,18 +571,18 @@ export class SharedStreet extends StreetSession {
 
   /** Runs of Team A and Team B. */
   teamRuns(log = this.turns.log): [number, number] {
-    const [x, y] = standing(log, this.size).innings;
+    const [x, y] = this.count(log).innings;
     return this.room.match.seed % 2 ? [y.runs, x.runs] : [x.runs, y.runs];
   }
   private finish(): MiniGameResult {
-    const { turns, size, room } = this;
+    const { turns, room } = this;
     const first = (room.match.seed % 2) as Team;
-    const { innings } = standing(turns.log, size);
+    const { innings } = this.count(turns.log);
     return turns.result(
       this.teamRuns(),
       innings.map(
         (i, n) =>
-          `${TEAM[n ? other(first) : first]}: ${i.runs} runs in ${i.balls} balls, ${i.outs} out`,
+          `${teamName(room, n ? other(first) : first)}: ${i.runs} runs in ${i.balls} balls, ${i.outs} out`,
       ),
     );
   }
@@ -580,15 +591,17 @@ export class SharedStreet extends StreetSession {
   }
 
   override hud(): MiniGameHud {
-    const { turns, turn, size, phase } = this;
+    const { turns, turn, size, phase, room } = this;
     const { batter, bowler, side, inn } = this.roles(turn);
     // The ball that is just called counts already.
     const seen = turns.log.slice(0, turn + (phase === 'called' ? 1 : 0));
     const [a, b] = this.teamRuns(seen);
-    const s = standing(turns.log.slice(0, turn), size).innings;
+    const s = this.count(turns.log.slice(0, turn)).innings;
     const bats = turns.isYou(batter),
       bowls = turns.isYou(bowler);
-    const target = inn ? ` · ${TEAM[side]} needs ${s[0].runs + 1}` : '';
+    const target = inn
+      ? ` · ${teamName(room, side)} needs ${s[0].runs + 1}`
+      : '';
     const now = !turns.started
       ? `Waiting for ${turns.missing}…`
       : phase === 'called' && this.last
@@ -601,15 +614,20 @@ export class SharedStreet extends StreetSession {
               ? 'You bowl'
               : `${this.who(batter)} bats, ${this.who(bowler)} bowls`;
     return {
-      score: `A ${a} – ${b} B`,
+      score: room.teamNames
+        ? `${sideName(room, 0, turns.team)} ${a} – ${b} ${sideName(room, 1, turns.team)}`
+        : `A ${a} – ${b} B`,
       status:
-        `${now} · ball ${s[inn].balls + 1} of ${fair(size, BALLS)} · ${s[inn].outs} of ${wickets(size)} out${target}` +
+        `${now} · ball ${s[inn].balls + 1} of ${fair(size, this.balls)} · ${s[inn].outs} of ${wickets(size)} out${target}` +
         (this.news && phase === 'ready' ? ` · ${this.news}` : ''),
-      help: bowls
-        ? 'W A S D: where the ball lands (green ring). 1 fast, 2 slow, 3 turning: bowls. Esc leaves.'
-        : bats
-          ? 'Mouse or A D: where to. Left click or Space: hit hard. Right click: soft push. Swing when the ball is at the bat, the arrow turns green. On the full to a wall is out. Esc leaves.'
-          : `You are in ${TEAM[turns.team]}, which ${turns.team === side ? 'bats' : 'fields'} now. Past the line 1, side 2, lost ball 3, far fence 4. Esc leaves.`,
+      ...(room.watching ? { keys: [] } : {}),
+      help: room.watching
+        ? LOOKS_ON
+        : bowls
+          ? 'W A S D: where the ball lands (green ring). 1 fast, 2 slow, 3 turning: bowls. Esc: leave'
+          : bats
+            ? 'Mouse or A D: where to. Left click or Space: hit hard. Right click: soft push. Swing when the ball is at the bat, the arrow turns green. On the full to a wall is out. Esc: leave'
+            : `You are in ${teamName(room, turns.team)}, which ${turns.team === side ? 'bats' : 'fields'} now. Past the line 1, side 2, lost ball 3, far fence 4. Esc: leave`,
     };
   }
 

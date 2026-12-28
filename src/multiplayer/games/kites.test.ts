@@ -215,3 +215,18 @@ test('the start waits for the walking map', async () => {
   s.dispose();
   r.list[0]!.game.dispose();
 });
+
+test('with names for the teams everybody still knows which score is his', () => {
+  const r = friendsRoom(
+    2,
+    { id: 'kites', mode: 'duel', names: ['Team A', 'Team B'], eyes: true },
+    (ctx) => new SharedKites(ctx),
+  );
+  r.run(1, idle);
+  expect(r.list.map((f) => f.game.hud().score)).toEqual([
+    'Team A (you) 0 – 0 Team B',
+    'Team B (you) 0 – 0 Team A',
+    'Team A 0 – 0 Team B',
+  ]);
+  r.list.forEach((f) => f.game.dispose());
+});

@@ -22,21 +22,28 @@ const KEYS: Readonly<Record<View, GameCard['keys']>> = {
   ],
 };
 
+/** Only with friends: alone it is chosen before the match. */
+const CAMERA = ['V', 'other camera, only for you'] as const;
+
+/** Among friends everybody is his own man all the time. */
+export const keysWithFriends = (of: View): GameCard['keys'] => [
+  ...KEYS[of].filter(([, what]) => what !== 'change player'),
+  CAMERA,
+];
+
 let view: View = 'side';
 /** The view that is chosen on the setup screen: its keys stand beside it. */
 export const showKeysOf = (chosen: View, alone = true): void => {
   view = chosen;
   changes = alone;
 };
-/** Among friends everybody is his own man all the time. */
+/** False among friends. */
 let changes = true;
 
 /** Beside the setup screen and the pause menu. */
 export const card: GameCard = {
   goal: 'Futsal on the campus court. Pass to your friends, get past the others and score more goals than they do.',
   get keys() {
-    return changes
-      ? KEYS[view]
-      : KEYS[view].filter(([, what]) => what !== 'change player');
+    return changes ? KEYS[view] : keysWithFriends(view);
   },
 };

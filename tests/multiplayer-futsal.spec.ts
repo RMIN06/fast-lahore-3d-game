@@ -16,7 +16,7 @@ import {
 // runs the same game without a picture, once for each of them as the host, and
 // two pages only with TWO_CAMPUSES=1.
 
-const SHOTS = '.superpowers/shots';
+const SHOTS = process.env.SHOTS ?? '.superpowers/shots';
 
 declare global {
   interface Window {
@@ -81,6 +81,7 @@ async function prepare(page: Page) {
       past.push({
         t: Date.now(),
         men: g.men.map((m) => [m.who.at.x, m.who.at.z]),
+        phase: `${g.match.phase} ${g.match.restart?.kind ?? ''}`.trim(),
       });
       if (past.length > 2000) past.shift();
     };
@@ -196,7 +197,14 @@ async function play(host: Side, guest: Side) {
   const sides = [host, guest];
   for (const page of sides)
     await expect
-      .poll(async () => (await seen(page))?.started, { timeout: 60_000 })
+      .poll(
+        async () => {
+          // Who plays has just pressed a key; without one the browser keeps the mouse.
+          if ('getByTestId' in page) await page.keyboard.press('Shift');
+          return (await seen(page))?.started;
+        },
+        { timeout: 60_000 },
+      )
       .toBe(true);
   await shoot(
     'screenshot' in host ? host : guest,
@@ -206,12 +214,21 @@ async function play(host: Side, guest: Side) {
     await expect
       .poll(async () => (await seen(page))?.phase, { timeout: 30_000 })
       .toMatch(/play|restart/);
-  // The mouse aims from the start: the first click already plays.
+  // The mouse aims from the start. If the game took more than 5 s to come, the browser
+  // refuses it, and the first keys of the player ask again (futsal-mouse.ts).
   for (const page of sides)
     if ('getByTestId' in page)
-      expect(
-        await page.evaluate(() => document.pointerLockElement?.tagName),
-      ).toBe('CANVAS');
+      await expect
+        .poll(
+          async () => {
+            const has = () =>
+              page.evaluate(() => document.pointerLockElement?.tagName);
+            if (!(await has())) await tap(page, 'KeyW');
+            return has();
+          },
+          { timeout: 5_000 },
+        )
+        .toBe('CANVAS');
   expect((await seen(host))!.leading).toBe(true);
   expect((await seen(guest))!.leading).toBe(false);
   expect((await seen(host))!.you).not.toBe((await seen(guest))!.you);
@@ -255,8 +272,14 @@ async function play(host: Side, guest: Side) {
   );
   const far: number[] = [];
   const each: number[][] = [];
+  const gaps: string[] = [];
   let k = 0;
+  let shown = 0;
   for (const m of theirs!) {
+    // After a pause of the guest's page (a screenshot) this may still be the
+    // picture from before it, with the time of now.
+    const pause = m.t - shown;
+    shown = m.t;
     // Before that everybody walked in by himself.
     if (m.t < before[0]!.t) continue;
     while (k + 1 < ours!.length && ours![k + 1]!.t <= m.t) k += 1;
@@ -265,6 +288,7 @@ async function play(host: Side, guest: Side) {
     const from = ours![k]!,
       to = ours![k + 1];
     if (!to || from.t > m.t || to.t - from.t > 120) continue;
+    const old = pause > 120 || (m.behind ?? 0) > 60;
     const part = (m.t - from.t) / (to.t - from.t || 1);
     m.men.forEach(([x, z], i) => {
       const [ax, az] = from.men[i]!,
@@ -273,6 +297,11 @@ async function play(host: Side, guest: Side) {
         x - ax - (bx - ax) * part,
         z - az - (bz - az) * part,
       );
+      if (gap > 1.2)
+        gaps.push(
+          `${((m.t - before[0]!.t) / 1000).toFixed(2)} s, man ${i}: ${gap.toFixed(2)} m, host ${ax.toFixed(1)} ${az.toFixed(1)} (${from.phase ?? '?'}), guest ${x.toFixed(1)} ${z.toFixed(1)} (${m.phase ?? '?'}), pause ${pause.toFixed(0)} ms${old ? ', old picture' : ''} ${m.line ?? ''}`,
+        );
+      if (old) return;
       far.push(gap);
       (each[i] ??= []).push(gap);
     });
@@ -285,6 +314,13 @@ async function play(host: Side, guest: Side) {
   console.log(
     `each man, 95% under: ${men.map((m) => m.toFixed(2)).join(' ')}; host is ${(await seen(host))!.you}, guest ${(await seen(guest))!.you}`,
   );
+  if (gaps.length)
+    console.log(
+      `${gaps.length} gaps over 1.2 m:\n${gaps
+        .filter((_, i) => i < 24 || i % 8 === 0)
+        .slice(0, 90)
+        .join('\n')}`,
+    );
   const fps = [ours!, theirs!].map((l) =>
     Math.round((1000 * l.length) / (l.at(-1)!.t - l[0]!.t)),
   );
@@ -294,10 +330,35 @@ async function play(host: Side, guest: Side) {
   );
   expect(far.length).toBeGreaterThan(100);
   expect(at(0.95)).toBeLessThan(0.7);
+  // One man alone does not show in the number for all of them.
+  men.forEach((m, i) => expect(m, `man ${i}`).toBeLessThan(1));
   for (const r of rates) {
     expect(r.messages).toBeLessThan(20);
     expect(r.most).toBeLessThan(1600);
   }
+
+  // V is the other camera, for this player alone; play goes on for both.
+  const page = ('screenshot' in host ? host : guest) as Page;
+  const name = page === host ? 'host' : 'guest';
+  const from = () =>
+    page.evaluate(() => {
+      const g = window.__futsal!.game()!;
+      const { x, z } = g['ctx'].camera.position;
+      return { side: g.side, b: g.stage.b(x, z) };
+    });
+  // The camera of both teams stands at the side line without trees.
+  expect((await from()).side).toBe(true);
+  expect((await from()).b).toBeLessThan(-12);
+  await page.keyboard.press('KeyV');
+  await page.waitForTimeout(900);
+  expect((await from()).side).toBe(false);
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(500);
+  await shoot(page, `${name}-behind`);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.press('KeyV');
+  await page.waitForTimeout(500);
+  expect((await from()).side).toBe(true);
 
   const [one, two] = await Promise.all(sides.map(seen));
   expect(Math.abs(one!.clock - two!.clock)).toBeLessThan(1);
@@ -306,7 +367,11 @@ async function play(host: Side, guest: Side) {
   await Promise.all([lay(host, 'pass', true), lay(guest, 'pass', false)]);
   await guest.waitForTimeout(2200);
   await shoot(guest, 'guest-pass');
+  // The second team plays to the left. Without a direction the safest man gets it.
+  await guest.keyboard.down('KeyA');
+  await guest.waitForTimeout(100);
   await tap(guest, 'KeyJ');
+  await guest.keyboard.up('KeyA');
   await expect
     .poll(async () => (await seen(host))!.passed, {
       timeout: 5000,
@@ -346,14 +411,18 @@ async function play(host: Side, guest: Side) {
   expect((await seen(host))!.late).toBe(0);
 
   // The host leaves with Esc; the match goes on where it was.
-  const { clock } = (await seen(host))!;
+  const { clock, score: left } = (await seen(host))!;
   await host.keyboard.press('Escape');
   await expect
     .poll(async () => (await seen(guest))?.leading, { timeout: 10_000 })
     .toBe(true);
   await guest.waitForTimeout(4000);
   const alone = (await seen(guest))!;
-  expect(alone.score).toBe(score);
+  // No goal is lost; in these seconds one more may fall.
+  const goals = (score: string) => score.split('-').map(Number);
+  const more = goals(alone.score).map((n, i) => n - goals(left)[i]!);
+  expect(Math.min(...more)).toBeGreaterThanOrEqual(0);
+  expect(more[0]! + more[1]!).toBeLessThanOrEqual(1);
   expect(alone.clock).toBeLessThan(clock);
   expect(alone.clock).toBeGreaterThan(clock - 20);
   await shoot(guest, 'guest-alone');
@@ -406,7 +475,9 @@ async function against(browser: Browser, leads: 'page' | 'friend') {
       most: 5,
     });
     await page.waitForFunction(() => window.__room!.store.getState().offer);
-    await page.evaluate(() => window.__room!.store.getState().answer(true));
+    // As a friend does it: Y opens the start screen, a click says ready.
+    await page.keyboard.press('KeyY');
+    await page.getByTestId('lobby-go').click();
     await play(plain, page);
   }
   expect(errors).toEqual([]);
@@ -421,6 +492,60 @@ for (const leads of ['page', 'friend'] as const)
     test.setTimeout(400_000);
     await against(browser, leads);
   });
+
+test('somebody who watches sees the match of a friend against the computer', async ({
+  browser,
+}) => {
+  test.setTimeout(400_000);
+  const friends = await openFriends(browser, 1, {
+    games: [{ graphics: 'low' }],
+  });
+  const page = friends.pages[0]!;
+  const errors = complaints([page]);
+  await prepare(page);
+  const { Plain: Friend } = (await vite!.ssrLoadModule(
+    '/tests/multiplayer-futsal-friend.ts',
+  )) as { Plain: new (rooms: string, code: string) => Plain };
+  const plain = new Friend(ROOMS, friends.code);
+  await page.waitForFunction(
+    () => window.__room!.store.getState().peers.length === 1,
+  );
+  plain.solo();
+  const says = setInterval(() => plain.watched(), 2000);
+  // He is already playing when the other one comes.
+  await expect
+    .poll(async () => (await seen(plain))?.phase, { timeout: 40_000 })
+    .toBe('play');
+  await page.evaluate(async (whom) => {
+    const at = '/src/multiplayer/side.ts';
+    const { useSideStore } = await import(/* @vite-ignore */ at);
+    const wait = setInterval(() => {
+      if (!useSideStore.getState().solos[whom]) return;
+      clearInterval(wait);
+      useSideStore.getState().watch(whom);
+    }, 200);
+  }, plain.you);
+  await expect
+    .poll(async () => (await seen(page))?.started, { timeout: 90_000 })
+    .toBe(true);
+  for (const key of ['KeyW', 'KeyD', 'KeyJ'] as const) {
+    await plain.keyboard.down(key);
+    await page.waitForTimeout(1500);
+    await plain.keyboard.up(key);
+  }
+  await shoot(page, 'watching');
+  const [his, ours] = await Promise.all([seen(plain), seen(page)]);
+  expect(Math.abs(his!.clock - ours!.clock)).toBeLessThan(2);
+  expect(ours!.score).toBe(his!.score);
+  expect(ours!.men).not.toContain('You');
+  await page.keyboard.press('KeyV');
+  await page.waitForTimeout(1500);
+  await shoot(page, 'watching-near');
+  clearInterval(says);
+  expect(errors).toEqual([]);
+  plain.close();
+  await friends.close();
+});
 
 test('two pages on one pitch', async ({ browser }) => {
   test.skip(

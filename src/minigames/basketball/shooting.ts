@@ -125,7 +125,7 @@ export class Shooting implements Session {
   private readonly friend: Athlete;
   private readonly path: Path;
   protected readonly racks: Racks | undefined;
-  private readonly screen = new HoopScreen('basketball');
+  protected readonly screen = new HoopScreen('basketball');
   private readonly pause: Pause;
   private readonly arrival = new Arrival();
   private readonly mark: Mesh;
@@ -263,6 +263,10 @@ export class Shooting implements Session {
   }
   protected get you() {
     return this.man.who;
+  }
+  /** How full the bar of whoever shoots is. */
+  protected get power() {
+    return this.charger.value;
   }
   /** The one at this keyboard shoots now. */
   protected get mine() {
@@ -407,7 +411,7 @@ export class Shooting implements Session {
   // ------------------------------------------------------------------ words
 
   /** The one way of everything that happens. */
-  private moment(m: Moment) {
+  protected moment(m: Moment) {
     this.onMoment?.(m);
     const { crowd } = this.stage;
     switch (m.what) {
@@ -637,7 +641,7 @@ export class Shooting implements Session {
   // ----------------------------------------------------------------- people
 
   private shoots(dt: number) {
-    const { you, man, ctx, goal, charger } = this;
+    const { you, man, ctx, goal } = this;
     const { h } = man;
     const mine = this.ball('you');
     const shot = this.mode === 'freethrows' ? SET_SHOT : JUMPER;
@@ -656,7 +660,7 @@ export class Shooting implements Session {
     // ---- the way of the body into the shot follows the bar
     // (never still on the run: he would stay down, too far from his place).
     const there = Math.hypot(you.at.x - goal.x, you.at.z - goal.z) < 0.3;
-    const down = charger.value > 0 && mine && !this.fired && there;
+    const down = this.power > 0 && mine && !this.fired && there;
     if (down && !makes && !(you.busy && you.motion === TAKE)) h.act(shot);
     if (you.motion === shot && you.busy && !this.fired && mine) {
       const low = shot.contact * 0.48;
@@ -934,9 +938,21 @@ export class Shooting implements Session {
     mark.quaternion.copy(this.ctx.camera.quaternion);
   }
 
+  /** For somebody who only looks on: a place of its own, and how wide it sees. */
+  protected aside?(at: Vector3, look: Vector3): number | undefined;
+  private looksOn = false;
   /** Behind you and a little to the side: the whole body and the ring. */
   private film(dt: number) {
     const { you, ctx, stage } = this;
+    const wide = this.aside?.(at, look);
+    const cut = this.looksOn !== Boolean(wide);
+    this.looksOn = Boolean(wide);
+    if (wide) {
+      inside(stage.court, at, 0.35);
+      if (cut) stage.cutTo(at, look);
+      stage.film(dt, at, look, wide, 2.5);
+      return;
+    }
     if (this.phase === 'menu') {
       const { yaw } = you;
       const s = Math.sin(yaw),
@@ -966,7 +982,7 @@ export class Shooting implements Session {
     // Lower than the aim: the feet stand above the strip, the ring is high up.
     const d = Math.hypot(look.x - at.x, look.z - at.z);
     look.y = at.y + (look.y - at.y) * 0.75 - d * 0.265;
-    if (this.here < 0.05 && this.spot === 0) stage.cutTo(at, look);
+    if (cut || (this.here < 0.05 && this.spot === 0)) stage.cutTo(at, look);
     // The picture follows the hand at once, except on the way to a new place.
     stage.film(dt, at, look, 52, 7, 16 + 60 * clamp(this.here - 0.5, 0, 1));
   }
@@ -1018,7 +1034,7 @@ export class Shooting implements Session {
       colors: COLORS,
     };
   }
-  private words() {
+  protected words() {
     const { screen, state: s, told } = this;
     if (this.phase === 'menu') {
       screen.duel(undefined);

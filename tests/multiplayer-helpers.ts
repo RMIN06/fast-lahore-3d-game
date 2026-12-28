@@ -1,17 +1,25 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import type { GroupSize } from '../src/multiplayer/protocol';
-import { startNewGame } from './helpers';
+import { startNewGame, waitForGame } from './helpers';
 import type { NewGame } from './helpers';
 
 /** Wrangler stands beside the repository (or where WRANGLER says); it needs no account to run here. */
 const WRANGLER =
   process.env.WRANGLER ??
   '../tools/wrangler/node_modules/wrangler/bin/wrangler.js';
+/** Without wrangler the plain server runs: the same rooms, but it takes every page. */
+export const CLOUDFLARE = existsSync(WRANGLER);
 const SERVER = 'src/multiplayer/server';
 const PORT = 8787;
 export const ROOMS = `ws://127.0.0.1:${PORT}`;
@@ -39,12 +47,15 @@ export async function startRooms(): Promise<() => Promise<void>> {
   );
   const child = spawn(
     process.execPath,
-    [
-      WRANGLER,
-      ...['dev', '--config', config],
-      ...['--port', String(PORT), '--local', '--show-interactive-dev-session'],
-      'false',
-    ],
+    existsSync(WRANGLER)
+      ? [
+          WRANGLER,
+          ...['dev', '--config', config],
+          ...['--port', String(PORT), '--local'],
+          ...['--show-interactive-dev-session', 'false'],
+        ]
+      : // The same rules without the layer of Cloudflare.
+        ['--import', 'tsx', 'scripts/rooms-local.ts', String(PORT)],
     {
       stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' },
@@ -123,12 +134,15 @@ export async function openFriends(
     });
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('crash', () => errors.push('the page crashed'));
-    await startNewGame(page, options.games?.[i]).catch((e: unknown) => {
-      throw new Error(
-        `Friend ${i + 1} did not get into the game. Errors of the page:\n${errors.slice(0, 10).join('\n')}`,
-        { cause: e },
-      );
-    });
+    await startNewGame(page, options.games?.[i])
+      // A busy computer needs more than a minute for the campus.
+      .catch(() => waitForGame(page))
+      .catch((e: unknown) => {
+        throw new Error(
+          `Friend ${i + 1} did not get into the game. Errors of the page:\n${errors.slice(0, 10).join('\n')}`,
+          { cause: e },
+        );
+      });
     await enterRoom(page, `Friend ${i + 1}`, code || (options.size ?? 5));
     const room = await page.evaluate(() => {
       const { code, you } = window.__room!.store.getState();

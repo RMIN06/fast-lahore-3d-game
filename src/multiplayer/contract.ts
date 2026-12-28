@@ -14,6 +14,7 @@ import type {
 } from './protocol';
 import type { TurnSign } from './games/order';
 import type { Plan } from './server/teams';
+import type { Note } from './net/notes';
 
 // What the parts of multiplayer know of each other. Without a room nothing of
 // this runs: see docs/MULTIPLAYER.md.
@@ -70,6 +71,24 @@ export interface RoomWire {
   onPlay: (fn: (from: string, event: unknown) => void) => () => void;
   /** `from` is the player id. */
   onVoice: (fn: (from: string, sound: Uint8Array) => void) => () => void;
+  /**
+   * For everybody in the room, also outside the match (net/notes.ts). A note may
+   * be lost: what counts is said again. `key`: only the newest one is of use.
+   */
+  sendNote: (note: Note, key?: string) => void;
+  onNote: (fn: (from: string, note: Note) => void) => () => void;
+}
+
+/** One question of the start screen of a game with friends. */
+export interface SetupRow {
+  /** Small letters only. */
+  id: string;
+  label: string;
+  options: readonly string[];
+  /** The option that is chosen at first. */
+  first: number;
+  /** Everybody chooses this one for himself (the camera, the voices), also during the match. */
+  mine?: boolean;
 }
 
 /** A shared game: the host component runs its session like any mini-game. */
@@ -86,6 +105,16 @@ export interface SharedContext extends MiniGameContext {
   lookOf: (member: Member) => PeerLook | undefined;
   send: (event: unknown) => boolean;
   onEvent: (fn: (from: string, event: unknown) => void) => void;
+  /**
+   * The option chosen in this row of `SharedGame.setup`. Rows of the leader stay
+   * as they are for the whole match; `mine` rows may change at any moment.
+   * Undefined (in tests, or a row that is not known): take your own `first`.
+   */
+  choice?: (row: string) => number | undefined;
+  /** What the two teams are called, for the score and the signs. */
+  teamNames?: readonly [string, string];
+  /** You are in no team and only look on: no keys, nothing is sent, nothing waits for you. */
+  watching?: boolean;
 }
 
 /** A game with turns also says who plays now and who is next. */
@@ -103,5 +132,11 @@ export interface SharedGame {
   sides: Sides;
   /** Places in a team; more friends play on a court of their own. */
   most?: number;
+  /** The start screen, in this order; the names of two teams are asked by themselves. */
+  setup?: readonly SetupRow[];
+  /** Can be played against the computer while the friends in the room watch it. */
+  alone?: boolean;
+  /** Kinds (`k`) of events of which only the newest is of use to those who watch. */
+  live?: readonly string[];
   start: (ctx: SharedContext) => SharedSession;
 }

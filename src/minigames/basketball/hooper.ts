@@ -139,7 +139,7 @@ const PUSH = 0.26,
   FLOOR = 0.47,
   MEET = 0.7;
 /** Seconds of one crossover. */
-const CROSS: Record<Cross, number> = {
+export const CROSS: Record<Cross, number> = {
   front: 0.36,
   legs: 0.42,
   back: 0.44,
@@ -212,6 +212,13 @@ export class Hooper {
     who.stand(stance);
   }
 
+  /** How many motions he has begun. */
+  acts = 0;
+  /** The part of `who.yaw` that a spin move has added so far (rad). */
+  get spin() {
+    return this.cross === 'spin' ? -this.side * this.spun : 0;
+  }
+
   /** The ball is in the hand now, not on its way to the ground. */
   get inHand() {
     return this.pose !== 'dribble' || (this.touching && !this.cross);
@@ -220,6 +227,7 @@ export class Hooper {
   /** Plays a motion out of whatever the body does now. */
   act(m: Motion, at = 0, rate = 1) {
     const { who, now, sent } = this;
+    this.acts += 1;
     if (who.busy) {
       const p = who.posture;
       for (const [k, v] of [

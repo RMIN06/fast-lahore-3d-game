@@ -3,7 +3,7 @@ import type { Rival } from '../../minigames/board/rival';
 import { CarromSession, PAIR } from '../../minigames/carrom/game';
 import { Slide } from '../../minigames/carrom/physics';
 import { think } from '../../minigames/carrom/player';
-import type { Shot } from '../../minigames/carrom/player';
+import type { Level, Shot } from '../../minigames/carrom/player';
 import { colorOf, COINS, QUEEN } from '../../minigames/carrom/rules';
 import type { Side } from '../../minigames/carrom/rules';
 import { TOP } from '../../minigames/carrom/set';
@@ -27,14 +27,16 @@ import { does, placeFor } from './order';
 import type { TurnSign } from './order';
 import { other } from './rally-rules';
 import type { Team } from './rally-rules';
-import { Crew, Table } from './table';
+import { chosen } from './setup/others';
+import { Crew, LOOKS_ON, Table } from './table';
 
 // Carrom for two teams at one table, one board. Everybody sits on the side of
 // his team and sees every stroke; partners take turns whenever the turn comes
 // back to their team.
 
-/** Seconds for one stroke. */
+/** Seconds for one stroke, when the leader has chosen nothing else. */
 export const STROKE_S = 30;
+const LEVELS: readonly Level[] = ['easy', 'medium', 'hard'];
 /** The end stays on the board so long (s). */
 const SHOW_END = 4;
 /** The striker of a friend stands ready so long before it flies (s). */
@@ -92,7 +94,7 @@ export class SharedCarrom extends CarromSession {
     );
     this.crew = crew;
     this.turns = new Table(crew, opening(room.match.seed), {
-      limit: STROKE_S,
+      limit: chosen(room, 'carrom', 'stroke'),
       player: (s) =>
         s.over
           ? undefined
@@ -247,7 +249,7 @@ export class SharedCarrom extends CarromSession {
 
   override update(dt: number) {
     if (this.phase === 'done') return;
-    this.crew.time += dt;
+    this.crew.tick(dt);
     this.turns.update();
     this.follows(dt);
     super.update(dt);
@@ -271,7 +273,8 @@ export class SharedCarrom extends CarromSession {
       this.grabbed = false;
       this.planned = undefined;
       this.wait = 0;
-      this.thinking = think(this.board, this.discs, 'medium', this.ctx.random);
+      const level = LEVELS[chosen(this.room, 'carrom', 'level')]!;
+      this.thinking = think(this.board, this.discs, level, this.ctx.random);
       this.phase = 'think';
     }
   }
@@ -352,13 +355,17 @@ export class SharedCarrom extends CarromSession {
       now: does(room.nameOf(player), 'play'),
       next: `${does(room.nameOf(then), 'play')} when no coin goes down`,
       you: crew.isYou(player) ? 'now' : crew.isYou(then) ? 'next' : undefined,
-      pick: {
-        does: 'plays next for your team',
-        who: placeFor(picks, team, 'play', n, n, size),
-        size,
-        open: true,
-        order: { team, role: 'play', from: n, n },
-      },
+      ...(crew.watching
+        ? {}
+        : {
+            pick: {
+              does: 'plays next for your team',
+              who: placeFor(picks, team, 'play', n, n, size),
+              size,
+              open: true,
+              order: { team, role: 'play', from: n, n },
+            },
+          }),
     };
   }
 
@@ -370,7 +377,8 @@ export class SharedCarrom extends CarromSession {
     return {
       ...base,
       // At the end nobody chooses the next board.
-      keys: this.phase === 'over' ? [] : base.keys,
+      keys: this.phase === 'over' || crew.watching ? [] : base.keys,
+      ...(crew.watching ? { help: LOOKS_ON } : {}),
       board: {
         ...board,
         players: board.players.map((p, i) => ({

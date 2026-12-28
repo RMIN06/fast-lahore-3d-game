@@ -4,7 +4,14 @@ import { LazySession } from '../../minigames/lazy';
 import type { MiniGameId } from '../../minigames/schema';
 import type { Session } from '../../minigames/types';
 import type { SharedContext, SharedGame, SharedSession } from '../contract';
+import { useSideStore } from '../side';
 import { useRoomStore } from '../store';
+import { setup as armwrestling } from './setup/armwrestling';
+import { setup as basketball } from './setup/basketball';
+import { setup as cricket } from './setup/cricket';
+import { setup as futsal } from './setup/futsal';
+import { setups } from './setup/others';
+import { setupOf } from './setup/rally';
 
 // The games that friends can play together. SharedGameHost runs them.
 
@@ -21,7 +28,10 @@ export const later =
         load: async () => {
           const start = await patient(load).catch((error: unknown) => {
             // The others must not wait for him.
-            useRoomStore.getState().quitMatch();
+            const side = useSideStore.getState();
+            if (side.solo) side.endSolo();
+            else if (side.watching) side.stopWatching();
+            else useRoomStore.getState().quitMatch();
             throw error;
           });
           return { ...about, start: () => (game = start(ctx)) };
@@ -42,11 +52,18 @@ export const titleOf = (id: MiniGameId): string =>
 export const placesOf = (game: string): number =>
   SHARED_GAMES.find((g) => g.id === game)?.most ?? 8;
 
+/** The start screen of a game without a file of its own. */
+const own = (id: MiniGameId) => {
+  const setup = setups[id];
+  return setup ? { setup } : {};
+};
+
 /** Everybody for himself, in all its modes or only in some of them. */
 const each = (id: MiniGameId, ...some: string[]): SharedGame => ({
   id,
   modes: some.length ? some : MINIGAMES[id].modes.map((m) => m.id),
   sides: 'each',
+  ...own(id),
   start: later(id, () => import('./each-games').then((m) => m.startEach)),
 });
 
@@ -55,6 +72,8 @@ const rally = (id: 'badminton' | 'tabletennis'): SharedGame => ({
   modes: ['game', 'quick'],
   sides: 'two',
   most: 2,
+  setup: setupOf(id),
+  alone: true,
   start: later(id, () => import('./rally').then((m) => m.startRally(id))),
 });
 
@@ -63,6 +82,10 @@ export const SHARED_GAMES: readonly SharedGame[] = [
     id: 'cricket',
     modes: ['match'],
     sides: 'two',
+    setup: cricket,
+    alone: true,
+    // Only who decides the ball needs every step of a fielder.
+    live: ['go'],
     start: later('cricket', () =>
       import('./cricket').then((m) => m.startCricket),
     ),
@@ -72,12 +95,18 @@ export const SHARED_GAMES: readonly SharedGame[] = [
     modes: ['3v3', '5v5', 'quick'],
     sides: 'two',
     most: 5,
+    setup: futsal,
+    alone: true,
+    live: ['s', 'me'],
     start: later('futsal', () => import('./futsal').then((m) => m.startFutsal)),
   },
   {
     id: 'basketball',
     modes: ['duel', 'freethrows', 'shootout'],
     sides: 'two',
+    setup: basketball,
+    alone: true,
+    live: ['me'],
     start: later('basketball', () =>
       import('./basketball').then((m) => m.startBasketball),
     ),
@@ -86,18 +115,24 @@ export const SHARED_GAMES: readonly SharedGame[] = [
     id: 'chess',
     modes: ['medium'],
     sides: 'two',
+    ...own('chess'),
     start: later('chess', () => import('./chess').then((m) => m.startChess)),
   },
   {
     id: 'carrom',
     modes: ['two'],
     sides: 'two',
+    ...own('carrom'),
+    live: ['aim'],
     start: later('carrom', () => import('./carrom').then((m) => m.startCarrom)),
   },
   {
     id: 'armwrestling',
     modes: ['medium'],
     sides: 'two',
+    setup: armwrestling,
+    alone: true,
+    live: ['do'],
     start: later('armwrestling', () =>
       import('./armwrestling').then((m) => m.startArmwrestling),
     ),
@@ -106,12 +141,15 @@ export const SHARED_GAMES: readonly SharedGame[] = [
     id: 'kites',
     modes: ['day'],
     sides: 'two',
+    ...own('kites'),
+    live: ['kites'],
     start: later('kites', () => import('./kites').then((m) => m.startKites)),
   },
   {
     id: 'streetcricket',
     modes: ['three'],
     sides: 'two',
+    ...own('streetcricket'),
     start: later('streetcricket', () =>
       import('./street').then((m) => m.startStreet),
     ),
@@ -132,6 +170,7 @@ export const SHARED_GAMES: readonly SharedGame[] = [
     id: 'fogfriend',
     modes: MINIGAMES.fogfriend.modes.map((m) => m.id),
     sides: 'each',
+    ...own('fogfriend'),
     start: later('fogfriend', () =>
       import('./fogfriend').then((m) => m.startFog),
     ),
@@ -141,6 +180,7 @@ export const SHARED_GAMES: readonly SharedGame[] = [
     id: 'afterdark',
     modes: MINIGAMES.afterdark.modes.map((m) => m.id),
     sides: 'each',
+    ...own('afterdark'),
     start: later('afterdark', () =>
       import('./afterdark').then((m) => m.startNight),
     ),
@@ -158,6 +198,7 @@ export const SHARED_GAMES: readonly SharedGame[] = [
     id: 'bombfblock',
     modes: ['boom'],
     sides: 'each',
+    ...own('bombfblock'),
     start: later('bombfblock', () =>
       import('./bombfblock').then((m) => m.startBomb),
     ),

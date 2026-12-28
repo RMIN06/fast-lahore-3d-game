@@ -134,7 +134,7 @@ const flat = (a: Vector3, b: { x: number; z: number }) =>
   Math.hypot(a.x - b.x, a.z - b.z);
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 
-const KIND_WORD: Record<ShotKind, string> = {
+export const KIND_WORD: Record<ShotKind, string> = {
   jumper: 'Jump shot',
   fadeaway: 'Fadeaway',
   layup: 'Layup',
@@ -173,7 +173,7 @@ export class Duel implements Session {
   private chosen = readKept(KEY, schema, { level: 0, points: 1, foe: 0 });
   protected plan: LevelPlan = LEVELS.easy;
   /** Seconds in this phase. */
-  private t = 0;
+  protected t = 0;
   protected done: MiniGameResult | undefined;
   protected away = 0;
   private planIn = 0;
@@ -186,8 +186,10 @@ export class Duel implements Session {
   /** For tests: 0 the good shot could not go in, 1 it touches, 2 clean. */
   tested = 2;
   /** The ball goes over from the air into the hands. */
-  private readonly caught = new Vector3();
-  private glue = 0;
+  protected readonly caught = new Vector3();
+  protected glue = 0;
+  /** From where the ball flies to where it is drawn; gone after a moment. */
+  protected readonly off = new Vector3();
   protected next: Side = 'you';
   private repeat = false;
   /** Words on the screen, and how long they stay. */
@@ -439,7 +441,36 @@ export class Duel implements Session {
   /** The one way of everything that happens. */
   protected moment(m: Moment) {
     this.onMoment?.(m);
+    this.speak(m);
     const { crowd } = this.stage;
+    const mine = 'by' in m && m.by === 'you';
+    switch (m.what) {
+      case 'basket': {
+        const three = m.points === 3;
+        crowd?.react(mine ? 0 : 1, three || m.clean);
+        if (three || m.kind !== 'jumper')
+          playSound('crowd-roar', { strength: 0.35 });
+        else playSound('applause', { strength: 0.35 });
+        break;
+      }
+      case 'miss':
+        crowd?.gasp();
+        break;
+      case 'block':
+        crowd?.react(mine ? 0 : 1, true);
+        playSound('crowd-ooh', { strength: 0.5 });
+        break;
+      case 'steal':
+        crowd?.react(mine ? 0 : 1);
+        break;
+      case 'cross':
+        if (mine && m.fell) playSound('crowd-ooh', { strength: 0.55 });
+        break;
+      default:
+    }
+  }
+  /** What the screen says about it. */
+  protected speak(m: Moment) {
     const mine = 'by' in m && m.by === 'you';
     switch (m.what) {
       case 'basket': {
@@ -453,15 +484,8 @@ export class Duel implements Session {
           mine ? 'is-us' : 'is-them',
           1.7,
         );
-        crowd?.react(mine ? 0 : 1, three || m.clean);
-        if (three || m.kind !== 'jumper')
-          playSound('crowd-roar', { strength: 0.35 });
-        else playSound('applause', { strength: 0.35 });
         break;
       }
-      case 'miss':
-        crowd?.gasp();
-        break;
       case 'block':
         this.tell(
           'Blocked!',
@@ -470,8 +494,6 @@ export class Duel implements Session {
           '',
           1.4,
         );
-        crowd?.react(mine ? 0 : 1, true);
-        playSound('crowd-ooh', { strength: 0.5 });
         break;
       case 'steal':
         this.tell(
@@ -481,13 +503,12 @@ export class Duel implements Session {
           '',
           1.3,
         );
-        crowd?.react(mine ? 0 : 1);
         break;
       case 'reach':
         if (mine) this.say(REACHED[m.why]);
         break;
       case 'cross':
-        if (mine && m.fooled) {
+        if (mine && m.fooled)
           this.tell(
             m.fell ? 'He is down!' : 'Past him!',
             'Now go',
@@ -495,8 +516,6 @@ export class Duel implements Session {
             '',
             1,
           );
-          if (m.fell) playSound('crowd-ooh', { strength: 0.55 });
-        }
         break;
       case 'fake':
         if (mine && m.bit) this.tell('He jumped!', 'Shoot now', 'good', '', 1);
@@ -639,7 +658,7 @@ export class Duel implements Session {
   }
 
   /** The ball is his now. */
-  private take(m: Man, soft = 0.16) {
+  protected take(m: Man, soft = 0.16) {
     const { f } = this;
     this.owner = m;
     this.place = 'held';
@@ -729,7 +748,7 @@ export class Duel implements Session {
       loser = this.rival(winner);
     winner.calm = loser.calm = 0;
     this.tell(
-      won === 'you' ? 'You win!' : `${this.foe.name} wins`,
+      this.wins(won),
       `${you} – ${them}`,
       won === 'you' ? 'good' : 'bad',
       won === 'you' ? 'is-us' : 'is-them',
@@ -751,6 +770,9 @@ export class Duel implements Session {
     playSound(won === 'you' ? 'duff-win' : 'applause', { strength: 0.6 });
     this.moment({ what: 'over', won: won === 'you', you, them });
   }
+  protected wins(won: Side) {
+    return won === 'you' ? 'You win!' : `${this.foe.name} wins`;
+  }
   private skips() {
     const { input } = this.ctx;
     const click = input.consume('primary');
@@ -771,10 +793,13 @@ export class Duel implements Session {
     if (l < 1e-3) m.who.push(dt, 0, 0, grip);
     else m.who.push(dt, (dx / l) * speed, (dz / l) * speed, grip);
   }
+  /** His place is said elsewhere: nobody here pushes him. */
+  protected fixed?(m: Man): boolean;
   /** Inside the court, not through the post, not through each other. */
   private bounds(dt: number) {
     const { stage, hoop } = this;
     for (const m of this.men) {
+      if (this.fixed?.(m)) continue;
       const a = stage.a(m.at.x, m.at.z),
         b = stage.b(m.at.x, m.at.z);
       // The other half is only for balls that rolled there.
@@ -791,24 +816,29 @@ export class Duel implements Session {
     const dx = them.at.x - you.at.x,
       dz = them.at.z - you.at.z,
       d = Math.hypot(dx, dz);
-    if (d > BODY || d < 1e-4) return;
+    const still = [this.fixed?.(you), this.fixed?.(them)] as const;
+    if (d > BODY || d < 1e-4 || (still[0] && still[1])) return;
     const nx = dx / d,
       nz = dz / d,
       over = BODY - d;
     // The one who stands is the wall.
-    const share = clamp(you.speed / (you.speed + them.speed + 0.01), 0.2, 0.8);
+    const share = still[0]
+      ? 0
+      : still[1]
+        ? 1
+        : clamp(you.speed / (you.speed + them.speed + 0.01), 0.2, 0.8);
     you.at.x -= nx * over * share;
     you.at.z -= nz * over * share;
     them.at.x += nx * over * (1 - share);
     them.at.z += nz * over * (1 - share);
     const k = Math.min(1, dt * 14);
     const into = you.who.vx * nx + you.who.vz * nz;
-    if (into > 0) {
+    if (into > 0 && !still[0]) {
       you.who.vx -= nx * into * k;
       you.who.vz -= nz * into * k;
     }
     const back = -(them.who.vx * nx + them.who.vz * nz);
-    if (back > 0) {
+    if (back > 0 && !still[1]) {
       them.who.vx += nx * back * k;
       them.who.vz += nz * back * k;
     }
@@ -1177,7 +1207,7 @@ export class Duel implements Session {
   private fly(dt: number) {
     const { f, hoop, stage } = this;
     const n = stage.ticker.due(dt);
-    if (this.place === 'held') return;
+    if (this.place === 'held' || this.holder) return;
     this.flying += dt;
     for (let i = 0; i < n; i += 1) {
       const hit = hoop.step(f);
@@ -1248,10 +1278,17 @@ export class Duel implements Session {
     stage.sound('ball-catch', f, { strength: 0.6 });
   }
 
+  /** In whose hands it is seen. */
+  protected get holder(): Man | undefined {
+    return this.owner;
+  }
+  /** Before the ball is put where the hands of `m` are. */
+  protected handles?(m: Man): void;
   /** The ball in somebody's hand follows it. */
   private hold(dt: number) {
-    const { owner, f } = this;
+    const { holder: owner, f } = this;
     if (!owner) return;
+    this.handles?.(owner);
     const { h, shot } = owner;
     h.ball(dt, p, shot ? owner.one : 0, shot?.hand ?? 1);
     if (this.glue > 0) {
@@ -1778,7 +1815,7 @@ export class Duel implements Session {
       if (!on || (this.t > 0.3 && this.skips())) this.goOn();
     } else if (this.phase === 'live' || this.phase === 'score')
       this.replay.keep(dt, this.f);
-    this.draw();
+    this.draw(dt);
     this.film(dt);
     this.words();
   }
@@ -1791,13 +1828,17 @@ export class Duel implements Session {
     };
   }
 
-  private draw() {
+  private draw(dt: number) {
     const { stage, f, shown } = this;
     const { y } = stage.court;
     if (this.place === 'held' || this.phase === 'replay') {
       shown.position.set(f.x, f.y, f.z);
       shown.quaternion.set(f.qx, f.qy, f.qz, f.qw);
     } else stage.show(shown, f);
+    if (this.off.lengthSq() > 1e-7) {
+      this.off.multiplyScalar(Math.exp(-14 * dt));
+      if (this.place !== 'held') shown.position.add(this.off);
+    }
     stage.spots.put(0, f.x, y, f.z, 0.13, f.y - y, 0.5);
     this.men.forEach((m, i) => {
       const { position } = m.who.root;
@@ -1817,11 +1858,15 @@ export class Duel implements Session {
 
   // ----------------------------------------------------------------- camera
 
+  /** For somebody who only looks on: a place of its own, and how wide it sees. */
+  protected aside?(dt: number, at: Vector3, look: Vector3): number | undefined;
   private film(dt: number) {
     const { stage, hoop, f, dir, focus, you, them } = this;
     let fov = 50,
       rate = 6;
-    if (this.phase === 'menu') {
+    const wide = this.aside?.(dt, at, look);
+    if (wide) fov = wide;
+    else if (this.phase === 'menu') {
       // Both a little right of the middle: the left belongs to the choices.
       stage.p(hoop.a - 9.1, -0.5, 1.45, at);
       stage.p(hoop.a - 5, -1.25, 0.82, look);
@@ -1908,8 +1953,15 @@ export class Duel implements Session {
     this.hinted = this.ctx.input.time;
     return STEAL_NOW;
   }
+  /** Names on the strip, and what stands under them. */
+  protected names(): [us: [string, string], them: [string, string]] {
+    return [
+      ['You', 'blue'],
+      [this.foe.name, LEVELS[this.level].name.toLowerCase()],
+    ];
+  }
   protected words() {
-    const { screen, match, you, foe, owner, phase } = this;
+    const { screen, match, you, owner, phase } = this;
     if (phase === 'menu') {
       screen.duel(undefined);
       screen.keys(NONE);
@@ -1918,20 +1970,19 @@ export class Duel implements Session {
       screen.shot(undefined, 0);
       return;
     }
+    const [us, them] = this.names();
     screen.duel({
       us: {
-        name: 'You',
+        name: us[0],
         score: match.you,
         on: this.attack === 'you',
-        note: lastPoint(match, 'you') ? 'one basket to win' : 'blue',
+        note: lastPoint(match, 'you') ? 'one basket to win' : us[1],
       },
       them: {
-        name: foe.name,
+        name: them[0],
         score: match.them,
         on: this.attack === 'them',
-        note: lastPoint(match, 'them')
-          ? 'one basket to win'
-          : LEVELS[this.level].name.toLowerCase(),
+        note: lastPoint(match, 'them') ? 'one basket to win' : them[1],
       },
       middle: [`${match.to}`, 'first to'],
       marks: match.marks.slice(-9).map((s) => (s === 'you' ? 'us' : 'them')),
