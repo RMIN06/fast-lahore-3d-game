@@ -5,8 +5,9 @@ import type { Avatar } from '../../systems/save';
 import type { SharedContext } from '../contract';
 import type { Match, Member, PeerLook } from '../protocol';
 import { hiddenFriends } from '../scene/hidden';
-import { TEAM, other } from './rally-rules';
+import { other } from './rally-rules';
 import type { Team } from './rally-rules';
+import { teamName } from './table';
 
 // Games of two teams that go turn by turn: basketball, arm wrestling, street
 // cricket. The match is a log with one letter for every turn that is over;
@@ -112,7 +113,7 @@ export class Turns<W> {
   }
   /** You decide what nobody else decides; not while your own line is cut. */
   get isChief() {
-    return !this.cut && this.chief === this.room.you;
+    return !this.room.watching && !this.cut && this.chief === this.room.you;
   }
   /** This computer moves this player. */
   decides(m: Member | undefined) {
@@ -272,7 +273,7 @@ export class Turns<W> {
       details: [
         ...([0, 1] as const).map(
           (t) =>
-            `${TEAM[t]}: ${score[t]} · ${teams[t].map(room.nameOf).join(', ')}`,
+            `${teamName(room, t)}: ${score[t]} · ${teams[t].map(room.nameOf).join(', ')}`,
         ),
         ...details,
       ],

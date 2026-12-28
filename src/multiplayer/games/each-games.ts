@@ -28,6 +28,7 @@ import { placeRound } from './aside';
 import { SharedEach } from './each';
 import type { EachGame } from './each';
 import { pointsIn } from './each-table';
+import { chosen } from './setup/others';
 
 // The games for one that friends play side by side, and where each of them stands.
 
@@ -125,7 +126,18 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
   quiz: { ...lesson('quiz', 600), final: (r) => r.score.correct ?? 0 },
   labdebug: lesson('labdebug', 600),
   bookhunt: {
-    open: same('bookhunt'),
+    // As many books and as much time as the leader has chosen.
+    open: async (ctx, mode) => {
+      const room = ctx as SharedContext;
+      const bookhunt = {
+        books: chosen(room, 'bookhunt', 'books'),
+        seconds: chosen(room, 'bookhunt', 'time'),
+      };
+      return MINIGAMES.bookhunt.start(
+        { ...ctx, data: { ...(ctx.data as object), bookhunt } },
+        mode,
+      );
+    },
     place: placeInRoom,
     // One list for all; the table shows who found how many.
     points: (s) => (s.forFriends?.() ?? []).filter((f) => f < 100).length,
@@ -330,6 +342,9 @@ export function startEach(ctx: SharedContext): Session {
   if (!game) throw new Error(`"${ctx.match.game}" is not a game for each`);
   return new SharedEach(ctx, {
     ...game,
+    ...(ctx.match.game === 'parkingpuzzle'
+      ? { limit: chosen(ctx, 'parkingpuzzle', 'time') }
+      : {}),
     open: (mine, mode) => begin(game, ctx, mine, mode),
   });
 }

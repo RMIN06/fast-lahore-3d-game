@@ -97,7 +97,7 @@ class Five implements Session {
 const at = { n: 0, over: false, at: [1, 0, 2] };
 
 /** Friends with a quiz each, and a line between them. */
-function friends(count: number, game: Partial<EachGame> = {}) {
+function friends(count: number, game: Partial<EachGame> = {}, eyes = false) {
   const ids = Array.from({ length: count }, (_, i) => `p${i + 1}`);
   const match: Match = {
     id: 1,
@@ -112,7 +112,7 @@ function friends(count: number, game: Partial<EachGame> = {}) {
   const here = new Set(ids);
   const heard = new Map<string, (from: string, event: unknown) => void>();
   const place = vi.fn();
-  const all = ids.map((you) => {
+  const all = [...ids, ...(eyes ? ['eyes'] : [])].map((you) => {
     const input = new InputState();
     input.setContext('minigame');
     const line = { up: true, sent: 0 };
@@ -125,6 +125,7 @@ function friends(count: number, game: Partial<EachGame> = {}) {
       match,
       you,
       present: () => here,
+      ...(you === 'eyes' ? { watching: true } : {}),
       nameOf: (m: Member) => ('id' in m && m.id === you ? 'You' : 'Friend'),
       send: (event: unknown) => {
         if (!line.up) return false;
@@ -196,6 +197,27 @@ describe('a quiz for each', () => {
       '1. Friend: 4',
       '2. You: 2',
     ]);
+  });
+
+  test('who only looks on sees the table and plays nothing', async () => {
+    const { all, run, place } = friends(2, {}, true);
+    const [a, b, eyes] = all as [Friend, Friend, Friend];
+    await run(1);
+    expect(place).toHaveBeenCalledTimes(2);
+    expect(eyes.session.hud()).toMatchObject({ keys: [] });
+    expect(eyes.session.hud().question).toBeUndefined();
+    expect(eyes.session.freeMovement).toBe(true);
+    await answer(a, 4, () => run(0.2));
+    await run(1);
+    expect(eyes.session.result()).toBeUndefined();
+    await answer(b, 2, () => run(0.2));
+    await run(1);
+    expect(eyes.session.result()!.details).toEqual([
+      'Everybody:',
+      '1. Friend: 4',
+      '2. Friend: 2',
+    ]);
+    expect(eyes.line.sent).toBe(0);
   });
 
   test('at most two scores a second, and the last one is not lost', async () => {

@@ -39,7 +39,12 @@ const DT = 0.1;
 const SEED = 7;
 
 /** Two friends with a line between them; the second stands somewhere else. */
-function friends(game: string, mode: string, space?: string) {
+function friends(
+  game: string,
+  mode: string,
+  space?: string,
+  choices: Readonly<Record<string, number>> = {},
+) {
   const ids = ['p1', 'p2'];
   const match: Match = {
     id: 1,
@@ -76,6 +81,7 @@ function friends(game: string, mode: string, space?: string) {
       you,
       isHost: () => you === 'p1',
       present: () => new Set(ids),
+      choice: (row) => choices[row],
       nameOf: (m: Member) => ('id' in m && m.id === you ? 'You' : 'Friend'),
       lookOf: () => undefined,
       send: (event) => {
@@ -535,6 +541,31 @@ describe('in the bike yard and at the cafe', () => {
       '1. You: 3 yards',
       '2. Friend: 1 yards',
     ]);
+  });
+
+  test('parkingpuzzle: over after the time that the leader has chosen', async () => {
+    const m = friends('parkingpuzzle', 'first', undefined, { time: 0 });
+    await m.open();
+    const { seconds } = await m.end();
+    expect(seconds).toBeGreaterThan(170);
+    expect(seconds).toBeLessThan(190);
+  });
+
+  test('bookhunt: books and time of the leader, one list for all', async () => {
+    for (const [choices, books, time] of [
+      [{}, 6, 150],
+      [{ books: 2, time: 0 }, 8, 120],
+    ] as const) {
+      const m = friends('bookhunt', 'timed', 'E-G-LIBRARY', choices);
+      await m.open();
+      type Books = { list: string[]; seconds: number };
+      const [a, b] = m.all.map((f) => inside<Books>(f)) as [Books, Books];
+      expect(a.list).toHaveLength(books);
+      expect(b.list).toEqual(a.list);
+      expect(a.seconds).toBe(time);
+      const { seconds } = await m.end();
+      expect(Math.abs(seconds - time)).toBeLessThan(8);
+    }
   });
 
   test.each(['friends', 'mystery'])(

@@ -97,7 +97,7 @@ export class SharedEach implements Session {
       at: at as Vec3,
       ...(room ? { room } : {}),
     };
-    this.said.set(ctx.you, this.mine);
+    if (!ctx.watching) this.said.set(ctx.you, this.mine);
     // No page in unit tests.
     this.sign = globalThis.document?.createElement('section');
     if (this.sign) {
@@ -112,7 +112,8 @@ export class SharedEach implements Session {
   }
 
   get freeMovement() {
-    return this.inner?.freeMovement ?? false;
+    // Who looks on may walk about.
+    return this.inner?.freeMovement ?? this.ctx.watching ?? false;
   }
   get ownsCamera() {
     return this.inner?.ownsCamera ?? false;
@@ -138,6 +139,7 @@ export class SharedEach implements Session {
           this.lastHere.set(id, this.t);
         } else if (this.t > (this.lastHere.get(id) ?? 0) + ASIDE)
           hiddenFriends.delete(id);
+    if (ctx.watching) return this.lookOn(here);
     if (!this.opened) {
       const all = this.others.every((id) => !here.has(id) || this.said.has(id));
       if (all || this.t > GATHER) this.open();
@@ -155,6 +157,14 @@ export class SharedEach implements Session {
       (late || (this.told && !waitsFor(this.rows, ctx.you).length))
     )
       this.finish(this.own);
+  }
+
+  /** Only the table; it is over when all of them are. */
+  private lookOn(here: ReadonlySet<string>) {
+    this.rows = tableOf(this.ids, this.said, here, this.game.low);
+    this.write();
+    if (waitsFor(this.rows, this.ctx.you).length) return;
+    this.finish({ summary: 'All of them are done.', score: {} });
   }
 
   private index() {
@@ -282,6 +292,13 @@ export class SharedEach implements Session {
 
   hud(): MiniGameHud {
     const { inner, mine } = this;
+    if (this.ctx.watching)
+      return {
+        score: 'Your friends play',
+        status: 'You look on: the table shows how far each of them is.',
+        help: 'Esc leaves',
+        keys: [],
+      };
     if (mine.over)
       return {
         score: inner?.hud().score ?? '',
