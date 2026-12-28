@@ -12,8 +12,8 @@ import type { Replay } from './replay';
 // hang their heads, then the goal is shown once more from beside the net.
 
 /** Seconds of joy, and of the goal shown again. */
-export const JOY = 3.1,
-  AGAIN = 2.9;
+export const JOY = 2.6,
+  AGAIN = 2.6;
 /** The replay: from so long before the end, so slowly. */
 const FROM = 2,
   SLOW = 0.68;

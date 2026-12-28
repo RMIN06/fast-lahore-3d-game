@@ -227,6 +227,94 @@ describe('the ball', () => {
     }
   });
 
+  /** You with the ball at your feet, one mate in front of you, nobody else near. */
+  const two = (options = {}, plan = {}) => {
+    const { match: g, robot } = open(plan, options);
+    robot.frame(g);
+    alone(robot, g, 2, -2);
+    const mate = g.men.find((m) => m.team === 0 && !m.you && !m.keeper)!;
+    mate.cool = 0;
+    g.drop(1.6, -2);
+    run(robot, g, 0.3);
+    put(robot, g, mate, -3, 1);
+    expect(g.owner).toBe(g.you);
+    return { g, robot, mate };
+  };
+
+  test('nobody plays the ball for you, not even when you get it', () => {
+    for (let seed = 1; seed <= 5; seed += 1) {
+      const { g, robot } = two({ seed });
+      run(robot, g, 2);
+      expect(g.tally.passes).toBe(0);
+      expect(g.owner).toBe(g.you);
+      g.dispose();
+    }
+  });
+
+  test('J held goes into the run, and the mate gets it there', () => {
+    let got = 0;
+    for (let seed = 1; seed <= 6; seed += 1) {
+      const { g, robot, mate } = two({ seed });
+      robot.walk(0, 1);
+      robot.charge(robot.now, 0.45, 'KeyJ');
+      for (const end = robot.now + 1; robot.now < end && !g.tally.passes;)
+        robot.frame(g);
+      const from = at(g, mate.who.at)[0];
+      robot.walk();
+      for (const end = robot.now + 2.5; robot.now < end && !g.owner;)
+        robot.frame(g);
+      // To the left on the court is forward here.
+      if (g.owner === mate && at(g, mate.who.at)[0] < from - 1.2) got += 1;
+      g.dispose();
+    }
+    expect(got).toBeGreaterThanOrEqual(5);
+  });
+
+  test('Space while J or K is held lifts the ball', () => {
+    for (const key of ['KeyJ', 'KeyK']) {
+      const { g, robot } = two({ seed: 2 });
+      if (key === 'KeyK') {
+        put(robot, g, g.you, -12, 0);
+        g.drop(-12.4, 0);
+        run(robot, g, 0.3);
+      }
+      robot.walk(0, 1);
+      robot.charge(robot.now, 0.45, key);
+      robot.press(robot.now + 0.2, 'Space');
+      let top = 0;
+      for (const end = robot.now + 1.6; robot.now < end;) {
+        robot.frame(g);
+        if (Math.abs(at(g, g.ball)[0]) < g.pitch.half)
+          top = Math.max(top, g.ball.y - g.stage.court.y);
+      }
+      expect(top, key).toBeGreaterThan(0.9);
+      g.dispose();
+    }
+  });
+
+  test('the first touch goes where the keys point', () => {
+    for (const side of [1, -1] as const) {
+      const { match: g, robot } = open();
+      robot.frame(g);
+      alone(robot, g, 0, 0);
+      g.drop(-5, 0);
+      const { u } = g.stage.court;
+      g.ball.launch(u[0] * 8, 0, u[1] * 8);
+      for (const end = robot.now + 1; robot.now < end && g.owner !== g.you;) {
+        robot.frame(g);
+        // The key goes down just before the ball is there.
+        if (at(g, g.ball)[0] > -1.4) robot.walk(side, 0);
+      }
+      expect(g.owner).toBe(g.you);
+      const [, b] = at(g, g.ball);
+      run(robot, g, 0.35);
+      // Up on the screen is +b.
+      expect((at(g, g.ball)[1] - b) * side).toBeGreaterThan(0.5);
+      expect(g.owner).toBe(g.you);
+      g.dispose();
+    }
+  });
+
   test('K shoots at the goal: the held key chooses the corner', () => {
     for (const [forward, side] of [
       [1, 1],

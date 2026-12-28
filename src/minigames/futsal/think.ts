@@ -21,6 +21,8 @@ export interface Skill {
   doubt: number;
   /** Seconds a keeper needs more (or less) to see a shot. */
   slow: number;
+  /** How much he sees coming: runs into the open, long touches, passes (0..1). */
+  nose: number;
 }
 
 /** Your friends, on every level: normal students. */
@@ -31,8 +33,9 @@ export const FRIENDS: Skill = {
   think: 0.3,
   aim: 0.62,
   pass: 0.06,
-  doubt: 0.14,
+  doubt: 0.12,
   slow: -0.06,
+  nose: 0.7,
 };
 /** The others. */
 export const SKILLS: Record<Level, Skill> = {
@@ -42,29 +45,32 @@ export const SKILLS: Record<Level, Skill> = {
     tackle: 0.8,
     think: 0.42,
     aim: 0.95,
-    pass: 0.12,
-    doubt: 0.3,
+    pass: 0.1,
+    doubt: 0.26,
     slow: 0.04,
+    nose: 0,
   },
   normal: {
-    run: 3.7,
-    chase: 4.05,
-    tackle: 0.42,
-    think: 0.26,
-    aim: 0.52,
+    run: 3.6,
+    chase: 3.95,
+    tackle: 0.46,
+    think: 0.28,
+    aim: 0.58,
     pass: 0.045,
-    doubt: 0.1,
-    slow: -0.085,
+    doubt: 0.11,
+    slow: -0.075,
+    nose: 0.5,
   },
   hard: {
-    run: 3.9,
-    chase: 4.2,
-    tackle: 0.36,
-    think: 0.22,
-    aim: 0.42,
-    pass: 0.03,
-    doubt: 0.06,
-    slow: -0.11,
+    run: 4,
+    chase: 4.35,
+    tackle: 0.32,
+    think: 0.2,
+    aim: 0.36,
+    pass: 0.025,
+    doubt: 0.05,
+    slow: -0.125,
+    nose: 1,
   },
 };
 
@@ -145,6 +151,102 @@ export const worth = (f: Field, a: number, b: number, dir: number) =>
 
 // ------------------------------------------------------------ with the ball
 
+/** A pass along the ground so far (m) goes so fast (m/s). */
+export const passSpeed = (metres: number) =>
+  clamp(6.4 + metres * 0.44, 7.2, 12.5);
+
+/** A place to pass to, and how fast. */
+export interface Lead {
+  a: number;
+  b: number;
+  speed: number;
+}
+/** Somebody who runs for a pass is this fast (m/s), after so long (s). */
+const RUNS = 3.9,
+  STARTS = 0.28;
+
+/** Seconds until the first one of the other side is at a place. */
+function rivals(men: readonly Body[], team: Team, a: number, b: number) {
+  let least = 9;
+  for (let i = 0; i < men.length; i += 1) {
+    const o = men[i]!;
+    if (o.team === team) continue;
+    const x = a - o.a,
+      y = b - o.b,
+      d = Math.hypot(x, y) || 1;
+    // Who runs there already is there sooner.
+    least = Math.min(least, (d - 0.5 - (o.va * x + o.vb * y) * (0.3 / d)) / 4);
+  }
+  return Math.max(0, least);
+}
+
+/**
+ * A pass into the run of `to`: the open place in front of him that he reaches
+ * before anybody of the other side, `far` (0..1) ahead. `ask` is the way the
+ * keys are held.
+ */
+export function throughTo(
+  f: Field,
+  men: readonly Body[],
+  to: number,
+  ballA: number,
+  ballB: number,
+  dir: 1 | -1,
+  far: number,
+  soon: number,
+  ask: { a: number; b: number } | undefined,
+  out: Lead,
+): Lead {
+  const o = men[to]!;
+  const length = 1.8 + 3.6 * far;
+  let top = -Infinity;
+  for (let i = -4; i <= 4; i += 1) {
+    const angle = i * 0.3;
+    const da = Math.cos(angle) * dir,
+      db = Math.sin(angle);
+    const a = clamp(o.a + da * length, 1.2 - f.half, f.half - 1.8),
+      b = clamp(o.b + db * length, 1 - f.side, f.side - 1);
+    const metres = Math.hypot(a - ballA, b - ballB);
+    const run = Math.hypot(a - o.a, b - o.b);
+    // Who is on his way needs less time.
+    const going = Math.max(0, o.va * da + o.vb * db);
+    const there = STARTS * (1 - Math.min(1, going / RUNS)) + run / RUNS;
+    const speed = clamp(metres / Math.max(0.25, there - soon), 5, 11.5);
+    // Whoever misses it by a step still needs room behind it.
+    const pa = (a - ballA) / (metres || 1),
+      pb = (b - ballB) / (metres || 1);
+    const rest = Math.min(
+      pa ? (f.half - a * Math.sign(pa)) / Math.abs(pa) : 9,
+      pb ? (f.side - b * Math.sign(pb)) / Math.abs(pb) : 9,
+    );
+    const time = Math.max(there, soon + metres / speed);
+    const free = lane(men, o.team, ballA, ballB, a, b, speed);
+    const first = rivals(men, o.team, a, b) - time;
+    const value =
+      clamp(first, -0.8, 0.8) * 0.7 +
+      clamp(free, -1, 0.8) * 0.5 +
+      worth(f, a, b, dir) * 0.8 +
+      (ask ? (ask.a * da + ask.b * db) * 0.12 : 0) -
+      Math.max(0, 3.2 - rest) * 0.16 -
+      Math.abs(angle) * 0.04;
+    if (value <= top) continue;
+    top = value;
+    out.a = a;
+    out.b = b;
+    out.speed = speed;
+    sure.first = first;
+    sure.free = free;
+    sure.rest = rest;
+  }
+  return out;
+}
+/**
+ * How safe the last pass into the open was: seconds before them, metres free
+ * on the way, metres to the line behind it.
+ */
+const sure = { first: 0, free: 0, rest: 0 };
+const open: Lead = { a: 0, b: 0, speed: 0 };
+
 export interface Choice {
   what: 'shoot' | 'pass' | 'carry';
   /** Pass: number of the team-mate. */
@@ -180,6 +282,8 @@ export interface Asking {
   clock: number;
   /** The person at the keyboard asks for the ball. */
   call?: boolean;
+  /** Seconds he has had the ball: who has room does not pass it on at once. */
+  had?: number;
 }
 
 /** Shoot, pass or carry it on: what is worth most for player `me`. */
@@ -230,21 +334,24 @@ export function decide(
   }
 
   // The pass: to a free friend in a better place.
+  const calm = clamp((pressed - 1.2) / 1.6, 0, 1);
+  const early = ask.dead ? 0 : 0.26 * calm * clamp(1.4 - (ask.had ?? 9), 0, 1);
   for (let i = 0; i < men.length; i += 1) {
     const o = men[i]!;
     if (o.team !== team || i === me || o.keeper) continue;
     const d = Math.hypot(o.a - ballA, o.b - ballB);
     if (d < 2.2 || d > 17) continue;
-    const speed = clamp(6 + d * 0.42, 7, 12);
+    const speed = passSpeed(d);
     const t = d / speed;
     const a = clamp(o.a + o.va * t * 0.8, -f.half + 0.8, f.half - 0.8),
       b = clamp(o.b + o.vb * t * 0.8, -f.side + 0.5, f.side - 0.5);
     const free = lane(men, team, ballA, ballB, a, b, speed);
-    const sure = clamp(0.35 + free * 0.45, 0.08, 0.96);
+    const safe = clamp(0.35 + free * 0.45, 0.08, 0.96);
     const room = clamp(space(men, team, a, b) / 3, 0.2, 1);
-    let value = worth(f, a, b, dir) * (0.45 + 0.65 * room) * sure;
-    value -= (1 - sure) * (ballA * dir < 0 ? 0.42 : 0.26);
-    value += clamp((2 - pressed) / 2, 0, 1) * 0.16 * sure;
+    let value = worth(f, a, b, dir) * (0.45 + 0.65 * room) * safe;
+    value -= (1 - safe) * (ballA * dir < 0 ? 0.6 : 0.45);
+    value += clamp((2 - pressed) / 2, 0, 1) * 0.16 * safe;
+    value -= early;
     if (o.you) value += ask.call ? 0.35 : 0.05;
     value += (random() - 0.5) * 2 * skill.doubt;
     if (ask.dead) value += 1;
@@ -257,6 +364,26 @@ export function decide(
       out.h = 0;
       out.speed = speed;
     }
+    // Into his run, when he is there first.
+    if (ask.dead || skill.nose <= 0 || d > 13) continue;
+    if (f.half - o.a * dir < 4) continue;
+    throughTo(f, men, i, ballA, ballB, dir, 0.45, 0.2, undefined, open);
+    if (sure.first < 0.4 || sure.free < 0.2 || sure.rest < 3) continue;
+    let run =
+      worth(f, open.a, open.b, dir) *
+      1.05 *
+      clamp(0.6 + sure.first * 0.5, 0, 1);
+    run += 0.1 * skill.nose - early * 0.85;
+    if (o.you) run += ask.call ? 0.35 : 0.05;
+    run += (random() - 0.5) * 2 * skill.doubt;
+    if (run <= out.value) continue;
+    out.what = 'pass';
+    out.value = run;
+    out.to = i;
+    out.a = open.a;
+    out.b = open.b;
+    out.h = 0;
+    out.speed = open.speed;
   }
   if (ask.dead) return out;
 
@@ -344,6 +471,7 @@ export function places(
   ballB: number,
   dir: 1 | -1,
   goals: Float32Array,
+  nose = 0.5,
 ): void {
   let n = 0;
   for (let i = 0; i < men.length; i += 1)
@@ -385,6 +513,8 @@ export function places(
         const value =
           Math.min(3.5, space(men, team, a, b)) * 0.5 +
           clamp(lane(men, team, ballA, ballB, a, b, 9), -1, 1.5) * 0.6 -
+          // Nobody helps by coming to stand beside the ball.
+          Math.max(0, 4.5 - Math.hypot(a - ballA, b - ballB)) * 0.7 -
           Math.hypot(a - a0, b - b0) * 0.22;
         if (value > top) {
           top = value;
@@ -417,7 +547,7 @@ export function places(
       const ga = -f.half - x,
         gb = -y,
         gl = Math.hypot(ga, gb) || 1;
-      const deep = Math.min(gl * 0.5, 3.4);
+      const deep = Math.min(gl * 0.5, 4);
       const ca = x + (ga / gl) * deep,
         cb = y + (gb / gl) * deep;
       if (pick < 0) {
@@ -433,8 +563,12 @@ export function places(
       const ba = x - ox,
         bb = y - o.b,
         bl = Math.hypot(ba, bb) || 1;
-      const px = ox + (ma / ml) * 1.2 + (ba / bl) * Math.min(1.1, bl * 0.2),
-        py = o.b + (mb / ml) * 1.2 + (bb / bl) * Math.min(1.1, bl * 0.2);
+      // Far from the ball a step more room: he sees both, and can still get
+      // there while the ball is on its way. Good ones stand in its way.
+      const off = clamp(0.8 + bl * 0.11, 1.05, 2.3) + (1 - nose) * 0.5,
+        to = Math.min(0.5 + nose * 0.6, bl * (0.12 + nose * 0.05));
+      const px = ox + (ma / ml) * off + (ba / bl) * to,
+        py = (o.b + (mb / ml) * off + (bb / bl) * to) * (1 - 0.012 * bl);
       const c = cover ? (n === 1 ? 0.45 : 0.7) : 0;
       put(k, px + (ca - px) * c, py + (cb - py) * c);
     }
@@ -444,6 +578,39 @@ export function places(
   for (let i = 0; i < n; i += 1) {
     goals[who[i]! * 2] = slotA[best[i]!]!;
     goals[who[i]! * 2 + 1] = slotB[best[i]!]!;
+  }
+}
+
+/**
+ * Where somebody runs to who leaves his place for a pass: up the court, past
+ * the one who marks him, to the side where there is more room.
+ */
+export function runInto(
+  f: Field,
+  men: readonly Body[],
+  i: number,
+  ballA: number,
+  ballB: number,
+  dir: 1 | -1,
+  goals: Float32Array,
+) {
+  const o = men[i]!;
+  let top = -Infinity;
+  for (let k = -2; k <= 2; k += 1) {
+    const angle = k * 0.42;
+    const a = clamp(o.a + Math.cos(angle) * 4 * dir, 2 - f.half, f.half - 1.8),
+      b = clamp(o.b + Math.sin(angle) * 4, 0.9 - f.side, f.side - 0.9);
+    const value =
+      Math.min(3, space(men, o.team, a, b)) * 0.4 +
+      clamp(lane(men, o.team, ballA, ballB, a, b, 10), -1, 1) * 0.35 +
+      worth(f, a, b, dir) * 0.8 -
+      Math.max(0, 5 - Math.hypot(a - ballA, b - ballB)) * 0.6 -
+      // He goes on the way he has begun.
+      (Math.cos(angle) * o.va * dir + Math.sin(angle) * o.vb) * -0.05;
+    if (value <= top) continue;
+    top = value;
+    goals[i * 2] = a;
+    goals[i * 2 + 1] = b;
   }
 }
 
