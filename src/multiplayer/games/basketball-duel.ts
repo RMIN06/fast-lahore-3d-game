@@ -635,6 +635,9 @@ export class SharedDuel extends Duel {
       if (e.late) this.tellLate();
       return;
     }
+    // While the line was cut a basket fell only here: what he says is about a ball
+    // that does not exist here. His next check or `now` brings both together.
+    if (this.phase === 'score' || this.phase === 'replay') return;
     // Your own throw to him may still be in the air here.
     if (this.phase === 'check') this.hurry();
     if (e.k === 'take') {

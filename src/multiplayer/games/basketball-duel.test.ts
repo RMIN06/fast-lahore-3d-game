@@ -203,6 +203,20 @@ describe('one against one with friends', () => {
         if (all) expect(same_ / all).toBeGreaterThan(0.95);
       }, 120_000);
 
+  // In this match a basket fell on one screen only, and his next word came right after it.
+  test('a word about the ball while a basket is celebrated only here', () => {
+    const r = open(2, { lag: 0.1 }, 24);
+    const f = r.list[1]!;
+    for (let i = 0; i < 3; i += 1) {
+      r.run(14 + i * 1.7, r.play);
+      f.cut = true;
+      r.run(12, r.play);
+      f.cut = false;
+    }
+    r.run(1500, r.play, () => r.list.every((o) => o.game.result()));
+    for (const o of r.list) expect(o.game.result(), o.id).toBeDefined();
+  }, 120_000);
+
   for (const loss of [0.03, 0.05, 0.08])
     test(`${loss * 100} of 100 words are lost: the same score all the same`, () => {
       const r = open(2, { lag: 0.1, loss });

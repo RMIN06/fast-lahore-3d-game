@@ -618,6 +618,7 @@ test('alone against the computer: batting and bowling, and a second match', asyn
   const locked = () =>
     page.evaluate(() => Boolean(document.pointerLockElement));
   await page.keyboard.press('o');
+  await panel.locator('summary').click();
   const start = row.getByRole('button', { name: 'Start with friends' });
   await expect(start).toBeEnabled();
   expect(await locked()).toBe(false);
