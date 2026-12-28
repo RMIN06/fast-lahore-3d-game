@@ -249,7 +249,7 @@ export class SharedCarrom extends CarromSession {
 
   override update(dt: number) {
     if (this.phase === 'done') return;
-    this.crew.time += dt;
+    this.crew.tick(dt);
     this.turns.update();
     this.follows(dt);
     super.update(dt);

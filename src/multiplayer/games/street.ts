@@ -21,7 +21,7 @@ import type { TurnSign } from './order';
 import { other } from './rally-rules';
 import type { Team } from './rally-rules';
 import { chosen } from './setup/others';
-import { LOOKS_ON, teamName } from './table';
+import { LOOKS_ON, sideName, teamName } from './table';
 import { Turns, fair } from './turns';
 
 // Street cricket for two teams: one bats, one of the other team bowls to him
@@ -615,7 +615,7 @@ export class SharedStreet extends StreetSession {
               : `${this.who(batter)} bats, ${this.who(bowler)} bowls`;
     return {
       score: room.teamNames
-        ? `${room.teamNames[0]} ${a} – ${b} ${room.teamNames[1]}`
+        ? `${sideName(room, 0, turns.team)} ${a} – ${b} ${sideName(room, 1, turns.team)}`
         : `A ${a} – ${b} B`,
       status:
         `${now} · ball ${s[inn].balls + 1} of ${fair(size, this.balls)} · ${s[inn].outs} of ${wickets(size)} out${target}` +
