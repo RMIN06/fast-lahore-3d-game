@@ -144,13 +144,22 @@ describe('nothing in the game plays or offers music', () => {
     for (const f of sound) expect(rows(readFileSync(f, 'utf8')), f).toEqual([]);
   });
 
-  test('only recordings of steps and voices are shipped', () => {
+  test('files that a player opens hold only steps and voices', () => {
     const recordings = filesIn(
       'public',
       /\.(mp3|ogg|oga|opus|wav|m4a|aac|flac|mid|midi|webm|mp4)$/i,
     );
     for (const f of recordings)
       expect(f).toMatch(/^public\/audio\/(footsteps|voices|radio)/);
+  });
+
+  test('recorded sounds are noises: none is named like a piece to listen to', () => {
+    for (const f of filesIn('public', /\.bin$/i).filter((f) =>
+      f.includes('/audio/'),
+    ))
+      expect(f).toMatch(/^public\/audio\/(commentary|sfx)-/);
+    const titles = readFileSync('scripts/sfx-credits.json', 'utf8');
+    expect(WORDS.test(titles.toLowerCase())).toBe(false);
   });
 });
 

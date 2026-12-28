@@ -10,6 +10,7 @@ import {
   SOUND_NAMES,
   SURFACES,
 } from './audio-library';
+import { SHARPER } from './sound-calm.limits';
 
 // The owner's rule (27 December 2026): insects, steps and all other sounds are
 // calm and pleasant. A test cannot hear, so it measures what hurts: loudness
@@ -20,22 +21,6 @@ const RATE = 24000; // half the usual rate: twice as quick, same rules
 /** Loudest allowed between 2 and 6 kHz (LUFS). */
 const LOOP_MOST = -34,
   ONCE_MOST = -25;
-
-/** May be sharper, each up to its own limit and for a reason. */
-const SHARPER: Record<string, readonly [most: number, why: string]> = {
-  rain: [-32, 'water is broad noise, and it lasts only as long as the shower'],
-  'fx-rain-gutter': [-32.5, 'water from a pipe, heard only beside it'],
-  'fx-rain-tyres': [-31, 'tyres on wet asphalt, only while a car passes'],
-  'fx-bike-horn': [-29.5, 'a horn has to warn'],
-  'fx-drive-grass': [-30.5, 'wheels off the road, only while it happens'],
-  'fx-drive-squeal': [-32, 'tyres that slide, only while it happens'],
-  'fx-bomb-boom': [-24, 'the one great bang of its scene'],
-  'fx-bomb-stones': [-24.5, 'stones that fall after the bang'],
-  'fx-bomb-rumble': [-32.5, 'the building shakes, a few seconds'],
-  'fx-bomb-siren': [-31.5, 'a siren has to warn'],
-  'fx-bomb-alarm': [-31.5, 'an alarm has to warn'],
-  'fx-demo-pour': [-29.0, 'water poured close by, a few seconds'],
-};
 
 const sharpness = (channels: readonly Buf[], rate: number, loop: boolean) =>
   loudness(

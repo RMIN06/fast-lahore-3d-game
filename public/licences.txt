@@ -814,3 +814,391 @@ If the Work includes a "NOTICE" text file as part of its distribution, then any 
 9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.
 
 END OF TERMS AND CONDITIONS
+
+
+========================================================================
+Recorded sounds (CC BY 4.0, CC BY 3.0 and CC0 1.0)
+
+Cut, cleaned, layered and brought to one loudness for this game. Each recording is the copyright of its author, who offers it under the licence named here (CC0: given to the public domain).
+
+https://creativecommons.org/licenses/by/4.0/
+https://creativecommons.org/licenses/by/3.0/
+https://creativecommons.org/publicdomain/zero/1.0/
+
+"2 motorcycle passing 90km/h" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/2-motorcycle-passing-s0906.html
+
+"Air-conditioner" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/air-conditioner-s1471.html
+
+"Apartment door, closing #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/apartment-door-closing-1-s2421.html
+
+"Apartment door, closing #2" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/apartment-door-closing-2-s2422.html
+
+"Apartment door, closing #3" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/apartment-door-closing-3-s2423.html
+
+"Apartment door, closing #4" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/apartment-door-closing-4-s2424.html
+
+"Apartment door, opening #3" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/apartment-door-opening-3-s2418.html
+
+"Apartment door, opening #4" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/apartment-door-opening-4-s2419.html
+
+"Apartment door, opening #5" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/apartment-door-opening-5-s2420.html
+
+"Applause about 25-50 people #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/applause-about-25-50-people-1-s0812.html
+
+"Applause Bbout 25-50 People #3" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/applause-about-25-50-people-3-s0814.html
+
+"Applause from 40 People #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/applause-from-40-people-1-s3517.html
+
+"Applause from 40 People #2" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/applause-from-40-people-2-s3518.html
+
+"Applause from 40 People #4" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/applause-from-40-people-4-s3520.html
+
+"Applause from 40 People #6" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/applause-from-40-people-6-s3522.html
+
+"Apple Magic Mouse, Single Click" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/apple-magic-mouse-single-click-s1742.html
+
+"Badminton: racket shuttlecock" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/badminton-racket-shuttlecock-s0537.html
+
+"Ball Kicked" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/ball-kicked-s1044.html
+
+"Ball paper #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/ball-paper-1-s1220.html
+
+"Ball paper #2" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/ball-paper-2-s1221.html
+
+"Ball paper #3" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/ball-paper-3-s1222.html
+
+"Ball Paper #4" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/ball-paper-4-s1223.html
+
+"Ball Rebounds" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/ball-rebounds-s1045.html
+
+"Balloon against wall #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/balloon-against-wall-1-s1825.html
+
+"Balloon against wall #2" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/balloon-against-wall-2-s1826.html
+
+"Boiling water" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/boiling-water-s0149.html
+
+"Broken glass" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/broken-glass-s0771.html
+
+"Campaign at night #3" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/campaign-at-night-3-s1469.html
+
+"Canvas bag on floor" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/canvas-bag-on-floor-s0576.html
+
+"Car door #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/car-door-1-s0971.html
+
+"Car door #2" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/car-door-2-s1276.html
+
+"Car, Interior, 80km/h" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/car-interior-80km-h-s0505.html
+
+"Car passing 50km/h #2" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/car-passing-50km-h-2-s2986.html
+
+"Car passing 50km/h #3" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/car-passing-50km-h-3-s2987.html
+
+"Car passing 50km/h #4" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/car-passing-50km-h-4-s2988.html
+
+"Car passing 50km/h #5" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/car-passing-50km-h-5-s2989.html
+
+"Car passing 50km/h #6" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/car-passing-50km-h-6-s2990.html
+
+"Car, Starting and Departure" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/car-starting-and-departure-s0189.html
+
+"Chair" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/chair-s0666.html
+
+"Clicks pen" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/clicks-pen-s0810.html
+
+"Coins #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/coins-1-s0193.html
+
+"Crowd of 50-60 People #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/crowd-of-50-60-people-1-s3515.html
+
+"Cup on a table" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/cup-on-a-table-s0627.html
+
+"Damaged muffler 1 (Moving car)" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/damaged-muffler-1-moving-car-s0676.html
+
+"Drumsticks #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/drumsticks-1-s1488.html
+
+"Drumsticks #2" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/drumsticks-2-s1489.html
+
+"Falling sheet steel bar #2" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/falling-sheet-steel-bar-2-s1772.html
+
+"Falling sheet steel bar #3" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/falling-sheet-steel-bar-3-s1773.html
+
+"Flight Bird #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/flight-bird-1-s2891.html
+
+"Flight bird #2" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/flight-bird-2-s2892.html
+
+"Flight bird #4" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/flight-bird-4-s2894.html
+
+"Flight of a Pigeon" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/flight-of-a-pigeon-s0840.html
+
+"Ford Courier Engine" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/ford-courier-engine-s0896.html
+
+"Wind in the Trees" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/forest-wind-in-the-trees-s0904.html
+
+"Fountain of a Japanese Temple" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/fountain-of-a-japanese-temple-s0913.html
+
+"Frying bath #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/frying-bath-1-s2505.html
+
+"Frying pan #2" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/frying-pan-2-s0144.html
+
+"Hot water in mug #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/hot-water-in-mug-s1155.html
+
+"Iron bar falling #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/iron-bar-falling-1-s0234.html
+
+"Iron bar falls #2" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/iron-bar-falls-2-s0235.html
+
+"Large Plate, set on Table" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/large-plate-set-on-table-s1189.html
+
+"MacBook Pro trackpad, single click" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/macbook-pro-trackpad-single-click-s1738.html
+
+"Man cough #2" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/man-cough-2-s1657.html
+
+"Man cough #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/man-cough-s0488.html
+
+"Meow cat #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/meow-cat-1-s1889.html
+
+"Meow Cat #2" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/meow-cat-2-s1890.html
+
+"Meow cat #4" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/meow-cat-4-s1892.html
+
+"Metal trash can" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/metal-trash-can-s1266.html
+
+"Old switch" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/old-switch-s0540.html
+
+"Pages that turn #3" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/pages-that-turn-3-s2210.html
+
+"Pages that turn #4" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/pages-that-turn-4-s2211.html
+
+"Pages that Turn #5" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/pages-that-turn-5-s2212.html
+
+"Pages that turn #6" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/pages-that-turn-6-s2213.html
+
+"Pages that turn #7" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/pages-that-turn-7-s2214.html
+
+"Pages that turn #8" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/pages-that-turn-8-s2215.html
+
+"Pen click" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/pen-click-s0613.html
+
+"Plant a wooden picket" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/plant-a-wooden-picket-s1389.html
+
+"Rain on concrete" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/rain-on-concrete-s1289.html
+
+"Raspberry Mouse, Single Click" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/raspberry-mouse-single-click-s1735.html
+
+"Restaurant #2" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/restaurant-2-s3376.html
+
+"Scooter Passage" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/scooter-passage-s0533.html
+
+"Sliding rope #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/sliding-rope-1-s1818.html
+
+"Sliding rope #2" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/sliding-rope-2-s1819.html
+
+"Sliding rope #3" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/sliding-rope-3-s1820.html
+
+"Sliding rope #4" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/sliding-rope-4-s1821.html
+
+"Slow Keyboard" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/slow-keyboard-s1733.html
+
+"Small gasoline engine" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/small-gasoline-engine-s0966.html
+
+"Small plate, set on table" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/small-plate-set-on-table-s1190.html
+
+"Splash, Small #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/splash-small-1-s1529.html
+
+"Splash, small #2" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/splash-small-2-s1530.html
+
+"Splash, small #3" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/splash-small-3-s1531.html
+
+"Splash, small #4" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/splash-small-4-s1532.html
+
+"Splash, small #5" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/splash-small-5-s1533.html
+
+"Splash, small #6" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/splash-small-6-s1534.html
+
+"Stack of plates, placed on table" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/stack-of-plates-placed-on-table-s1200.html
+
+"Starting a motorcycle" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/starting-a-motorcycle-s0884.html
+
+"Summer Rain on Terrace" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/summer-rain-on-terrace-s1019.html
+
+"Teaspoon, handled on a plate" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/teaspoon-handled-on-a-plate-s1196.html
+
+"Tennis Ball: Bounce" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/tennis-ball-bounce-s0584.html
+
+"Thunder #11" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/thunder-11-s3184.html
+
+"Thunder #4" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/thunder-4-s3115.html
+
+"Thunder #9" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/thunder-9-s3182.html
+
+"Thunder #1" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/thunder-s2718.html
+
+"Walla Group: Averages Discussions" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/walla-group-averages-discussions-s0684.html
+
+"Whistle, plastic #3" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/whistle-plastic-3-s1141.html
+
+"Whistle, plastic #4" by Joseph Sardin (BigSoundBank.com), CC0 1.0
+https://bigsoundbank.com/whistle-plastic-4-s1142.html
+
+"19 Football Crowd - Reaction To Goal.flac" by D.jones, CC0 1.0
+https://freesound.org/people/D.jones/sounds/528799
+
+"Cricket ball bouncing on a bat.wav" by GH0STY_XD, CC0 1.0
+https://freesound.org/people/GH0STY_XD/sounds/594342
+
+"basketball" by noamp2003, CC0 1.0
+https://freesound.org/people/noamp2003/sounds/460649
+
+"Basketball backboard.wav" by PerMagnusLindborg, CC0 1.0
+https://freesound.org/people/PerMagnusLindborg/sounds/324247
+
+"Referee whistle sound.wav" by Rosa-Orenes256, CC0 1.0
+https://freesound.org/people/Rosa-Orenes256/sounds/538422
+
+"Soccer Stadium 02.wav" by Sandermotions, CC0 1.0
+https://freesound.org/people/Sandermotions/sounds/494350
+
+"Soccer Stadium 01.wav" by Sandermotions, CC0 1.0
+https://freesound.org/people/Sandermotions/sounds/494351
+
+"Soccer Stadium 04.wav" by Sandermotions, CC0 1.0
+https://freesound.org/people/Sandermotions/sounds/494356
+
+"Soccer Stadium 08.wav" by Sandermotions, CC0 1.0
+https://freesound.org/people/Sandermotions/sounds/494358
+
+"Soccer stadium Oehh 2.wav" by Sandermotions, CC0 1.0
+https://freesound.org/people/Sandermotions/sounds/494361
+
+"Nasik Ambience.wav" by seventhsamurai, CC0 1.0
+https://freesound.org/people/seventhsamurai/sounds/584126
+
+"basketball catch.wav" by toddcircle, CC0 1.0
+https://freesound.org/people/toddcircle/sounds/451641
+
+"01 Basketball - Dribbling.wav" by 14GPanskaValaChristoffer, CC BY 4.0
+https://freesound.org/people/14GPanskaValaChristoffer/sounds/420160
+
+"Group of people - Cheering - Outside - 05.wav" by Sirderf, CC BY 4.0
+https://freesound.org/people/Sirderf/sounds/332307
+
+"soccer kick 02.wav" by volivieri, CC BY 4.0
+https://freesound.org/people/volivieri/sounds/37157
+
+"soccer knee 02.wav" by volivieri, CC BY 4.0
+https://freesound.org/people/volivieri/sounds/37159
+
+"Football Crowd - Goal- Cheer - Southampton Vs Hull at Saint Mary's Stadium.wav" by Quistard, CC BY 3.0
+https://freesound.org/people/Quistard/sounds/237678
+
+"Football Crowd - Goal Cheer - Southampton Vs Hull at Saint Mary's Stadium.wav" by Quistard, CC BY 3.0
+https://freesound.org/people/Quistard/sounds/237679
+
+"Football Crowd - Near miss Ooh 3 - Southampton Vs Hull at Saint Mary's Stadium.wav" by Quistard, CC BY 3.0
+https://freesound.org/people/Quistard/sounds/237682
+
+"Football Crowd - Near Miss ooh - Southampton Vs Hull at Saint Mary's Stadium.wav" by Quistard, CC BY 3.0
+https://freesound.org/people/Quistard/sounds/237683
