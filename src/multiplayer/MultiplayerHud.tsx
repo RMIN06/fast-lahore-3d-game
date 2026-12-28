@@ -158,7 +158,8 @@ export default function MultiplayerHud() {
   const start = Boolean(
     words && you && lobby && !overlay && !playing && view !== 'panel',
   );
-  const free = !overlay && view !== 'panel' && view !== 'start';
+  // The panel, the start card and the start screen for one have these keys too.
+  const free = !overlay && (!view || view === 'phrases');
   return (
     <>
       {view === 'panel' && <Panel />}

@@ -154,6 +154,38 @@ describe('the start screen', () => {
     hear({ t: 'offer', offer: offer(3, ['p2']) });
     expect(sent('answer')).toHaveLength(1);
   });
+  it('an answer counts only for the offer it was given to, not for the same game later', () => {
+    welcome('p2');
+    hear({ t: 'offer', offer: offer(1, ['p2']) });
+    hear({ t: 'offer', offer: offer(1, ['p2', 'p1']) });
+    hear({ t: 'offer' });
+    hear({ t: 'offer', offer: offer(3, ['p2']) });
+    // Only made again while you still think about it.
+    hear({ t: 'offer', offer: offer(4, ['p2']) });
+    expect(sent('answer')).toEqual([]);
+  });
+  it('says again that the tutorial is closed, because that word may be lost', () => {
+    welcome('p2');
+    hear({ t: 'offer', offer: offer(1, ['p2']) });
+    side().film(true);
+    side().film(false);
+    vi.advanceTimersByTime(6000);
+    const told = notes('film');
+    expect(told.length).toBeGreaterThan(2);
+    expect(told.at(-1)).toEqual({ k: 'film', id: 1, on: false });
+  });
+  it('can be set by the next leader when the first one leaves, whatever he has heard', () => {
+    welcome('p2');
+    hear({ t: 'offer', offer: offer(1, ['p2', 'p3']) });
+    expect(side().settings).toBeUndefined();
+    hear({ t: 'leader', id: 'p1' });
+    side().nameTeam(0, 'CS');
+    expect(side().settings).toMatchObject({
+      id: 1,
+      s: { names: ['CS', 'Team B'] },
+    });
+    expect(notes('set').at(-1)).toMatchObject({ id: 1 });
+  });
 });
 
 describe('chat', () => {
@@ -217,6 +249,24 @@ describe('watching', () => {
     const s = { rows: {}, names: ['Ali', 'Computer'] as [string, string] };
     side().playSolo('cricket', 'match', s);
     expect(side().solo?.settings).toEqual(s);
+  });
+  it('who stops watching is not counted any more, and is new when he comes back', () => {
+    welcome();
+    side().playSolo('cricket', 'match');
+    const { id } = side().solo!.match;
+    note(2, { k: 'view', id });
+    note(3, { k: 'view', id });
+    note(2, { k: 'view', id: 0 });
+    expect(side().viewers).toEqual(['p3']);
+    hear({ t: 'gone', id: 'p3', why: 'left' });
+    expect(side().viewers).toEqual([]);
+    side().endSolo();
+
+    const solo = match(-5, 'p2', 'p2');
+    note(2, { k: 'solo', match: solo, s: firstSettings('cricket') });
+    side().watch('p2');
+    side().stopWatching();
+    expect(notes('view').at(-1)).toEqual({ k: 'view', id: 0 });
   });
   it('who plays alone tells it and knows who looks on; a match of the room ends it', () => {
     welcome();
