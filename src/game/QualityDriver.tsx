@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { PerspectiveCamera } from 'three';
+import { useOpeningStore } from '../opening/store';
 import { curtainOpen } from '../state/curtain';
 import { useAppStore } from '../state/app-store';
 import { usePlayerStore } from '../state/player-store';
@@ -83,6 +84,7 @@ export function QualityDriver() {
     // nothing about this computer.
     if (document.hidden || !document.hasFocus()) return governor.pause(2500);
     if (!curtainOpen()) return governor.pause(3000);
+    governor.held = useOpeningStore.getState().on;
     const next = governor.sample(delta * 1000);
     if (next === undefined) return;
     // The film's shaders are built in the background: measure after that.

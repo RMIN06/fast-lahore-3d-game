@@ -23,89 +23,164 @@
   transform: none;
 }
 
-/* The phone in the dark */
+/* The phone in the dark: each message hits, and throws the one before it back. */
 .opening-phone {
   position: absolute;
   inset: 0;
   z-index: 1;
-  display: grid;
-  align-content: center;
-  justify-content: center;
-  grid-template-columns: min(440px, 84vw);
-  background: radial-gradient(circle at 50% 46%, #101c2c, #000 62%);
+  background: #000;
 }
-.opening-phone h2 {
-  display: flex;
-  justify-content: space-between;
-  margin: 0 0 18px;
-  font: 600 20px/1 var(--sign);
-}
-.opening-phone time {
-  font-weight: 400;
-  opacity: 0.6;
-}
-.opening-phone ol {
-  display: grid;
-  gap: 10px;
-  min-height: 330px;
-  align-content: start;
+.opening-hits {
+  position: absolute;
+  inset: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.opening-phone li {
-  justify-self: start;
-  max-width: 88%;
-  padding: 10px 14px;
-  font-size: 17px;
-  background: #22303f;
-  border-radius: 4px 16px 16px;
-  animation: opening-in 0.28s var(--out) both;
+.opening-hits li {
+  position: absolute;
+  top: 50%;
+  right: 7vw;
+  left: 7vw;
+  font: 700 clamp(38px, 5.4vw, 104px) / 1.04 var(--sign);
+  text-wrap: balance;
+  opacity: calc(1 - var(--back) * 0.62);
+  filter: blur(calc(var(--back) * 3px));
+  transform: translateY(calc(-50% - var(--back) * 25vh))
+    scale(calc(1 - var(--back) * 0.42));
+  transform-origin: left;
+  transition:
+    transform 0.32s var(--out),
+    opacity 0.32s,
+    filter 0.32s;
 }
-.opening-phone li.is-mine {
-  justify-self: end;
-  background: #0f6a5b;
-  border-radius: 16px 4px 16px 16px;
+.opening-hits li.is-mine {
+  color: #7fe0c8;
+  text-align: right;
+  transform-origin: right;
 }
-.opening-phone li small,
-.opening-line small,
-.opening-message small {
+.opening-hits span {
+  display: block;
+  animation: opening-hit 0.42s cubic-bezier(0.1, 0.9, 0.2, 1) both;
+}
+.opening-hits small {
+  display: block;
+  margin-top: 0.5em;
+  font: 400 clamp(17px, 1.5vw, 28px) / 1.2 var(--sign);
+  color: #ffffffb8;
+  animation: opening-in 0.3s 0.16s both;
+}
+/* The light of the phone in a face that is not there. */
+.opening-hits i {
+  position: fixed;
+  inset: -40vh -10vw;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse at 50% 72%,
+    #2b567d,
+    #0a1826 38%,
+    #0000 64%
+  );
+  animation: opening-light 1.5s ease-out both;
+}
+.opening-hits .is-vow {
+  font-size: clamp(56px, 9vw, 176px);
+  line-height: 0.96;
+  text-align: center;
+  transform-origin: center;
+}
+.opening-hits .is-vow span {
+  color: #ff4b36;
+  animation:
+    opening-hit 0.5s cubic-bezier(0.1, 0.9, 0.2, 1) both,
+    opening-near 2.2s linear both;
+}
+.opening-hits .is-vow i {
+  background: radial-gradient(
+    ellipse at 50% 60%,
+    #6d1409,
+    #1d0503 40%,
+    #0000 66%
+  );
+}
+/* What was said before is gone when it is about F Block. */
+.opening-hits:has(.is-vow) li:not(.is-vow) {
+  opacity: 0;
+}
+
+.opening-call {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  background: radial-gradient(circle at 50% 40%, #12283a, #000 58%);
+  animation: opening-in 0.35s both;
+}
+.opening-call__ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 23vh;
+  height: 23vh;
+  animation: opening-ring 1.3s infinite;
+}
+.opening-call__ring b {
+  position: relative;
+  z-index: 1;
+  font: 600 10vh/1 var(--sign);
+}
+.opening-call__ring > i {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #7fe0c8;
+  border-radius: 50%;
+  animation: opening-wave 2.6s linear infinite;
+}
+.opening-call__ring > i:nth-child(2) {
+  animation-delay: -0.87s;
+}
+.opening-call__ring > i:nth-child(3) {
+  animation-delay: -1.73s;
+}
+.opening-call svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  transform: rotate(-90deg);
+}
+.opening-call circle {
+  fill: #0d1c28;
+  stroke: #ffffff2e;
+  stroke-width: 2.4;
+}
+.opening-call circle + circle {
+  fill: none;
+  stroke: #7fe0c8;
+  stroke-dasharray: 1;
+  transition: stroke-dashoffset 1.2s var(--out);
+}
+.opening-call h2 {
+  margin: 6vh 0 1.4vh;
+  font: 600 clamp(30px, 3.4vw, 64px) / 1 var(--sign);
+}
+.opening-call p {
+  min-height: 3.4em;
+  margin: 0;
+  font-size: clamp(18px, 1.7vw, 30px);
+  animation: opening-in 0.3s both;
+}
+.opening-call footer {
+  font-size: 14px;
+  color: #ffffff94;
+}
+.opening-call small,
+.opening-line small {
   display: block;
   margin-top: 3px;
   font-size: 0.8em;
   color: #ffffffb8;
-}
-.opening-phone .is-typing {
-  display: flex;
-  gap: 5px;
-  padding: 14px;
-}
-.is-typing i {
-  width: 7px;
-  height: 7px;
-  background: #fff;
-  border-radius: 50%;
-  animation: opening-typing 1s infinite;
-}
-.is-typing i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.is-typing i:nth-child(3) {
-  animation-delay: 0.3s;
-}
-.opening-phone p {
-  margin: 14px 0 0;
-  font-size: 13px;
-  color: #ffffff8c;
-}
-.opening-phone p span {
-  display: block;
-  height: 2px;
-  margin-bottom: 8px;
-  background: #ffffffa6;
-  transform: scaleX(var(--share));
-  transform-origin: left;
-  transition: transform 0.6s;
 }
 
 /* What they say */
@@ -153,6 +228,10 @@
   font-weight: 400;
   color: #ffffffbf;
 }
+/* It stays however long the morning takes to be drawn. */
+.opening-title.is-years {
+  animation: opening-in 1.2s both;
+}
 .opening-title.is-place {
   inset: auto auto 16vh 5vw;
   font-size: clamp(24px, 2.4vw, 44px);
@@ -172,100 +251,33 @@
   color: #fff;
 }
 
-/* The play */
-.opening-goal {
-  position: absolute;
-  top: 3.4vh;
-  left: 50%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 9px 18px;
-  font-size: 18px;
-  white-space: nowrap;
-  background: #000000a8;
-  border-radius: 6px;
-  transform: translateX(-50%);
-}
-.opening-goal svg {
-  width: 22px;
-  fill: var(--sun);
-}
-.opening-goal b {
-  min-width: 3.4em;
-  font: 600 20px/1 var(--sign);
-  text-align: right;
-}
-.opening-goal time {
-  padding-left: 14px;
-  font: 600 24px/1 var(--sign);
-  font-variant-numeric: tabular-nums;
-  color: #ff6a55;
-  border-left: 1px solid #ffffff40;
-}
-.opening-keys {
-  position: absolute;
-  right: 0;
-  bottom: 5vh;
-  left: 0;
-  display: flex;
-  justify-content: center;
-  gap: 26px;
-  margin: 0;
-  padding: 0;
-  font-size: 18px;
-  list-style: none;
-  text-shadow: 0 1px 6px #000;
-  animation: opening-in 0.3s both;
-}
-.opening kbd {
-  display: inline-block;
-  padding: 3px 10px;
-  margin-right: 5px;
-  font: 600 16px/1.35 var(--sign);
-  color: #111;
-  text-shadow: none;
-  background: #fff;
-  border-radius: 5px;
-}
-.opening-skip {
+/* In the black bar, where it covers nothing. */
+.opening-next {
   position: absolute;
   right: 3vw;
-  bottom: 3.6vh;
-  z-index: 1;
+  bottom: 3.8vh;
+  z-index: 2;
   margin: 0;
   font-size: 14px;
-  color: #ffffffa6;
+  color: #ffffff80;
+  transition: color 0.2s;
 }
-.opening-skip kbd {
-  font-size: 13px;
-  background: linear-gradient(
-    90deg,
-    var(--sun) calc(var(--held) * 100%),
-    #ffffffb3 0
-  );
+.opening-next kbd {
+  display: inline-block;
+  padding: 2px 8px;
+  margin-right: 4px;
+  font: 600 13px/1.35 var(--sign);
+  color: #111;
+  background: #ffffff8c;
+  border-radius: 5px;
 }
-.opening-skip.is-held {
+.opening-next.is-sure {
+  font-size: 18px;
   color: #fff;
 }
-.opening-message {
-  position: absolute;
-  top: 12vh;
-  right: 3vw;
-  width: 330px;
-  padding: 14px 18px;
+.is-sure kbd {
   font-size: 17px;
-  background: #101820f2;
-  border-left: 3px solid #ff6a55;
-  border-radius: 4px 14px 14px 4px;
-  animation: opening-slide 0.4s var(--out) both;
-}
-.opening-message b {
-  display: block;
-  margin-bottom: 5px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #ffffffa6;
+  background: var(--sun);
 }
 
 /* The loading screen is still there for whoever cannot see: it lies under the phone. */
@@ -279,15 +291,63 @@
     transform: translateY(6px);
   }
 }
-@keyframes opening-slide {
+@keyframes opening-hit {
   from {
     opacity: 0;
-    transform: translateX(40px);
+    transform: scale(1.7);
+    filter: blur(14px);
+  }
+  45% {
+    opacity: 1;
+    transform: translate(-7px, 4px) scale(0.985);
+    filter: none;
+  }
+  60% {
+    transform: translate(6px, -3px);
+  }
+  78% {
+    transform: translate(-3px, 1px);
   }
 }
-@keyframes opening-typing {
-  50% {
-    opacity: 0.25;
+@keyframes opening-near {
+  to {
+    letter-spacing: 0.035em;
+  }
+}
+@keyframes opening-light {
+  from {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+@keyframes opening-ring {
+  0%,
+  46%,
+  to {
+    transform: none;
+  }
+  8%,
+  24%,
+  40% {
+    transform: rotate(-5deg);
+  }
+  16%,
+  32% {
+    transform: rotate(5deg);
+  }
+}
+@keyframes opening-wave {
+  from {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.5);
   }
 }
 @keyframes opening-title {
@@ -308,5 +368,11 @@
   .opening *,
   .opening-title {
     transition: none;
+  }
+  .opening-hits span,
+  .opening-hits .is-vow span,
+  .opening-call__ring,
+  .opening-call__ring > i {
+    animation: none;
   }
 }

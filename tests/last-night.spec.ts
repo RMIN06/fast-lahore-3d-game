@@ -14,6 +14,7 @@ const watch = (page: Page) => {
 };
 
 async function register(page: Page, body: 'Male' | 'Female') {
+  await page.goto('/');
   await page.getByRole('button', { name: 'New game' }).click();
   await page.getByLabel('Roll number *').fill('23L-1234');
   await page.getByLabel('Department *').selectOption({ index: 1 });
@@ -45,6 +46,7 @@ const now = (page: Page) =>
       hour: gameClock.minutes / 60,
       torch: air.uTorch.value.w as number,
       film: document.documentElement.className,
+      overlay: useAppStore.getState().overlay as string | null,
       saved: JSON.parse(
         Object.entries(localStorage).find(([k]) => k.includes('save'))![1],
       ).position,
@@ -52,153 +54,116 @@ const now = (page: Page) =>
     };
   });
 
-/** Runs like a player who knows the way: W and Shift, turned towards the goal. */
-async function runTo(page: Page, name: string, key?: string) {
-  await page.keyboard.down('ShiftLeft');
-  await page.keyboard.down('KeyW');
-  await expect
-    .poll(
-      async () => {
-        const left = await page.evaluate(async () => {
-          const at = (p: string) => import(/* @vite-ignore */ p);
-          const { live } = await at('/src/opening/game.ts');
-          const { walkMap } = await at('/src/state/npc-store.ts');
-          const { walk } = await at('/src/minigames/world/routes.ts');
-          const g = live.game;
-          if (!g) return 'over';
-          const { player } = g.ctx;
-          const to =
-            g.stage === 'run'
-              ? g.places.corners[g.corner].at
-              : g.stage === 'dash'
-                ? g.places.line
-                : g.goalDay.door;
-          const f = player.feet();
-          const way: number[][] = walk(walkMap.query, f, to) ?? [to];
-          const next =
-            way.find((q) => Math.hypot(q[0]! - f[0], q[2]! - f[2]) > 1.2) ?? to;
-          player.setYaw(Math.atan2(f[0] - next[0]!, f[2] - next[2]!));
-          return g.stage as string;
-        });
-        const keys = page.getByTestId('opening-keys');
-        if (key && (await keys.isVisible()))
-          if (
-            (
-              await keys.textContent({ timeout: 500 }).catch(() => '')
-            )?.includes(key)
-          )
-            await page.keyboard.press(`Key${key}`, { delay: 60 });
-        return left;
-      },
-      { timeout: 90_000, intervals: [60] },
-    )
-    .toBe(name);
-  await page.keyboard.up('KeyW');
-  await page.keyboard.up('ShiftLeft');
-}
-
-test('the last night: the film, the run, the button, and four years earlier', async ({
+test('the last night is a film: nothing to press, from the phone to the first day', async ({
   page,
 }) => {
   const errors = watch(page);
-  await page.goto('/');
-  await register(page, 'Male');
-  await expect(page.getByTestId('opening-phone')).toContainText('Kahan ho??', {
-    timeout: 60_000,
+  // Every scene and every line that was shown, in their order.
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seen });
+    setInterval(() => {
+      const film = document.querySelector('[data-testid=opening]');
+      const texts = [
+        film?.getAttribute('data-stage'),
+        film?.querySelector('[data-testid=opening-phone] ol')?.textContent,
+        film?.querySelector('[data-testid=opening-line]')?.textContent,
+        film?.querySelector('[data-testid=opening-title]')?.textContent,
+      ];
+      for (const text of texts)
+        if (text && !seen.includes(text)) seen.push(text);
+    }, 40);
   });
+  await register(page, 'Male');
   await stage(page, 'sky', 90_000);
-  await expect(page.getByTestId('opening-title')).toContainText(
+  await expect(page.getByTestId('opening')).toHaveCount(0, {
+    timeout: 140_000,
+  });
+  const seen = await page.evaluate(
+    () => (window as unknown as { seen: string[] }).seen,
+  );
+  const scenes =
+    'load sky light feet runner side rise hide plant boxes chase table black morning talk leave';
+  expect(seen.filter((s) => scenes.split(' ').includes(s)).join(' ')).toBe(
+    scenes,
+  );
+  const words = seen.join('\n');
+  for (const part of [
+    'KAHAN HO??',
+    'F Block nahi bachega',
     'The last night',
-  );
-  await stage(page, 'runner');
-  await expect(page.getByTestId('opening-line')).toContainText('Bhaag!');
-  await stage(page, 'run');
-  await expect(page.getByTestId('opening-goal')).toContainText('F Block');
-  await runTo(page, 'plant', 'E');
-  await stage(page, 'dash');
-  await expect(page.getByTestId('opening-goal')).toContainText('red button');
-  await runTo(page, 'table', 'E');
-  await stage(page, 'black');
-  await expect(page.getByTestId('opening-title')).toContainText(
+    'Kaun hai udhar',
+    'billi hogi',
+    'Yaqeen hai?',
     'Four years earlier',
-  );
-  await stage(page, 'walk');
-  const day = await now(page);
-  expect(day.night).toBe(false);
-  expect(day.hour).toBeLessThan(13);
-  await runTo(page, 'leave');
-  await expect(page.getByTestId('opening-message')).toContainText('B3');
-  await expect(page.getByTestId('opening')).toHaveCount(0, { timeout: 30_000 });
+    'Mera bhi pehla din hai',
+    'Remember me.',
+    'And have a good time at FAST!',
+  ])
+    expect(words).toContain(part);
   // The day goes on where one stands, with everything the campus shows.
   await expect(page.getByTestId('controls-hint')).toBeVisible();
   await expect(page.getByTestId('minigame-result')).toHaveCount(0);
-  expect((await now(page)).fromSpawn).toBeGreaterThan(5);
-  expect(errors).toEqual([]);
-});
-
-test('Space held skips it to the first morning, and it does not come again', async ({
-  page,
-}) => {
-  const errors = watch(page);
-  await page.goto('/');
-  await register(page, 'Female');
-  await expect(page.getByTestId('opening-phone')).toContainText('Hira', {
-    timeout: 60_000,
-  });
-  await stage(page, 'sky', 90_000);
-  // A short press skips nothing.
-  await page.keyboard.press('Space', { delay: 100 });
-  await stage(page, 'light');
-  await page.keyboard.down('Space');
-  await expect(page.getByTestId('opening')).toHaveCount(0, { timeout: 15_000 });
-  await page.keyboard.up('Space');
   const day = await now(page);
   expect(day.fromSpawn).toBeLessThan(1);
   expect(day.night).toBe(false);
   expect(day.torch).toBeLessThanOrEqual(0);
-  expect(day.hour).toBeLessThan(12);
+  expect(day.hour).toBeLessThan(13);
   expect(day.film).not.toMatch(/playing-|has-opening/);
+  expect(errors).toEqual([]);
+});
+
+test('Space skips nothing, and Esc only goes on to the next part', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  await register(page, 'Female');
+  // Esc in the messages: the friend calls, and the film comes all the same.
+  await expect(page.getByTestId('opening-phone')).toContainText('KAHAN HO??', {
+    timeout: 60_000,
+  });
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('opening-phone')).not.toContainText('KAHAN');
+  await stage(page, 'sky', 90_000);
+  await page.keyboard.down('Space');
+  await stage(page, 'light');
+  await page.keyboard.up('Space');
+  // Once is a question; it is forgotten after three seconds.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('opening-next')).toContainText('again');
+  await expect(page.getByTestId('opening-next')).toContainText('twice', {
+    timeout: 15_000,
+  });
+  await expect(page.getByTestId('opening')).not.toHaveAttribute(
+    'data-stage',
+    /black|morning|talk/,
+  );
+  // Twice: four years earlier, not past the whole story.
+  const twice = async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('opening-next')).toContainText('again');
+    await page.keyboard.press('Escape');
+  };
+  await twice();
+  await stage(page, 'black');
+  await expect(page.getByTestId('opening-title')).toContainText(
+    'Four years earlier',
+  );
+  await stage(page, 'talk');
+  await expect(page.getByTestId('opening-line')).toContainText('A girl');
+  await twice();
+  await expect(page.getByTestId('opening')).toHaveCount(0, { timeout: 15_000 });
+  const day = await now(page);
+  expect(day.fromSpawn).toBeLessThan(1);
+  expect(day.night).toBe(false);
+  expect(day.overlay).toBeNull();
   // The place in the night was never written into the save.
   expect(Math.abs(day.saved.x - day.spawn[0])).toBeLessThan(1);
   expect(Math.abs(day.saved.z - day.spawn[2])).toBeLessThan(1);
+  // And it does not come again.
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByTestId('load-ms')).toBeAttached({ timeout: 90_000 });
   await expect(page.getByTestId('opening')).toHaveCount(0);
-  expect(errors).toEqual([]);
-});
-
-test('Esc stops the film, and the guard only costs a few steps', async ({
-  page,
-}) => {
-  const errors = watch(page);
-  await page.goto('/');
-  await register(page, 'Male');
-  await stage(page, 'sky', 90_000);
-  await page.keyboard.press('Escape');
-  const go = page.getByRole('button', { name: /Resume|Continue|Go on/ });
-  await expect(go).toBeVisible();
-  const s = () =>
-    page.evaluate(async () => {
-      const at = (p: string) => import(/* @vite-ignore */ p);
-      return (await at('/src/opening/game.ts')).live.game.t as number;
-    });
-  const before = await s();
-  await page.waitForTimeout(700);
-  expect((await s()) - before).toBeLessThan(0.1);
-  await go.click();
-  await stage(page, 'run');
-  await page.evaluate(async () => {
-    const at = (p: string) => import(/* @vite-ignore */ p);
-    const { guard } = (await at('/src/opening/game.ts')).live.game;
-    // He sees the player now, wherever he is on his round.
-    guard.update = () => undefined;
-    guard.sure = 1;
-  });
-  await expect(page.getByTestId('opening-line')).toContainText('Kaun hai');
-  await expect(page.getByTestId('opening-line')).toContainText('Utho', {
-    timeout: 15_000,
-  });
-  await stage(page, 'run');
   expect(errors).toEqual([]);
 });

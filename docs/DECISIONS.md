@@ -857,10 +857,12 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 
 ## M25 the last night: the opening — 2026-12-28
 
+- **The start is a film one only watches** (owner's decision after trying a version that one played: no running, no placing of boxes, no walk to a block, fast messages, no skipping by mistake).
 - **The start tells a story** (owner's decision). The goal, the salam and the quick game of the first try are gone; faster loading, the fast day, the first visit at 11:04 and the best results stay.
 - **It is a mode of Bomb F Block** (`lastnight`), not a game of its own: guard, boxes, button and places are the same and come with the same download. It is in no list of games.
 - **It shows how Story Mode will end** (four boxes, the button). The button is pressed, but nothing is seen to fall.
-- **Films and play share one camera path:** each film ends where the camera of the player stands.
+- **The places of the shots are searched, not written down:** for each shot of the run the game looks for the part of the way where a camera sees the runner, and for the hiding place for something low that is wide enough, with a free view from behind. So they follow the data when the campus changes. The last picture ends in the eyes of the player.
+- **Automatic picture quality gets no better during the film** (`QualityGovernor.held`), only quicker. Going up to "Medium plus" builds every shader anew; without a stored shader cache that stopped the film for 13 to 20 seconds (measured on Intel Iris Xe, development server).
 - **Everything is drawn once behind the black** before the film begins. On the way to the morning there are stops of up to 0.6 s behind "Four years earlier" (Intel laptop, development server).
 - **At most one lightning in 1.4 s**, as everywhere in the game.
 - **The save is written before the opening** and not during it: whoever closes the page in the night finds the first morning with Continue, and does not see the opening again.

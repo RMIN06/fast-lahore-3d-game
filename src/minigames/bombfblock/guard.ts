@@ -289,8 +289,18 @@ export class Guard {
           ? Math.min(1, this.sure + dt * s * 2.3)
           : Math.max(0, this.sure - dt * 0.7);
     }
-    body.update(dt);
-    const [x, y, z] = body.at;
+    this.shine(dt);
+  }
+  /** A film leads him: his feet by `body`, his light here. */
+  act(dt: number, yaw: number, quick = 4) {
+    this.yaw +=
+      Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) *
+      Math.min(1, dt * quick);
+    this.shine(dt);
+  }
+  private shine(dt: number) {
+    this.body.update(dt);
+    const [x, y, z] = this.body.at;
     const hx = x + Math.cos(this.yaw) * 0.24 - Math.sin(this.yaw) * 0.3,
       hz = z - Math.sin(this.yaw) * 0.24 - Math.cos(this.yaw) * 0.3;
     this.light.position.set(hx, y + 1.12, hz);

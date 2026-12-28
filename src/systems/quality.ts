@@ -226,6 +226,8 @@ export class QualityGovernor {
   private spent = 0;
   private settle = SETTLE_MS;
   private calm = 0;
+  /** A film runs: a better picture has to wait, its shaders would stop it for seconds. */
+  held = false;
   private stuck = 0;
   private tried = 0;
   private wait = 60_000;
@@ -295,6 +297,7 @@ export class QualityGovernor {
     if (this.sinceFail > this.wait && this.ceiling < STEPS.length)
       this.ceiling += 1;
     if (
+      !this.held &&
       this.calm >= CALM_MS &&
       this.step < STEPS.length - 1 &&
       this.step + 1 < this.ceiling

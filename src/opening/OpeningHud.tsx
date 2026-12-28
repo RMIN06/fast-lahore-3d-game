@@ -1,83 +1,134 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
+import { clearFx, heartbeat } from '../fx/screen';
+import { fxPlay, fxWant } from '../fx/sound';
 import { useAppStore } from '../state/app-store';
 import { useMiniGameStore, venueHere } from '../state/minigame-store';
 import { useNpcStore, walkMap } from '../state/npc-store';
 import { usePlayerStore } from '../state/player-store';
 import { useSceneStore } from '../state/scene-store';
 import { playSound } from '../systems/audio-events';
-import { chatOf, friendOf, LAST_NIGHT, MORE } from './script';
-import type { Message } from './script';
+import { chatOf, friendOf, LAST_NIGHT, VOW, WAITING } from './script';
 import { useOpeningStore } from './store';
 import './opening.css';
 
-// The opening over the picture: messages on black while the campus loads, black bars,
-// words below, one key at the moment it is needed. The film is src/opening/game.ts.
+// The opening over the picture: messages that hit on black, a call that rings while
+// the campus loads, black bars, words below. The film is src/opening/game.ts.
 
-/** One message after the other, slowly enough to read both languages. */
-const FIRST_MS = 700,
-  EACH_MS = 1700;
+/** When each message hits, and how long the last one stays (ms). */
+const HITS_MS = [450, 1150, 1650, 1200],
+  VOW_MS = 1900,
+  /** Under the name of whoever calls, the words change. */
+  WAIT_MS = 2600;
 /** Without a way for the guard there is no last night: the first day begins at once. */
 const PATIENCE_MS = 25_000;
 
 const useBody = () =>
   useAppStore((s) => s.profile?.avatar.body) ?? ('male' as const);
 
-function Bubble({ m }: { m: Message }) {
+/** Every message fills the dark and throws the one before it back. */
+function Messages() {
+  const body = useBody(),
+    chat = useMemo(() => [...chatOf(body), VOW], [body]);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const next = window.setTimeout(
+      () => {
+        if (n === chat.length) return useOpeningStore.setState({ read: true });
+        if (!chat[n]!.mine) playSound('phone-buzz');
+        const last = n === chat.length - 1;
+        fxPlay('fx-societyweek-dum', {
+          gain: last ? 1.5 : 0.9 + 0.1 * n,
+          rate: last ? 0.42 : 0.6,
+        });
+        setN(n + 1);
+      },
+      n === chat.length ? VOW_MS : HITS_MS[n],
+    );
+    return () => window.clearTimeout(next);
+  }, [n, chat]);
   return (
-    <li className={m.mine ? 'is-mine' : ''}>
-      <span lang="ur-Latn">{m.ur}</span>
-      <small>{m.en}</small>
-    </li>
+    <ol className="opening-hits" aria-live="polite" data-n={n}>
+      {chat.slice(0, n).map((m, i) => (
+        <li
+          key={m.ur}
+          className={`${m.mine ? 'is-mine' : ''}${m === VOW ? ' is-vow' : ''}`}
+          style={{ '--back': n - 1 - i } as CSSProperties}
+        >
+          <i aria-hidden />
+          <span lang="ur-Latn">{m.ur}</span>
+          <small>{m.en}</small>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The friend calls until the campus stands; the ring closes with the loading. */
+function Call() {
+  const friend = friendOf(useBody());
+  const world = useSceneStore((s) => s.worldReady);
+  const people = useNpcStore((s) => s.status) !== 'loading';
+  const ground = usePlayerStore((s) => s.ready);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    playSound('phone-buzz');
+    const timer = window.setInterval(() => {
+      playSound('phone-buzz');
+      setN((i) => i + 1);
+    }, WAIT_MS);
+    return () => window.clearInterval(timer);
+  }, []);
+  const m = WAITING[n % WAITING.length]!;
+  const share = (1 + [world, ground, people].filter(Boolean).length) / 4;
+  return (
+    <div className="opening-call" data-testid="opening-call">
+      <div className="opening-call__ring">
+        <i />
+        <i />
+        <i />
+        <svg viewBox="0 0 100 100" aria-hidden>
+          <circle cx="50" cy="50" r="47" pathLength="1" />
+          <circle
+            cx="50"
+            cy="50"
+            r="47"
+            pathLength="1"
+            style={{ strokeDashoffset: 1 - share }}
+          />
+        </svg>
+        <b>{friend[0]}</b>
+      </div>
+      <h2>{friend} is calling</h2>
+      <p key={n}>
+        <span lang="ur-Latn">{m.ur}</span>
+        <small>{m.en}</small>
+      </p>
+      <footer>Loading the campus</footer>
+    </div>
   );
 }
 
 /** The phone in the dark. It hides the loading, and the campus is drawn behind it. */
 function Phone() {
-  const body = useBody(),
-    chat = useMemo(() => [...chatOf(body), ...MORE], [body]),
-    needed = chat.length - MORE.length,
-    friend = friendOf(body);
-  const [n, setN] = useState(0);
-  const world = useSceneStore((s) => s.worldReady);
-  const people = useNpcStore((s) => s.status) !== 'loading';
-  const ground = usePlayerStore((s) => s.ready);
+  const read = useOpeningStore((s) => s.read);
   useEffect(() => {
-    if (n >= chat.length) return;
-    const timer = window.setTimeout(
-      () => {
-        if (n === needed) useOpeningStore.setState({ read: true });
-        if (chat[n] && !chat[n].mine) playSound('phone-buzz');
-        setN(n + 1);
-      },
-      n > needed ? 2 * EACH_MS : n ? EACH_MS : FIRST_MS,
-    );
-    return () => window.clearTimeout(timer);
-  }, [n, chat, needed]);
-  const share = [world, ground, people].filter(Boolean).length / 3;
+    fxWant('heart', 'societyweek');
+    heartbeat(88, 0.7);
+    // Esc: the rest of the messages at once. What follows is never skipped with it.
+    const key = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') useOpeningStore.setState({ read: true });
+    };
+    window.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('keydown', key);
+      heartbeat(0);
+      if (!useOpeningStore.getState().on) clearFx();
+    };
+  }, []);
   return (
     <section className="opening-phone" data-testid="opening-phone">
-      <h2>
-        {friend} <time>23:46</time>
-      </h2>
-      <ol aria-live="polite">
-        {chat.slice(0, n).map((m) => (
-          <Bubble key={m.ur} m={m} />
-        ))}
-        {n < chat.length && (
-          <li className="is-typing" aria-hidden>
-            <i />
-            <i />
-            <i />
-          </li>
-        )}
-      </ol>
-      {n > needed && (
-        <p style={{ '--share': share } as CSSProperties}>
-          <span />
-          Loading the campus
-        </p>
-      )}
+      {read ? <Call /> : <Messages />}
     </section>
   );
 }
@@ -126,50 +177,32 @@ function Words() {
   );
 }
 
-function Goal() {
-  const goal = useOpeningStore((s) => s.goal);
-  const clock = useOpeningStore((s) => s.clock);
-  if (!goal) return null;
+/** Space does nothing, and Esc only goes on to the next part. */
+function Next() {
+  const stage = useOpeningStore((s) => s.stage);
+  const sure = useOpeningStore((s) => s.sure);
+  const read = useOpeningStore((s) => s.read);
+  if (stage === 'load' && read) return null;
+  const text =
+    stage === 'load'
+      ? 'skip the messages'
+      : sure
+        ? 'again to skip this part'
+        : 'twice to skip this part';
   return (
-    <div className="opening-goal" data-testid="opening-goal">
-      <svg
-        viewBox="0 0 24 24"
-        aria-hidden
-        style={{ transform: `rotate(${-goal.turn}rad)` }}
-      >
-        <path d="M12 3 19 20 12 16 5 20Z" />
-      </svg>
-      <span>{goal.text}</span>
-      <b>{goal.metres} m</b>
-      {clock && <time>{clock}</time>}
-    </div>
-  );
-}
-
-function KeysNow() {
-  const keys = useOpeningStore((s) => s.keys);
-  const [free, setFree] = useState(false);
-  useEffect(() => {
-    const look = () => setFree(!document.pointerLockElement);
-    look();
-    document.addEventListener('pointerlockchange', look);
-    return () => document.removeEventListener('pointerlockchange', look);
-  }, []);
-  if (!keys.length) return null;
-  return (
-    <ul className="opening-keys" data-testid="opening-keys">
-      {keys.map(([key, does]) => (
-        <li key={key + does}>
-          <kbd>{key === 'Mouse' && free ? 'Click' : key}</kbd> {does}
-        </li>
-      ))}
-    </ul>
+    <p
+      className={`opening-next${sure ? ' is-sure' : ''}`}
+      data-testid="opening-next"
+    >
+      <kbd>Esc</kbd> {text}
+    </p>
   );
 }
 
 export function OpeningHud() {
   useFilm();
-  const { stage, bars, title, message, skip } = useOpeningStore();
+  const stage = useOpeningStore((s) => s.stage);
+  const title = useOpeningStore((s) => s.title);
   useEffect(() => {
     const page = document.documentElement;
     page.classList.add('has-opening');
@@ -177,7 +210,7 @@ export function OpeningHud() {
   }, []);
   return (
     <div
-      className={`opening${bars ? ' has-bars' : ''}`}
+      className={`opening${stage === 'load' ? '' : ' has-bars'}`}
       data-testid="opening"
       data-stage={stage}
     >
@@ -194,24 +227,8 @@ export function OpeningHud() {
           {title.small && <small>{title.small}</small>}
         </h1>
       )}
-      <Goal />
-      <KeysNow />
       <Words />
-      {message && (
-        <aside className="opening-message" data-testid="opening-message">
-          <b>Unknown number</b>
-          <span lang="ur-Latn">{message.ur}</span>
-          <small>{message.en}</small>
-        </aside>
-      )}
-      {bars && stage !== 'load' && (
-        <p
-          className={`opening-skip${skip ? ' is-held' : ''}`}
-          style={{ '--held': skip } as CSSProperties}
-        >
-          <kbd>Space</kbd> hold to skip
-        </p>
-      )}
+      <Next />
     </div>
   );
 }

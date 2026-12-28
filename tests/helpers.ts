@@ -26,20 +26,26 @@ export const canvasOnly = {
 export async function waitForGame(page: Page) {
   // The realistic campus has to arrive first.
   await expect(page.getByTestId('load-ms')).toBeAttached({ timeout: 60_000 });
-  // Somebody who has never been here sees the opening first: Space held skips it.
+  // Somebody who has never been here sees the opening first: Esc goes on to its next part.
   const opening = page.getByTestId('opening');
   if (await opening.count()) {
-    // A key that is held repeats itself; Playwright sends it once.
     await expect
       .poll(
         async () => {
-          await page.keyboard.down('Space');
-          return opening.count();
+          const left = await opening.count();
+          if (left) await page.keyboard.press('Escape');
+          return left;
         },
-        { timeout: 90_000, intervals: [300] },
+        { timeout: 90_000, intervals: [400] },
       )
       .toBe(0);
-    await page.keyboard.up('Space');
+    // The last Esc may have come a moment after the film.
+    await page.evaluate(async () => {
+      const at = '/src/state/app-store.ts';
+      const { useAppStore } = await import(/* @vite-ignore */ at);
+      if (useAppStore.getState().overlay === 'pause')
+        useAppStore.getState().setOverlay(null);
+    });
   }
   // Software WebGL can delay the lazy dev overlay on a cold start.
   await expect(page.getByTestId('player-mode')).toHaveText('first', {
