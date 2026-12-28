@@ -441,3 +441,96 @@ test('everybody walks round the car to the door, and out on foot', async ({
   await expect.poll(async () => (await place(a)).rides).toBe(false);
   expect(inCar((await place(a)).at, car)).toBe(false);
 });
+
+test('a friend before the car is thrown up a little and walks on', async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const [a, b] = (await two(browser)).pages as [Page, Page];
+  const road = await freeRoad(a);
+  // A at the wheel at one end of the free road, B on foot at the other.
+  const car = await a.evaluate((mid) => {
+    const yaw = 0.4;
+    const v = (window as Handle).__drive!.place(
+      'sedan',
+      [mid[0] - Math.cos(yaw) * 5, mid[1], mid[2] + Math.sin(yaw) * 5],
+      yaw,
+      0x9c1a1c,
+    );
+    v.enter(true);
+    return { yaw, x: Math.cos(yaw), z: -Math.sin(yaw) };
+  }, road);
+  await b.evaluate(
+    async ([mid, x, z]) => {
+      const player = '/src/state/player-store.ts';
+      const { usePlayerStore } = await import(/* @vite-ignore */ player);
+      usePlayerStore.getState().setMode('third');
+      usePlayerStore.getState().requestTeleport({
+        position: [mid[0] + x * 3, mid[1] + 0.3, mid[2] + z * 3],
+        yaw: 0,
+      });
+    },
+    [road, car.x, car.z] as const,
+  );
+  const spot = [road[0] + car.x * 3, road[2] + car.z * 3] as const;
+  await expect
+    .poll(
+      () =>
+        a.evaluate(([x, z]) => {
+          const [fx, , fz] = window.__friends!()[0]!.position;
+          return Math.hypot(fx! - x, fz! - z);
+        }, spot),
+      { timeout: 30_000 },
+    )
+    .toBeLessThan(0.3);
+  await a.waitForTimeout(1500);
+  for (const page of [a, b])
+    await page.evaluate(() => {
+      const list: number[][] = [];
+      const note = () => {
+        const f = window.__friends!()[0]!;
+        list.push([...f.position, f.head, performance.now()]);
+        if (list.length < 3000) requestAnimationFrame(note);
+      };
+      note();
+      (window as unknown as { __flight: number[][] }).__flight = list;
+    });
+  await a.keyboard.down('KeyW');
+  const gone = () =>
+    a.evaluate(([x, z]) => {
+      const [fx, , fz] = window.__friends!()[0]!.position;
+      return Math.hypot(fx! - x, fz! - z);
+    }, spot);
+  await expect
+    .poll(gone, { timeout: 20_000, intervals: [30] })
+    .toBeGreaterThan(0.15);
+  for (let i = 0; i < 4; i += 1) {
+    await Promise.all([
+      a.screenshot({ path: `${SHOTS}/toss-driver-${i}.png` }),
+      b.screenshot({ path: `${SHOTS}/toss-friend-${i}.png` }),
+    ]);
+  }
+  await a.keyboard.up('KeyW');
+  await a.keyboard.down('Space');
+  await b.waitForTimeout(5000);
+  await a.keyboard.up('Space');
+  const flight = await a.evaluate(
+    () => (window as unknown as { __flight: number[][] }).__flight,
+  );
+  const heads = flight.map((p) => p[3]!);
+  console.log(
+    `head ${Math.min(...heads).toFixed(2)} to ${Math.max(...heads).toFixed(2)} m, moved ${(await gone()).toFixed(2)} m`,
+  );
+  // Up into the air, along with the car, and both pages agree about the end.
+  expect(Math.max(...heads)).toBeGreaterThan(heads[0]! + 0.12);
+  expect(await gone()).toBeGreaterThan(0.6);
+  const own = (await place(b)).at;
+  const seen = await a.evaluate(() => window.__friends!()[0]!.position);
+  expect(Math.hypot(own[0] - seen[0]!, own[2] - seen[2]!)).toBeLessThan(0.3);
+  // He walks on, and nothing has happened to him.
+  await b.keyboard.down('KeyW');
+  await b.waitForTimeout(1500);
+  await b.keyboard.up('KeyW');
+  const later = (await place(b)).at;
+  expect(Math.hypot(own[0] - later[0], own[2] - later[2])).toBeGreaterThan(0.5);
+});
