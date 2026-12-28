@@ -1,5 +1,11 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect } from '@playwright/test';
@@ -39,12 +45,15 @@ export async function startRooms(): Promise<() => Promise<void>> {
   );
   const child = spawn(
     process.execPath,
-    [
-      WRANGLER,
-      ...['dev', '--config', config],
-      ...['--port', String(PORT), '--local', '--show-interactive-dev-session'],
-      'false',
-    ],
+    existsSync(WRANGLER)
+      ? [
+          WRANGLER,
+          ...['dev', '--config', config],
+          ...['--port', String(PORT), '--local'],
+          ...['--show-interactive-dev-session', 'false'],
+        ]
+      : // The same rules without the layer of Cloudflare.
+        ['--import', 'tsx', 'scripts/rooms-local.ts', String(PORT)],
     {
       stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' },
