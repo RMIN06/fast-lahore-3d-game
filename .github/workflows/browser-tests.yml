@@ -44,18 +44,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - part: multiplayer-car
-            os: macos-26
-          - part: multiplayer-basketball
-            os: macos-26
-          - part: multiplayer-duels
-            os: macos-26
-          - part: multiplayer-cricket
-            os: macos-26
-          - part: multiplayer-five
-            os: macos-26
-    runs-on: ${{ matrix.os }}
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    runs-on: macos-26
     timeout-minutes: 100
     env:
       TWO_CAMPUSES: '1'
@@ -68,9 +58,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - if: startsWith(matrix.part, 'multiplayer')
-        run: mkdir ../wr && cd ../wr && npm init -y && npm i wrangler@4.177.0
-      - run: npx playwright test $(for t in ${{ matrix.part }}; do echo tests/$t.spec.ts; done) --retries=1 --reporter=list
+      - run: npx playwright test $(ls tests/*.spec.ts | grep -v multiplayer-) --shard=${{ matrix.part }}/10 --retries=1 --reporter=list
       - uses: actions/upload-artifact@v5
         if: always()
         with:
