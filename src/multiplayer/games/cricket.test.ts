@@ -645,6 +645,25 @@ describe('the bench and the camera', () => {
     r.dispose();
   }, 300_000);
 
+  test('the next batter comes from the bench, nobody else jumps', () => {
+    const r = room(6, { seed: 3 });
+    const sat = new Map<string, number>();
+    const far = jumps(r, 75, ({ id, game: g, robot }) => {
+      for (const who of g['waiting'])
+        sat.set(`${id} ${g.stage.athletes.indexOf(who)}`, robot.now);
+    });
+    // Three bat in turn: somebody has come in by now.
+    expect(r.list[0]!.game.at).toBeGreaterThan(4);
+    for (const f of far)
+      expect(
+        [...sat.keys()].some((k) => f.startsWith(`${k} `)),
+        f,
+      ).toBe(true);
+    // Once for each of the six screens and each change, not in every picture.
+    expect(far.length).toBeLessThan(6 * 4);
+    r.dispose();
+  }, 300_000);
+
   test('at the end the view is level again: the camera does not go under the player', () => {
     for (const friends of [1, 2]) {
       const r = room(friends);
