@@ -100,7 +100,8 @@ export class Lens {
         ? 0
         : ground.crease;
     const tz = live ? stage.b(shown.position.x, shown.position.z) : 0;
-    const far = Math.hypot(tx - x, tz - z);
+    // Never nothing: the ball can lie exactly at his feet.
+    const far = Math.max(0.01, Math.hypot(tx - x, tz - z));
     const cuts = this.with !== who;
     this.with = who;
     // Under a ball at his feet the picture does not spin.
@@ -108,9 +109,14 @@ export class Lens {
       const k = cuts ? 1 : 1 - Math.exp(-5 * dt);
       this.a += ((tx - x) / far - this.a) * k;
       this.b += ((tz - z) / far - this.b) * k;
-      const l = Math.hypot(this.a, this.b) || 1;
-      this.a /= l;
-      this.b /= l;
+      const l = Math.hypot(this.a, this.b);
+      if (l < 0.1) {
+        this.a = 1;
+        this.b = 0;
+      } else {
+        this.a /= l;
+        this.b /= l;
+      }
     }
     const { a, b } = this;
     stage.p(x - a * 5.2 - b * 0.9, z - b * 5.2 + a * 0.9, 2.7, at);
