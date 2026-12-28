@@ -42,6 +42,13 @@ test('loading screen, load time within budget, presets, controls in the pause me
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  // Somebody who has been here: a new student reads messages instead (last-night.spec.ts).
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'fast-lahore.settings.v1',
+      JSON.stringify({ graphics: 'auto', volume: 0.8, clock: 'fast' }),
+    ),
+  );
   await page.goto('/');
   await page.getByRole('button', { name: 'New game' }).click();
   await page.getByLabel('Roll number *').fill('23L-1234');
@@ -80,7 +87,7 @@ test('loading screen, load time within budget, presets, controls in the pause me
   await page.getByRole('button', { name: 'Teleport' }).click();
   await page.keyboard.press('KeyT');
   const panel = page.getByRole('dialog', { name: 'Time panel' });
-  // A new game starts on Lahore time; hours can only be set on the fast day.
+  // Hours can only be set on the fast day.
   await panel.getByRole('radio', { name: /Fast day/ }).check();
   await panel.getByRole('combobox', { name: 'Day' }).selectOption('Mon');
   await panel.getByLabel('Time', { exact: true }).fill('12:40');

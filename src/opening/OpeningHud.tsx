@@ -1,0 +1,258 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { clearFx, heartbeat } from '../fx/screen';
+import { fxPlay, fxWant } from '../fx/sound';
+import { useAppStore } from '../state/app-store';
+import { useMiniGameStore, venueHere } from '../state/minigame-store';
+import { useNpcStore, walkMap } from '../state/npc-store';
+import { usePlayerStore } from '../state/player-store';
+import { useSceneStore } from '../state/scene-store';
+import { playSound } from '../systems/audio-events';
+import { chatOf, friendOf, LAST_NIGHT, VOW, WAITING } from './script';
+import { useOpeningStore } from './store';
+import './opening.css';
+
+// The opening over the picture: messages that hit on black, a call that rings while
+// the campus loads, black bars, words below. The film is src/opening/game.ts.
+
+/**
+ * When each message hits, and when all is said (ms). The browser moves them on its own
+ * (opening.css), so they keep their time while the campus loads and the page stands still.
+ */
+const HITS_MS = [450, 1600, 3250, 4450],
+  SAID_MS = 6350,
+  /** So far ahead the sounds are ordered: longer than the page ever stands still. */
+  AHEAD_MS = 2500,
+  /** Under the name of whoever calls, the words change. */
+  WAIT_MS = 2600;
+/** Without a way for the guard there is no last night: the first day begins at once. */
+const PATIENCE_MS = 25_000;
+
+const useBody = () =>
+  useAppStore((s) => s.profile?.avatar.body) ?? ('male' as const);
+
+/** Every message fills the dark and throws the one before it back. */
+function Messages() {
+  const body = useBody(),
+    chat = useMemo(() => [...chatOf(body), VOW], [body]);
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    let heard = 0;
+    const timer = window.setInterval(() => {
+      // The clock of the pictures: the first one can come late.
+      const since = list.current?.firstElementChild?.getAnimations()[0]
+        ?.startTime as number | null | undefined;
+      if (since == null) return;
+      const now = performance.now() - since;
+      if (now > SAID_MS) return useOpeningStore.setState({ read: true });
+      while (heard < chat.length && HITS_MS[heard]! - now < AHEAD_MS) {
+        const wait = HITS_MS[heard]! - now,
+          last = heard === chat.length - 1,
+          delay = Math.max(0, wait) / 1000;
+        // Too late is silent; not computed yet is asked again.
+        if (wait > -200) {
+          const there = fxPlay('fx-societyweek-dum', {
+            gain: last ? 1.5 : 0.9 + 0.1 * heard,
+            rate: last ? 0.42 : 0.6,
+            delay,
+          });
+          if (!there) return;
+          if (!chat[heard]!.mine) fxPlay('phone-buzz', { delay });
+        }
+        heard += 1;
+      }
+    }, 50);
+    return () => window.clearInterval(timer);
+  }, [chat]);
+  return (
+    <ol className="opening-hits" ref={list}>
+      {chat.map((m, i) => (
+        <li
+          key={m.ur}
+          className={`${m.mine ? 'is-mine' : ''}${m === VOW ? ' is-vow' : ''}`}
+          style={
+            {
+              '--at': `${HITS_MS[i]}ms`,
+              '--next': `${HITS_MS[i + 1] ?? SAID_MS}ms`,
+              '--later': `${HITS_MS[i + 2] ?? SAID_MS}ms`,
+              '--vow': `${HITS_MS.at(-1)}ms`,
+            } as CSSProperties
+          }
+        >
+          <i aria-hidden />
+          <span lang="ur-Latn">{m.ur}</span>
+          <small>{m.en}</small>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The friend calls until the campus stands; the ring closes with the loading. */
+function Call() {
+  const friend = friendOf(useBody());
+  const world = useSceneStore((s) => s.worldReady);
+  const people = useNpcStore((s) => s.status) !== 'loading';
+  const ground = usePlayerStore((s) => s.ready);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    playSound('phone-buzz');
+    const timer = window.setInterval(() => {
+      playSound('phone-buzz');
+      setN((i) => i + 1);
+    }, WAIT_MS);
+    return () => window.clearInterval(timer);
+  }, []);
+  const m = WAITING[n % WAITING.length]!;
+  const share = (1 + [world, ground, people].filter(Boolean).length) / 4;
+  return (
+    <div className="opening-call" data-testid="opening-call">
+      <div className="opening-call__ring">
+        <i />
+        <i />
+        <i />
+        <svg viewBox="0 0 100 100" aria-hidden>
+          <circle cx="50" cy="50" r="47" pathLength="1" />
+          <circle
+            cx="50"
+            cy="50"
+            r="47"
+            pathLength="1"
+            style={{ strokeDashoffset: 1 - share }}
+          />
+        </svg>
+        <b>{friend[0]}</b>
+      </div>
+      <h2>{friend} is calling</h2>
+      <p key={n}>
+        <span lang="ur-Latn">{m.ur}</span>
+        <small>{m.en}</small>
+      </p>
+      <footer>Loading the campus</footer>
+    </div>
+  );
+}
+
+/** The phone in the dark. It hides the loading, and the campus is drawn behind it. */
+function Phone() {
+  const read = useOpeningStore((s) => s.read);
+  useEffect(() => {
+    fxWant('heart', 'societyweek');
+    heartbeat(88, 0.7);
+    // Esc: the rest of the messages at once. What follows is never skipped with it.
+    const key = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') useOpeningStore.setState({ read: true });
+    };
+    window.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('keydown', key);
+      heartbeat(0);
+      if (!useOpeningStore.getState().on) clearFx();
+    };
+  }, []);
+  return (
+    <section className="opening-phone" data-testid="opening-phone">
+      {read ? <Call /> : <Messages />}
+    </section>
+  );
+}
+
+/** Starts the film when the campus stands, and ends the opening on every way out. */
+function useFilm() {
+  const world = useSceneStore((s) => s.worldReady);
+  const ground = usePlayerStore((s) => s.ready);
+  const people = useNpcStore((s) => s.status) !== 'loading';
+  useEffect(() => {
+    if (!world || !ground) return;
+    const end = () => useOpeningStore.getState().end();
+    let ran = false;
+    const since = performance.now();
+    const timer = window.setInterval(() => {
+      const games = useMiniGameStore.getState();
+      if (games.active) {
+        ran = true;
+        // It could not be downloaded.
+        if (games.hud?.score.startsWith('This game could not')) games.exit();
+        return;
+      }
+      if (ran) return end();
+      if (games.request) return;
+      const { venue } = venueHere('bombfblock');
+      if (walkMap.query && venue)
+        useMiniGameStore.setState({
+          request: { id: 'bombfblock', mode: LAST_NIGHT, venue },
+          last: undefined,
+        });
+      else if (performance.now() - since > PATIENCE_MS) end();
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [world, ground, people]);
+}
+
+function Words() {
+  const line = useOpeningStore((s) => s.line);
+  if (!line) return null;
+  return (
+    <p className="opening-line" key={line.key} data-testid="opening-line">
+      <b>{line.who}</b>
+      <span lang="ur-Latn">{line.ur}</span>
+      <small>{line.en}</small>
+    </p>
+  );
+}
+
+/** Space does nothing, and Esc only goes on to the next part. */
+function Next() {
+  const stage = useOpeningStore((s) => s.stage);
+  const sure = useOpeningStore((s) => s.sure);
+  const read = useOpeningStore((s) => s.read);
+  if (stage === 'load' && read) return null;
+  const text =
+    stage === 'load'
+      ? 'skip the messages'
+      : sure
+        ? 'again to skip this part'
+        : 'twice to skip this part';
+  return (
+    <p
+      className={`opening-next${sure ? ' is-sure' : ''}`}
+      data-testid="opening-next"
+    >
+      <kbd>Esc</kbd> {text}
+    </p>
+  );
+}
+
+export function OpeningHud() {
+  useFilm();
+  const stage = useOpeningStore((s) => s.stage);
+  const title = useOpeningStore((s) => s.title);
+  useEffect(() => {
+    const page = document.documentElement;
+    page.classList.add('has-opening');
+    return () => page.classList.remove('has-opening');
+  }, []);
+  return (
+    <div
+      className={`opening${stage === 'load' ? '' : ' has-bars'}`}
+      data-testid="opening"
+      data-stage={stage}
+    >
+      {stage === 'load' && <Phone />}
+      <i className="opening__bar" />
+      <i className="opening__bar is-low" />
+      {title && (
+        <h1
+          className={`opening-title is-${title.kind}`}
+          key={title.big}
+          data-testid="opening-title"
+        >
+          {title.big}
+          {title.small && <small>{title.small}</small>}
+        </h1>
+      )}
+      <Words />
+      <Next />
+    </div>
+  );
+}

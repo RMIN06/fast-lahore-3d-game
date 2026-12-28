@@ -69,10 +69,14 @@ test('registration warns on roll number without blocking, and each department sp
         return Math.hypot(x! - anchor.position[0]!, z! - anchor.position[2]!);
       })
       .toBeLessThan(0.5);
-    // Facing the entrance: compass shows the anchor's heading.
+    // A new student looks away from the entrance, at the people on the campus; whoever
+    // has seen the opening begins in front of the door.
+    const away = department === 'civil' ? 180 : 0;
     const compass = (await page.getByTestId('hud-compass').textContent()) ?? '';
     const bearing = Number(/(\d+)°/.exec(compass)?.[1]);
-    const diff = Math.abs(((bearing - anchor.heading + 540) % 360) - 180);
+    const diff = Math.abs(
+      ((bearing - (anchor.heading + away) + 900) % 360) - 180,
+    );
     expect(diff).toBeLessThan(2);
   }
   expect(errors).toEqual([]);

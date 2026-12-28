@@ -35,7 +35,8 @@ test('four boxes, an empty block, a button, ruins to walk in, and F Block stands
       return new Function('live', 'g', code)(live, live.game) as T;
     }, body);
   const step = () => game<string>('return g ? g.step : "none"');
-  await expect.poll(step).toBe('find');
+  // It begins when the walking map of the campus is there.
+  await expect.poll(step, { timeout: 45_000 }).toBe('find');
   await expect(page.getByTestId('goal-line')).toContainText('Find 4 more');
 
   // Four boxes out of twelve places, picked up with E; the first keeps its arrow.

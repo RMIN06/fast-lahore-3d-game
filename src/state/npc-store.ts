@@ -34,6 +34,26 @@ export const walkMap: {
     | undefined;
 } = { route: undefined };
 
+/**
+ * On a slow line one can start a game before the walking map is there; its people
+ * would have no ways. Resolves when it is, or when it will not come any more.
+ */
+export async function walkMapCame(patience = 30_000): Promise<void> {
+  const until = Date.now() + patience;
+  while (
+    !walkMap.query &&
+    useNpcStore.getState().status === 'loading' &&
+    Date.now() < until
+  )
+    await new Promise((go) => setTimeout(go, 100));
+}
+
+/**
+ * People who wait for a new student instead of following their plan, by id: at
+ * this place, or without one where they are.
+ */
+export const npcWaits = new Map<string, [number, number, number] | undefined>();
+
 /** A mini-game with its own people keeps the crowd out of a place meanwhile. */
 export const npcCurtain: {
   current: ((at: readonly [number, number, number]) => boolean) | undefined;

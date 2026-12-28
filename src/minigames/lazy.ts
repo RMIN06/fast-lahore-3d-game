@@ -1,4 +1,5 @@
 import { freeMouse } from '../state/mouse-lock';
+import { walkMapCame } from '../state/npc-store';
 import { fetchAhead, patient } from './ahead';
 import type {
   MiniGameContext,
@@ -63,8 +64,10 @@ export class LazySession implements Session {
 
   private begin(mode: string) {
     this.chosen = mode;
-    patient(this.game.load).then(
-      (def) => {
+    // Without a picture (unit tests) nobody walks.
+    const ways = this.ctx.renderer ? walkMapCame() : undefined;
+    Promise.all([patient(this.game.load), ways]).then(
+      ([def]) => {
         if (this.gone) return;
         try {
           this.inner = def.start(this.ctx, mode);

@@ -7,6 +7,7 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { messagesOn } from '../opening/store';
 import { curtainOpen } from '../state/curtain';
 import { useAppStore } from '../state/app-store';
 import { useSceneStore } from '../state/scene-store';
@@ -24,6 +25,7 @@ import { coloursReady, loadDetails } from '../realism/pictures';
 import { personSample } from '../realism/people';
 import {
   askAlone,
+  BESIDE,
   passSamples,
   shaderQueue,
   shadersReady,
@@ -32,6 +34,7 @@ import {
 import { loadWorld, PARTS, swingGate } from '../realism/world';
 import type { World } from '../realism/world';
 import { loadFurniture } from '../realism/furniture';
+import { worldSample } from '../realism/world-shaders';
 import { roomSamples } from '../realism/rooms-materials';
 import {
   openShell,
@@ -156,12 +159,18 @@ export function RealWorld({ visible }: { visible: boolean }) {
   useEffect(() => {
     let live = true;
     const filmOn = () => filmed.current;
-    const ask = shaderQueue(gl, scene, camera, filmOn);
+    let unpacked = false;
+    const ask = shaderQueue(gl, scene, camera, filmOn, () =>
+      // All of the processor once nothing else is left to do.
+      unpacked && useAppStore.getState().screen === 'game' && !messagesOn()
+        ? Infinity
+        : BESIDE,
+    );
     const aniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
-    // The driver builds the shaders of rooms and people while the campus is on its way.
+    // The driver builds the shaders of rooms, people and walls while the campus is on its way.
     const samples = { rooms: roomSamples(aniso), person: personSample() };
     samples.rooms.add(shellSample());
-    for (const sample of Object.values(samples))
+    for (const sample of [...Object.values(samples), worldSample(aniso), scene])
       void ask(sample).catch(() => undefined);
     // Pictures of what has come go to the graphics chip while the rest is on its way.
     let sent: Promise<unknown> = Promise.resolve();
@@ -170,11 +179,14 @@ export function RealWorld({ visible }: { visible: boolean }) {
         .then(coloursReady)
         .then(() => (live ? uploadPictures(gl, root) : undefined))
         .catch(() => undefined));
+    let tellPrepared!: () => void;
+    const prepared = new Promise<void>((done) => (tellPrepared = done));
     const prepare = async (root: Object3D) => {
       await ask(root);
       await send(root);
       await shadersReady(gl);
-      void loadDetails(gl, restOf);
+      // `ready` waits a moment for the finer pictures of what stands near; they are its own.
+      void prepared.then(() => loadDetails(gl, restOf));
     };
     const places = startPlaces();
     startAt(places);
@@ -208,20 +220,29 @@ export function RealWorld({ visible }: { visible: boolean }) {
         new Promise((enough) => {
           void notNear.then((far) => far.has(part) && enough(undefined));
         }),
+      (thing) => void ask(thing).catch(() => undefined),
     )
       .then(async (w) => {
+        unpacked = true;
+        // Blocks further off may join while the rest is prepared.
+        const farther = w
+          .rest(prepare)
+          .then(() =>
+            useSceneStore.setState((s) => ({ joined: s.joined + 1 })),
+          );
+        const since = performance.now();
         // Not fatal: without it things are only prepared when first seen.
         if (live)
           await ready(gl, scene, camera, w, ask, filmOn, samples).catch(
             (error) => console.warn('Campus not prepared', error),
           );
+        tellPrepared();
         if (!live) return w.dispose();
-        const rest = w
-          .rest(prepare)
-          .then(() =>
-            useSceneStore.setState((s) => ({ joined: s.joined + 1 })),
-          );
-        await Promise.race([rest, wait(soonHere(FARTHER) ? 2000 : 0)]);
+        const longer = 2000 - (performance.now() - since);
+        await Promise.race([
+          farther,
+          wait(soonHere(FARTHER) ? Math.max(0, longer) : 0),
+        ]);
         if (!live) return w.dispose();
         camera.layers.enable(1); // grass, which the pool mirror leaves out
         setWorld(w);

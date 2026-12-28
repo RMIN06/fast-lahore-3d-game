@@ -8,6 +8,7 @@ import { MINIGAMES } from '../minigames/registry';
 import { MiniGameRunner } from '../minigames/runner';
 import { nearestSpot } from '../minigames/spots';
 import { gamesTables } from '../systems/fixtures';
+import { noteFinished } from '../systems/best-results';
 import { clearFx, gameSpeed } from '../fx/screen';
 import { rng, hash } from '../systems/npc';
 import { gameClock } from '../state/clock-store';
@@ -23,6 +24,7 @@ import {
 import { taskData, useTaskStore } from '../state/task-store';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
+import { LAST_NIGHT } from '../opening/script';
 import { useTutorialStore } from '../tutorials/store';
 
 // M11: runs the active mini-game session inside the 3D scene. Sessions draw
@@ -79,7 +81,8 @@ export function MiniGameHost() {
         hud: undefined,
         card: undefined,
         menu: false,
-        ...(id
+        // The opening goes over into the first day, without a card.
+        ...(id && store.active?.mode !== LAST_NIGHT
           ? {
               last: {
                 id,
@@ -136,9 +139,9 @@ export function MiniGameHost() {
         ...(spot ? { spot } : {}),
       });
       sessionRef.current = session;
-      const card = hasSetupScreen(def.id)
-        ? undefined
-        : cardOf(def, request.mode);
+      const story = request.mode === LAST_NIGHT;
+      const card =
+        story || hasSetupScreen(def.id) ? undefined : cardOf(def, request.mode);
       clearFx(0);
       // A key pressed in the round before would start this one behind its card.
       gameInput.clear();
@@ -152,7 +155,7 @@ export function MiniGameHost() {
           id: request.id,
           venue: request.venue,
           card: Boolean(card),
-          title: def.title,
+          title: story ? 'The last night' : def.title,
           mode: request.mode,
           freeMovement: session.freeMovement,
           ownsCamera: session.ownsCamera,
@@ -209,9 +212,10 @@ export function MiniGameHost() {
       });
     const result = session.result();
     if (result) {
-      const id = store.active!.id;
+      const { id, mode } = store.active!;
       sessionRef.current = undefined;
       const leaks = runner.stop();
+      const best = noteFinished(id, mode, result);
       clearFx();
       useMiniGameStore.setState({
         active: undefined,
@@ -222,9 +226,8 @@ export function MiniGameHost() {
           title: MINIGAMES[id].title,
           summary: result.summary,
           finished: true,
-          ...(result.details
-            ? { details: result.details, mode: store.active!.mode }
-            : {}),
+          ...(result.details ? { details: result.details, mode } : {}),
+          ...(best ? { best } : {}),
           ...(leaks ? { leaks } : {}),
         },
       });

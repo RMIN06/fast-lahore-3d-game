@@ -71,6 +71,18 @@ test('a strong PC climbs to the full picture', () => {
   expect(g.step).toBe(STEPS.length - 1);
 });
 
+test('during a film the picture gets no better, only quicker', () => {
+  const g = new QualityGovernor({ step: 3 });
+  g.held = true;
+  play(g, () => 6, 60);
+  expect(g.step).toBe(3);
+  play(g, () => 45, 5);
+  expect(g.step).toBeLessThan(3);
+  g.held = false;
+  play(g, () => 6, 60);
+  expect(g.step).toBeGreaterThan(3);
+});
+
 test('a step that failed is not tried again at once', () => {
   const g = new QualityGovernor({ step: 2 });
   const seen = play(g, (s) => (s >= 4 ? 30 : 12), 100);

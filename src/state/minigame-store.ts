@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import minigamesJson from '../../data/minigames.json';
 import { InputState } from '../systems/input-map';
+import type { Noted } from '../systems/best-results';
 import type { Rapier, World } from '../systems/physics';
 import type { Pace } from '../systems/player-controller';
 import { matchesRoom, validateMinigames } from '../minigames/data';
@@ -27,7 +28,8 @@ import { usePlayerStore } from './player-store';
 import { useWorldStore } from './world-store';
 
 // M11 mini-game state: which game runs, its HUD, and the last result with
-// its leak report. Scores live here for the session only (never saved).
+// its leak report. Scores live here for the session only; the best results of
+// the sports are kept by systems/best-results.ts.
 
 /** One keyboard/mouse state shared by the player rig and mini-games. */
 export const gameInput = new InputState();
@@ -152,6 +154,8 @@ interface MiniGameState {
     /** Set when the card offers another round. */
     mode?: string;
     details?: string[];
+    /** The best of this sport so far, and whether this game made it. */
+    best?: Noted;
     leaks?: LeakReport;
   };
   /** Set by the UI; the host starts or stops the session. */

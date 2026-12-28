@@ -34,6 +34,7 @@ import {
   PAST_FURNITURE,
 } from '../systems/furniture-colliders';
 import { DEFAULT_AVATAR } from '../systems/save';
+import { useOpeningStore } from '../opening/store';
 import { toggledMode, usePlayerStore } from '../state/player-store';
 import { useClockStore, gameClock } from '../state/clock-store';
 import { PAUSING, useAppStore } from '../state/app-store';
@@ -556,11 +557,15 @@ export function PlayerRig() {
     const tasks = useTaskStore.getState();
     // One Esc does one thing: in a conversation it walks away, and only here, so that
     // the pause menu does not open behind it.
-    const game = useMiniGameStore.getState().active;
+    const game = useMiniGameStore.getState().active,
+      opening = useOpeningStore.getState();
     if (input.consume('pause')) {
       if (useCameraStore.getState().up) {
         freeMouse();
         useCameraStore.getState().lower();
+      } else if (!app.overlay && opening.on && opening.stage === 'load') {
+        // Before the film Esc only ends the messages of the phone.
+        useOpeningStore.setState({ read: true });
       } else if (!app.overlay && game) {
         // Some games have a pause menu of their own.
         const games = useMiniGameStore.getState();
@@ -572,6 +577,10 @@ export function PlayerRig() {
         else games.exit();
       } else if (app.overlay === 'dialogue') tasks.leaveDialogue();
       else app.setOverlay(app.overlay ? null : 'pause');
+    } else if (opening.on) {
+      // Nothing opens over a film.
+      for (const key of ['timePanel', 'phone', 'map', 'toggleCamera'] as const)
+        input.consume(key);
     } else if (input.consume('timePanel')) toggle('time');
     else if (input.consume('phone')) toggle('phone');
     else if (input.consume('map')) toggle('map');

@@ -282,6 +282,8 @@ export async function loadWorld(
   onPart?: (loaded: number, total: number, part?: Part) => void,
   inFull: ReadonlySet<string> = new Set(names),
   enough?: (name: string) => Promise<undefined>,
+  /** Told of what needs no model, as soon as it is made: its shaders can be built meanwhile. */
+  onMade?: (thing: THREE.Object3D) => void,
 ): Promise<World> {
   let count = 0;
   leafSheets(); // on their way meanwhile
@@ -351,6 +353,8 @@ export async function loadWorld(
     async () =>
       (await gltfLoader.parseAsync(await loadFile('world/cat.glb'), '')).scene,
   );
+  for (const thing of [plants.group, grass, pools.group, vehicles.group])
+    onMade?.(thing);
   const loaded = (await models).filter((p) => p !== undefined);
   const gates = (await leaves).filter((g) => g !== undefined);
   group.add(

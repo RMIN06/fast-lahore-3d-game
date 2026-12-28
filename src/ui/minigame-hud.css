@@ -262,3 +262,12 @@
 :root:has(.game-menu) :is(.crosshair, .hud-heading, .hud-location, .hud-task) {
   display: none;
 }
+
+/* The result card: the best of this sport so far. */
+.minigame-hud .minigame-hud__best {
+  margin: 4px 0 8px;
+  font: 600 17px/1.3 var(--sign, sans-serif);
+}
+.minigame-hud__best b {
+  color: var(--sun, #ffc978);
+}

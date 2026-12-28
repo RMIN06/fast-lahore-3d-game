@@ -232,6 +232,13 @@ export class Guard {
     }
     this.shine(dt);
   }
+  /** A film leads him: his feet by `body`, his light here. */
+  act(dt: number, yaw: number, quick = 4) {
+    this.yaw +=
+      Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) *
+      Math.min(1, dt * quick);
+    this.shine(dt);
+  }
   /** After somebody. */
   protected run(dt: number, player: readonly number[]) {
     const { body } = this;

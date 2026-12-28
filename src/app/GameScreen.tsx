@@ -29,6 +29,8 @@ import { Interiors } from '../game/Interiors';
 import { EntryFade } from '../ui/EntryFade';
 import { FpsMeter } from '../ui/FpsMeter';
 import { Hud } from '../ui/Hud';
+import { OpeningHud } from '../opening/OpeningHud';
+import { useOpeningStore } from '../opening/store';
 import { FaithNotes } from '../ui/FaithNotes';
 import { GreetingLine } from '../ui/GreetingLine';
 import { InviteCard } from '../ui/InviteCard';
@@ -198,11 +200,22 @@ function Screens() {
   const worldReady = useSceneStore((s) => s.worldReady);
   const overlay = useAppStore((s) => s.overlay);
   const friends = useFriendsStore((s) => s.on);
+  const opening = useOpeningStore((s) => s.on);
   // Only in the published game: in development every file is a request of its own.
   useEffect(
     () => (worldReady && import.meta.env.PROD ? startFetching() : undefined),
     [worldReady],
   );
+  // The opening is a film: nothing of the campus lies over it.
+  if (opening)
+    return (
+      <>
+        <ScreenFx />
+        <OpeningHud />
+        <GameEscMenu />
+        <Overlays />
+      </>
+    );
   return (
     <>
       {mode === 'first' && !overlay && (

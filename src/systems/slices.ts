@@ -2,8 +2,8 @@
 // takes keys and clicks, and the loading screen (or the registration form) stays alive.
 
 /** Longest piece while the player waits, and while they fill in the form (ms). */
-const WAITING = 45,
-  BESIDE = 9;
+const WAITING = 45;
+export const BESIDE = 9;
 let longest = WAITING;
 let began = 0;
 
@@ -17,22 +17,26 @@ export const workBeside = (beside: boolean): void => {
  * lasted long enough, so a call that changes nothing costs next to nothing.
  * @example for (const kind of kinds) { grow(kind); await breathe(); }
  */
-export async function breathe(): Promise<void> {
-  if (performance.now() - began < longest) return;
+export async function breathe(most = longest): Promise<void> {
+  if (performance.now() - began < most) return;
   await new Promise((done) => setTimeout(done));
   began = performance.now();
 }
 
-/** Runs a generator to its end, with a chance to pause at every `yield`. */
+/**
+ * Runs a generator to its end, with a chance to pause at every `yield`.
+ * `most`: longest piece (ms), when it differs from what the pages allow.
+ */
 export async function inSlices<T>(
   work: Generator<unknown, T>,
   live: () => boolean = () => true,
+  most: () => number | undefined = () => undefined,
 ): Promise<T | undefined> {
   for (;;) {
     if (!live()) return undefined;
     const { done, value } = work.next();
     if (done) return value;
-    await breathe();
+    await breathe(most());
   }
 }
 

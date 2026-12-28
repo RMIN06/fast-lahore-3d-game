@@ -90,8 +90,6 @@ const KEYS = [
   ['M', 'map'],
   ['Esc', 'menu'],
 ] as const;
-/** Only men fight, and only with men: see src/fight/. */
-const FIGHT_KEYS = ['R C Z', 'punch, kick, dodge'] as const;
 
 /** The controls, shown for the first seconds only; Esc lists them again. */
 function ControlsHint() {
@@ -103,7 +101,6 @@ function ControlsHint() {
   const ready = standing && world && people;
   const playing = useMiniGameStore((s) => Boolean(s.active));
   const driving = useDriveStore((s) => s.on);
-  const man = useAppStore((s) => s.profile?.avatar.body === 'male');
   const [shown, setShown] = useState(true);
   useEffect(() => {
     if (!ready) return;
@@ -119,10 +116,7 @@ function ControlsHint() {
       ) : (
         <>
           <span className="controls-hint__look">Click to look around</span>
-          {(man
-            ? [...KEYS.slice(0, -1), FIGHT_KEYS, ...KEYS.slice(-1)]
-            : KEYS
-          ).map(([keys, does]) => (
+          {KEYS.map(([keys, does]) => (
             <span key={keys}>
               {keys.split(' ').map((k) => (
                 <kbd key={k}>{k}</kbd>

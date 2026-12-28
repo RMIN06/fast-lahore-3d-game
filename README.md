@@ -53,7 +53,7 @@ npm run preview
 
 ## How to play
 
-1. Choose **New game**, fill in the form, choose real Lahore time or a fast day, and press **Start**. You begin at the door of your department.
+1. Choose **New game**, fill in the form, choose real Lahore time or a fast day, and press **Start**. You begin at the door of your department. On your first visit the game opens with a short film, "The last night". There is nothing to press; Esc twice goes on to its next part.
 2. Walk where you like. A hint appears when you can use something: press **E**.
 3. Press **P** for the phone. It has the map, your timetable, messages, tasks and games.
 4. Press **T** to see the time and the weather, or to change to a fast day.
@@ -96,10 +96,10 @@ Start a mini-game from **P → Games**. The keys for each game are shown on scre
 
 ## Time and weather
 
-| Choice                | Time                                                                                               | Weather                                                               |
-| --------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Real Lahore time      | The hour and weekday in Lahore now, with the sun of today's date. This is the setting at the start | The real weather in Lahore, renewed every 15 minutes                  |
-| Fast day (24 minutes) | One real minute is one game hour. In the time panel you can pause, change the speed and set a time | You choose in the time panel: fine, cloudy, fog, rain or thunderstorm |
+| Choice                | Time                                                                                                                                           | Weather                                                               |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Real Lahore time      | The hour and weekday in Lahore now, with the sun of today's date. The setting of players who began before the fast day became the first choice | The real weather in Lahore, renewed every 15 minutes                  |
+| Fast day (24 minutes) | The setting for new players. One real minute is one game hour. In the time panel you can pause, change the speed and set a time                | You choose in the time panel: fine, cloudy, fog, rain or thunderstorm |
 
 Choose on the registration page, in **Settings** or in the time panel (**T**).
 At night in Lahore the campus is dark and almost empty. Choose the fast day to see it in daylight.

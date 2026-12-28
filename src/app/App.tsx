@@ -3,7 +3,8 @@ import { GameErrorBoundary } from '../ui/ReleaseScreens';
 import { TitleScreen } from '../ui/TitleScreen';
 import { RegisterScreen } from '../ui/RegisterScreen';
 import { useAppStore } from '../state/app-store';
-import { mayStartEarly, warmUp } from '../world/warm-up';
+import { fetchBetween } from '../world/downloads';
+import { mayStartEarly, savesData, warmUp } from '../world/warm-up';
 import { listenForArrows } from '../ui/arrow-focus';
 
 // The title and registration pages open at once; the game itself (graphics and
@@ -68,13 +69,14 @@ export function App() {
   const session = useAppStore((s) => s.session);
   const playing = screen === 'game';
   const early = useHeadStart();
-  // The title page and the program come first, then everything else in its turn.
+  // The title page and the program come first, then everything else in its turn. Whoever is
+  // through the pages sooner than that needs it all the more; only the people are left out.
   useEffect(() => {
-    if (!import.meta.env.PROD || playing) return;
+    if (!import.meta.env.PROD) return;
     let stop: (() => void) | undefined,
       live = true;
     const go = () => {
-      if (live) stop ??= warmUp();
+      if (live) stop ??= playing ? warmUp(undefined, []) : warmUp();
     };
     void loadGame().then(go, go);
     const timer = setTimeout(go, WARM_UP_AFTER_MS);
@@ -88,7 +90,11 @@ export function App() {
   useEffect(() => {
     // A failure here is not shown: "Start" asks again and has its own message.
     loadGame()
-      .then((game) => game.wakeUp())
+      .then((game) => {
+        if (import.meta.env.PROD && !savesData())
+          fetchBetween(game.fetchPlayParts);
+        return game.wakeUp();
+      })
       .catch(() => undefined);
   }, []);
   if (Tracer && window.location.pathname === '/dev/tracer')

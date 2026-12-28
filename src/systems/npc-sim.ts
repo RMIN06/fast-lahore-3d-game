@@ -4,7 +4,8 @@ import type { CafeFloor } from './npc-cafe';
 import { prayerPlaces } from './npc-prayer';
 import type { PrayerPlace } from './npc-prayer';
 import { studyRooms } from './npc-rooms';
-import { entryGates, lunchSpots, planDay, WALK_SPEED } from './npc';
+import { entryGates, lunchSpots, planDaySteps, WALK_SPEED } from './npc';
+import { atOnce } from './slices';
 import type { Activity, NpcDay, NpcWorldInfo, Vec3 } from './npc';
 
 // M9 NPC simulation. The nearest NPCs (≤ ACTIVE_CAP) are DetourCrowd agents
@@ -129,6 +130,8 @@ export interface NpcState {
   stalled: number;
   /** Placed off the navmesh (a street-side shop): never a crowd agent. */
   offMesh: boolean;
+  /** Was kept waiting until now (`NpcSim.waiting`). */
+  held?: boolean;
   /** Just got up from here: when that is done, `elapsed` of the simulation. */
   rising?: { from: Vec3; until: number } | undefined;
   arrivals: { kind: Activity['kind']; spaceId?: string; at: number }[];
@@ -153,6 +156,8 @@ export class NpcSim {
   npcs: NpcState[] = [];
   day = -1;
   elapsed = 0;
+  /** These wait instead of following their plan: where they are, or at the place given. */
+  waiting: ReadonlyMap<string, Vec3 | undefined> = new Map();
   readonly stats = { stuck: 0, pathFailures: 0, maxActive: 0, yields: 0 };
   private readonly queues = new Map<'cafe' | 'library', string[]>();
   /** Length of the way between two places (m); Infinity where there is none. */
@@ -286,11 +291,15 @@ export class NpcSim {
     yield;
     const { day, minuteSeconds } = now();
     this.setMinute(minuteSeconds);
-    if (day !== this.day) this.setDay(day);
+    if (day !== this.day) yield* this.daySteps(day);
   }
 
   /** Start a new day's plans (also called at midnight). */
   setDay(day: number) {
+    atOnce(this.daySteps(day));
+  }
+
+  private *daySteps(day: number): Generator<undefined, void> {
     for (const npc of this.npcs) this.deactivate(npc);
     this.day = day;
     this.lastMinutes = undefined;
@@ -310,7 +319,7 @@ export class NpcSim {
     }
     this.mats ??= this.findMats();
     this.rooms ??= this.findRooms();
-    this.npcs = planDay(
+    const plans = yield* planDaySteps(
       {
         ...this.info,
         travel: this.travel,
@@ -321,7 +330,8 @@ export class NpcSim {
         prayerPlaces: this.mats,
       },
       day,
-    ).map((plan) => ({
+    );
+    this.npcs = plans.map((plan) => ({
       day: plan,
       status: 'off',
       index: -1,
@@ -826,6 +836,26 @@ export class NpcSim {
       if (minutes >= CURFEW && npc.day.archetype !== 'guard') {
         this.leave(npc);
         continue;
+      }
+      if (this.waiting.has(plan.id)) {
+        npc.speed = 0;
+        npc.noProgress = 0;
+        npc.stalled = 0;
+        const place = this.waiting.get(plan.id);
+        if (!npc.held && place) {
+          npc.position = place;
+          npc.agent?.teleport(xyz(place));
+        }
+        npc.held = true;
+        if (npc.agent) npc.agent.maxSpeed = 0;
+        continue;
+      }
+      if (npc.held) {
+        npc.held = false;
+        npc.agent?.teleport(xyz(npc.position));
+        // On with the plan, from here.
+        if (npc.status === 'travel') this.startLeg(npc, npc.target);
+        if (npc.agent) npc.agent.maxSpeed = npc.pace;
       }
       // Whoever is next at a counter orders while stepping up to it.
       const first =

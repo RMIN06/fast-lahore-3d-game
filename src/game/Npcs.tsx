@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { presetOf } from '../systems/presets';
+import { messagesOn } from '../opening/store';
 import { curtainOpen } from '../state/curtain';
 import { useAppStore } from '../state/app-store';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -31,7 +32,7 @@ import { RUN_FROM, WALK_FROM } from '../systems/character';
 import { ACTIVE_CAP, ACTIVE_RADIUS } from '../systems/npc-sim';
 import type { NpcState } from '../systems/npc-sim';
 import { hash, rng } from '../systems/npc';
-import { inSlices } from '../systems/slices';
+import { BESIDE, inSlices } from '../systems/slices';
 import type { Vec3 } from '../systems/npc';
 import {
   NEIGHBOURS,
@@ -56,7 +57,13 @@ import { usePlayerStore } from '../state/player-store';
 import { walkers } from '../state/steps-store';
 import type { Walker } from '../state/steps-store';
 import { PhaseSteps } from '../systems/footsteps';
-import { npcCurtain, npcFeet, useNpcStore, walkMap } from '../state/npc-store';
+import {
+  npcCurtain,
+  npcFeet,
+  npcWaits,
+  useNpcStore,
+  walkMap,
+} from '../state/npc-store';
 import { walkRef } from '../state/guide-store';
 import { pretend } from '../state/pretend';
 import { isWet } from '../state/weather-store';
@@ -285,9 +292,12 @@ export function Npcs() {
         if (disposed) return;
         const { navMesh } = importNavMesh(bytes);
         const sim = createNpcSim(navMesh, loadedCampus.campus);
+        sim.sim.waiting = npcWaits;
         await inSlices(
           sim.sim.prepare(() => gameClock),
           () => !disposed,
+          // Who comes late is planned while the player already walks.
+          () => (curtainOpen() || messagesOn() ? BESIDE : undefined),
         );
         if (disposed) {
           sim.crowd.destroy();

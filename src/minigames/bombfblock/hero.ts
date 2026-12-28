@@ -206,7 +206,48 @@ const HANDS_UP: Motion = {
     curl: [[0, 0.9, 0.9]],
   },
 };
-const MOVES = { press: PRESS, duck: DUCK, cheer: HANDS_UP };
+/** Down behind something low, both hands on it; the head comes up a little and goes down again. */
+const HIDE: Motion = {
+  seconds: 7,
+  contact: 0.35,
+  fade: [0.12, 0.5],
+  tracks: {
+    hip: [
+      [0, 0, -0.05, 0],
+      [0.35, 0, -0.52, 0.1],
+      [1.5, 0, -0.5, 0.1],
+      [2.1, 0, -0.57, 0.12],
+      [6.4, 0, -0.55, 0.12],
+    ],
+    spine: [
+      [0, 0.1, 0, 0],
+      [0.35, 0.5, 0, 0],
+      [1.5, 0.36, 0.08, 0],
+      [2.1, 0.6, -0.05, 0],
+      [6.4, 0.55, 0, 0],
+    ],
+    head: [
+      [0, 0, 0, 0],
+      [1.4, -0.15, 0.3, 0],
+      [2.1, 0.1, -0.1, 0],
+      [4.4, 0, 0.35, 0],
+    ],
+    handL: [
+      [0, -0.25, 0.9, -0.2],
+      [0.35, -0.2, 0.62, -0.46],
+    ],
+    handR: [
+      [0, 0.25, 0.9, -0.2],
+      [0.35, 0.2, 0.66, -0.46],
+    ],
+    reach: [
+      [0, 0.4, 0.4],
+      [0.35, 1, 1],
+    ],
+    curl: [[0, 0.3, 0.3]],
+  },
+};
+const MOVES = { press: PRESS, duck: DUCK, hide: HIDE, cheer: HANDS_UP };
 
 const left = new Vector3(),
   right = new Vector3();
