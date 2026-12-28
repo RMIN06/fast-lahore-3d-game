@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { fighting } from '../fight/hook';
 import { useFightStore } from '../fight/store';
 import { useAppStore } from '../state/app-store';
@@ -20,6 +20,8 @@ import { askFriends } from './ui/start';
 import { StartCard, WishCard } from './ui/StartCard';
 import { startVoice, useVoiceStore } from './voice';
 import './ui/friends.css';
+
+const CricketField = lazy(() => import('./games/CricketField'));
 
 /** How long a phrase of somebody can be read (ms). */
 const SAID_MS = 6000;
@@ -104,6 +106,7 @@ export default function MultiplayerHud() {
     <>
       {view === 'panel' && <Panel />}
       {playing && !overlay && <TurnCard />}
+      <Suspense>{playing && !overlay && <CricketField />}</Suspense>
       <div
         className="friends-side"
         data-view={view}
