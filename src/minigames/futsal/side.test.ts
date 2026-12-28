@@ -5,6 +5,7 @@ import type { Rapier, World } from '../../systems/physics';
 import { rng } from '../../systems/npc';
 import { Beginner } from './beginner';
 import type { FutsalEvent } from './events';
+import { runYaw } from './match';
 import type { FutsalMatch, MatchPlan } from './match';
 import { alone, openMatch, put } from './testing';
 import type { Robot } from '../sports/robot';
@@ -31,6 +32,17 @@ const at = (g: FutsalMatch, p: { x: number; z: number }) =>
   [g.stage.a(p.x, p.z), g.stage.b(p.x, p.z)] as const;
 
 describe('running', () => {
+  test('from standing to running he turns little by little, never at once', () => {
+    let last = runYaw({ vx: 0, vz: 0 }, 0);
+    expect(last).toBe(0);
+    // He looks to -z and runs to +x: a quarter turn.
+    for (let v = 0; v <= 3; v += 0.05) {
+      const yaw = runYaw({ vx: v, vz: 0 }, 0);
+      expect(Math.abs(yaw - last)).toBeLessThan(0.15);
+      last = yaw;
+    }
+    expect(last).toBeCloseTo(-Math.PI / 2);
+  });
   test('every key runs that way on the screen, in both halves', () => {
     for (const half of [1, 2] as const)
       for (const [forward, right] of [

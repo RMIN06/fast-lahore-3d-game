@@ -3,6 +3,7 @@ import { Group, PerspectiveCamera } from 'three';
 import campusJson from '../data/campus.json';
 import { SharedFutsal } from '../src/multiplayer/games/futsal';
 import type { SharedContext } from '../src/multiplayer/contract';
+import { NoteSender } from '../src/multiplayer/net/notes';
 import { PROTOCOL, serverMessage } from '../src/multiplayer/protocol';
 import type { ClientMessage, Match, Peer } from '../src/multiplayer/protocol';
 import { Robot } from '../src/minigames/sports/robot';
@@ -37,6 +38,12 @@ export class Plain implements Side {
   private readonly socket: WebSocket;
   private readonly timer: NodeJS.Timeout;
   private readonly since = performance.now();
+  /** For those who watch. */
+  private readonly notes = new NoteSender(
+    (packet) => this.socket.send(packet),
+    () => false,
+  );
+  private relays = false;
 
   constructor(rooms: string, code: string) {
     this.socket = new WebSocket(`${rooms}/room/${code}`);
@@ -97,6 +104,33 @@ export class Plain implements Side {
     }
   }
 
+  /** He plays alone against the computer, and the others may watch. */
+  solo() {
+    this.relays = true;
+    this.match = {
+      id: -77,
+      game: 'futsal',
+      mode: '3v3',
+      sides: 'two',
+      seed: 5,
+      teams: [[{ id: this.you }], [{ bot: 1 }]],
+      captains: [this.you, null],
+      host: this.you,
+    };
+    this.start();
+    this.watched();
+  }
+  watched() {
+    this.notes.send(
+      {
+        k: 'solo',
+        match: this.match,
+        s: { rows: { time: 1, level: 1 }, names: ['Lions', 'Eagles'] },
+      },
+      'solo',
+    );
+  }
+
   private start() {
     const { campus } = loadCampus(campusJson, { mode: 'site-plan' });
     const desc = { setTranslation: () => desc, setRotation: () => desc };
@@ -122,7 +156,12 @@ export class Plain implements Side {
       lookOf: (m) =>
         'id' in m ? (this.peers.get(m.id)?.look ?? DEFAULT_AVATAR) : undefined,
       send: (e) => {
-        this.send({ t: 'play', match: now().id, e });
+        if (this.relays)
+          this.notes.send(
+            { k: 'play', m: now().id, from: this.you, e },
+            `${(e as { k: string }).k}`,
+          );
+        else this.send({ t: 'play', match: now().id, e });
         return true;
       },
       onEvent: (fn) => {
