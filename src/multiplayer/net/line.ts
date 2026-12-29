@@ -20,7 +20,10 @@ const TWICE = 'This room is open in another tab.';
 const GONE = 'The connection was lost for too long.';
 /** A server that is there answers sooner. */
 const ANSWER_MS = 10_000;
-/** On the way back: a try that hangs since the net was gone must not hold up the next. */
+/**
+ * On the way back: a try that hangs since the net was gone must not hold up the next.
+ * Every second try has the longer time, or a slow net would never get back in.
+ */
 const ANSWER_AGAIN_MS = 5000;
 /**
  * A web socket says nothing when only the way behind the router is cut: it waits for
@@ -111,7 +114,10 @@ export class RoomLine {
         this.at = (this.at + 1) % this.urls.length;
       this.failed(socket);
     };
-    this.timer = setTimeout(failed, this.inside ? ANSWER_AGAIN_MS : ANSWER_MS);
+    this.timer = setTimeout(
+      failed,
+      this.inside && this.tries % 2 === 0 ? ANSWER_AGAIN_MS : ANSWER_MS,
+    );
     let opened = false;
     socket.onopen = () => {
       opened = true;

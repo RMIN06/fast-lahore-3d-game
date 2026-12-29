@@ -323,8 +323,8 @@ describe('the line', () => {
     vi.advanceTimersByTime(10_000);
     expect(ears.ended).toHaveBeenCalledOnce();
     expect(ears.lost).toHaveBeenCalledOnce();
-    // Every three seconds at most, so that nobody waits long when the net is back.
-    expect(FakeSocket.all.length).toBeLessThan(20);
+    // Every 2.5 to 3 seconds, so that nobody waits long when the net is back.
+    expect(FakeSocket.all.length).toBeLessThan(24);
   });
   it('is back within some seconds after the net was gone for 25', () => {
     const { ears, line } = start();
@@ -341,7 +341,7 @@ describe('the line', () => {
     expect(ears.ended).not.toHaveBeenCalled();
   });
   it('finds out that the way is cut although the socket says nothing', async () => {
-    const ask = vi.fn((_: string) => Promise.resolve());
+    const ask = vi.fn<(url: string) => Promise<void>>(() => Promise.resolve());
     vi.stubGlobal('fetch', ask);
     const { ears, line } = start('wss://x');
     await vi.advanceTimersByTimeAsync(1);

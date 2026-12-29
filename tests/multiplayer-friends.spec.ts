@@ -400,7 +400,6 @@ test('a friend looks smooth over a bad line, and a lost line comes back', async 
   await a.waitForTimeout(1200);
   await hold(['ShiftLeft', 'KeyW', 'KeyD'], 1500);
   await a.waitForTimeout(2000);
-  await b.screenshot({ path: `${SHOTS}/friends-rough.png` });
   const listOf = (page: Page) =>
     page.evaluate(() => (window as unknown as { list: Moment[] }).list);
   const truth = await listOf(a);
@@ -428,13 +427,12 @@ test('a friend looks smooth over a bad line, and a lost line comes back', async 
   };
   let lag = 0;
   for (let l = 0; l < 1000; l += 10) if (off(l) < off(lag)) lag = l;
+  // Over 60 ms and more: on a busy computer single pictures come unevenly.
   const fastest = Math.max(
-    ...drawn
-      .slice(1)
-      .map(
-        (m, i) =>
-          (far(m, drawn[i]!) * 1000) / Math.max(12, m.at - drawn[i]!.at),
-      ),
+    ...drawn.map((m, i) => {
+      const before = drawn.slice(0, i).findLast((p) => m.at - p.at >= 60);
+      return before ? (far(m, before) * 1000) / (m.at - before.at) : 0;
+    }),
   );
   const way = truth.slice(1).reduce((s, m, i) => s + far(m, truth[i]!), 0);
   console.log('over a bad line', {
@@ -450,7 +448,26 @@ test('a friend looks smooth over a bad line, and a lost line comes back', async 
   expect(lag).toBeLessThan(700);
   expect(drawn.some((m) => m.state === 'jump')).toBe(true);
   // He runs 4.8 m/s; put elsewhere in one picture he would be ten times as fast.
-  expect(fastest).toBeLessThan(12);
+  expect(fastest).toBeLessThan(9);
+
+  // For the eye: he runs past, stops, and says salam.
+  const [x, y, z] = (await own(b)).position;
+  const { yaw } = await own(b);
+  await put(
+    a,
+    [x - Math.sin(yaw) * 4, y + 0.3, z - Math.cos(yaw) * 4],
+    yaw,
+  );
+  await b.waitForTimeout(1500);
+  for (const key of ['ShiftLeft', 'KeyD']) await a.keyboard.down(key);
+  await b.waitForTimeout(600);
+  await b.screenshot({ path: `${SHOTS}/friends-rough-runs.png` });
+  for (const key of ['ShiftLeft', 'KeyD']) await a.keyboard.up(key);
+  await hold(['ShiftLeft', 'KeyA'], 600);
+  await b.waitForTimeout(700);
+  await a.evaluate(() => window.__room!.store.getState().say('salam'));
+  await b.waitForTimeout(1100);
+  await b.screenshot({ path: `${SHOTS}/friends-rough-salam.png` });
 
   // The line of A is gone for 20 s: then the same place in the same room.
   const room = () =>

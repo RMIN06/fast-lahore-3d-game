@@ -6,7 +6,7 @@ import { Track } from './track';
 
 // How friends look over a bad line, in numbers. With the rules before 29 December
 // 2026 (400 ms behind, no guess) the same bench gave, with BAD on foot: 570 ms
-// behind in all, up to 78 m/s too fast in one picture, 6 such pictures a minute.
+// behind in all, up to 101 m/s too fast in one picture, 6 such pictures a minute.
 
 const walkOver = (parts: typeof ON_FOOT, kind: LineKind, seed: number) => {
   const bundler = new Bundler();

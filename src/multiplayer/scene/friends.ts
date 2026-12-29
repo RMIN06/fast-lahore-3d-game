@@ -48,8 +48,12 @@ const IN_THE_EYE = 0.45;
 const SAME_PLACE = 0.03;
 /** Your own place is looked at so often (ms); what of it is sent, net/bundle.ts says. */
 const LOOK_MS = 50;
-/** Whoever comes in on the spot of a friend is put beside them, in this time (ms). */
-const ARRIVING_MS = 3000,
+/**
+ * Whoever comes in on the spot of a friend is put beside them, in this time (s). A
+ * long picture counts only as so much: on a slow computer the news needs longer.
+ */
+const ARRIVING_S = 4,
+  LONG_S = 0.1,
   ON_THE_SPOT = 0.8;
 
 interface Friend {
@@ -91,7 +95,7 @@ export class Friends {
   private readonly was = { at: 0, x: 0, z: 0, state: '', clip: '' };
   /** Their bodies are still to be made: one in a picture, so that none is long. */
   private toMake: Peer[] = [];
-  private arriving = true;
+  private arriving = ARRIVING_S;
   /** The vehicles of friends; their code comes with the first one. */
   private rides: Rides | 'comes' | undefined;
   /** Who sits in the vehicles of others, you too. */
@@ -212,7 +216,7 @@ export class Friends {
         group.visible = f.sign.sprite.visible = false;
     }
     this.along?.update(dt, this.list);
-    if (this.arriving) this.arrive(now);
+    if (this.arriving > 0) this.arrive(dt);
     // Everybody has an own crowd: somebody of yours may sit where a friend sits down.
     // A game that keeps the crowd out of its place goes first.
     if (sits) npcCurtain.current ??= this.curtain;
@@ -267,14 +271,14 @@ export class Friends {
   }
 
   /** Everybody begins at the same door: the newcomer steps out of the others. */
-  private arrive(now: number): void {
+  private arrive(dt: number): void {
     const { player } = physicsRef.current ?? {};
     const there = this.list.filter((f) => f.known);
-    if (!this.peers.length || now - this.joined > ARRIVING_MS)
-      this.arriving = false;
-    if (!this.arriving || !player || !there.length) return;
+    if (!this.peers.length) this.arriving = 0;
+    this.arriving -= Math.min(dt, LONG_S);
+    if (this.arriving <= 0 || !player || !there.length) return;
     if (this.toMake.length) return;
-    this.arriving = false;
+    this.arriving = 0;
     const feet = player.feet();
     const free = (at: readonly number[], gap: number) =>
       there.every(

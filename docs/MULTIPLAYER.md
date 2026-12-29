@@ -42,20 +42,24 @@ The server passes on what the page of a friend says about him, about four times 
 - **Showing** (`track.ts`): friends are drawn a little in the past, as short as the line allows: 130 to 600 ms, found out from the last 32 bundles. Between two places the way is a curve without corners. When news is late, the friend goes on for 0.3 s with his speed, his curve and his brakes, then slows down. What the guess got wrong is taken back softly, at most 0.6 m/s and a third of his own speed faster than he goes. Farther than 4 m off he is put there at once.
 - **Acts** happen at their moment on the way of the friend; a kick or a jump whose news came too late is still seen.
 - **The words did not change.** Pages from before see newer friends as well as they saw the old ones, and the other way round.
-- **A lost line** (`line.ts`): tries every 0.5 to 3 s for 45 s, with the same place, room and match. The browser often does not notice when only the way behind the router is cut. So after 8 s of silence the server is asked once by a plain request, and again every 30 s of silence; when it does not answer twice, the line is made anew. The match goes on meanwhile with another host.
+- **A lost line** (`line.ts`): tries every 0.5 to 3 s for 45 s, with the same place, room and match. Then settings and own games are said again at once, by him and to him. The browser often does not notice when only the way behind the router is cut. So after 8 s of silence the server is asked once by a plain request, and again every 30 s of silence; when it does not answer twice, the line is made anew. The match goes on meanwhile with another host.
 - **Alive** (`scene/alive.ts`): a ready phrase comes with a wave, a hand on the heart or a nod, friends look at whoever talks, and at you when you stand beside them. Every page makes this itself, nothing is sent.
 
-`net/bench.ts` is a line that delays, drops and mixes, and a friend whose true way is known. `net/bench.test.ts` measures. 150 ms one way, up to 60 ms more, 3 % lost:
+`net/bench.ts` is a line that delays, drops and mixes, and a friend whose true way is known. `net/bench.test.ts` measures. 150 ms one way, up to 60 ms more, 3 % lost, the worst of three runs:
 
-| On foot                                                 | before     | now       |
-| ------------------------------------------------------- | ---------- | --------- |
-| Behind the truth in all                                 | 570 ms     | 400 ms    |
-| The same on a good line (40 ms)                         | 450 ms     | 250 ms    |
-| Fastest picture beyond his own speed                    | 78 m/s     | 2.8 m/s   |
-| Pictures in a minute that are clearly too fast          | 5.9        | 1.7       |
-| A kick or jump late, beyond the time above, at the worst | 116 ms     | 42 ms     |
-| Bytes in a second for each player                       | 272        | 234       |
-| Messages in a second (hardest way, with many corners)   | 3.2        | 3.7       |
+| On foot                                               | before  | now     |
+| ----------------------------------------------------- | ------- | ------- |
+| Behind the truth in all                               | 570 ms  | 410 ms  |
+| The same on a good line (40 ms)                       | 450 ms  | 250 ms  |
+| Away from where he really is now, on average          | 1.43 m  | 1.04 m  |
+| Fastest picture beyond his own speed                  | 101 m/s | 2.8 m/s |
+| Pictures in a minute that are clearly too fast        | 6.3     | 2.5     |
+| Pictures in a minute in which he slides back a little | 0       | 8.8     |
+| A kick or jump late, beyond the time above            | 238 ms  | 42 ms   |
+| Bytes in a second for each player                     | 272     | 234     |
+| Messages in a second (hardest way, many corners)      | 3.2     | 3.7     |
+
+At the wheel: 570 to 420 ms behind, 287 to 4.3 m/s too fast, 8 to 0 such pictures a minute, 378 to 267 bytes a second.
 
 What it cannot do: when the line hangs in the very moment somebody turns, he is drawn up to half a metre wrong for a moment.
 
