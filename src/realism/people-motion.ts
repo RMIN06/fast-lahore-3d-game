@@ -121,7 +121,7 @@ const FIRST_STEP = 0.2;
 const JOG_FROM = 1.9,
   JOG_FULL = 2.4;
 /** Fastest change of pace shown (m/s per second), and how much faster a runner brakes: with short quick steps. */
-const PICK_UP = 9,
+const PICK_UP = 18,
   BRAKES = 1.4;
 /** From walking to running and back takes arms and legs at least so long (s). */
 const CHANGES = 0.2;
