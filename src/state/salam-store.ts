@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { MotionInput } from '../realism/people-motion';
 import { ANSWER, tellGreeting, wordsOf } from '../systems/greetings';
 import type { Greeting } from '../systems/greetings';
+import type { Vec3 } from '../systems/npc';
 import type { NpcState } from '../systems/npc-sim';
 import { useAppStore } from './app-store';
 import { usePlayerStore } from './player-store';
@@ -32,6 +33,8 @@ export interface GreetingLine {
 interface GreetingState {
   line: GreetingLine | undefined;
   show: (who: string, greeting: Greeting) => void;
+  /** Somebody says something to the player that is no greeting. */
+  remark: (who: string, text: string, speaker: string, at: Vec3) => void;
   /** The player answers the salam on the screen. */
   answer: () => void;
   clear: () => void;
@@ -50,6 +53,28 @@ export const useSalamStore = create<GreetingState>((set, get) => ({
         answered: false,
       },
     }),
+  remark: (who, text, speaker, at) => {
+    const { line } = get();
+    // A salam that waits for its answer is more important.
+    if (line && !line.answered && line.greeting.listener === 'player') return;
+    set({
+      line: {
+        id: ++count,
+        who,
+        text,
+        greeting: {
+          kind: 'remark',
+          speaker,
+          listener: 'nobody',
+          bodies: [playerBody(), playerBody()],
+          at,
+          voiced: false,
+          whispered: false,
+        },
+        answered: false,
+      },
+    });
+  },
   answer: () => {
     const { line } = get();
     if (!line || line.answered || line.greeting.listener !== 'player') return;

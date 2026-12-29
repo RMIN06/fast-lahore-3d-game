@@ -57,7 +57,7 @@ test.each([
   },
 );
 
-test('after the breaks everybody is back in class on time, at the same seat', () => {
+test('after the breaks everybody is in class on time, in the room of the next lesson', () => {
   const { sim, crowd } = createNpcSim(navMesh, campus);
   sim.setMinute(60);
   for (let m = 9 * 60 + 25; m < 11 * 60 + 42; m += 1 / 60)
@@ -76,8 +76,9 @@ test('after the breaks everybody is back in class on time, at the same seat', ()
         (a) => a.kind === 'class' && a.at > lesson.from - 15,
       )?.at;
       if (at === undefined || at > lesson.from + 1) late += 1;
-      const before = day.activities[k - 2];
-      if (before) expect(lesson.position).toEqual(before.position);
+      // The whole class has moved on together: a chair of its own in every lesson.
+      expect(lesson.yaw).toBeDefined();
+      expect(lesson.bell).toBeDefined();
     });
   expect(late / all).toBeLessThan(0.05);
   expect(sim.stats.pathFailures).toBe(0);

@@ -19,6 +19,8 @@ const UNIFORMS: Partial<Record<Archetype, readonly string[]>> = {
   librarian: ['#5b4a3a', '#46505c'],
   faculty: ['#4a4f57', '#6d5c46', '#3d4a5a', '#5a4650'],
   shopkeeper: ['#8a6d4b', '#5f6b4a'],
+  gardener: ['#6f7a4e', '#7d7250'],
+  cleaner: ['#3f6470', '#5a6b73'],
 };
 
 /** The men who keep a shop have a look of their own (data/details/keepers.json). */
@@ -36,6 +38,8 @@ const CAST: Record<Body, Partial<Record<Archetype, readonly PersonId[]>>> = {
     librarian: ['teacher', 'gardener'],
     faculty: ['teacher'],
     shopkeeper: ['gardener'],
+    gardener: ['gardener'],
+    cleaner: ['cafe'],
     student: [
       'student_m1',
       'student_m2',

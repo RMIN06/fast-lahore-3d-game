@@ -9,8 +9,15 @@ import { addVisits } from './npc-friends';
 import type { Circle } from './npc-friends';
 import { addPrayers, jummahRows } from './npc-prayer';
 import type { PrayerPlace } from './npc-prayer';
-import { Chairs, CLASS_SIZE, dealt, SMALL_CLASS } from './npc-rooms';
+import {
+  CHANGE_OVER_REAL,
+  Chairs,
+  CLASS_SIZE,
+  dealt,
+  SMALL_CLASS,
+} from './npc-rooms';
 import type { StudyRoom } from './npc-rooms';
+import { addStaff } from './npc-staff';
 import { JUMMAH_BEGINS } from './prayer-times';
 import { atOnce } from './slices';
 import { DAYS, parseTime } from './time';
@@ -29,7 +36,9 @@ export type Archetype =
   | 'cafe_staff'
   | 'librarian'
   | 'medical'
-  | 'shopkeeper';
+  | 'shopkeeper'
+  | 'gardener'
+  | 'cleaner';
 
 export type Vec3 = [number, number, number];
 
@@ -72,6 +81,10 @@ export interface Activity {
   post?: 'lectern' | 'board' | 'front';
   /** What stands before the chair. */
   desk?: Desk;
+  /** When the lesson really begins: `from` is the time somebody means to be there. */
+  bell?: number;
+  /** What they have in the hand for their work. */
+  tool?: 'broom' | 'can';
 }
 
 /** A desk of a classroom, a chair with a small plate to write on, a computer, a reading table. */
@@ -182,6 +195,8 @@ export interface NpcWorldInfo {
     | undefined;
   /** Mats people can pray on; without them only Jummah is prayed. */
   prayerPlaces?: readonly PrayerPlace[] | undefined;
+  /** Does somebody who stands here stand in a door? */
+  inDoor?: ((at: Vec3) => boolean) | undefined;
 }
 
 const walkMinutes = (info: NpcWorldInfo, a: Vec3, b: Vec3) =>
@@ -302,6 +317,22 @@ const GOOD_VIEW = 4.2,
 /** A teacher stays at the lectern, the board or before the class for this long (minutes). */
 const POST_REAL = [0.8, 2.2] as const,
   POST_FAST = [9, 16] as const;
+/** On Lahore time the classes change rooms between these: the end of one lesson, the bell of the next. */
+const CHANGES = [
+  { end: 9 * 60 + 50, bell: 10 * 60 },
+  { end: 11 * 60 + 20, bell: 11 * 60 + 30 },
+] as const;
+/** The bells, to know who is late. */
+const BELLS = [8 * 60 + 30, 10 * 60, 11 * 60 + 30, 14 * 60, 15 * 60 + 30];
+/** Length of a lesson (minutes); whoever is in it for less than this stays in the old room. */
+const LESSON_LONG = 80,
+  WORTH_IT = 22;
+/** They leave the room one after the other within this time, and mean to be there so long after `EARLY_REAL` before the bell. */
+const LEAVES = 3.5,
+  COMES = [0.4, 4.4] as const;
+/** This share comes at the last moment, and has to run for it. */
+const LATE_SHARE = 0.14,
+  LATE = [5.1, 6] as const;
 /** On Lahore time a teacher begins this long after the students (minutes) and ends before lunch. */
 const TEACHER_AFTER = 2,
   LESSON = 80;
@@ -386,10 +417,11 @@ const outdoorPlaces = (campus: Campus, kind: string) =>
   );
 
 /** Every point `planDay` may ask about for an outdoor lunch, to look at beforehand. */
-export const lunchSpots = (campus: Campus): Vec3[] =>
-  ['cafe', 'lawn'].flatMap((kind) =>
-    outdoorPlaces(campus, kind).flatMap(outdoorSpots),
-  );
+export const lunchSpots = (
+  campus: Campus,
+  kinds: readonly string[] = ['cafe', 'lawn'],
+): Vec3[] =>
+  kinds.flatMap((kind) => outdoorPlaces(campus, kind).flatMap(outdoorSpots));
 
 /** Places to eat in order of preference: the cafe with its counter, other
  * cafes in the campus data, then a packed lunch on a lawn. */
@@ -512,6 +544,10 @@ interface Student {
   prays: boolean;
   studies: boolean;
   lunchWish: number;
+  /** Rooms of the lessons at 8:30, 10:00 and 11:30, on Lahore time. */
+  hours?: Place[];
+  /** Another lesson after the one in the afternoon. */
+  third?: Place;
 }
 
 /** A student who has lunch in the F-Block cafe, and how the day fits around that. */
@@ -672,6 +708,7 @@ function formClasses(
       groups.delete(key);
     }
     const used = new Set<string>();
+    const later = [new Set<string>(), new Set<string>()];
     for (const [key, { rooms, who }] of groups) {
       const taste = (p: Place) =>
         hash(`class:${key}:${half}:${day}:${p.room.spaceId}`);
@@ -688,7 +725,35 @@ function formClasses(
           order.find(fits) ??
           order[0]!;
         used.add(room.room.spaceId);
+        /** Where they go next: a room of the same department nobody else has then. */
+        const next = (now: Place, taken: Set<string>): Place => {
+          const other =
+            order.find(
+              (p) =>
+                p.room !== now.room &&
+                p.room !== room.room &&
+                !taken.has(p.room.spaceId) &&
+                !(half === 'first' && used.has(p.room.spaceId)) &&
+                fits(p),
+            ) ?? now;
+          taken.add(other.room.spaceId);
+          return other;
+        };
         for (const s of group) s[half] = room;
+        if (!realTime(info)) continue;
+        if (half === 'second') {
+          const third = next(room, later[0]!);
+          for (const s of group) s.third = third;
+          continue;
+        }
+        // Whoever begins at 10:00 starts where the others go then.
+        const begins = Math.min(...group.map((s) => s.start));
+        const ten = begins >= CHANGES[0].bell ? room : next(room, later[0]!),
+          noon = next(ten, later[1]!);
+        for (const s of group) {
+          s.hours = [room, ten, noon];
+          if (s.start >= CHANGES[0].bell) s.first = ten;
+        }
       }
     }
   }
@@ -803,17 +868,42 @@ export function* planDaySteps(
     let p = draw();
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       const q = p;
-      const clash = taken.some(
-        (t) =>
-          Math.abs(t[1] - q[1]) < 1 &&
-          Math.hypot(t[0] - q[0], t[2] - q[2]) < ELBOW_ROOM,
-      );
+      const clash =
+        taken.some(
+          (t) =>
+            Math.abs(t[1] - q[1]) < 1 &&
+            Math.hypot(t[0] - q[0], t[2] - q[2]) < ELBOW_ROOM,
+        ) || info.inDoor?.(q);
       if (!clash) break;
       p = draw();
     }
     taken.push(p);
     return p;
   };
+
+  /** Guard on his round, gardeners, cleaners: last, so that nobody else's day changes. */
+  const staffOf = () =>
+    addStaff(info, day, npcs, {
+      walk: (from, to) => walkMinutes(info, from, to),
+      roll: (name) => rng(hash(`${name}:${day}`))(),
+      taken: (at) =>
+        Boolean(info.inDoor?.(at)) ||
+        taken.some(
+          (t) =>
+            Math.abs(t[1] - at[1]) < 1 &&
+            Math.hypot(t[0] - at[0], t[2] - at[2]) < ELBOW_ROOM,
+        ),
+      lawns: outdoorPlaces(campus, 'lawn')
+        .flatMap(outdoorSpots)
+        .filter((_, k) => k % 5 === 0)
+        .filter(
+          (p) =>
+            Number.isFinite(walkMinutes(info, fallbackGate, p)) &&
+            Number.isFinite(walkMinutes(info, p, fallbackGate)),
+        ),
+      real: realTime(info),
+      gate: gates[0]?.position ?? fallbackGate,
+    });
 
   // Guards: one inside each gate, around the clock.
   campus.gates.forEach((g, i) => {
@@ -1020,6 +1110,7 @@ export function* planDaySteps(
     new Chairs(
       (spaceId) => info.rooms!.of.get(spaceId)?.seats ?? [],
       info.rooms.usable,
+      realTime(info) ? CHANGE_OVER_REAL : undefined,
     );
   /** A chair at a desk or computer of a room, near the others and with a view of the board. */
   const deskIn = (
@@ -1044,14 +1135,15 @@ export function* planDaySteps(
   // Faculty: offices in F, teach where the students are, leave in the evening.
   const classes = new Map<
     string,
-    { place: Place; from: number; size: number }
+    { place: Place; from: number; size: number; hours: Place[] | undefined }
   >();
-  for (const { first, start } of students) {
+  for (const { first, start, hours } of students) {
     const known = classes.get(first.room.spaceId);
     classes.set(first.room.spaceId, {
       place: first,
       from: Math.min(start, known?.from ?? Infinity),
       size: (known?.size ?? 0) + 1,
+      hours,
     });
     yield;
   }
@@ -1073,6 +1165,7 @@ export function* planDaySteps(
     from: number,
     until: number,
     anywhere: () => Vec3,
+    before?: string,
   ): Activity[] => {
     const { spaceId } = room;
     const label = `Teach in ${room.code ?? room.name}`;
@@ -1101,7 +1194,7 @@ export function* planDaySteps(
     const out: Activity[] = [];
     const [least, most] = realTime(info) ? POST_REAL : POST_FAST;
     let at = from,
-      last: string | undefined;
+      last = before;
     while (at < until) {
       const other = posts.filter((p) => p.post !== last);
       const { post, position, yaw } = pick(dice, other.length ? other : posts);
@@ -1130,12 +1223,21 @@ export function* planDaySteps(
     const offices = staffRooms[i % staffRooms.length];
     if (!offices) break;
     const spare = pick(r, roomsOf(info, ['C', 'D', 'B', 'F'], ['classroom']));
-    const { place: teach, from: begins = 0 } = lessonsToday[i] ?? {
-      place: spare,
-    };
-    // On Lahore time every second one teaches the first class of the morning.
+    const {
+      place,
+      from: begins = 0,
+      hours,
+    } = lessonsToday[i] ?? { place: spare };
+    // On Lahore time every second one teaches the first class of the morning, and the
+    // others the class that has the last lesson before lunch.
     const early = realTime(info) && i % 2 === 0 && lessonsToday[i];
-    const teaches = early ? begins + TEACHER_AFTER : 11 * 60;
+    const teach = early ? place : (hours?.[2] ?? place);
+    const [, change] = CHANGES;
+    const teaches = early
+      ? begins + TEACHER_AFTER
+      : hours
+        ? change.bell + TEACHER_AFTER
+        : 11 * 60;
     const comes = between(r, 7 * 60 + 30, 9 * 60);
     const arrive = early ? Math.min(comes, teaches - 30) : comes;
     const activities: Activity[] = [
@@ -1155,6 +1257,19 @@ export function* planDaySteps(
         () => free(() => spotIn(info, teach, r)),
       ),
     ];
+    // The same teacher goes on with them in the next room.
+    const next = early && begins < CHANGES[0].end && hours?.[1];
+    if (next)
+      activities.push(
+        ...lesson(
+          next,
+          `faculty-${i}`,
+          teaches + LESSON,
+          change.end,
+          () => free(() => spotIn(info, next, r)),
+          activities.at(-1)!.post,
+        ),
+      );
     // The same person every day, and only men go to Jummah here.
     const body = rng(hash(`body:faculty-${i}`))() < 0.6 ? 'male' : 'female';
     if (friday && masjidPoint && r() < 0.8 && body === 'male')
@@ -1252,6 +1367,7 @@ export function* planDaySteps(
     };
   };
   if (!cafe) {
+    yield* staffOf();
     yield* finish();
     return npcs;
   }
@@ -1277,6 +1393,7 @@ export function* planDaySteps(
         spot[2] + Math.cos(yaw) * far,
       ];
       const isFree = (p: Vec3) =>
+        !info.inDoor?.(p) &&
         taken.every(
           (t) =>
             t === spot ||
@@ -1351,6 +1468,14 @@ export function* planDaySteps(
       withFriends(position, `${when}:${place.label}:${male}`) ?? { position }
     );
   };
+  /** When somebody means to be in class: most of them in time, a few run for it. */
+  const comesAt = (who: string, bell: number) => {
+    const dice = rng(hash(`comes:${who}:${bell}:${day}`));
+    const [least, most] = dice() < LATE_SHARE ? LATE : COMES;
+    return { bell, from: bell + between(dice, least, most) };
+  };
+  /** Whoever comes late has talked for too long in the old room. */
+  const isLate = (from: number, bell: number) => from > bell + COMES[1] + 0.3;
   /** A chair at a desk; in a full room a spot of one's own as before. */
   const sitDown = (
     place: Place,
@@ -1442,6 +1567,71 @@ export function* planDaySteps(
             from: until,
           });
       }
+    }
+  };
+
+  /**
+   * Between two lessons the whole class goes to another room: streams through the
+   * halls and doors. Whoever finds no chair there keeps the old one.
+   */
+  const changeRooms = () => {
+    const byId = new Map(students.map((s) => [`student-${s.i}`, s]));
+    for (const npc of npcs) {
+      const hours = byId.get(npc.id)?.hours;
+      if (!hours) continue;
+      const chairs = new Map<number, Seat | undefined>();
+      const dice = rng(hash(`change:${npc.id}:${day}`));
+      npc.activities = npc.activities.flatMap((lesson): Activity[] => {
+        if (lesson.kind !== 'class' || lesson.from >= LUNCH_FROM)
+          return [lesson];
+        const parts: Activity[] = [];
+        let rest = lesson;
+        for (const { end, bell } of CHANGES) {
+          if (rest.from > end - WORTH_IT || rest.until < bell + WORTH_IT)
+            continue;
+          const { from, ...comes } = comesAt(npc.id, bell);
+          parts.push({
+            ...rest,
+            until: isLate(from, bell) ? bell : end + dice() * LEAVES,
+          });
+          rest = { ...rest, ...comes, from };
+        }
+        return [...parts, rest].map((part): Activity => {
+          const hour = CHANGES.filter((c) => part.from > c.bell - 5).length;
+          const place = hours[hour]!;
+          const bell =
+            part.bell ?? BELLS.filter((b) => b <= part.from + 1).at(-1);
+          const timed = bell === undefined ? part : { ...part, bell };
+          if (place === hours[0]) return timed;
+          if (!chairs.has(hour)) {
+            const change = CHANGES[hour];
+            // Who sits on until the bell needs the chair until then.
+            const sitsOn =
+              change && isLate(comesAt(npc.id, change.bell).from, change.bell);
+            chairs.set(
+              hour,
+              deskIn(
+                place.room,
+                npc.id,
+                CHANGES[hour - 1]!.bell,
+                change
+                  ? sitsOn
+                    ? change.bell
+                    : change.end
+                  : lesson.until + STAYS,
+              ),
+            );
+          }
+          const chair = chairs.get(hour);
+          if (!chair) return timed;
+          return {
+            ...timed,
+            ...chair,
+            label: `Class in ${place.room.code ?? place.room.name}`,
+            spaceId: place.room.spaceId,
+          };
+        });
+      });
     }
   };
 
@@ -1586,7 +1776,13 @@ export function* planDaySteps(
     ];
     let until = meals.at(-1)!.until;
     if (next !== undefined) {
-      until = next + between(r, 60, 120);
+      const stays = between(r, 60, 120);
+      until = next + stays;
+      // Lessons end together: the whole class is on its feet.
+      const bell = real && !studies && next === AFTERNOON_STARTS[0];
+      if (real && !studies)
+        until = next + LESSON_LONG + ((stays - 60) / 60) * LEAVES;
+      const again = bell && stays > 85 ? student.third : undefined;
       // Whoever finds the library full goes to class.
       const chair =
         studies && library
@@ -1607,12 +1803,28 @@ export function* planDaySteps(
         activities.push({
           kind: 'class',
           label: `Class in ${second.room.code ?? second.room.name}`,
-          ...sitDown(second, `student-${i}`, next, NIGHT, r),
+          ...sitDown(second, `student-${i}`, next, again ? until : NIGHT, r),
           from: next,
           until,
           sit: true,
           spaceId: second.room.spaceId,
+          ...(real ? { bell: next } : {}),
         });
+      if (again) {
+        const from = AFTERNOON_STARTS[1];
+        until = from + LESSON_LONG + ((stays - 85) / 35) * LEAVES;
+        const chair = deskIn(again.room, `student-${i}`, from, NIGHT);
+        if (chair)
+          activities.push({
+            kind: 'class',
+            label: `Class in ${again.room.code ?? again.room.name}`,
+            ...chair,
+            ...comesAt(`student-${i}`, from),
+            until,
+            sit: true,
+            spaceId: again.room.spaceId,
+          });
+      }
     }
     const leaveAt = Math.max(until, 16 * 60 + between(r, 0, LATEST_LEAVE));
     const evening = r() < EVENING_SHARE && pick(r, hangouts);
@@ -1650,13 +1862,23 @@ export function* planDaySteps(
         gate,
         first.room.anchor,
         start,
-        real ? between(r, 3, 18) : between(r, 25, 40),
+        real
+          ? rng(hash(`up-late:${i}:${day}`))() < LATE_SHARE
+            ? between(r, 0, 1.6) - 1.2
+            : between(r, 3, 18)
+          : between(r, 25, 40),
       ),
       activities,
     });
     yield;
   }
-  if (real) meetInBreaks();
+  if (real) {
+    meetInBreaks();
+    yield;
+    changeRooms();
+    yield;
+  }
+  yield* staffOf();
   yield* finish();
   return npcs;
 }
