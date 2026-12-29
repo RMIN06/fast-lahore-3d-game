@@ -5,15 +5,15 @@ import { OPEN_END } from '../../realism/people-prayer';
 import { npcCurtain, npcFeet } from '../../state/npc-store';
 import { physicsRef } from '../../state/minigame-store';
 import { usePlayerStore } from '../../state/player-store';
+import { seatAt } from '../../state/seats';
 import { useTaskStore } from '../../state/task-store';
 import { loadedCampus } from '../../world/campus';
 import { CharacterRig } from '../../world/character-mesh';
 import { soleAt } from '../../world/footing';
-import { placeRound } from '../games/aside';
 import { Bundler } from '../net/bundle';
 import { Track } from '../net/track';
 import type { TrackPoint } from '../net/track';
-import { PHRASES, SAMPLE_MS } from '../protocol';
+import { PHRASES } from '../protocol';
 import type { Peer, Sample } from '../protocol';
 import { isIn } from '../games/court';
 import { useSideStore } from '../side';
@@ -21,13 +21,15 @@ import { useRoomStore, wire } from '../store';
 import * as driving from '../../driving/api';
 import { SPECS } from '../../driving/specs';
 import { driver } from '../../driving/hook';
+import { stepAside } from './arrive';
 import { atDoor } from './boarding';
+import { actOf, looksAt } from './alive';
 import { motionOf, vehicleOf } from './gait';
 import { lastOf } from './heard';
 import { hiddenFriends } from './hidden';
 import type { Passengers, Rides } from './ride';
 import { takenAlong } from './taken';
-import { driverSample, ownSample } from './sample';
+import { driverSample, liveState, ownSample } from './sample';
 import { givesWay, SAME_CHAIR } from './seat';
 import { Sign } from './sign';
 import { knockedOf, Tosses } from './toss';
@@ -42,9 +44,16 @@ const OVER_HEAD = 0.36,
   NO_HEAD = 1.62;
 /** Friends walk through each other: nobody looks at a head from inside (m). */
 const IN_THE_EYE = 0.45;
-/** Whoever comes in on the spot of a friend is put beside them, in this time (ms). */
-const ARRIVING_MS = 3000,
-  ON_THE_SPOT = 0.8;
+/** Still on the same chair (m). */
+const SAME_PLACE = 0.03;
+/** Your own place is looked at so often (ms); what of it is sent, net/bundle.ts says. */
+const LOOK_MS = 50;
+/**
+ * Whoever comes in on the spot of a friend is put beside them, in this time (s). A
+ * long picture counts only as so much: on a slow computer the news needs longer.
+ */
+const ARRIVING_S = 4,
+  LONG_S = 0.1;
 
 interface Friend {
   peer: Peer;
@@ -64,6 +73,10 @@ interface Friend {
   speed: number;
   head: number;
   motion: MotionInput;
+  /** Whom he looks at now. */
+  eyes: Vector3;
+  /** The place whose chair was asked for its height. */
+  chair: [number, number, number] | undefined;
   sign: Sign;
 }
 
@@ -77,7 +90,11 @@ export class Friends {
   private bundler = new Bundler();
   private readonly joined = performance.now();
   private nextSample = 0;
-  private arriving = true;
+  /** Your place when it was looked at last, and what your body did then. */
+  private readonly was = { at: 0, x: 0, z: 0, state: '', clip: '' };
+  /** Their bodies are still to be made: one in a picture, so that none is long. */
+  private toMake: Peer[] = [];
+  private arriving = ARRIVING_S;
   /** The vehicles of friends; their code comes with the first one. */
   private rides: Rides | 'comes' | undefined;
   /** Who sits in the vehicles of others, you too. */
@@ -88,6 +105,7 @@ export class Friends {
     () => this.onFoot(),
     (id) => this.list.find((f) => f.peer.id === id)?.point,
     () => this.body,
+    (id) => this.list.find((f) => f.peer.id === id)?.track.delay,
   );
   private readonly stops: (() => void)[];
 
@@ -106,8 +124,11 @@ export class Friends {
       }),
       // What was sent while the line was gone is lost: say again where you are.
       useRoomStore.subscribe((s, before) => {
-        if (s.status === 'in' && before.status !== 'in')
-          this.bundler = new Bundler();
+        if (s.status !== 'in' || before.status === 'in') return;
+        this.bundler = new Bundler();
+        this.nextSample = 0;
+        if (before.status === 'lost')
+          useTaskStore.getState().notify('You are back with your friends.');
       }),
     ];
   }
@@ -119,6 +140,8 @@ export class Friends {
     const { peers, said, you } = useRoomStore.getState();
     const { seated, notify } = useTaskStore.getState();
     if (peers !== this.peers) this.sync(peers, now);
+    else if (this.toMake.length) this.makeNext(now);
+    const talker = this.list.find((f) => this.speaking(f.peer.id));
     let sits = false;
     for (const f of this.list) {
       const { group } = f.rig;
@@ -136,6 +159,10 @@ export class Friends {
       const sitting = f.point.state === 'sit' || f.point.state === 'pray';
       if (inside || sitting) this.tosses.forget(f.peer.id);
       const flies = this.tosses.place(f.peer.id, dt, f.point);
+      const line = said[f.peer.id];
+      const age = line ? now - line.at : Infinity;
+      f.motion.act = line && actOf(line.phrase, age, this.farFrom(f));
+      this.lookRound(f, talker, age);
       this.move(f, dt, inside, flies);
       this.tosses.lift(f.peer.id, f.rig);
       const drives = this.ride(f, dt, camera);
@@ -162,10 +189,9 @@ export class Friends {
           .requestTeleport({ position: seated.position, yaw: seated.yaw });
         notify(`${f.peer.name} sits here too. Please take another seat.`);
       }
-      const line = said[f.peer.id];
       f.sign.say(
         f.peer.name,
-        line && now - line.at < PHRASE_MS ? PHRASES[line.phrase] : undefined,
+        line && age < PHRASE_MS ? PHRASES[line.phrase] : undefined,
         this.speaking(f.peer.id),
         f.peer.away,
       );
@@ -189,7 +215,7 @@ export class Friends {
         group.visible = f.sign.sprite.visible = false;
     }
     this.along?.update(dt, this.list);
-    if (this.arriving) this.arrive(now);
+    if (this.arriving > 0) this.arrive(dt);
     // Everybody has an own crowd: somebody of yours may sit where a friend sits down.
     // A game that keeps the crowd out of its place goes first.
     if (sits) npcCurtain.current ??= this.curtain;
@@ -244,36 +270,48 @@ export class Friends {
   }
 
   /** Everybody begins at the same door: the newcomer steps out of the others. */
-  private arrive(now: number): void {
+  private arrive(dt: number): void {
     const { player } = physicsRef.current ?? {};
     const there = this.list.filter((f) => f.known);
-    if (!this.peers.length || now - this.joined > ARRIVING_MS)
-      this.arriving = false;
-    if (!this.arriving || !player || !there.length) return;
-    this.arriving = false;
+    if (!this.peers.length) this.arriving = 0;
+    this.arriving -= Math.min(dt, LONG_S);
+    if (this.arriving <= 0 || !player || !there.length) return;
+    if (this.toMake.length) return;
+    this.arriving = 0;
     const feet = player.feet();
-    const free = (at: readonly number[], gap: number) =>
-      there.every(
-        (f) => Math.hypot(f.feet[0] - at[0]!, f.feet[2] - at[2]!) > gap,
-      );
     // Who sits, on a chair or in a car, is not pulled out of it.
-    const sits = driver.seat ?? useTaskStore.getState().seated;
-    if (sits || free(feet, ON_THE_SPOT)) return;
-    usePlayerStore.getState().requestTeleport({
-      position: placeRound(loadedCampus.campus, feet, 1, (at) => free(at, 1)),
-      yaw: player.yaw(),
-    });
+    if (driver.seat ?? useTaskStore.getState().seated) return;
+    const { you } = useRoomStore.getState();
+    const position =
+      you &&
+      stepAside(
+        loadedCampus.campus,
+        you,
+        feet,
+        there.map((f) => f.feet),
+      );
+    if (position)
+      usePlayerStore
+        .getState()
+        .requestTeleport({ position, yaw: player.yaw() });
   }
 
-  /** Your own place, ten times a second. */
+  /** Your own place, twenty times a second, and at once when you do something else. */
   private tell(now: number): void {
-    if (now < this.nextSample) return;
-    this.nextSample = Math.max(this.nextSample + SAMPLE_MS, now);
     // The drawn body knows its place and direction in every frame and every view.
     if (!this.body?.parent)
       this.body = this.scene.getObjectByName('player-body');
-    if (!this.body || !usePlayerStore.getState().ready) return;
-    const bundle = this.bundler.add(this.own(now - this.joined, this.body));
+    const { body, was } = this;
+    if (!body) return;
+    const { ready, animation } = usePlayerStore.getState();
+    const clip =
+      (body.userData['rig'] as CharacterRig | undefined)?.motion?.clip ?? '';
+    const news = animation !== was.state || clip !== was.clip;
+    if (!ready || (now < this.nextSample && !news)) return;
+    was.state = animation;
+    was.clip = clip;
+    this.nextSample = Math.max(this.nextSample + LOOK_MS, now);
+    const bundle = this.bundler.add(this.own(now - this.joined, body));
     if (bundle) wire.sendMoves(bundle);
   }
 
@@ -291,11 +329,18 @@ export class Friends {
       const along = this.along?.sample(ms);
       if (along) return along;
     }
+    const { was } = this;
+    const { x, z } = body.position;
+    const speed =
+      (Math.hypot(x - was.x, z - was.z) / Math.max(1, ms - was.at)) * 1000;
+    was.at = ms;
+    was.x = x;
+    was.z = z;
     return ownSample(
       ms,
       body.position,
       body.rotation.y,
-      usePlayerStore.getState().animation,
+      liveState(usePlayerStore.getState().animation, was.clip, speed),
       useTaskStore.getState().seated,
     );
   }
@@ -307,20 +352,57 @@ export class Friends {
       const peer = peers.find((p) => p.id === f.peer.id);
       if (!peer || JSON.stringify(peer.look) !== f.look) this.drop(i);
     }
+    this.toMake = [];
     for (const peer of peers) {
-      let f = this.list.find((x) => x.peer.id === peer.id);
-      if (!f) {
-        f = this.make(peer);
-        this.list.push(f);
-      }
-      f.peer = peer;
-      const last = lastOf(peer);
-      if (last && last[0] > f.newest) {
-        f.track.push([last], now);
-        f.newest = last[0];
-      }
+      const f = this.list.find((x) => x.peer.id === peer.id);
+      if (f) this.renew(f, peer, now);
+      else this.toMake.push(peer);
+    }
+    this.makeNext(now);
+  }
+  private makeNext(now: number): void {
+    const peer = this.toMake.shift();
+    if (peer) {
+      const f = this.make(peer);
+      this.list.push(f);
+      this.renew(f, peer, now);
     }
     this.list.forEach((f, i) => (f.rig.minLevel = i < FULL_DETAIL ? 0 : 1));
+  }
+  private renew(f: Friend, peer: Peer, now: number): void {
+    f.peer = peer;
+    const last = lastOf(peer);
+    if (!last || last[0] <= f.newest) return;
+    f.track.push([last], now);
+    f.newest = last[0];
+  }
+
+  /** From you to him (m). */
+  private farFrom({ point }: Friend): number {
+    const at = this.body?.position;
+    return at
+      ? Math.hypot(point.x - at.x, point.y - at.y, point.z - at.z)
+      : Infinity;
+  }
+
+  /** Friends who stand together look at whoever talks, and at you when you are near. */
+  private lookRound(f: Friend, talker: Friend | undefined, age: number): void {
+    const { eyes, rig, point } = f;
+    const other = talker && talker !== f && talker.known ? talker : undefined;
+    const far = other
+      ? Math.hypot(other.point.x - point.x, other.point.z - point.z)
+      : Infinity;
+    const at = this.body?.position;
+    const whom = looksAt({
+      state: point.state,
+      talks: talker === f || age < PHRASE_MS / 2,
+      toYou: this.farFrom(f),
+      toTalker: far,
+    });
+    if (whom === 'talker')
+      eyes.set(other!.point.x, other!.point.y + other!.head, other!.point.z);
+    else if (whom === 'you' && at) eyes.set(at.x, at.y + NO_HEAD, at.z);
+    rig.lookAt = whom ? eyes : undefined;
   }
 
   private make(peer: Peer): Friend {
@@ -345,6 +427,8 @@ export class Friends {
       speed: 0,
       head: NO_HEAD,
       motion: { state: 'idle', distance: 0, dt: 0 },
+      eyes: new Vector3(),
+      chair: undefined,
       sign,
     };
   }
@@ -419,6 +503,15 @@ export class Friends {
         : 'none';
     motion.prayed = praying ? (motion.prayed ?? 0) + dt : 0;
     motion.prayer = OPEN_END;
+    // The body is let down to the height of this very chair.
+    if (state !== 'sit') f.chair = undefined;
+    else if (
+      !f.chair ||
+      Math.hypot(p.x - f.chair[0], p.z - f.chair[2]) > SAME_PLACE
+    ) {
+      f.chair = [p.x, p.y, p.z];
+      motion.seat = seatAt(f.chair)?.height ?? motion.seat;
+    }
     rig.shoesOff = praying;
     rig.move(motion);
   }

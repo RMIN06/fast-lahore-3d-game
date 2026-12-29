@@ -987,3 +987,9 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Boards and menus of the table games** (`minigame-hud.css`) are dusk glass now instead of the blue of the ground games. The signs with the keys keep the material of each game.
 - **Two new settings are stored, without a switch yet:** `hudScale` (0.8 to 1.6, size of the words) and `hudAlways` (everything stays). The settings page belongs to the menus.
 - **Tests that looked for the old places were changed with the wish:** `tests/minimap.spec.ts` (the map may not leave the screen at any edge; more parts are checked for lying on each other) and the unit tests of the map (rectangle instead of dial). `tests/hud.spec.ts` is new.
+## Rooms on a bad line — 2026-12-29
+
+- **Short delay and a guess instead of a long wait.** Friends were drawn 400 ms in the past on every line, and still jumped when one message was late. Now the delay follows the line (130 to 600 ms) and a late message is bridged by a guess that is taken back softly. A wrong guess of some decimetres for a moment is better than a friend who freezes and leaps.
+- **The page of the player decides when news is needed**, because it knows what the others guess. So there is less data, and a kick or a stop is still told sooner. The messages, the server and the pages from before stay as they are.
+- **Waves, nods and looks are made on every page** from what it knows already. No handshake: for that two must want it, and only men with men or women with women.
+- **The server is asked by a plain request after a silence**, because it has no word for "are you there" and is not changed. It costs one request in 30 s of silence for each player.
