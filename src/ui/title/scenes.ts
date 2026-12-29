@@ -70,8 +70,14 @@ export const SCENES = {
     figures: [{ film: kick, still: kickStill, x: 10, y: 14, h: 480 }],
     ball: 'at-you',
   },
-  guard: {
+  read: {
     back: meetBack,
+    figures: [
+      { film: phone, still: phoneStill, x: 70, y: 8, h: 500, loop: true },
+    ],
+  },
+  guard: {
+    back: lateBack,
     figures: [
       {
         film: sneak,
@@ -99,6 +105,8 @@ export function fetchAhead() {
   for (const src of new Set([evening, ...all, gate])) {
     const image = new Image();
     image.src = src;
+    // Ready to be drawn, not only here.
+    void image.decode().catch(() => undefined);
     warm.push(image);
   }
 }

@@ -144,6 +144,85 @@
 .domes__layer > img.on {
   opacity: 1;
 }
+/* The two palms move by themselves: the picture is cut out where they stand. */
+.domes__front > img {
+  clip-path: polygon(
+    20.6% 0,
+    83.1% 0,
+    83.1% 62.4%,
+    100% 62.4%,
+    100% 100%,
+    0 100%,
+    0 50.6%,
+    20.6% 50.6%
+  );
+}
+.palm {
+  position: absolute;
+  overflow: hidden;
+  animation: wind 7s ease-in-out infinite;
+}
+.palm img {
+  position: absolute;
+  max-width: none;
+  opacity: 0;
+  transition: opacity 1.7s linear;
+}
+.palm img.on {
+  opacity: 1;
+}
+.palm--left {
+  top: 6.7%;
+  left: 0;
+  width: 20.6%;
+  height: 43.9%;
+  transform-origin: 6% 100%;
+}
+.palm--left img {
+  top: -15.26%;
+  left: 0;
+  width: 485.44%;
+  height: 227.79%;
+}
+.palm--right {
+  top: 40%;
+  left: 83.1%;
+  width: 16.9%;
+  height: 22.4%;
+  transform-origin: 70% 100%;
+  animation-delay: 0.5s;
+}
+.palm--right img {
+  top: -178.57%;
+  left: -491.72%;
+  width: 591.72%;
+  height: 446.43%;
+}
+/* Calm air, then a gust that bends them and lets them swing back. */
+@keyframes wind {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  18% {
+    transform: rotate(0.7deg);
+  }
+  34% {
+    transform: rotate(-0.3deg);
+  }
+  46% {
+    transform: rotate(3deg) skewX(-1.5deg);
+  }
+  58% {
+    transform: rotate(1.6deg);
+  }
+  68% {
+    transform: rotate(2.6deg) skewX(-1deg);
+  }
+  84% {
+    transform: rotate(-0.5deg);
+  }
+}
 /* The sky is wider than the window and drifts. */
 .domes__sky > img {
   left: -4%;
@@ -587,13 +666,6 @@
 }
 .arch--front .arch__window {
   filter: drop-shadow(0 0 46px #ffb22455);
-}
-.arch__hole {
-  position: absolute;
-  top: 28px;
-  left: 0;
-  width: 360px;
-  height: 612px;
 }
 .arch__back {
   animation: arch-pans 16s ease-in-out infinite alternate;
@@ -1470,6 +1542,19 @@
   opacity: 0;
   transition: opacity 0.16s linear;
 }
+/* Put back into the page its entrance would begin again. */
+.going.first::after,
+.going--over .domes__cam,
+.going--over .domes__word,
+.going--over .domes__glow,
+.going--over .first__gang,
+.going--under .arch__people {
+  animation: none;
+}
+.going.first::after,
+.going--over :is(.birds, .first__ball, .first__car) {
+  opacity: 0;
+}
 .going--gate .words {
   opacity: 1;
 }
@@ -1488,8 +1573,8 @@
     transform: rotate(-3deg);
   }
   to {
-    transform: translate(420px, 80px) rotate(12deg) scale(0.12);
-    opacity: 0.6;
+    transform: translate(505px, 70px) rotate(12deg) scale(0.1);
+    opacity: 0;
   }
 }
 .going--gate .gate__cam {

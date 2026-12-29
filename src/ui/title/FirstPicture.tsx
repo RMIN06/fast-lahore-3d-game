@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HomeSky } from './HomeSky';
 import { fetchAhead } from './scenes';
+import { frontWindow } from './Arches';
 import { useSheet } from './stage';
 import { travel, useFarewell } from './travel';
 import { SeeThrough } from './SeeThrough';
@@ -26,19 +27,10 @@ export function FirstPicture({ onGo }: { onGo: () => void }) {
 
   // The whole morning becomes the picture inside the arch of the menu.
   const intoArch = useCallback((el: HTMLElement, gone: () => void) => {
-    const arch = document.querySelector('.arch--front .arch__hole');
-    const box = arch?.getBoundingClientRect();
-    if (!box?.width) return gone();
-    travel(
-      el,
-      { x: box.x, y: box.y, w: box.width, h: box.height },
-      'close',
-      560,
-      () => {
-        el.classList.add('fades');
-        setTimeout(gone, 180);
-      },
-    );
+    travel(el, frontWindow(), 'close', 560, () => {
+      el.classList.add('fades');
+      setTimeout(gone, 180);
+    });
   }, []);
   useFarewell(page, 'going--over', 1100, intoArch);
 

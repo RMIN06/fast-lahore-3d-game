@@ -81,6 +81,21 @@ export function HomeSky({
             />
           ))}
         </div>
+        {/* The palms are cut out of the same picture, so that the wind can move them. */}
+        <div className="domes__layer domes__front">
+          {['left', 'right'].map((side) => (
+            <div key={side} className={`palm palm--${side}`}>
+              {hours.map(([, front], i) => (
+                <img
+                  key={front}
+                  src={front}
+                  alt=""
+                  className={i <= hour ? 'on' : ''}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
         <div className="domes__layer domes__people">{children}</div>
       </div>
     </div>

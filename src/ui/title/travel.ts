@@ -7,10 +7,8 @@ import type { Rect } from './arch';
 
 /** The arch of the menu that was in front last, and when: the next page opens out of it. */
 const last: { rect?: Rect; at: number } = { at: -Infinity };
-export const rememberArch = (el: Element | null) => {
-  const box = el?.getBoundingClientRect();
-  if (!box?.width) return;
-  last.rect = { x: box.x, y: box.y, w: box.width, h: box.height };
+export const rememberArch = (rect: Rect) => {
+  last.rect = rect;
   last.at = performance.now();
 };
 const JUST_NOW_MS = 400;
@@ -59,6 +57,8 @@ export function travel(
     over = true;
     cancelAnimationFrame(frame);
     stop();
+    // A page that went into the arch stays there until it is gone.
+    if (way === 'close') return done?.();
     el.style.removeProperty('transform');
     el.style.removeProperty('clip-path');
     el.style.removeProperty('transform-origin');

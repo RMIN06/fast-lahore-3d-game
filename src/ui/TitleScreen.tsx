@@ -4,7 +4,7 @@ import { SettingsPanel } from './SettingsPanel';
 import { ControlsPanel, CreditsPanel } from './ReleaseScreens';
 import { loadedCampus } from '../world/campus';
 import { DAYS, formatTime } from '../systems/time';
-import { Arches } from './title/Arches';
+import { Arches, frontWindow } from './title/Arches';
 import { fetchAhead } from './title/scenes';
 import type { SceneId } from './title/scenes';
 import { useSheet } from './title/stage';
@@ -54,9 +54,7 @@ export function TitleScreen() {
 
   // The next page opens out of the arch that is in front now.
   const leave = (go: () => void) => {
-    rememberArch(
-      page.current?.querySelector('.arch--front .arch__hole') ?? null,
-    );
+    rememberArch(frontWindow());
     go();
   };
   useFarewell(page, 'going--under', 900);
@@ -107,7 +105,7 @@ export function TitleScreen() {
     {
       id: 'credits',
       label: 'Credits',
-      scene: 'arrive',
+      scene: 'read',
       small: true,
       head: 'Credits',
       text: 'Who made what, and every licence.',

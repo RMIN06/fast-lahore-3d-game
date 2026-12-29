@@ -33,6 +33,8 @@ const SCARF_NAME: Record<Avatar['hair'], string> = {
   covered: 'Hijab and glasses',
 };
 
+const ARRIVAL_MS = 560;
+
 /** Registration (GAMEPLAY_SPEC §1): the student card for the guard. Fictional, local only. */
 export function RegisterScreen() {
   const startNewGame = useAppStore((s) => s.startNewGame);
@@ -51,6 +53,12 @@ export function RegisterScreen() {
   const height = playerConfigFor(avatar.body).height;
 
   useArrival(page);
+  // The 3D figure costs a moment to build: it steps in when the arch is open.
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setArrived(true), ARRIVAL_MS);
+    return () => clearTimeout(timer);
+  }, []);
   // The guard takes the card, the gate swings open, and one walks into the light.
   useFarewell(page, handed ? 'going--gate' : undefined, 900);
 
@@ -167,7 +175,9 @@ export function RegisterScreen() {
           browser.
         </p>
         <div className="register__figure">
-          <AvatarView avatar={avatar} height={height} photo={photo} />
+          {arrived && (
+            <AvatarView avatar={avatar} height={height} photo={photo} />
+          )}
         </div>
         <div className="look">
           <h2>Your look</h2>

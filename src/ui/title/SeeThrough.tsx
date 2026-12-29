@@ -9,14 +9,12 @@ export function SeeThrough({
   film,
   still,
   loop = false,
-  playing = true,
   className = '',
   onEnd,
 }: {
   film: string;
   still: string;
   loop?: boolean;
-  playing?: boolean;
   className?: string;
   onEnd?: () => void;
 }) {
@@ -28,13 +26,8 @@ export function SeeThrough({
     if (!video) return;
     // React does not write the attribute, and without it a browser may refuse to begin.
     video.muted = true;
-    if (!playing) {
-      video.pause();
-      return;
-    }
-    video.currentTime = 0;
     void video.play().catch(() => undefined);
-  }, [playing]);
+  }, []);
   if (calm || failed || !film)
     return <img className={className} src={still} alt="" draggable={false} />;
   return (
@@ -46,7 +39,7 @@ export function SeeThrough({
       loop={loop}
       muted
       playsInline
-      preload={playing ? 'auto' : 'metadata'}
+      preload="auto"
       disablePictureInPicture
       onEnded={onEnd}
       onError={() => setFailed(true)}
