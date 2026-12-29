@@ -2,7 +2,7 @@ import { Vector3, Vector4 } from 'three';
 import { expect, test } from 'vitest';
 import { loadedCampus } from '../world/campus';
 import { pointInPolygon } from '../systems/campus-geometry';
-import { nearestPortals, portalsOf } from './wall-wash';
+import { nearestPortals, portalsOf, withDoorLights } from './wall-wash';
 
 const portals = portalsOf(loadedCampus.campus);
 const slots = () => Array.from({ length: 4 }, () => new Vector4());
@@ -29,6 +29,13 @@ test('the nearest entrances come first, and none jumps in or out on a walk', () 
     light.clear();
     now.forEach((v, k) => light.set(k, v));
   }
+});
+
+test('an entrance that has lamps of its own gets no second light', () => {
+  const [a, b] = portals.map((p) => p.lamp);
+  const own = [a![0] + 1, 3, a![2]] as const;
+  const all = withDoorLights([own], portals.slice(0, 2));
+  expect(all).toEqual([own, b]);
 });
 
 test('by day no front is lit', () => {

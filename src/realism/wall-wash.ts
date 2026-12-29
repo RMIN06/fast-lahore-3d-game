@@ -1,4 +1,8 @@
-import type { Vector3, Vector4, WebGLProgramParametersWithUniforms } from 'three';
+import type {
+  Vector3,
+  Vector4,
+  WebGLProgramParametersWithUniforms,
+} from 'three';
 import { edgeOutward } from '../systems/campus-geometry';
 import type { Campus, Vec2 } from '../types/campus';
 import type { LampPoint } from './lamps';
@@ -54,6 +58,19 @@ export function portalsOf(campus: Pick<Campus, 'buildings'>): Portal[] {
   }
   return out;
 }
+
+/** The lamps of the campus and a light over every entrance that has none within 4 m. */
+export const withDoorLights = (
+  lamps: readonly LampPoint[],
+  portals: readonly Portal[],
+): LampPoint[] => [
+  ...lamps,
+  ...portals
+    .map((p) => p.lamp)
+    .filter(
+      ([x, , z]) => !lamps.some((l) => Math.hypot(l[0] - x, l[2] - z) < 4),
+    ),
+];
 
 /** From here on the light round an entrance fades, so that none comes or goes with a jump (m). */
 const FROM = 70,

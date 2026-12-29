@@ -34,7 +34,11 @@ import { onlyValidColours } from '../realism/glow';
 import { LensPass } from '../realism/lens-pass';
 import { nearestLamps, OUTDOORS } from '../realism/lamps';
 import { time } from '../realism/materials';
-import { nearestPortals, portalsOf } from '../realism/wall-wash';
+import {
+  nearestPortals,
+  portalsOf,
+  withDoorLights,
+} from '../realism/wall-wash';
 import { coloursReady, loadDetails } from '../realism/pictures';
 import { personSample } from '../realism/people';
 import {
@@ -301,6 +305,10 @@ export function RealWorld({ visible }: { visible: boolean }) {
     [world, inside, throughTo, joined],
   );
 
+  const allLamps = useMemo(
+    () => withDoorLights(world?.lamps ?? [], PORTALS),
+    [world],
+  );
   useFrame((_, delta) => {
     time.value += Math.min(delta, 0.05);
     if (!world || !visible) return;
@@ -312,7 +320,7 @@ export function RealWorld({ visible }: { visible: boolean }) {
     if (timer.lamps > 0) return;
     timer.lamps = 0.25;
     const bright = skyAt(skyMinutes()).lamps,
-      lamps = [...world.lamps, ...PORTALS.map((p) => p.lamp)];
+      lamps = allLamps;
     nearestLamps(
       pretend.power.length
         ? lamps.filter((l) => powerAt(l[0], l[2]) > 0.5)

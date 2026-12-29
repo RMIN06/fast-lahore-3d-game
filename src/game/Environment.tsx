@@ -232,8 +232,7 @@ export function Environment() {
         // Moonlight and hazy sunlight come from the bright sky around them as well: their shadows are never black.
         sun.current.shadow.intensity =
           s.shade *
-          (0.7 +
-            0.2 * l.day * Math.min(1, Math.max(0, l.strength - 0.6)));
+          (0.7 + 0.2 * l.day * Math.min(1, Math.max(0, l.strength - 0.6)));
       }
       const moved = Math.abs(skyMinutes() - s.reflected);
       s.since += 1;
