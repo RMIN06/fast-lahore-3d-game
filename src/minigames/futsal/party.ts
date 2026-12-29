@@ -1,12 +1,12 @@
 import { Vector3 } from 'three';
-import type { Object3D } from 'three';
 import type { Athlete } from '../sports/athlete';
 import { FUTSAL_READY } from '../sports/motion';
 import { CLAP } from '../sports/motion-cricket';
 import * as F from '../sports/motion-futsal';
 import { Stage, clamp } from '../sports/stage';
 import type { Pitch } from './pitch';
-import type { Replay } from './replay';
+import { COVER } from '../sports/replay';
+import type { MatchTape } from './replay';
 
 // After a goal: the scorer runs away with his friends behind him, the others
 // hang their heads, then the goal is shown once more from beside the net.
@@ -46,7 +46,7 @@ export class Party {
   constructor(
     private readonly stage: Stage,
     private readonly pitch: Pitch,
-    private readonly replay: Replay,
+    private readonly replay: MatchTape,
     private readonly moves: F.Variants,
     private readonly guests: readonly Guest[],
     hero: Guest,
@@ -54,6 +54,11 @@ export class Party {
     /** The goal the ball is in. */
     private readonly end: 1 | -1,
     private readonly ball: { x: number; y: number; z: number },
+    /**
+     * Alone: begins the slow replay (sports/replay.ts), false when there is none.
+     * In a room everybody sees the short repeat of this file.
+     */
+    private readonly show?: () => boolean,
   ) {
     this.hero = hero;
     const { at } = hero.who;
@@ -81,35 +86,49 @@ export class Party {
     return this.again && this.t > AGAIN;
   }
 
-  update(dt: number, skip: boolean, shown: Object3D) {
+  update(dt: number, skip: boolean) {
     this.t += dt;
     if (!this.again) {
       this.joy(dt);
-      if (this.t < JOY && !(skip && this.t > 0.4)) return;
+      if (skip && this.t > 0.4) this.t = Math.max(this.t, JOY);
+      if (this.show) {
+        // The band slides over the joy, which goes on until it covers all.
+        if (this.t < JOY - COVER || this.show()) return;
+        this.again = true;
+        this.t = AGAIN + 1;
+        return;
+      }
+      if (this.t < JOY) return;
       this.again = true;
       this.t = 0;
       this.ready = false;
       // Hardly anything to show: a goal straight from the kick-off.
       if (this.replay.seconds < 0.8) this.t = AGAIN + 1;
-      else this.clear(shown);
+      else this.clear();
       return;
     }
     if (skip) this.t = AGAIN + 1;
     const from = Math.min(FROM, this.replay.seconds);
-    this.replay.show(Math.max(0, from - this.t * SLOW), shown);
+    this.replay.ago(Math.max(0, from - this.t * SLOW));
   }
 
   /** The repeat is seen from the post at which no keeper lies or stands. */
-  private clear(shown: Object3D) {
-    this.replay.show(0, shown);
+  private clear() {
+    this.replay.ago(0);
+    this.side = this.freeSide;
+  }
+  /** The post at which no keeper lies or stands: −1 or 1. */
+  get freeSide(): 1 | -1 {
     const { stage, pitch, end } = this;
+    let side: 1 | -1 = this.side > 0 ? 1 : -1;
     for (const { who, keeper } of this.guests) {
       if (!keeper) continue;
       const { x, z } = who.root.position;
       const b = stage.b(x, z);
       if (end * stage.a(x, z) > pitch.half - 6 && Math.abs(b) > 0.4)
-        this.side = b > 0 ? -1 : 1;
+        side = b > 0 ? -1 : 1;
     }
+    return side;
   }
 
   private joy(dt: number) {

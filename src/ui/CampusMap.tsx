@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { signLetter } from '../world/signs';
 import { loadedCampus } from '../world/campus';
 import { centroid } from '../systems/geometry-utils';
@@ -98,7 +99,19 @@ function usePlan() {
 }
 
 /** North-up campus map from campus data with the player's position (phone and M). */
-export function CampusMap({ large = false }: { large?: boolean }) {
+export function CampusMap({
+  large = false,
+  style,
+  ways,
+  children,
+}: {
+  large?: boolean;
+  style?: CSSProperties;
+  /** Drawn on the ground, under the signs. */
+  ways?: ReactNode;
+  /** Drawn over everything but you. */
+  children?: ReactNode;
+}) {
   const { campus, blocks, left, top, width, height } = usePlan();
   const position = usePlayerStore((s) => s.position);
   const yaw = usePlayerStore((s) => s.yaw);
@@ -191,10 +204,12 @@ export function CampusMap({ large = false }: { large?: boolean }) {
     <svg
       className={large ? 'campus-map campus-map--large' : 'campus-map'}
       viewBox={`${left} ${top} ${width} ${height}`}
+      style={style}
       role="img"
       aria-label="Campus map"
     >
       {land}
+      {ways}
       {large &&
         campus.areas.map((area) =>
           area.polygon && !UNNAMED.has(area.kind) ? (
@@ -254,10 +269,12 @@ export function CampusMap({ large = false }: { large?: boolean }) {
           className="map-goal"
           transform={`translate(${gx} ${gz})`}
         >
+          <circle className="map-goal__pulse" r={5} />
           <path d="M0 0 C-2 -4.500 -5 -6.500 -5 -10 a5 5 0 0 1 10 0 C5 -6.500 2 -4.500 0 0 Z" />
           <circle cy={-10} r={2} />
         </g>
       ))}
+      {children}
       <g
         data-testid="map-player"
         className="map-player"
@@ -277,42 +294,5 @@ export function CampusMap({ large = false }: { large?: boolean }) {
         </text>
       </g>
     </svg>
-  );
-}
-
-/** Names beside the large map: which sign belongs to which department. */
-export function MapLegend() {
-  const looking = useExtrasStore((s) => s.circles.length > 0);
-  const { campus } = loadedCampus;
-  const blocks = campus.buildings
-    .map((b) => ({ letter: signLetter(b.id), label: b.label }))
-    .sort((a, b) => a.letter.localeCompare(b.letter));
-  return (
-    <div className="map-legend">
-      <h2>Campus map</h2>
-      <ul>
-        {blocks.map((b) => (
-          <li key={b.letter}>
-            <b>{b.letter}</b> {b.label}
-          </li>
-        ))}
-      </ul>
-      <ul className="map-legend__marks">
-        <li>
-          <i className="mark mark--you" /> You, and where you look
-        </li>
-        <li>
-          <i className="mark mark--goal" /> Your task
-        </li>
-        {looking && (
-          <li>
-            <i className="mark mark--look" /> Look around here
-          </li>
-        )}
-        <li>
-          <i className="mark mark--gate" /> Gate
-        </li>
-      </ul>
-    </div>
   );
 }

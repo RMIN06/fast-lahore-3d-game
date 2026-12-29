@@ -29,6 +29,7 @@ import {
   venueHere,
 } from '../state/minigame-store';
 import { usePlayerStore } from '../state/player-store';
+import { useTaskStore } from '../state/task-store';
 import { loadedCampus } from '../world/campus';
 
 // "Show the way": small lit arrowheads on the ground lead to the place, and a
@@ -193,9 +194,13 @@ export function Guide() {
       goal.position[2] - feet[2],
     );
     const level = Math.abs(goal.position[1] - feet[1]) < 1.6;
-    if (level && (flat < NEAR || (flat < 9 && venueHere(goal.game).venue))) {
+    if (
+      level &&
+      (flat < NEAR || (goal.game && flat < 9 && venueHere(goal.game).venue))
+    ) {
       useGuideStore.getState().stop();
-      arrived(goal.game);
+      if (goal.game) arrived(goal.game);
+      else useTaskStore.getState().notify(`You are there: ${goal.title}.`);
       return;
     }
     const count = s.way

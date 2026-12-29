@@ -4,6 +4,7 @@ import { useConductStore } from '../state/conduct-store';
 import type { Progress } from '../state/conduct-store';
 import { BOMBS_NEEDED, wonText } from './conduct-words';
 import { Bomb } from './conduct-parts';
+import { Count } from './hud/CountUp';
 
 const LAND_MS = 1050;
 const GONE_MS = 5600;
@@ -63,12 +64,12 @@ export function WonSign({
           {(gain.bombs > 0 || shown.bombs > 0) && (
             <span>
               <Bomb />
-              {shown.bombs}/{BOMBS_NEEDED}
+              <Count value={shown.bombs} />/{BOMBS_NEEDED}
             </span>
           )}
           <span>
             <b className="point" aria-hidden />
-            {shown.points}
+            <Count value={shown.points} />
           </span>
         </div>
       </div>

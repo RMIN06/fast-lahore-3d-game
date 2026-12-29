@@ -82,6 +82,8 @@ interface Mate {
   /** Looks at `turnTo` for so long (s). */
   turn: number;
   readonly turnTo: Vector3;
+  /** Turns with the whole body when `turnTo` is behind the chair. */
+  round: boolean;
   /** Height of the chair (m). */
   readonly height: number;
   readonly body: 'male' | 'female';
@@ -343,6 +345,7 @@ export class ClassStage {
         actFor: 0,
         turn: 0,
         turnTo: new Vector3(),
+        round: false,
         body,
         shade: i < 6,
         height: seatAt(worldOf(this.room, seat.x, 0, seat.z))?.height ?? 0.46,
@@ -864,7 +867,11 @@ export class ClassStage {
     )
       m.look.set(m.seat.x + 0.05, 0.75, m.seat.z - 0.62);
     else m.look.copy(this.attention);
-    this.twist(m, act === undefined && this.allEyes, dt);
+    this.twist(
+      m,
+      act === undefined && (this.allEyes || (m.round && m.turn > 0)),
+      dt,
+    );
     // The head belongs to the clip while there is one.
     m.rig.lookAt = act ? undefined : m.look;
     const { moving } = this;

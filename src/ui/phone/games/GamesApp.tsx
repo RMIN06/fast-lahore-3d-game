@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { MINIGAMES } from '../../../minigames/registry';
-import type { MiniGameId, MiniGamesData } from '../../../minigames/schema';
+import type { MiniGameId } from '../../../minigames/schema';
 import { useAppStore } from '../../../state/app-store';
 import { useClockStore } from '../../../state/clock-store';
 import { useGuideStore } from '../../../state/guide-store';
@@ -10,39 +10,19 @@ import {
   venueHere,
 } from '../../../state/minigame-store';
 import { usePhoneStore } from '../../../state/phone-store';
-import { useTaskStore } from '../../../state/task-store';
-import { whereIs } from '../../../systems/tasks';
-import { plainNames } from '../../plain-names';
 import { PHONE_APPS } from '../apps';
 import { useBest } from './session-best';
 import { PHONE_GAMES } from './phone-games';
 import { groupOf, GROUPS } from './groups';
+import { placeText } from './place-text';
+import type { Game } from './place-text';
 
 // The one place to find every game. New mini-games of data/minigames.json and
 // new entries of phone-games.ts appear here by themselves.
 
-type Game = MiniGamesData['games'][number];
-
-/** Where it is played, in words: "Futsal court", "C block, basement 1". */
-function placeText(game: Game, here: ReturnType<typeof venueHere>): string {
-  const { world } = useTaskStore.getState().engine;
-  if (game.venue.anywhere)
-    return here.venue
-      ? 'Right where you are'
-      : 'Outdoors, anywhere on the campus';
-  if (here.venue) return plainNames(`You are here: ${here.why}`);
-  const place = here.why.replace(/^Go to: /, '');
-  return plainNames(
-    game.venue.space
-      ? `${place} (${whereIs(world, game.venue.space)})`
-      : place.replace(/^./, (c) => c.toUpperCase()),
-  );
-}
-
 function PlaceGame({ game }: { game: Game }) {
   const setOverlay = useAppStore((s) => s.setOverlay);
   const leading = useGuideStore((s) => s.goal?.game === game.id);
-  const [asked, setAsked] = useState(false);
   const [message, setMessage] = useState<string>();
   const here = venueHere(game.id);
   const def = MINIGAMES[game.id];
@@ -75,15 +55,15 @@ function PlaceGame({ game }: { game: Game }) {
             </button>
           ))}
         </div>
-      ) : asked ? (
+      ) : (
         <div className="phone__modes">
           {!game.venue.anywhere && (
             <button
-              className="primary"
+              className={leading ? undefined : 'primary'}
               data-testid={`way-${game.id}`}
-              onClick={() => go(showWay)}
+              onClick={() => (leading ? stop() : go(showWay))}
             >
-              Show the way
+              {leading ? 'Stop showing the way' : 'Show the way'}
             </button>
           )}
           <button
@@ -92,15 +72,6 @@ function PlaceGame({ game }: { game: Game }) {
             onClick={() => go(goNow)}
           >
             Go now
-          </button>
-        </div>
-      ) : (
-        <div className="phone__modes">
-          <button
-            data-testid={`go-${game.id}`}
-            onClick={() => (leading ? stop() : setAsked(true))}
-          >
-            {leading ? 'Stop showing the way' : 'Take me there'}
           </button>
         </div>
       )}
@@ -133,10 +104,7 @@ function OnPhone({
       <button
         className="game-row"
         data-testid={`open-${id}`}
-        onClick={() => {
-          usePhoneStore.setState({ from: { x: 0.2, y: 0.4 } });
-          usePhoneStore.getState().openApp(id);
-        }}
+        onClick={() => usePhoneStore.getState().openApp(id)}
       >
         <svg viewBox="0 0 24 24" style={{ backgroundColor: color }} aria-hidden>
           <path d={icon} />

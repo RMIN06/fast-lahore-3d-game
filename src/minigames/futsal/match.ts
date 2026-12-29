@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import type { Mesh } from 'three';
 import type { Look } from '../../systems/input-map';
 import { aimWithMouse, freeMouse } from '../../state/mouse-lock';
+import { noteDaily } from '../../systems/daily';
 import { writeKept } from '../../systems/keep';
 import { Stands } from '../../world/audio-stands';
 import { CommentaryVoice, stylesOf } from '../../world/commentary-voice';
@@ -33,8 +34,10 @@ import {
 import { CLAP } from '../sports/motion-cricket';
 import * as F from '../sports/motion-futsal';
 import { Pause } from '../sports/pause';
+import { Replay, replayPick } from '../sports/replay';
 import { Stage, clamp, ease } from '../sports/stage';
 import type { Key } from '../sports/tv';
+import { goalAngles, LONG_AGO } from './angles';
 import { showKeysOf } from './card';
 import { gifted, OURS, THEIRS } from './cast';
 import { KEEPER_COLORS, kitOf, TEAM_COLORS } from './colors';
@@ -77,7 +80,7 @@ import {
   verdictOf,
 } from './plays';
 import { Referee } from './referee';
-import { Replay } from './replay';
+import { MatchTape } from './replay';
 import {
   AWAY,
   RESTART_NAME,
@@ -398,7 +401,9 @@ export class FutsalMatch implements Session {
   private readonly pause: Pause;
   protected readonly entrance: Entrance;
   protected readonly referee: Referee;
-  protected readonly replay: Replay;
+  protected readonly replay: MatchTape;
+  /** The slow replay of a goal; only when one plays alone. */
+  private readonly repeat: Replay | undefined;
   private readonly shelters: Shelters;
   private readonly moves: F.Variants;
   private readonly sharpAgain: () => void;
@@ -602,7 +607,13 @@ export class FutsalMatch implements Session {
     this.referee = new Referee(black, stage, this.pitch.lines.side, this.half);
     this.entrance = new Entrance(stage, black);
     this.shelters = new Shelters(stage);
-    this.replay = new Replay(() => this.playing);
+    this.replay = new MatchTape(
+      () => this.playing,
+      this.shown,
+      this.pitch.goals.flatMap((g) => g.nets),
+    );
+    if (ctx.renderer && !ctx.cast)
+      this.repeat = new Replay(this.replay, stage, this.shown);
     this.sharpAgain = ctx.renderer ? lighterPicture() : () => {};
     this.pause = new Pause(
       ctx,
@@ -610,6 +621,7 @@ export class FutsalMatch implements Session {
         ['Restart', () => this.again()],
         ['Change the match', () => this.open()],
         ...this.booth.picks(() => this.pause.show()),
+        ...(this.repeat ? [replayPick(() => this.pause.show())] : []),
       ],
       () => !this.sets,
     );
@@ -745,6 +757,7 @@ export class FutsalMatch implements Session {
     showKeysOf(VIEWS[this.chosen.view]!);
     this.intro = false;
     this.party = undefined;
+    this.repeat?.stop();
     this.screen.again(false);
     const { match } = this;
     Object.assign(match, newMatch(match.halfSeconds, match.extra));
@@ -845,7 +858,9 @@ export class FutsalMatch implements Session {
     this.myself();
     this.goalTime = 0;
     Object.assign(match, newMatch(match.halfSeconds, match.extra));
+    this.day = { goals: 0, assists: 0, far: 0 };
     this.party = undefined;
+    this.repeat?.stop();
     this.intro = false;
     this.shown.visible = true;
     this.screen.again(false);
@@ -896,8 +911,21 @@ export class FutsalMatch implements Session {
     return this.inner?.quit ?? this.pause.left;
   }
 
+  /** Your goals and passes in this match, for the goal of the day. */
+  private day = { goals: 0, assists: 0, far: 0 };
+  private dayGoal({ by, pass, metres }: FutsalEvent & { type: 'goal' }) {
+    const { day } = this;
+    if (by?.you) {
+      day.goals += 1;
+      day.far = Math.max(day.far, metres ?? 0);
+    }
+    if (pass?.you) day.assists += 1;
+    noteDaily('futsal', day);
+  }
+
   /** Everything worth a word goes through here. */
   protected tell(e: FutsalEvent) {
+    if (e.type === 'goal') this.dayGoal(e);
     this.onEvent?.(e);
     this.talk.hear(e);
     this.stands.hear(e);
@@ -3962,7 +3990,44 @@ export class FutsalMatch implements Session {
       pass?.who,
       stage.a(ball.x, ball.z) > 0 ? 1 : -1,
       this.shown.position,
+      this.repeat && this.onceMore(own !== undefined),
     );
+  }
+  private seenGoals = 0;
+  /** What begins the slow replay of the goal that has just been scored. */
+  private onceMore(own: boolean) {
+    const { replay: tape, repeat, stage, ball, goalWord } = this;
+    const line = tape.now;
+    const shot = !own && this.shotAgo < LONG_AGO;
+    const kick = line - (shot ? this.shotAgo : 0.8);
+    const end = stage.a(ball.x, ball.z) > 0 ? 1 : -1;
+    const behind = (this.seenGoals += 1) % 2 === 0;
+    const title = shot
+      ? `${goalWord === 'You scored!' ? 'Your goal' : goalWord}, ${Math.round(this.shotFar)} m`
+      : goalWord;
+    const at = tape.thingAt(kick, 0, new Vector3());
+    const cues = [
+      {
+        at: kick,
+        play: () => stage.sound('ball-kick', at, { strength: 0.6 }),
+      },
+      {
+        at: line + 0.05,
+        play: () => stage.sound('goal-net', ball, { strength: 0.7 }),
+      },
+    ];
+    return () =>
+      repeat!.begin(
+        title,
+        goalAngles(tape, this.pitch, {
+          end,
+          kick,
+          line,
+          free: this.party!.freeSide,
+          behind,
+        }),
+        { cues },
+      );
   }
   /** Men hug and shake hands with men only. */
   protected manly(m: Man) {
@@ -3981,24 +4046,35 @@ export class FutsalMatch implements Session {
 
   /** The scorer's run and the replay; true when it is over. */
   protected celebrate(dt: number) {
-    const { party, ball, stage, shown } = this;
+    const { party, ball, stage, shown, repeat } = this;
     if (!party) return true;
-    this.roll(dt);
     const skip = this.skips();
+    if (repeat) {
+      if (repeat.shows) stage.update(dt, ball);
+      const now = repeat.update(dt, skip);
+      if (now === 'shows') {
+        this.draw(dt);
+        return false;
+      }
+      if (now === 'over') return this.cheered();
+    }
+    this.roll(dt);
     if (!party.again) this.apart(dt);
     this.referee.update(dt, ball);
     if (!party.again) {
-      party.update(dt, skip, shown);
+      party.update(dt, skip);
       this.jumps();
       stage.update(dt, ball);
       stage.show(shown, ball);
       if (party.live) this.replay.record(dt, shown);
     } else {
       stage.update(dt, ball);
-      party.update(dt, skip, shown);
+      party.update(dt, skip);
     }
     this.draw(dt);
-    if (!party.over) return false;
+    return party.over && this.cheered();
+  }
+  private cheered() {
     this.party = undefined;
     this.lift = true;
     this.match.pause = 0;
@@ -4446,7 +4522,8 @@ export class FutsalMatch implements Session {
   protected draw(dt: number) {
     const { stage, ball, men, shown, marks, you, ctx, match, party } = this;
     const { y } = stage.court;
-    if (!party?.again) stage.show(shown, ball);
+    const { repeat } = this;
+    if (!party?.again && !repeat?.shows) stage.show(shown, ball);
     const b = shown.position;
     stage.spots.put(0, b.x, y, b.z, 0.12, b.y - y, shown.visible ? 0.5 : 0);
     for (let i = 0; i < 10; i += 1) {
@@ -4459,6 +4536,13 @@ export class FutsalMatch implements Session {
     const yaw = ctx.player.yaw(),
       pitch = ctx.player.pitch() + this.tilt;
     const { screen } = this;
+    if (repeat?.shows) {
+      this.tv.clear(false);
+      this.shelters.look(repeat.eye);
+      screen.untag();
+      screen.bar(undefined);
+      return;
+    }
     if (this.sets || this.intro || (party && !party.live)) {
       let cut = false;
       if (this.sets) {
@@ -4736,6 +4820,7 @@ export class FutsalMatch implements Session {
     this.talk.silence();
     this.booth.leave();
     this.sharpAgain();
+    this.repeat?.dispose();
     this.tv.dispose();
     this.shelters.dispose();
     this.screen.dispose();

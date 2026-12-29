@@ -3,6 +3,7 @@ import type { PerspectiveCamera } from 'three';
 import { smear } from '../fx/lens';
 import { clearTo } from '../realism/clear-view';
 import { fx } from '../fx/screen';
+import { useAppStore } from '../state/app-store';
 import { FOV } from '../state/camera-store';
 import { physicsRef, useMiniGameStore } from '../state/minigame-store';
 import { usePlayerStore } from '../state/player-store';
@@ -13,6 +14,7 @@ import { into, through } from './approach';
 import type { Cabin } from './api';
 import { driver } from './hook';
 import type { Rider } from './rider';
+import { Sway } from './sway';
 
 // The eyes of a ride: behind the vehicle on an arm, or from the seat.
 
@@ -23,6 +25,10 @@ export const ON_BIKE = { back: 0.12, up: 0.03, down: -0.52, wide: 8 };
 const EYES = 1.62;
 /** Over the roof, while the vehicle is between the camera and who walks round it (m). */
 const OVER = 1.25;
+/** Going backwards: the camera goes up and away, so that one sees what is behind (m, rad). */
+const BACK = { arm: 1.5, high: 0.75, down: -0.2 };
+/** And the head turns over the shoulder to the back window (rad), a little to the middle (m). */
+const SHOULDER = { car: 2.72, bike: 2.35, aside: 0.17 };
 
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const blend = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
@@ -33,6 +39,8 @@ export interface RideNow {
   /** Where the player is: on the way to the door, or the vehicle. */
   feet: Readonly<Vec3>;
   rider: Rider | undefined;
+  /** You sit at the wheel: going backwards you look back. Not for who is taken along. */
+  drives?: boolean;
 }
 
 export class RideCamera {
@@ -48,6 +56,9 @@ export class RideCamera {
   /** How far the camera is up over the roof (0–1). */
   private over = 0;
   private wasInside = false;
+  private readonly sway = new Sway();
+  /** 0..1: the mouse rests, so the camera may look where the car goes. */
+  private free = 1;
 
   constructor(private readonly camera: PerspectiveCamera) {}
 
@@ -62,9 +73,13 @@ export class RideCamera {
     this.pivotY = ground + 1.5;
     this.wide = 0;
     this.over = 0;
+    this.free = 1;
+    this.fresh = true;
   }
+  private fresh = true;
   /** The vehicle stands somewhere else at once. */
   jump(yaw: number, ground: number): void {
+    this.fresh = true;
     const look = driver.rig!.look();
     look.yaw = yaw - Math.PI / 2;
     look.pitch = -0.17;
@@ -80,6 +95,11 @@ export class RideCamera {
     if (Math.abs(this.camera.fov - want) < 0.02) return;
     this.camera.fov = want;
     this.camera.updateProjectionMatrix();
+  }
+
+  /** A wheel went over something hard (m/s upwards). */
+  kick(power: number): void {
+    this.sway.kick(power);
   }
 
   /** Once per picture, after everything has moved. */
@@ -121,6 +141,14 @@ export class RideCamera {
     look.yaw += wrap(m.yaw - this.lastYaw);
     this.lastYaw = m.yaw;
     const sitting = phase === 'drive' || phase === 'stop';
+    const { sway } = this;
+    if (this.fresh || !sitting) {
+      this.fresh = false;
+      sway.begin(m);
+    } else sway.step(m, dt, useAppStore.getState().settings.shake === false);
+    this.free += (Number(this.idle > 0.5) - this.free) * blend(3, dt);
+    // Look over the shoulder only when nobody looks elsewhere with the mouse.
+    const back = now.drives ? sway.back * this.free : 0;
     const onFoot = phase === 'walk' || phase === 'away';
     const inside = mode === 'first' && !onFoot;
     const drift =
@@ -153,7 +181,9 @@ export class RideCamera {
     const { camera } = this;
     const fast = Math.min(1, m.speed / spec.top);
     const wide =
-      fast * fast * (inside ? 6 : 11) + (inside && bike ? ON_BIKE.wide : 0);
+      fast * fast * (inside ? 8 : 13) +
+      Math.max(-2, Math.min(3, sway.push * 0.5)) * fast +
+      (inside && bike ? ON_BIKE.wide : 0);
     this.wide += (wide - this.wide) * blend(3, dt);
     this.fov(this.wide);
     // From about 30 km/h the road smears a little (only on high quality, src/fx/lens.ts).
@@ -168,10 +198,27 @@ export class RideCamera {
         camera.position.z += Math.sin(m.yaw) * ON_BIKE.back;
         camera.position.y += ON_BIKE.up;
       }
+      if (!now.drives && !bike) v.model.shine?.();
+      // The head is heavy: it stays behind when the car goes, and falls into the belt.
+      const long = Math.max(-0.05, Math.min(0.085, -sway.push * 0.0085)),
+        aside = bike
+          ? 0
+          : Math.max(-0.05, Math.min(0.05, sway.pull * 0.006)) -
+            back * SHOULDER.aside;
+      camera.position.x += Math.cos(m.yaw) * long + Math.sin(m.yaw) * aside;
+      camera.position.z += -Math.sin(m.yaw) * long + Math.cos(m.yaw) * aside;
+      camera.position.y += sway.bob * 0.55 + m.heave * 0.35;
+      const turn =
+        back * back * (3 - 2 * back) * (bike ? SHOULDER.bike : SHOULDER.car);
       camera.rotation.set(
-        look.pitch + (m.slope + m.nod) * 0.7,
-        look.yaw,
-        bike ? -m.lean * 0.55 : m.lean * 0.6,
+        // Slope and nod are those of the nose: looking back they are the other way round.
+        look.pitch +
+          (m.slope + m.nod) * 0.7 * Math.cos(turn) +
+          sway.nod +
+          (bike ? 0 : back * 0.02),
+        look.yaw + sway.into * this.free * 0.9 + turn,
+        ((bike ? -m.lean * 0.55 : m.lean * 0.6) + sway.pull * 0.0022) *
+          Math.cos(turn),
         'YXZ',
       );
       return true;
@@ -183,8 +230,11 @@ export class RideCamera {
       camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ');
       return true;
     }
-    const back = bike ? 3.3 : spec.kind === 'suv' ? 5.9 : 5.4;
-    const high = onFoot ? 1.45 : bike ? 1.4 : spec.height + 0.12;
+    const far = bike ? 3.3 : spec.kind === 'suv' ? 5.9 : 5.4;
+    const high =
+      (onFoot ? 1.45 : bike ? 1.4 : spec.height + 0.12) +
+      BACK.high * back -
+      0.14 * fast * Number(sitting);
     const [fx, , fz] = now.feet;
     // From the walk to the vehicle and back it glides.
     const k = onFoot ? blend(9, dt) : blend(sitting ? 30 : 7, dt);
@@ -202,13 +252,21 @@ export class RideCamera {
     }
     this.pivotY += (now.feet[1] + high - this.pivotY) * blend(8, dt);
     this.pivot[1] = this.pivotY;
-    const cp = Math.cos(look.pitch);
+    const yaw = look.yaw + (sitting ? sway.into * this.free : 0),
+      pitch = look.pitch + BACK.down * back;
+    const cp = Math.cos(pitch);
     const dir: Vec3 = [
-      Math.sin(look.yaw) * cp,
-      -Math.sin(look.pitch),
-      Math.cos(look.yaw) * cp,
+      Math.sin(yaw) * cp,
+      -Math.sin(pitch),
+      Math.cos(yaw) * cp,
     ];
-    const want = onFoot ? 3.5 : back + 1.5 * fast;
+    // It falls back when the car pulls away and comes near when it brakes.
+    const want = onFoot
+      ? 3.5
+      : far +
+        1.3 * fast +
+        Math.max(-0.75, Math.min(0.6, sway.push * 0.1)) +
+        BACK.arm * back;
     const free = cameraArmLength(
       ref.R,
       ref.world,
@@ -237,14 +295,14 @@ export class RideCamera {
     const up = this.over * OVER * Math.min(1, arm / 3.5);
     camera.position.set(
       px + dir[0] * arm,
-      this.pivot[1] + dir[1] * arm + up,
+      this.pivot[1] + dir[1] * arm + up + sway.bob * 0.7,
       pz + dir[2] * arm,
     );
     if (sitting) clearTo(arm, now.feet[1] + 1.2);
     camera.rotation.set(
-      look.pitch - Math.atan2(up, Math.max(1, arm)),
-      look.yaw,
-      0,
+      pitch - Math.atan2(up, Math.max(1, arm)) + sway.nod * 0.5,
+      yaw,
+      sitting ? sway.pull * 0.0026 : 0,
       'YXZ',
     );
     return true;

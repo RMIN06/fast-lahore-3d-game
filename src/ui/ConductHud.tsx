@@ -6,16 +6,14 @@ import { useCameraStore } from '../state/camera-store';
 import { gameClock } from '../state/clock-store';
 import { MOST_NOTICES, useConductStore } from '../state/conduct-store';
 import type { Progress } from '../state/conduct-store';
-import { useFaithStore } from '../state/faith-store';
 import { lostLines, warning } from './conduct-words';
-import { Tiles } from './conduct-parts';
 import { startOver } from './start-over';
 import { WonSign } from './WonSign';
 import './conduct-hud.css';
 
-// Three glazed tiles on a piece of wall are the confidence. A DC notice is a
-// letter of the office: it falls in, the stamp bangs on it, and in that moment
-// one tile breaks off. The third one: colours fade, one last heartbeat, WASTED.
+// A DC notice is a letter of the office: it falls in, the stamp bangs on it, and in
+// that moment a third of the confidence goes (the bar and the marks: src/ui/hud/).
+// The third one: colours fade, one last heartbeat, WASTED.
 
 const STAMP_MS = 760;
 const READ_MS = 5600;
@@ -44,14 +42,11 @@ function useStamped(id: number | undefined): boolean {
 }
 
 export default function ConductHud() {
-  const { confidence, notices, letter, won, wasted } = useConductStore();
+  const { notices, letter, won, wasted } = useConductStore();
   const overlay = useAppStore((s) => s.overlay);
   const camera = useCameraStore((s) => s.up);
-  const quiet = useFaithStore((s) => s.quiet);
-  const stamped = useStamped(letter?.id);
-  // Until the stamp hits, the meter still shows what it was.
-  const waiting = letter !== undefined && !stamped;
-  const shown = waiting ? Math.max(0, notices - 1) : notices;
+  // The bar and the marks wait for the stamp too: hud/use-late.ts.
+  useStamped(letter?.id);
 
   // A sign is shown once, for its own reward: not again after a new start.
   const [seen, setSeen] = useState(won?.id);
@@ -69,33 +64,8 @@ export default function ConductHud() {
     return () => window.clearTimeout(timer);
   }, [letter, wasted]);
 
-  const hidden = (overlay && overlay !== 'wasted') || camera || quiet;
   return (
     <>
-      {!hidden && overlay !== 'wasted' && (
-        <div
-          className="conduct"
-          role="meter"
-          aria-label="Confidence"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={confidence}
-          data-testid="confidence"
-          data-notices={notices}
-          data-jolt={stamped || undefined}
-        >
-          <Tiles key={shown} gone={shown} falls={stamped} />
-          <p>
-            <b>
-              {waiting
-                ? Math.round(100 - (100 / MOST_NOTICES) * shown)
-                : confidence}{' '}
-              %
-            </b>
-            <span>Confidence</span>
-          </p>
-        </div>
-      )}
       {won && won.id !== seen && !wasted && (
         <WonSign
           key={`won-${won.id}`}

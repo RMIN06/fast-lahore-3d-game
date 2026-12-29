@@ -168,8 +168,8 @@
   --from: translateX(46px);
   --pad: 11px 12px 10px 15px;
   position: fixed;
-  right: 20px;
-  bottom: 22px;
+  right: var(--hud-edge);
+  bottom: var(--hud-edge);
   z-index: 8;
   display: grid;
   justify-items: end;
@@ -183,7 +183,9 @@
   --from: translateX(-46px);
   --pad: 11px 15px 10px 12px;
   right: auto;
-  left: 20px;
+  /* Over the small map, when the game leads over the campus. */
+  bottom: var(--over-map, var(--hud-edge));
+  left: var(--hud-edge);
   justify-items: start;
 }
 .keys-bar__sign {
@@ -192,7 +194,7 @@
   border-radius: 10px;
   background: var(--ground);
   box-shadow: 0 8px 20px #00000066;
-  animation: keys-come 0.5s var(--out) backwards;
+  animation: keys-come var(--t-page) var(--e-come) backwards;
 }
 .keys-bar ul {
   display: grid;
@@ -203,7 +205,8 @@
 .keys-bar li {
   display: grid;
   grid-template-rows: 1fr;
-  animation: keys-line 0.42s var(--out) calc(0.12s + var(--i) * 0.07s) backwards;
+  animation: keys-line 0.24s var(--e-come) calc(0.06s + var(--i) * 0.04s)
+    backwards;
 }
 .keys-bar li > div {
   display: flex;
@@ -257,7 +260,7 @@
   background: var(--ground);
   color: var(--ink);
   font: 600 14px/1 var(--sign);
-  animation: keys-come 0.5s var(--out) 0.5s backwards;
+  animation: keys-come var(--t-page) var(--e-come) 0.3s backwards;
 }
 .keys-bar.at-left .keys-bar__more {
   flex-direction: row-reverse;
@@ -711,14 +714,14 @@
 :root:has(.class-question.is-slim) .keys-bar.at-right {
   bottom: 142px;
 }
-/* A long list in a low window would reach the mini-map: its lines move together. */
+/* A long list in a low window would reach the notices and the news: its lines move together. */
 @media (max-height: 760px) {
   :root.has-map .keys-bar.at-right:has(li:nth-child(8)) li > div {
     padding-block: 1px;
   }
   :root.has-map .keys-bar.at-right:has(li:nth-child(8)) .cap {
     --size: 24px;
-    font-size: 13px;
+    font-size: 14px;
   }
   :root.has-map .keys-bar.at-right:has(li:nth-child(8)) .cap-cross .cap {
     --size: 20px;
@@ -730,6 +733,9 @@
 @media (max-height: 620px), (max-width: 900px) {
   .keys-bar {
     right: 10px;
+    bottom: 10px;
+  }
+  :root:not(.has-map) .keys-bar.at-left {
     bottom: 10px;
   }
   .keys-bar.at-left {

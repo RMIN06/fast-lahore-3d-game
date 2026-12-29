@@ -59,6 +59,10 @@ export class TeacherActor {
   private readonly height: number;
   /** Hears the steps instead of the usual quiet ones. */
   onStep: (() => void) | undefined;
+  /** Share of the glances of a look that go to the player. */
+  keen = 0.55;
+  /** A half turn goes this much further (0..1). */
+  private deep = 0;
   /** How long a walk stops behind the player (s). */
   private linger = 0.9;
 
@@ -141,7 +145,9 @@ export class TeacherActor {
     this.gazeRate = this.turnRate * 1.35;
     this.glance = 0;
   }
-  half(turn: number) {
+  /** Half round and back; `deep` 1: the edge of the eye reaches the class. */
+  half(turn: number, deep = 0) {
+    this.deep = deep;
     this.start('half', turn * 1.15 + 0.5, TEACH);
     this.turnRate = Math.PI / turn;
     this.gazeRate = this.turnRate;
@@ -250,7 +256,7 @@ export class TeacherActor {
         if (this.glance <= 0) {
           this.glance = 0.7 + this.random() * 0.9;
           const { width, rows } = this.room;
-          const mine = this.random() < 0.55;
+          const mine = this.random() < this.keen;
           const x = mine ? focusX : (this.random() - 0.5) * width * 0.8,
             z = mine
               ? focusZ
@@ -264,8 +270,8 @@ export class TeacherActor {
       }
       case 'half': {
         const out = this.t < this.seconds * 0.5;
-        this.yaw = out ? 1.35 : 0;
-        this.targetGaze = out ? 1.75 : 0;
+        this.yaw = out ? 1.35 + 0.3 * this.deep : 0;
+        this.targetGaze = out ? 1.75 + 0.7 * this.deep : 0;
         break;
       }
       case 'walk':

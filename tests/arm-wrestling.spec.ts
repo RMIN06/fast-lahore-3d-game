@@ -162,7 +162,6 @@ test('on a slow line the match waits for the other one', async ({ page }) => {
   await page.keyboard.press('KeyP');
   const phone = page.getByRole('dialog', { name: 'Phone' });
   await phone.getByRole('tab', { name: 'Games' }).click();
-  await phone.getByTestId('go-armwrestling').click();
   await phone.getByTestId('now-armwrestling').click();
   await page.waitForTimeout(3000);
   await page.keyboard.press('KeyP');

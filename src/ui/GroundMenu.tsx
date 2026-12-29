@@ -9,6 +9,7 @@ import type {
 } from '../minigames/types';
 import { useMiniGameStore } from '../state/minigame-store';
 import { TutorialButton } from '../tutorials/TutorialButton';
+import { DailyLine } from './DailyGoal';
 import { throughRows } from './ground-rows';
 import type { GroundRow } from './ground-rows';
 import { Keys } from './StartCard';
@@ -113,6 +114,7 @@ function Setup({ setup, help }: { setup: SetupHud; help: string }) {
       <div className="ground__side" data-testid={`${game}-setup`}>
         <h2>{setup.title}</h2>
         <p className="ground__lead">{setup.lead}</p>
+        <DailyLine game={game} />
         <div className="ground__rows">
           <Rows rows={rows} choose={(id, to) => act(`${id}:${to}`)} />
         </div>
