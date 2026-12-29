@@ -77,7 +77,7 @@ export function AgainLine({ keys }: { keys: boolean }) {
   const ready = here.filter((id) => more.includes(id)).length;
   return (
     <div
-      className="friends-line friends-line--do"
+      className="friends-line friends-line--do friends-more"
       role="status"
       data-testid="friends-more"
     >

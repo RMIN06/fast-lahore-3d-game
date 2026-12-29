@@ -294,6 +294,13 @@ html:has(.panel[role='dialog']) .friends-side {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+/* One more with the same teams: in the free corner, not on the card of the result. */
+.friends-more {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  max-width: 300px;
+}
 .friends-line b {
   color: #fff;
 }

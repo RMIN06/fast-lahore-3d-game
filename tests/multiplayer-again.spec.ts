@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type { SharedCricket } from '../src/multiplayer/games/cricket';
 import type { SharedFutsal } from '../src/multiplayer/games/futsal';
-import { openFriends, startRooms } from './multiplayer-helpers';
+import { openFriends, startRooms, startTeams } from './multiplayer-helpers';
 
 // A friend who watches comes into the match, and the score goes on; both see the
 // replay of the next goal together; after the end all want one more, without a menu.
@@ -17,7 +17,8 @@ test.afterAll(() => stop?.());
 
 declare global {
   interface Window {
-    __match?: () => SharedFutsal & SharedCricket;
+    __pitch?: () => SharedFutsal;
+    __innings?: () => SharedCricket;
   }
 }
 
@@ -29,7 +30,7 @@ async function prepare(page: Page) {
     await useFriendsStore.getState().open();
     useFriendsStore.getState().close();
     const { sessionRef } = await at('/src/state/minigame-store.ts');
-    window.__match = () => sessionRef.current?.inner;
+    window.__pitch = window.__innings = () => sessionRef.current?.inner;
   });
 }
 const matchId = (page: Page) =>
@@ -41,27 +42,33 @@ const teams = (page: Page) =>
       .match?.teams.map((t) => t.filter((m) => 'id' in m).length),
   );
 
-/** The first one plays alone in the room, the other one watches. */
+/**
+ * Both play, then the second one goes and watches. (With nobody else who says yes
+ * the server begins no match in a room.)
+ */
 async function alone(a: Page, b: Page, game: 'futsal' | 'cricket') {
+  const offer =
+    game === 'futsal'
+      ? (['futsal', '5v5', 'two', 5] as const)
+      : (['cricket', 'match', 'two', 4] as const);
   await a.evaluate(
-    (game) =>
-      window
-        .__room!.store.getState()
-        .offerGame(
-          game,
-          game === 'futsal' ? '5v5' : 'match',
-          'two',
-          game === 'futsal' ? 5 : 4,
-        ),
-    game,
+    ([game, mode, sides, most]) =>
+      window.__room!.store.getState().offerGame(game, mode, sides, most),
+    offer,
   );
   await b.waitForFunction(() => window.__room!.store.getState().offer);
-  await b.evaluate(() => window.__room!.store.getState().answer(false));
-  await a.waitForFunction(
-    () => window.__room!.store.getState().offer!.declined.length === 1,
-  );
-  await a.evaluate(() => window.__room!.store.getState().begin());
-  await b.waitForFunction(() => window.__room!.store.getState().match);
+  await b.evaluate(() => window.__room!.store.getState().answer(true));
+  await startTeams(a, 2);
+  for (const page of [a, b])
+    await page.waitForFunction(() => Boolean(window.__pitch?.()), null, {
+      timeout: 90_000,
+    });
+  await b.evaluate(async () => {
+    const at = '/src/state/minigame-store.ts';
+    const { useMiniGameStore } = await import(/* @vite-ignore */ at);
+    useMiniGameStore.getState().exit();
+  });
+  await expect.poll(() => teams(a), { timeout: 20_000 }).toEqual([1, 0]);
   await b.evaluate(async () => {
     const at = '/src/multiplayer/side.ts';
     const { useSideStore } = await import(/* @vite-ignore */ at);
@@ -69,7 +76,7 @@ async function alone(a: Page, b: Page, game: 'futsal' | 'cricket') {
   });
   for (const page of [a, b])
     await page.waitForFunction(
-      () => window.__match?.()?.men ?? window.__match?.()?.rules,
+      () => window.__pitch?.()?.men ?? window.__innings?.()?.rules,
       null,
       { timeout: 90_000 },
     );
@@ -93,16 +100,14 @@ test('futsal: comes in with the score, one replay for both, once more', async ({
   }
   await alone(a, b, 'futsal');
   await expect
-    .poll(() => a.evaluate(() => window.__match!().match.phase), {
+    .poll(() => a.evaluate(() => window.__pitch!().match.phase), {
       timeout: 90_000,
     })
     .toMatch(/play|restart/);
-  await a.evaluate(() => void (window.__match!().match.score = [2, 1]));
+  await a.evaluate(() => void (window.__pitch!().match.score = [2, 1]));
   const first = await matchId(a);
   await b.keyboard.press('KeyE');
-  await expect(b.getByTestId('friends-comein')).toContainText('next break');
-  await b.screenshot({ path: `${SHOTS}/again-waits.png` });
-  // At the latest after 25 seconds, without a menu in between.
+  // At once in a break, at the latest after 25 seconds, without a menu in between.
   for (const page of [a, b])
     await expect
       .poll(() => matchId(page), { timeout: 60_000 })
@@ -114,7 +119,7 @@ test('futsal: comes in with the score, one replay for both, once more', async ({
       .poll(
         () =>
           page.evaluate(() => {
-            const g = window.__match?.();
+            const g = window.__pitch?.();
             // A goal of the computer may fall while B is waiting.
             return g?.men && g['started']
               ? g.match.score[0] >= 2 && g.match.score[1] >= 1
@@ -128,10 +133,12 @@ test('futsal: comes in with the score, one replay for both, once more', async ({
 
   // A goal: both see the replay, and one key alone does not end it.
   await a.evaluate(() => {
-    const g = window.__match!();
+    const g = window.__pitch!();
     const s = g['dir'](0);
     const put = setInterval(() => {
       if (g['party']) return clearInterval(put);
+      // Straight from the kick-off there is nothing to show again.
+      if (g['replay'].seconds < 2.5) return;
       g.match.phase = 'play';
       g.match.restart = undefined;
       g['owner'] = g['holder'] = g['taker'] = undefined;
@@ -140,7 +147,7 @@ test('futsal: comes in with the score, one replay for both, once more', async ({
     }, 900);
   });
   const shows = (page: Page) =>
-    page.evaluate(() => window.__match!()['repeat']?.shows ?? false);
+    page.evaluate(() => window.__pitch!()['repeat']?.shows ?? false);
   await Promise.all(
     [a, b].map((page) =>
       expect
@@ -162,7 +169,7 @@ test('futsal: comes in with the score, one replay for both, once more', async ({
   // The end, and once more with R.
   const second = await matchId(a);
   await a.evaluate(() => {
-    const g = window.__match!();
+    const g = window.__pitch!();
     const end = setInterval(() => {
       if (g.match.phase === 'over') return clearInterval(end);
       if (g.match.phase !== 'play' && g.match.phase !== 'restart') return;
@@ -176,6 +183,17 @@ test('futsal: comes in with the score, one replay for both, once more', async ({
       timeout: 90_000,
     });
   await a.screenshot({ path: `${SHOTS}/again-more.png` });
+  // It lies on no button of the result.
+  const line = (await a.getByTestId('friends-more').boundingBox())!;
+  const button = (await a
+    .getByRole('button', { name: 'Play again' })
+    .boundingBox())!;
+  expect(
+    line.x < button.x + button.width &&
+      button.x < line.x + line.width &&
+      line.y < button.y + button.height &&
+      button.y < line.y + line.height,
+  ).toBe(false);
   await a.keyboard.press('KeyR');
   await expect(b.getByTestId('friends-more')).toContainText('1 of 2');
   await b.keyboard.press('KeyR');
@@ -184,7 +202,7 @@ test('futsal: comes in with the score, one replay for both, once more', async ({
       .poll(() => matchId(page), { timeout: 30_000 })
       .toBeGreaterThan(second!);
   await expect
-    .poll(() => b.evaluate(() => window.__match?.()?.match?.score.join('-')), {
+    .poll(() => b.evaluate(() => window.__pitch?.()?.match?.score.join('-')), {
       timeout: 60_000,
     })
     .toBe('0-0');
@@ -208,12 +226,12 @@ test('cricket: comes in between two balls, the balls so far count', async ({
   await alone(a, b, 'cricket');
   // Nobody clicks: the balls are bowled all the same.
   await expect
-    .poll(() => a.evaluate(() => window.__match!().log.length), {
+    .poll(() => a.evaluate(() => window.__innings!().log.length), {
       timeout: 150_000,
     })
     .toBeGreaterThan(0);
   const first = await matchId(a);
-  const log = await a.evaluate(() => window.__match!().log);
+  const log = await a.evaluate(() => window.__innings!().log);
   await b.keyboard.press('KeyE');
   for (const page of [a, b])
     await expect
@@ -223,7 +241,10 @@ test('cricket: comes in between two balls, the balls so far count', async ({
     await expect
       .poll(
         () =>
-          page.evaluate((log) => window.__match?.()?.log?.startsWith(log), log),
+          page.evaluate(
+            (log) => window.__innings?.()?.log?.startsWith(log),
+            log,
+          ),
         { timeout: 90_000 },
       )
       .toBe(true);
