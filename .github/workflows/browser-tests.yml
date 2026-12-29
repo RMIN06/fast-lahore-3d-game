@@ -4,11 +4,11 @@
 name: Browser tests
 on:
   push:
-    branches: [feature/rooms-check]
+    branches: [feature/rooms-check-2]
 permissions:
   contents: read
 concurrency:
-  group: rooms-check
+  group: rooms-check-2
   cancel-in-progress: true
 jobs:
   unit:
@@ -45,35 +45,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: multiplayer-cricket
+          - part: multiplayer-futsal
             os: macos-26
-          - part: futsal-match futsal-voices
-            os: macos-26
-          - part: smoke menus last-night registration
-            os: macos-26
-          - part: realism interiors phone time minimap
-            os: macos-26
-          - part: audio recorded-sounds footsteps release
-            os: macos-26
-          - part: cricket-night cricket-shots
-            os: macos-26
-          - part: cricket cricket-field cricket-review
-            os: macos-26
-          - part: multiplayer-room multiplayer-friends
+          - part: multiplayer-screens
             os: macos-26
           - part: multiplayer-car multiplayer-watch multiplayer-lobby
             os: macos-26
           - part: driving driving-push accident
             os: macos-26
-          - part: sports minigames
+          - part: multiplayer-bodies multiplayer-duels
+            os: macos-26
+          - part: cricket cricket-field cricket-review
+            os: macos-26
+          - part: multiplayer-rally multiplayer-basketball
             os: macos-26
           - part: tutorials keys-bar controls game-controls
             os: macos-26
-          - part: characters seats acts player
-            os: macos-26
-          - part: multiplayer-bodies multiplayer-duels
-            os: macos-26
-          - part: multiplayer-rally multiplayer-basketball
+          - part: futsal-match futsal-voices
             os: macos-26
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
