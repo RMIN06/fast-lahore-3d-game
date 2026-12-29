@@ -38,7 +38,7 @@
       "game": "tabletennis",
       "metric": "ahead",
       "target": 4,
-      "text": "Win at table tennis by 4 points",
+      "text": "Win by 4 points",
       "unit": ["point ahead", "points ahead"]
     },
     {
@@ -78,7 +78,7 @@
       "game": "badminton",
       "metric": "ahead",
       "target": 4,
-      "text": "Win at badminton by 4 points",
+      "text": "Win by 4 points",
       "unit": ["point ahead", "points ahead"]
     },
     {
@@ -94,7 +94,7 @@
       "game": "futsal",
       "metric": "ahead",
       "target": 2,
-      "text": "Win at futsal by 2 goals",
+      "text": "Win by 2 goals",
       "unit": ["goal ahead", "goals ahead"]
     }
   ]

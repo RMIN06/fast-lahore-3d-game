@@ -99,6 +99,10 @@
   background: #101a33d9;
   font-size: 16px;
 }
+/* Above the long strip of the cricket score. */
+:root:has(.cricket-screen) .replay__keys {
+  bottom: 92px;
+}
 .replay__keys kbd {
   display: inline-block;
   min-width: 26px;
@@ -128,6 +132,7 @@
     .tv-again,
     .tv-tag,
     .tv-keys,
+    .tv-plan,
     .futsal-arrow,
     .futsal-power,
     .keys-bar,

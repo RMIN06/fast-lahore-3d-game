@@ -165,7 +165,11 @@ test('a wicket comes back slowly; the goal of the day stands on the card and cou
       s.newPlay = () => {
         s.next = delivery(s.ground, 'fast', batPlane(s.ground) - 3, 0.02);
         const play = was.call(s);
-        if (six) play.swing(play.moment, 0, 'loft');
+        if (six) {
+          // Nobody stands where it comes down.
+          for (const m of play.men.slice(2)) m.x -= 200;
+          play.swing(play.moment, 0, 'loft');
+        }
         delete s.newPlay;
         return play;
       };

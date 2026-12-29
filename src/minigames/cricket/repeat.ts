@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { Replay } from '../sports/replay';
 import type { Angle, Now } from '../sports/replay';
+import { clamp } from '../sports/stage';
 import { Tape } from '../sports/tape';
 import { reachOf } from './fields';
 import type { Cricket } from './game';
@@ -15,6 +16,21 @@ const LONG = 7;
 const AFTER = 0.8;
 
 const p = new Vector3();
+
+/** CAUGHT! → Caught */
+const plain = (word: string) =>
+  word.charAt(0) + word.slice(1).toLowerCase().replace(/!$/, '');
+
+/**
+ * A ball high in the air stands in the upper part of the picture, so that the
+ * ground stays below it: nobody looks into an empty sky.
+ */
+function low(at: Vector3, look: Vector3, fov: number) {
+  const far = Math.hypot(look.x - at.x, look.z - at.z);
+  const up = Math.atan2(look.y - at.y, far);
+  const less = Math.max(Math.min(up, 0), up - (fov * 0.36 * Math.PI) / 180);
+  look.y = at.y + far * Math.tan(less);
+}
 
 export class Repeats {
   private readonly tape: Tape;
@@ -60,7 +76,7 @@ export class Repeats {
     const hit = this.zero + play.hitAt;
     const at = this.tape.thingAt(hit, 0, new Vector3());
     const { stage } = this.g;
-    return this.replay.begin(last?.word.replace(/!$/, '') ?? '', angles, {
+    return this.replay.begin(plain(last?.word ?? ''), angles, {
       cues: Number.isFinite(play.hitAt)
         ? [
             {
@@ -178,7 +194,7 @@ export class Repeats {
     // At the bat: the stroke, and the ball that leaves it.
     const first: Angle = {
       from: bat - 0.6,
-      to: Math.min(bat + 0.75, end + 0.2),
+      to: Math.min(bat + 0.6, end + 0.2),
       speed: 0.6,
       slow: { at: bat, speed: 0.16, round: 0.24 },
       view: (at, look, t) => {
@@ -187,6 +203,7 @@ export class Repeats {
         const k = Math.max(0, Math.min(1, (t - bat) / 0.5));
         look.lerp(tape.thingAt(t, 0, p), 0.8 * k * k);
         look.y = Math.max(look.y, stage.court.y + 0.5);
+        low(at, look, 40 + 6 * k);
         return 40 + 6 * k;
       },
     };
@@ -207,16 +224,16 @@ export class Repeats {
       return [
         first,
         {
-          from: end - (near ? 0.45 : 1.25),
+          from: end - (near ? 0.45 : 0.95),
           to: end + 0.75,
           speed: near ? 0.4 : 0.7,
           slow: { at: end, speed: 0.18, round: 0.35 },
           view: (at, look, t, share) => {
             at.copy(eye);
             tape.thingAt(t, 0, look);
-            // He is in the picture before the ball is.
-            look.lerp(goal, 0.35 + 0.4 * share);
-            look.y = Math.max(look.y, stage.court.y + 0.7);
+            // He is in the picture, and the ball comes down into it.
+            look.lerp(goal, 0.6 + 0.2 * share);
+            look.y = clamp(look.y, stage.court.y + 0.7, stage.court.y + 1.7);
             return 50 - 8 * share;
           },
         },
@@ -242,7 +259,8 @@ export class Repeats {
           at.copy(eye);
           tape.thingAt(t, 0, look).lerp(middle, 0.18 * (1 - share));
           look.y = Math.max(look.y, stage.court.y + 0.6);
-          return 46;
+          low(at, look, 54);
+          return 54;
         },
       },
     ];
