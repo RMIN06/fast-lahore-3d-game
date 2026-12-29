@@ -396,6 +396,29 @@ export class DriveEffects {
     this.shades += 1;
   }
 
+  /** The handbrake is on. */
+  held = false;
+  /** Grass and dust fly up where a wheel comes down hard. */
+  thump(m: Motion, power: number): void {
+    if (m.surface === 'road' && power < 0.7) return;
+    for (let i = 0; i < 4; i += 1) {
+      const x = i < 2 ? m.spec.front : m.spec.rear,
+        z = i % 2 ? m.spec.track : -m.spec.track;
+      const { puff } = this;
+      puff.x = m.worldX(x, z);
+      puff.y = m.under[i]! + 0.06;
+      puff.z = m.worldZ(x, z);
+      puff.vx = m.vx * 0.3 + (Math.random() - 0.5);
+      puff.vz = m.vz * 0.3 + (Math.random() - 0.5);
+      puff.vy = 0.3;
+      puff.life = 0.6;
+      puff.from = 0.15;
+      puff.to = 0.5 + 0.4 * power;
+      puff.thick = Math.min(0.24, 0.12 * power);
+      this.dust.emit(puff);
+    }
+  }
+
   /** What the driven vehicle leaves behind. */
   trail(m: Motion, dt: number, gas: number, wet: number): void {
     const { spec, puff } = this.of(m);
@@ -426,6 +449,9 @@ export class DriveEffects {
     }
     this.wheelWait -= dt;
     const throws = this.wheelWait <= 0;
+    const bike = spec.kind === 'bike';
+    /** The handbrake holds the back wheels; a motorbike is driven by its own. */
+    const pulled = this.held ? 1 : bike ? Math.max(m.spinning, m.locked) : 0;
     if (throws) this.wheelWait = 0.045;
     for (let i = 0; i < 4; i += 1) {
       const t = this.tread[i]!;
@@ -439,9 +465,12 @@ export class DriveEffects {
       const x = m.worldX(ax, az),
         z = m.worldZ(ax, az),
         y = m.under[i]! + 0.014;
+      // Each axle draws what its own tyres do: blocked by the pedal or the handbrake, or sliding.
+      const slides = i < 2 ? m.slideFront : m.slideBack;
+      const rubs = i < 2 ? Math.max(m.locked, bike ? 0 : m.spinning) : pulled;
       const slip = m.airborne
         ? 0
-        : Math.max(m.slide, i < 2 ? m.scrub * 0.25 : m.scrub);
+        : Math.max(slides, rubs * Math.min(1, v / 4 + m.spinning));
       // Rubber on paving, a pressed track on grass.
       const ink = soft
         ? v > 1

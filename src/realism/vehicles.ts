@@ -197,7 +197,62 @@ function packLook(g: THREE.BufferGeometry): THREE.BufferGeometry {
   g.setAttribute('aLook', new THREE.BufferAttribute(look, 3));
   g.deleteAttribute('uv');
   g.deleteAttribute('uv1');
+  thinSeams(g);
   return g;
+}
+
+/** Widest gap between two panels (m); in the model they are up to twice that and pitch black. */
+const SEAM = 0.006;
+
+/**
+ * The gaps round doors and bonnet as fine shadows in the colour of the car. The
+ * model has them as strips of their own: rough, no paint, nearly black.
+ */
+export function thinSeams(g: THREE.BufferGeometry): void {
+  const p = g.getAttribute('position'),
+    color = g.getAttribute('color'),
+    look = g.getAttribute('aLook'),
+    index = g.getIndex();
+  if (!index) return;
+  const seam = (i: number) =>
+    Math.abs(color.getX(i) - 0.012) < 0.002 &&
+    Math.abs(look.getX(i) - 0.8) < 0.02 &&
+    look.getZ(i) < 0.5;
+  const at = (i: number) => new THREE.Vector3().fromBufferAttribute(p, i);
+  // The corner across the strip is the nearest one. Corners in one place move together.
+  const name = (q: THREE.Vector3) =>
+    q
+      .toArray()
+      .map((k) => Math.round(k * 5000))
+      .join();
+  const across = new Map<string, { to: THREE.Vector3; wide: number }>();
+  const mine = new Set<number>();
+  for (let t = 0; t < index.count; t += 3) {
+    const v = [0, 1, 2].map((k) => index.getX(t + k));
+    if (!v.every(seam)) continue;
+    for (const k of [0, 1, 2]) {
+      mine.add(v[k]!);
+      const a = at(v[k]!),
+        b = at(v[(k + 1) % 3]!),
+        wide = a.distanceTo(b);
+      for (const [from, to] of [
+        [a, b],
+        [b, a],
+      ] as const) {
+        const known = across.get(name(from));
+        if (!known || wide < known.wide) across.set(name(from), { to, wide });
+      }
+    }
+  }
+  for (const i of mine) {
+    const from = at(i),
+      other = across.get(name(from))!;
+    color.setXYZ(i, 0.13, 0.13, 0.13);
+    look.setZ(i, 0.8);
+    if (other.wide <= SEAM || other.wide > 0.03) continue;
+    from.lerp(other.to, (1 - SEAM / other.wide) / 2);
+    p.setXYZ(i, from.x, from.y, from.z);
+  }
 }
 
 /**

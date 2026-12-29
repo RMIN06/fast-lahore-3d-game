@@ -29,7 +29,7 @@ import type { Parked, Vehicle } from './fleet';
 import { driver } from './hook';
 import type { Dodge } from './hook';
 import { garages } from './model';
-import type { VehicleModel } from './model';
+import type { Side, VehicleModel } from './model';
 import type { DrivePart, DriveView, MakePart } from './parts';
 import { SPECS } from './specs';
 import type { VehicleSpec } from './specs';
@@ -215,6 +215,34 @@ export class Condition {
   repaired(away: number): boolean {
     return this.dead && this.since > WRECK_STAYS && away > WRECK_NEAR;
   }
+}
+
+/** The head lamps that a dent in the front has reached; a light has only one. */
+export function brokenLamps({ dents, spec, burnt }: Condition): Side {
+  if (burnt) return 'both';
+  let right = false,
+    left = false;
+  for (const d of dents) {
+    if (spec.kind === 'bike') {
+      right ||= !d.side && d.x > 0;
+      continue;
+    }
+    // In the front, or in a wing just behind the lamp.
+    if (d.x < spec.half[0] * (d.side ? 0.8 : 0) || d.depth < 0.035) continue;
+    const reach = 0.25 + d.depth * 3;
+    right ||= spec.half[1] * 0.75 - d.z < reach;
+    left ||= spec.half[1] * 0.75 + d.z < reach;
+  }
+  return right && left ? 'both' : right ? 'right' : left ? 'left' : 'none';
+}
+/** A bent front pulls to the side of its deepest dent: how much (rad, left is positive). */
+export function bentOf({ damage, dents, spec }: Condition): number {
+  if (damage < BATTERED || spec.kind === 'bike') return 0;
+  let worst: Dent | undefined;
+  for (const d of dents)
+    if (d.x > 0 && d.depth > (worst?.depth ?? 0.05)) worst = d;
+  if (!worst || Math.abs(worst.z) < spec.half[1] * 0.25) return 0;
+  return -Math.sign(worst.z) * Math.min(0.007, 0.05 * worst.depth);
 }
 
 /** All vehicles that have something, by the name that stays (`home ?? id`). */
@@ -460,6 +488,7 @@ export class Wearing implements DrivePart {
     let w = wears.get(v.motion);
     if (!c) {
       if (w) wears.delete(v.motion);
+      v.motion.bent = 0;
       return;
     }
     if (!w)
@@ -470,11 +499,12 @@ export class Wearing implements DrivePart {
     const { model } = v;
     if (!model || this.drawn.get(model) === c.looks) return;
     this.drawn.set(model, c.looks);
+    v.motion.bent = bentOf(c);
     model.look({
       dents: c.dents,
       glass: c.panes,
       burnt: c.burnt,
-      dark: c.damage > 0,
+      dark: brokenLamps(c),
     });
   }
 

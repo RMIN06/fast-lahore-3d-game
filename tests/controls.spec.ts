@@ -175,14 +175,13 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
     const menu = page.getByRole('dialog', { name: 'Pause menu' });
     await expect(menu).toBeVisible();
     await expect(menu.getByRole('button', { name: 'Resume' })).toBeFocused();
-    await press(page, 'ArrowUp');
+    // A wall of tiles over a row of buttons: right to the last, up into the tiles.
+    await press(page, 'ArrowRight', 'ArrowRight', 'ArrowRight');
     expect(await focused(page)).toBe('Exit to title');
     await page.screenshot({ path: 'test-results/controls-pause.png' });
-    // Down shows the last line of text first, then goes round to the top.
-    const resume = menu.getByRole('button', { name: 'Resume' });
-    expect(await reach(page, 'ArrowDown', resume, 3)).toBeLessThanOrEqual(2);
-    await press(page, 'ArrowDown', 'ArrowDown');
-    expect(await focused(page)).toBe('Settings');
+    const tile = menu.getByRole('button', { name: 'Settings' });
+    await press(page, 'ArrowUp');
+    await reach(page, 'ArrowLeft', tile, 4);
     await press(page, 'Enter');
     const settings = page.getByRole('dialog', { name: 'Settings' });
     await expect(settings).toBeVisible();
@@ -206,12 +205,19 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
     });
     // As a click does; the browser's own focus() would scroll the page.
     await volume.evaluate((el) => el.focus({ preventScroll: true }));
-    await press(page, 'ArrowRight', 'ArrowUp');
-    await expect(volume).toHaveValue('82');
+    // Left and Right change it, Up and Down go on to the next row.
+    await press(page, 'ArrowRight');
+    await expect(volume).toHaveValue('81');
+    await press(page, 'ArrowDown', 'ArrowUp');
+    await expect(volume).toHaveValue('81');
     await expect(volume).toBeFocused();
     await pageStill(page, 'after the slider');
     await press(page, 'Escape');
     await expect(settings).toBeHidden();
+    // One step back is the pause menu, the next one the game.
+    await expect(menu).toBeVisible();
+    await press(page, 'Escape');
+    await expect(menu).toBeHidden();
   });
 
   await test.step('arrow keys turn, in first and third person', async () => {

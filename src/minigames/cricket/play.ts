@@ -201,6 +201,8 @@ const CLOSE = 0.2;
 const gloves = (hands: number) => 1.58 + 0.11 * hands;
 
 /** How far a man at full stretch stops a ball along the ground (m). */
+/** A dropped ball costs him so long (s). */
+const FUMBLES = 0.55;
 const STRETCH = 1.4;
 /** Seconds until he is up again, and what it must save to be worth it. */
 const RISE = 0.55,
@@ -1018,7 +1020,7 @@ export class Play {
       ball.y < 1.35 &&
       (this.t >= this.due
         ? d < (this.diving ? 1.9 : 1.45)
-        : d < 0.75 && ball.speed < 7)
+        : this.t > this.slippery && d < 0.75 && ball.speed < 7)
     )
       return this.grabs(this.helps(this.chaser, this.t) ? QUICK : HOLD);
     if (
@@ -1035,8 +1037,11 @@ export class Play {
     ball.launch(ball.vx * 0.2, 0.8, ball.vz * 0.2);
     this.bounces = Math.max(1, this.bounces);
     this.landed = Math.min(this.landed, this.t);
-    this.again(0.55);
+    this.again(FUMBLES);
+    // Until then it is not in his hand either, however near it lies.
+    this.slippery = this.t + FUMBLES;
   }
+  private slippery = -Infinity;
   private caught() {
     this.holder = this.chaser;
     const glove = this.holder === this.keeper;

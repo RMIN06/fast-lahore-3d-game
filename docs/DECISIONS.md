@@ -959,6 +959,31 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **The last night, second cut:** the same story and texts, about ten seconds shorter. The camera has a weight (a spring without swinging) and is in the movement right after a cut. The messages are on a phone. The film ends in the eyes of the player and its bars open into play, without black.
 - **The last night is never lost to a slow computer:** it waits as long as the walking map is being made (up to four minutes; before, 25 seconds) and asks up to six times for its file. It is given up only when there is no place for it.
 
+## Cricket: bodies, crowd, evening — 2026-12-29
+
+- **Pictures only.** Who reaches a ball, who holds it and who is out is decided as before (`play.ts`). `moves.ts` chooses the move that fits: a catch low, high, over the shoulder or at full stretch to three sides, a stop headlong or sliding, a ball that jumps out of the hands. One small change in the logic: a man who dropped a ball cannot pick it up in the same instant (0.55 s), which was the time he needed already for the next try.
+- **The keeper breaks the wicket by hand** when somebody runs for his end: the bails fly 0.15 s after the catch. The decision still falls at the catch.
+- **Three moments are slow** (`moments.ts`): a clean six at the bat, a catch at full stretch, a run-out by a step. Only for whoever plays alone; with friends the clock is one for all. Not with "reduced motion". It does not give away whether the catch is held.
+- **By day a match alone begins in the late afternoon** (16:02, sun between long shadows, lamps on). Later the trees put the whole ground into the shade. "As outside" and the night are still there, and friends keep their three lights.
+- **The front row has chairs.** People get up at a six (nine of ten), at a wicket (six) and at a four (a third), some early and some late. Between the balls some wave, look at the phone or walk over to others. After the first half and at the end some go home along the rope; they stop at the last group, because behind them is the wall.
+- **The mown stripes are one see-through sheet** over the grass of the campus (`grass.ts`): one draw call, no texture.
+## Slow replays and one goal a day — 2026-12-29
+
+- **A replay shows what was drawn, it does not play the ball again.** `src/minigames/sports/tape.ts` keeps the last seconds as numbers (every joint, the ball, stumps, nets) in memory that is taken once; `sports/replay.ts` shows them slowly from two places. So hands, ball and net are the same as in the match, whatever the rules of the game are.
+- **Only alone.** Rooms play as before: futsal with its short repeat, cricket with the ball played again. How a room could show the same replay to all stands at the head of `sports/replay.ts`: the leader sends only the moment and the angles, for every page has its own tape.
+- **Any key ends it at once and is not heard by the match.** F keeps a picture in Photos, O switches replays off, the pause menu switches them on again. After a review in cricket there is none, because everybody has just seen it.
+- **Left out:** the penalties after a draw.
+- **One goal a day** (`data/daily.json`, `src/systems/daily.ts`) comes from the date in Pakistan, without a server. Only the best of today is kept, and it is forgotten tomorrow: no streak, no points, no reminder. The news names it once a day, after 40 s of calm walking and never in a prayer place. What is played with friends does not count.
+## Menus of the campus: glass, tiles, one step back — 2026-12-29
+
+- **The blue side with the seam belongs to the ground games now.** All other menus are rounded cards in the colours of `src/ui/look.css`. Marigold is the one next step and the focus, rose is the way, white is what is chosen. `src/ui/side.ts` knows both families, so a card never counts as the side of a match.
+- **The pause menu is a wall of tiles over the blurred game** (`src/ui/menus/PauseMenu.tsx`). Every tile has a key, and M, P, T and O are the keys of the walk, so the menu teaches them. The focus is one frame that glides; the mouse takes it along. The pictures are the real map, three start cards of the games that ship anyway, and drawings: no new file is downloaded.
+- **Esc is one step back, no longer out of everything.** From a page that was opened in the pause menu it leads to its tile; a menu that was opened with its own key in the game closes at once. Which menu stands behind is kept in `src/ui/menus/store.ts`, not in the save.
+- **On a slider Up and Down go to the next row.** Before, they changed the value, and one was caught on it. Left and Right change it.
+- **The settings stay one long list with its parts at the left,** because all of it can be searched and read at once. A reset puts back a part or everything, but never the clock: that is the day one is in, not a taste.
+- **A waypoint can be any place** (`lead` in `src/state/guide-store.ts`). To a building the way leads to its nearest door; gardens and courts to their middle, or to the rim when the middle is full. A click on free ground is a mark of one's own. All places come from `data/campus.json`. The minutes on foot are counted with 1.45 m/s (a guess).
+- **Friends of a room are on the large map** while it is open: the rooms lend their list (`src/ui/menus/map-friends.ts`).
+- **In the Games app "Show the way" and "Go now" are there at once,** without "Take me there" before them.
 ## Running, stopping, turning and the eye behind the player — 2026-12-29
 
 - **The free walk has weight, and still answers the key in the same step** (`FreeWalk`, `WALK_FEEL` in `src/systems/player-controller.ts`). A quarter of the wanted speed is there at once, walking pace after 0.25 s, a full run after 0.45 s. Letting go brakes on 0.13 m from a walk and 0.5 m from a run. The numbers are by feel.
@@ -985,7 +1010,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **The news** (`tell()` in the same store) takes what `notify()` of the tasks said in the middle of the picture: at the right edge, at most four lines, and the same line again counts up.
 - **The card with the name of the goal goes after 7 s**, because the map has the way and the metres; Tab brings it back, X always stops it. Without the map (switched off) it stays and tells the metres.
 - **Boards and menus of the table games** (`minigame-hud.css`) are dusk glass now instead of the blue of the ground games. The signs with the keys keep the material of each game.
-- **Two new settings are stored, without a switch yet:** `hudScale` (0.8 to 1.6, size of the words) and `hudAlways` (everything stays). The settings page belongs to the menus.
+- **Two new settings:** `hudScale` (0.8 to 1.6, size of the words) and `hudAlways` (everything stays). Both are on the settings page under "On screen".
 - **Tests that looked for the old places were changed with the wish:** `tests/minimap.spec.ts` (the map may not leave the screen at any edge; more parts are checked for lying on each other) and the unit tests of the map (rectangle instead of dial). `tests/hud.spec.ts` is new.
 
 ## The new start screen (29 December 2026)
@@ -1001,3 +1026,26 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Typefaces:** Protest Strike for titles and names, Figtree for small text; both are files of the game.
 - **Less movement in the system settings:** still pictures, no ways between the pages.
 - **Tests go through `toMenu()`** in `tests/helpers.ts`; the order in the menu changed with the wish.
+## Rooms on a bad line — 2026-12-29
+
+- **Short delay and a guess instead of a long wait.** Friends were drawn 400 ms in the past on every line, and still jumped when one message was late. Now the delay follows the line (130 to 600 ms) and a late message is bridged by a guess that is taken back softly. A wrong guess of some decimetres for a moment is better than a friend who freezes and leaps.
+- **The page of the player decides when news is needed**, because it knows what the others guess. So there is less data, and a kick or a stop is still told sooner. The messages, the server and the pages from before stay as they are.
+- **Waves, nods and looks are made on every page** from what it knows already. No handshake: for that two must want it, and only men with men or women with women.
+- **The server is asked by a plain request after a silence**, because it has no word for "are you there" and is not changed. It costs one request in 30 s of silence for each player.
+## Next level: "Don't get caught" is very hard — 2026-12-29
+
+- **The owner wants it extremely tough; the rule is that every catch is the player's own fault.** Whatever can see the phone has a sound at least 0.45 s before, hiding takes 0.26 s, and only eyes can catch: light, a wrong arrow, the CR and a caught friend stop at 0.88 of the suspicion. A unit test plays somebody with 220 ms who misses no sound: never seen by any teacher.
+- **Two sounds, one of them honest:** the marker stops before every look and also for a bluff; a shoe turns 0.12 s later only when a look follows. Beginners hide every time and lose time, listeners stay on the phone.
+- **The teacher learns:** three times out at the same moment (0.2 s) after turning back, and the next look falls just after that moment. Second and third looks, half turns that reach the class, walks with their own speed and stops.
+- **The page needs attention:** five courses, eleven arrows. A held key alone saves nothing; wrong or late throws the bar back one mark and buzzes.
+- **Suspicion hardly falls** (0.012 per s, before 0.13) and starts at 0.2 after the first catch. The room gets darker and quieter with it. After a catch a card says what was heard, when the hand let go and what had been noticed before.
+- **Measured, not guessed:** `sneak-players.ts` plays the real game with three kinds of players; `ODDS=150 npx vitest run src/minigames/classroom/sneak-odds.test.ts` writes the table to `reference/out/odds.txt`. All numbers of the difficulty are in `strict.ts` and `courses.ts`. With 200 games each, first / second / last teacher: careless 0 / 0 / 0 %, good 22 / 10 / 2 %, near perfect 59 / 50 / 19 %. The players are models: how real people do is not known yet.
+- **"Easy" is gone:** 100 s for all three. The first teacher only has no false stiffening of the class and two looks without tricks at the beginning.
+
+## Cars and bikes, second round — 2026-12-29
+
+- **Tyres let go softly from jogging pace on (2.6 to 5.2 m/s):** front and back axle have a hold of their own, weight moves to the front when braking and to the back with gas. The handbrake frees the back axle. Below that the car simply follows its wheels, so parking is easy. The numbers are chosen by feel, not measured on a real car.
+- **The back axle of a slow car follows its nose.** Only so do the lines of the reversing view lie where the car really goes (within 20 cm in the test, for every kind of car).
+- **The two head lamps use the light of the torch,** so no new lamp is counted in the picture. A broken lamp gives no light on its side.
+- **In a pause the lamps of car and instruments stay as they were.**
+- **Gaps between the panels of a car** are at most 6 mm wide and a dark shade of its paint. This is done when the model is loaded (`thinSeams` in `src/realism/vehicles.ts`); the model file is unchanged.

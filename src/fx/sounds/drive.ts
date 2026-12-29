@@ -440,6 +440,136 @@ export default {
     loop: true,
     make: (sr, r): Buf => squeal(sr, r, 5.2, 830),
   },
+  /** A tyre that is held and dragged over the road: a rough roar with a hoarse tone in it. */
+  skid: {
+    lufs: -23,
+    takes: 1,
+    loop: true,
+    half: true,
+    make: (sr, r): Buf => {
+      const n = seconds(sr, 5.1);
+      const out = band(pink(n, r, true), sr, 720, 0.6, true);
+      mix(out, band(white(n, r), sr, 1350, 2.2, true), 0, 0.5, true);
+      mix(out, squeal(sr, r, 5.1, 410), 0, 0.22, true);
+      // It grabs and lets go, some forty times a second and never evenly.
+      const grabs = drift(n, sr, 38, r),
+        slow = drift(n, sr, 2.2, r);
+      return softClip(
+        shape(out, (i) => (0.35 + 1.1 * grabs[i]!) * (0.75 + 0.4 * slow[i]!)),
+        0.6,
+      );
+    },
+  },
+  /** Stones and soil that fly from under a sliding wheel. */
+  gravel: {
+    lufs: -26,
+    takes: 1,
+    loop: true,
+    make: (sr, r): Buf => {
+      const n = seconds(sr, 5.3);
+      const out = band(pink(n, r, true), sr, 1150, 0.5, true);
+      mix(out, low(pink(n, r, true), sr, 420, 0.7, true), 0, 0.8, true);
+      const stones = drift(n, sr, 60, r),
+        heaps = drift(n, sr, 5, r);
+      return low(
+        shape(
+          out,
+          (i) => (0.1 + 1.9 * stones[i]! ** 4) * (0.5 + 0.8 * heaps[i]!),
+        ),
+        sr,
+        3200,
+        0.7,
+        true,
+      );
+    },
+  },
+  /** Air along the windows. */
+  wind: {
+    lufs: -30,
+    takes: 1,
+    loop: true,
+    half: true,
+    make: (sr, r): Buf => {
+      const n = seconds(sr, 6.1);
+      const out = band(pink(n, r, true), sr, 520, 0.45, true);
+      const gusts = drift(n, sr, 0.9, r);
+      return shape(out, (i) => 0.6 + 0.7 * gusts[i]!);
+    },
+  },
+  /** A wheel goes over a kerb: tyre, spring and what lies loose in the car. */
+  kerb: {
+    lufs: -23,
+    takes: 4,
+    half: true,
+    out: 0.05,
+    make: (sr, r): Buf => {
+      const out = buf(seconds(sr, 0.32));
+      strike(
+        out,
+        sr,
+        0,
+        [
+          [66 * range(r, 0.9, 1.12), 1, 0.11],
+          [142 * range(r, 0.95, 1.05), 0.6, 0.08],
+          [330, 0.22, 0.05],
+          [900 * range(r, 0.8, 1.2), 0.06, 0.05],
+        ],
+        1,
+        0.004,
+      );
+      mix(
+        out,
+        low(
+          shape(white(seconds(sr, 0.12), r), attackDecay(sr, 0.002, 0.05)),
+          sr,
+          700,
+        ),
+        0,
+        0.35,
+      );
+      return softClip(out, 0.6);
+    },
+  },
+  /** The handbrake is pulled: a few teeth, quickly. */
+  ratchet: {
+    lufs: -31,
+    takes: 3,
+    out: 0.03,
+    make: (sr, r): Buf => {
+      const out = buf(seconds(sr, 0.3));
+      const n = 5;
+      for (let i = 0; i < n; i += 1)
+        strike(
+          out,
+          sr,
+          0.02 + i * range(r, 0.028, 0.036),
+          [
+            [1450 * range(r, 0.95, 1.05), 1, 0.012],
+            [2900, 0.5, 0.008],
+            [520, 0.5, 0.02],
+          ],
+          0.6 + 0.1 * i,
+          0.0008,
+        );
+      return out;
+    },
+  },
+  /** The sensor in the bumper: one short dry tone, always the same. */
+  park: {
+    lufs: -30,
+    takes: 1,
+    out: 0.01,
+    make: (sr): Buf => {
+      const n = seconds(sr, 0.075);
+      const out = buf(n);
+      for (let i = 0; i < n; i += 1)
+        out[i] =
+          Math.sin((TAU * 1180 * i) / sr) *
+          Math.min(1, i / (0.004 * sr)) *
+          Math.min(1, (n - i) / (0.012 * sr));
+      return out;
+    },
+  },
   /** Brake pads at the end of a stop. */
   brakes: {
     lufs: -29,
