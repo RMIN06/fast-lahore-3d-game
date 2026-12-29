@@ -294,7 +294,7 @@ export function Hud() {
     Boolean(m.active && !m.active.freeMovement),
   );
   const film = useTutorialStore((s) => s.open !== undefined);
-  useRecallKey(ready && !away && !sits && !film);
+  useRecallKey(standing && !away && !sits && !film);
   // The size of the words, from the settings.
   const scale = useAppStore((s) => s.settings.hudScale ?? 1);
   useEffect(() => {

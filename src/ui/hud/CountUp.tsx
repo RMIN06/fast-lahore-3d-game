@@ -31,20 +31,20 @@ export function Count({
       return;
     }
     const began = performance.now();
+    const write = (n: number) => {
+      shown.current = n;
+      if (text.current) text.current.textContent = `${n}${unit}`;
+    };
     let frame = 0;
     const step = (now: number) => {
       const n = countAt(from, value, now - began);
-      if (n !== shown.current) {
-        shown.current = n;
-        if (text.current) text.current.textContent = `${n}${unit}`;
-      }
+      if (n !== shown.current) write(n);
       if (n !== value) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
     return () => {
       cancelAnimationFrame(frame);
-      shown.current = value;
-      if (text.current) text.current.textContent = `${value}${unit}`;
+      write(value);
     };
   }, [value, unit]);
   useEffect(() => {
@@ -57,13 +57,12 @@ export function Count({
       className={`hud-count${change ? ' is-new' : ''}${className ? ` ${className}` : ''}`}
       data-value={value}
     >
-      <span ref={text} key={change?.id ?? 0} className="hud-count__n">
-        {shown.current}
-        {unit}
+      <span ref={text} key={`n${change?.id ?? 0}`} className="hud-count__n">
+        {`${shown.current}${unit}`}
       </span>
       {change?.text && (
         <i
-          key={change.id}
+          key={`by${change.id}`}
           className={`hud-count__by${change.text.startsWith('+') ? ' is-up' : ' is-down'}`}
           aria-hidden
         >

@@ -63,15 +63,15 @@
   position: absolute;
   /* One low line between the small map and the dial: the steering wheel is right above it. */
   left: calc((var(--hud-edge) + var(--map-w) + 16px) * var(--ui));
-  right: 190px;
+  right: 184px;
   bottom: 12px;
   width: fit-content;
   margin: 0 auto;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 4px 13px;
-  padding: 6px 14px;
+  gap: 4px 9px;
+  padding: 6px 10px;
   border-radius: var(--round);
   background: var(--dusk-glass);
   font-size: 14px;

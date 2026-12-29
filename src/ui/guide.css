@@ -19,6 +19,14 @@
   zoom: var(--ui);
   animation: guide-in var(--t-come) var(--e-come);
 }
+/* The map says it already. */
+:root.has-map .guide-card__far {
+  display: none;
+}
+.guide-card.comes {
+  --from-x: -8px;
+  --from-y: 0px;
+}
 @keyframes guide-in {
   from {
     opacity: 0;

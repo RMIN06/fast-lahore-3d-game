@@ -181,9 +181,14 @@ describe('the picture under it', () => {
           up: 74,
           down: 1e9,
         });
+        // Over the upper edge the letter sticks to it, in the same direction.
+        const k = sign.far
+          ? Math.hypot(sign.x, sign.y) / Math.hypot(drawn.x, drawn.y)
+          : 1;
+        if (sign.far) expect(sign.y).toBeCloseTo(-74);
         // Rounded to a few digits in the text: less than half a pixel.
-        expect(Math.abs(drawn.x - sign.x)).toBeLessThan(0.5);
-        expect(Math.abs(drawn.y - sign.y)).toBeLessThan(0.5);
+        expect(Math.abs(drawn.x * k - sign.x)).toBeLessThan(0.5);
+        expect(Math.abs(drawn.y * k - sign.y)).toBeLessThan(0.5);
       }
   });
 

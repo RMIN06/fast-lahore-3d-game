@@ -387,13 +387,13 @@
 }
 /* An offer of the phone hangs there too: everything else moves down. */
 :root:has(.invite) .feed {
-  transform: translateY(92px);
+  transform: translateY(120px);
 }
 :root:has(.invite) .won {
-  top: calc(var(--hud-edge) + 196px);
+  top: calc(var(--hud-edge) + 224px);
 }
 :root:has(.invite):has(.won) .feed {
-  transform: translateY(190px);
+  transform: translateY(218px);
 }
 /* The letter of the committee lies there: afterwards. */
 :root:has(.dc-notice) .feed {
