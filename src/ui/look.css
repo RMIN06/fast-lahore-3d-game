@@ -1,0 +1,44 @@
+/*
+ * The look of the campus interface since "next level" (30 December 2026): Lahore just
+ * after sunset. Brick, turquoise tiles, marigold and rose over plum. Only the ground
+ * games (cricket, futsal and the others) keep the blue side with the stitched seam.
+ *
+ * Every value has ONE corner, ONE colour and ONE sign. Walking about, only the map is
+ * there; the rest comes when it matters and goes again.
+ */
+:root {
+  --dusk: #1d1335;
+  --dusk-deep: #120b24;
+  --dusk-glass: #1d1335c7;
+  --rose: #ff5d7a;
+  --marigold: #ffb224;
+  --tile-blue: #14b3ab;
+  --brick-red: #c8502f;
+  --leaf: #7ed957;
+  --paper-white: #fff7ea;
+  --paper-dim: #d9cce0;
+
+  /* Meters: health, stamina, confidence, notices, friends online. */
+  --is-health: var(--rose);
+  --is-stamina: var(--tile-blue);
+  --is-confidence: var(--marigold);
+  --is-notice: #ff3b3b;
+  --is-online: var(--leaf);
+  --is-route: var(--rose);
+
+  --round: 10px;
+  --round-small: 6px;
+  --hud-edge: 22px;
+
+  /* Something appears, answers, stays, goes. */
+  --t-press: 60ms;
+  --t-come: 180ms;
+  --t-pop: 120ms;
+  --t-count: 600ms;
+  --t-page: 280ms;
+  --t-stay: 3500ms;
+  --t-go: 400ms;
+  --e-come: cubic-bezier(0.16, 1, 0.3, 1);
+  --e-go: cubic-bezier(0.6, 0, 0.9, 0.4);
+  --e-pop: cubic-bezier(0.3, 1.8, 0.5, 1);
+}
