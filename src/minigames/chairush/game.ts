@@ -1745,6 +1745,13 @@ export class RushSession implements Session {
         days: w.day,
         row: w.bestRow,
       },
+      // With lines of its own the card offers "Play again".
+      details: [
+        `Served: ${w.served}, left hungry: ${w.lost}`,
+        this.mode === 'calm'
+          ? 'Calm practice keeps no best.'
+          : 'Quick hands and right change make the money.',
+      ],
     };
   }
 

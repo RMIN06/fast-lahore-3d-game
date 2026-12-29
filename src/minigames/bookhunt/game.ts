@@ -1,5 +1,10 @@
 import { BookHunt } from '../rounds-game';
-import type { MiniGameContext, MiniGameDef, MiniGameHud } from '../types';
+import type {
+  MiniGameContext,
+  MiniGameDef,
+  MiniGameHud,
+  MiniGameResult,
+} from '../types';
 
 // Library book hunt: find the books by call number before time runs out
 // (counts and time from data/minigames.json). Played in the library.
@@ -13,6 +18,22 @@ class LibraryHunt extends BookHunt {
     super(library, books, seconds, () =>
       import('./library').then((m) => m.startLibrary),
     );
+  }
+
+  /** With lines of its own the card offers "Play again". */
+  override result(): MiniGameResult | undefined {
+    const done = super.result();
+    if (!done) return undefined;
+    const { found = 0, total = 0, misses = 0 } = done.score;
+    return {
+      ...done,
+      details: [
+        `Wrong shelves: ${misses} (each costs 5 seconds)`,
+        found === total
+          ? 'Faster next time: the call number tells the shelf.'
+          : 'The number on the shelf end is the way to the book.',
+      ],
+    };
   }
 
   /** E is in the list only in front of a shelf: anywhere else it does nothing. */
