@@ -19,7 +19,7 @@ import { vehicleLines } from './walls';
 const { campus } = loadedCampus;
 const layouts = interiorLayouts(campus);
 const lines = vehicleLines(campus, layouts);
-let R: Rapier, world: World;
+let R: Rapier, world: World, bare: World;
 beforeAll(async () => {
   R = await initRapier();
   const bounds = campusBounds(campus);
@@ -30,6 +30,12 @@ beforeAll(async () => {
     groundHoles: p.groundHoles,
   });
   world.step();
+  // Only the ground: no wall and no gate.
+  bare = createPhysicsWorld(R, [], {
+    groundCenter: bounds.center,
+    groundHalfSize: bounds.size,
+  });
+  bare.step();
 });
 const spots = ['south', 'extras'].flatMap(
   (f) =>
@@ -93,6 +99,69 @@ describe('on the campus', () => {
       expect(far).toBeGreaterThan(150);
     }
   });
+
+  test('nothing is parked outside the campus', () => {
+    expect(spots.length).toBeGreaterThan(20);
+    for (const s of spots)
+      expect(within(s.x, s.z, campus.boundary.polygon!)).toBe(true);
+  });
+
+  test.each([
+    ['with the walls and gates', () => world],
+    ['by the line of campus.json alone', () => bare],
+  ])(
+    'straight at the edge with full speed, everywhere, %s: the houses outside are never reached',
+    (_, where) => {
+      const edge = campus.boundary.polygon!;
+      const around = new Around(R, where(), undefined, lines);
+      let runs = 0,
+        touched = 0;
+      edge.forEach((a, i) => {
+        const b = edge[(i + 1) % edge.length]!;
+        const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const ux = (b[0] - a[0]) / long,
+          uz = (b[1] - a[1]) / long;
+        for (let t = 7; t < long - 6; t += 14)
+          for (const turn of [0, 0.9])
+            // On a slow computer a picture is long.
+            for (const dt of [1 / 60, 1 / 15]) {
+              const x = a[0] + ux * t,
+                z = a[1] + uz * t;
+              const side = within(x - uz, z + ux, edge) ? 1 : -1;
+              const cos = Math.cos(turn),
+                sin = Math.sin(turn);
+              // The way out, turned a little along the edge.
+              const wx = uz * side * cos + ux * sin,
+                wz = -ux * side * cos + uz * sin;
+              const from = { x: x - wx * 9, z: z - wz * 9 };
+              if (!within(from.x, from.z, edge)) continue;
+              const car = new Motion(SPECS.sedan);
+              car.put({ ...from, y: 0, yaw: Math.atan2(-wz, wx) }, around);
+              car.vx = wx * car.spec.top;
+              car.vz = wz * car.spec.top;
+              runs += 1;
+              let least = Infinity;
+              for (let k = 0; k * dt < 1.5; k += 1) {
+                car.step(
+                  dt,
+                  { gas: 1, brake: 0, steer: 0, hand: false },
+                  around,
+                );
+                car.hits.length = 0;
+                expect(within(car.x, car.z, edge)).toBe(true);
+                least = Math.min(
+                  least,
+                  Math.abs((car.x - a[0]) * -uz + (car.z - a[1]) * ux),
+                );
+              }
+              if (least < 3) touched += 1;
+            }
+      });
+      // Elsewhere a building, a tree or a court stands before the edge.
+      expect(runs).toBeGreaterThan(100);
+      expect(touched).toBeGreaterThan(runs / 4);
+    },
+  );
 
   test('beside every parked vehicle there is a way to get out', () => {
     const around = new Around(R, world, undefined, lines);

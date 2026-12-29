@@ -33,6 +33,11 @@ import {
   reachArm,
 } from './people-meet';
 import type { MeetSpec } from './people-meet';
+import { angle, Plant } from './people-feet';
+import type { Ground, Stand } from './people-feet';
+import { Fall } from './people-fall';
+import { Spring } from '../systems/bodies/spring';
+import type { Knock, KnockPlan } from '../systems/bodies/knock';
 import { PersonMotion, PLAIN_STYLE } from './people-motion';
 import type { MotionInput, PersonStyle } from './people-motion';
 import { buildOf, styleOf } from './people-style';
@@ -113,8 +118,8 @@ export type Level = 0 | 1 | 2;
 
 /** Distances (m) where LOD1 and LOD2 take over. */
 export const LOD_DISTANCES = [0, 7, 22] as const;
-/** Seconds between pose updates per level: every frame, 15 Hz, 8 Hz. */
-export const POSE_EVERY = [0, 1 / 15, 1 / 8] as const;
+/** Seconds between pose updates per level: every frame, 30 Hz, 10 Hz. */
+export const POSE_EVERY = [0, 1 / 31, 1 / 10] as const;
 const BONE_TEXELS = 16; // 16 x 16: 59 bones x 4 texels, then the two tints
 const TINT_AT = 15 * BONE_TEXELS * 4;
 /** The colour of the scarf comes after those of cloth and skin. */
@@ -488,9 +493,95 @@ function gripsOf(names: readonly string[], j: Float32Array) {
   return { l: grip('l'), r: grip('r') };
 }
 
+/** Lean against a change of speed (rad per m/s²), and the most: forward, back, to a side. */
+const LEAN = 0.02,
+  LEAN_ON = 0.15,
+  LEAN_BACK = 0.12,
+  LEAN_SIDE = 0.26;
+/** Into a curve one leans this share of what a cyclist would. */
+const CURVE = 0.055;
+/** On stairs one takes shorter steps: by this much for a rise of 1 in 1. */
+const STEEP = 0.9;
+/** A push of 1 m/s sets the body going so fast (rad/s). */
+const SHOVE = 5;
+/** The eyes are ahead of the body in a curve (rad per rad/s), and the most (rad). */
+const AHEAD = 0.2,
+  AHEAD_MOST = 0.65;
+/** A leg is never quite straight. */
+const LEG = 0.9985;
+/** So much a knee is drawn to the front (m): it decides when the leg is straight. */
+const KNEE = 0.03;
+/** The hips follow the feet this far when the body turns over them, the chest less. */
+const HIPS_LAG = 0.5,
+  CHEST_LAG = 0.3;
+/** A hand that is led to a place: so quickly there and back (s, half of the way). */
+const HAND_HALF = 0.07;
+
 const ids3 = (bone: number) => bone * 3;
 const damp = (from: number, to: number, rate: number, dt: number) =>
   from + (to - from) * Math.min(1, rate * dt);
+
+/** Scratch of the legs and arms that are led. */
+const soles = new Float32Array(6);
+const shift = new Float32Array(2);
+const two = new Float32Array(8);
+const quat = new Float32Array(4);
+/** out = a * b, turns as x, y, z, w. */
+function product(
+  a: Float32Array,
+  i: number,
+  b: Float32Array,
+  j: number,
+  out: Float32Array,
+  o: number,
+): void {
+  const ax = a[i]!,
+    ay = a[i + 1]!,
+    az = a[i + 2]!,
+    aw = a[i + 3]!;
+  const bx = b[j]!,
+    by = b[j + 1]!,
+    bz = b[j + 2]!,
+    bw = b[j + 3]!;
+  out[o] = aw * bx + ax * bw + ay * bz - az * by;
+  out[o + 1] = aw * by - ax * bz + ay * bw + az * bx;
+  out[o + 2] = aw * bz + ax * by - ay * bx + az * bw;
+  out[o + 3] = aw * bw - ax * bx - ay * by - az * bz;
+}
+/** A bone turned about the upright axis, before its own turn. */
+function yawed(r: Float32Array, i: number, by: number): void {
+  quat[0] = quat[2] = 0;
+  quat[1] = Math.sin(by / 2);
+  quat[3] = Math.cos(by / 2);
+  product(quat, 0, r, i, two, 0);
+  for (let k = 0; k < 4; k += 1) r[i + k] = two[k]!;
+}
+/** The place without the lean (rx, 0, rz, rw: its inverse) of the whole body. */
+function unlean(
+  p: Float32Array,
+  i: number,
+  rx: number,
+  rz: number,
+  rw: number,
+  out: Float32Array,
+  o: number,
+): void {
+  const x = p[i]!,
+    y = p[i + 1]!,
+    z = p[i + 2]!;
+  const tx = -2 * rz * y,
+    ty = 2 * (rz * x - rx * z),
+    tz = 2 * rx * y;
+  out[o] = x + rw * tx - rz * ty;
+  out[o + 1] = y + rw * ty + rz * tx - rx * tz;
+  out[o + 2] = z + rw * tz + rx * ty;
+}
+const apart = (p: Float32Array, a: number, b: number): number => {
+  const x = p[a * 3]! - p[b * 3]!,
+    y = p[a * 3 + 1]! - p[b * 3 + 1]!,
+    z = p[a * 3 + 2]! - p[b * 3 + 2]!;
+  return Math.sqrt(x * x + y * y + z * z);
+};
 
 /** For a picture: while `open` nobody blinks. */
 export const eyes = { open: false };
@@ -546,11 +637,50 @@ export class PersonRig {
   private belly = 0;
   /** Bent further forward for somebody else's hand (rad). */
   private bow = 0;
-  /** Which arms are led, and their turns: upper arm, forearm, hand (left, then right). */
-  private led = [false, false];
-  private readonly ledTurns = new Float32Array(24);
+  /** Bones whose turn is not that of the clip, and their turns in the axes of the body. */
+  private isLed = new Uint8Array(0);
+  private ledTurns = new Float32Array(0);
+  /** Feet that stay where they stand; off for people whose place is not told truly. */
+  private readonly plant = new Plant();
+  private readonly stand: Stand = {
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    weight: 0,
+    walks: false,
+  };
+  /** The first bone after each arm with its fingers. */
+  private armEnds: [number, number] = [0, 0];
+  private legs: readonly (readonly [number, number, number, number])[] = [];
+  private readonly balls = new Float32Array(6);
+  private drop = 0;
+  private rise = 0;
+  /** Steps are this much shorter on stairs and slopes. */
+  private short = 1;
+  private wasY = 0;
+  /** The whole body leans about its feet: forward and to the right (rad). */
+  private readonly leanOn = new Spring();
+  private readonly leanAside = new Spring();
+  private readonly ahead = new Spring();
+  private vx = 0;
+  private vz = 0;
+  private wasX = Number.NaN;
+  private wasZ = 0;
+  private wasYaw = 0;
+  private spin = 0;
+  /** Turn and place of the root of the body in the group. */
+  private readonly root = new Float32Array([0, 0, 0, 1, 0, 0, 0]);
+  /** Hands that are wanted somewhere: the place, how much is wanted and how much is given. */
+  private readonly hands = [0, 1].map(() => ({
+    at: new Vector3(),
+    want: 0,
+    given: new Spring(),
+  }));
+  private readonly fall = new Fall();
   private ids = {
     back: 0,
+    chest: 0,
     neck: 0,
     armL: 0,
     armR: 0,
@@ -638,6 +768,8 @@ export class PersonRig {
     if (this.colours && this.body !== this.person) this.tint(...this.colours);
     this.clips = clips;
     this.pose = createPose(n);
+    this.isLed = new Uint8Array(n);
+    this.ledTurns = new Float32Array(n * 4);
     this.points = new Float32Array(n * 3);
     this.turns = new Float32Array(n * 4);
     this.offsets = new Float32Array(n * 3);
@@ -650,6 +782,7 @@ export class PersonRig {
     const id = (name: string) => names.indexOf(name);
     this.ids = {
       back: id('spine_01'),
+      chest: id('spine_03'),
       neck: id('neck_01'),
       armL: id('upperarm_l'),
       armR: id('upperarm_r'),
@@ -661,6 +794,16 @@ export class PersonRig {
       eyeL: id('eye_l'),
       eyeR: id('eye_r'),
     };
+    this.armEnds = [id('clavicle_r'), id('thigh_l')];
+    this.legs = ['l', 'r'].map(
+      (s) =>
+        [
+          id(`thigh_${s}`),
+          id(`calf_${s}`),
+          id(`foot_${s}`),
+          id(`ball_${s}`),
+        ] as const,
+    );
     // Legs differ in length: scale hip travel by it, but not the part below the
     // ankle or between pelvis and hip joint, so soles stay on the ground.
     const y = (j: Float32Array, name: string) => j[id(name) * 3 + 1]!;
@@ -925,24 +1068,317 @@ export class PersonRig {
     this.advance();
   }
 
+  /**
+   * Heights of the ground, so that each foot stands on its own step. Without it
+   * both feet are at the height of the group.
+   */
+  set ground(ground: Ground | undefined) {
+    this.plant.ground = ground;
+  }
+
+  /**
+   * A hand goes to this place in the world, as far as the arm reaches. Call it
+   * before `move`, in every picture as long as it is wanted; it comes back by itself.
+   */
+  reachFor(side: 'l' | 'r', place: Readonly<Vector3>, amount = 1): void {
+    const hand = this.hands[side === 'l' ? 0 : 1]!;
+    hand.at.copy(place);
+    hand.want = amount;
+  }
+
+  /**
+   * Pushed, or thrown up a little: he lands on his feet or rolls, stands up and is
+   * not hurt. The rig does everything but the way along the ground: for that see
+   * `knockAt` in src/systems/bodies/knock.ts.
+   */
+  knock(knock: Knock): KnockPlan {
+    const plan = this.fall.begin(knock);
+    if (plan.kind === 'stumble') {
+      // The body goes with the push and comes back; the feet catch it by themselves.
+      const s = Math.sin(this.group.rotation.y),
+        c = Math.cos(this.group.rotation.y);
+      this.leanOn.v -= (knock.vx * s + knock.vz * c) * SHOVE;
+      this.leanAside.v += (knock.vx * c - knock.vz * s) * SHOVE;
+    }
+    return plan;
+  }
+  /** Seconds until he stands again; 0 when nothing happened. */
+  get knocked(): number {
+    return this.fall.left;
+  }
+
   private advance(): void {
     const p = this.pending;
-    this.motion!.update(p);
-    const { act } = this.motion!;
+    const motion = this.motion!;
+    const near = this.level < 2;
+    if (near) this.weigh(p);
+    if (near && motion.stands > 0.5) {
+      // The feet step round by themselves; whoever sets off begins with the foot behind.
+      p.turning = 0;
+      if (motion.walks === 0)
+        motion.first = this.plant.behind(
+          -Math.sin(this.group.rotation.y),
+          -Math.cos(this.group.rotation.y),
+        );
+    }
+    motion.update(p);
+    const { act } = motion;
     this.live(p.dt, act ? !!actSpec(act)?.talk : p.activity === 'talk');
-    this.motion!.pose(this.pose!);
-    const { reach, sits } = this.motion!;
+    motion.pose(this.pose!);
+    this.fall.tick(p.dt);
+    const falls = this.fall.flies;
+    if (falls) {
+      this.fall.step(this.pose!, this.clips!, this.group.rotation.y, this.root);
+      this.plant.forget();
+    } else if (near) this.twist();
+    const { reach, sits } = motion;
     const seating = this.seating!;
     seating.apply(this.pose!, this.seat, sits, reach.l, reach.r);
     // The hips have moved, the table has not.
     const lift = this.lift - seating.movedInClip;
     this.reach!.apply(this.pose!, 'l', reach.l, lift);
     this.reach!.apply(this.pose!, 'r', reach.r, lift);
-    this.solve();
+    this.isLed.fill(0);
+    this.fk();
     const meet = act && actSpec(act)?.meet;
-    if (meet) this.touch(meet, this.motion!.actAt);
+    if (meet) this.meet(meet, motion.actAt);
+    if (falls) this.fall.settle(this.points, this.root, this.clips!.skeleton);
+    else if (near) this.step(p.dt, motion.stands, motion.walks > 0.5);
+    this.lead(p.dt);
+    this.write();
     p.distance = 0;
     p.dt = 0;
+  }
+
+  /** How the body leans against what it does, and where the head goes first. */
+  private weigh({ dt, distance }: MotionInput): void {
+    const { x, z } = this.group.position;
+    const yaw = this.group.rotation.y;
+    const { root } = this;
+    if (dt <= 0) return;
+    let mx = x - this.wasX,
+      mz = z - this.wasZ;
+    const way = Math.hypot(mx, mz);
+    const turned = angle(yaw - this.wasYaw);
+    this.wasX = x;
+    this.wasZ = z;
+    this.wasYaw = yaw;
+    const strange = !(way < 1);
+    if (way > 0.002) {
+      const steep = Math.min(
+        Math.abs(this.group.position.y - this.wasY) / way,
+        0.7,
+      );
+      this.short +=
+        (1 / (1 + STEEP * steep) - this.short) * (1 - Math.exp(-dt / 0.12));
+    }
+    this.wasY = this.group.position.y;
+    this.motion!.short = this.short;
+    // Whoever walks on the spot (previews) has no place to stand on.
+    // Nor whoever is carried along; a push is a way of one's own.
+    const treads =
+      strange ||
+      (distance > 0.002 && way < distance * 0.3) ||
+      (way > 0.003 + distance * 3 && this.fall.left <= 0);
+    if (treads) this.plant.forget();
+    this.stand.weight = treads ? 0 : 1;
+    if (strange) {
+      mx = mz = this.vx = this.vz = this.spin = 0;
+      this.motion!.forget();
+    }
+    const e = 1 - Math.exp(-dt / 0.09);
+    const ax = ((mx / dt - this.vx) * e) / dt,
+      az = ((mz / dt - this.vz) * e) / dt;
+    this.vx += ax * dt;
+    this.vz += az * dt;
+    this.spin += (turned / dt - this.spin) * e;
+    const s = Math.sin(yaw),
+      c = Math.cos(yaw);
+    const speed = Math.hypot(this.vx, this.vz);
+    const on = -(ax * s + az * c);
+    // To the inner side of a curve, as fast as it is and as narrow.
+    const aside = -this.spin * speed;
+    const own = this.stands;
+    this.leanOn.to(
+      Math.min(Math.max(on * LEAN, -LEAN_BACK), LEAN_ON) * own,
+      0.1,
+      dt,
+    );
+    this.leanAside.to(
+      Math.min(Math.max(aside * CURVE, -LEAN_SIDE), LEAN_SIDE) * own,
+      0.12,
+      dt,
+    );
+    // The eyes are where one wants to go before the body is.
+    const off =
+      speed > 0.6 ? angle(Math.atan2(-this.vx, -this.vz) - yaw) * 0.5 : 0;
+    const look = Math.abs(off) < 1.2 ? off : 0;
+    this.ahead.to(
+      Math.min(Math.max(look + this.spin * AHEAD, -AHEAD_MOST), AHEAD_MOST) *
+        own,
+      0.08,
+      dt,
+    );
+    // Forward is a negative turn about x, to the right one about z.
+    const hx = -this.leanOn.x / 2,
+      hz = -this.leanAside.x / 2;
+    root[0] = hx;
+    root[1] = 0;
+    root[2] = hz;
+    root[3] = Math.sqrt(1 - hx * hx - hz * hz);
+    root[4] = root[5] = root[6] = 0;
+  }
+  private get stands(): number {
+    return this.motion!.stands;
+  }
+
+  /** Hips and chest stay behind when the body turns over standing feet. */
+  private twist(): void {
+    const { twist } = this.plant;
+    if (Math.abs(twist) < 0.01) return;
+    const r = this.pose!.rotations;
+    yawed(r, 4, twist * HIPS_LAG);
+    yawed(r, this.ids.back * 4, -twist * (HIPS_LAG - CHEST_LAG));
+    yawed(r, this.ids.chest * 4, -twist * CHEST_LAG);
+  }
+
+  /** Put the feet where they stand, and the hips where the legs reach them. */
+  private step(dt: number, stands: number, walks: boolean): void {
+    const { plant, stand, balls, points, turns, root, legs } = this;
+    const joints = this.asset!.joints;
+    const { position, rotation } = this.group;
+    stand.x = position.x;
+    stand.y = position.y;
+    stand.z = position.z;
+    stand.yaw = plant.facing = rotation.y;
+    stand.walks = walks;
+    // The lean belongs to the body, not to the feet: they are taken back from it.
+    const rx = -root[0]!,
+      rz = -root[2]!,
+      rw = root[3]!;
+    for (let i = 0; i < 2; i += 1) {
+      const b = legs[i]![3];
+      unlean(points, b * 3, rx, rz, rw, balls, i * 3);
+      balls[i * 3 + 1]! -= joints[b * 3 + 1]!;
+      shift[i] = balls[i * 3 + 2]! * (this.short - 1);
+      balls[i * 3 + 2]! += shift[i]!;
+    }
+    if (stand.weight > 0) {
+      stand.weight = stands;
+      plant.update(stand, balls, dt);
+    }
+    const leans = Math.abs(rx) + Math.abs(rz) > 0.002;
+    let work = leans || this.short < 0.99;
+    for (let i = 0; i < 2; i += 1)
+      work ||=
+        Math.abs(plant.x[i]!) +
+          Math.abs(plant.y[i]!) +
+          Math.abs(plant.z[i]!) +
+          Math.abs(plant.turn[i]!) >
+        0.003;
+    // Paving is drawn over the ground that physics knows: then the whole body stands higher.
+    this.rise +=
+      (Math.min(plant.raised, 0.2) * stand.weight - this.rise) *
+      (1 - Math.exp(-dt / 0.06));
+    if (!work && this.drop < 0.001 && this.rise < 0.001) return;
+    // How far down the hips have to come.
+    let low = 0;
+    for (let i = 0; i < 2; i += 1) {
+      const [thigh, calf, foot] = legs[i]!;
+      const o = i * 3;
+      unlean(points, foot * 3, rx, rz, rw, soles, o);
+      soles[o + 2]! += shift[i]!;
+      // Turned about the ball of the foot.
+      const c = Math.cos(plant.turn[i]!),
+        s = Math.sin(plant.turn[i]!);
+      const bx = balls[o]!,
+        bz = balls[o + 2]!;
+      const fx = soles[o]! - bx,
+        fz = soles[o + 2]! - bz;
+      soles[o] = bx + fx * c + fz * s + plant.x[i]!;
+      soles[o + 1]! += plant.y[i]!;
+      soles[o + 2] = bz + fz * c - fx * s + plant.z[i]!;
+      const long =
+        (apart(points, thigh, calf) + apart(points, calf, foot)) * LEG;
+      const dx = soles[o]! - points[thigh * 3]!,
+        dz = soles[o + 2]! - points[thigh * 3 + 2]!;
+      const high = Math.sqrt(Math.max(long * long - dx * dx - dz * dz, 0.04));
+      const short = points[thigh * 3 + 1]! + this.rise - soles[o + 1]! - high;
+      if (short > low && (plant.down[i] || !walks)) low = short;
+    }
+    low = Math.min(low, 0.3);
+    this.drop +=
+      (low - this.drop) *
+      (1 - Math.exp((-Math.LN2 * dt) / (low > this.drop ? 0.025 : 0.09)));
+    const up = this.rise - this.drop;
+    if (Math.abs(up) > 0.0005)
+      for (let i = 4; i < points.length; i += 3) points[i]! += up;
+    for (let i = 0; i < 2; i += 1) {
+      const leg = legs[i]!;
+      const [thigh, calf, foot, ball] = leg;
+      const o = i * 3;
+      reachArm(
+        points,
+        turns,
+        leg as unknown as readonly [number, number, number],
+        soles[o]!,
+        soles[o + 1]!,
+        soles[o + 2]!,
+        two,
+        0,
+        LEG,
+        KNEE,
+      );
+      this.led(thigh, two, 0);
+      this.led(calf, two, 4);
+      // The foot stays flat: without the lean, and turned as it stands.
+      const h = plant.turn[i]! / 2;
+      const sy = Math.sin(h),
+        cy = Math.cos(h);
+      // yaw * inverse lean
+      quat[0] = cy * rx + sy * rz;
+      quat[1] = sy * rw;
+      quat[2] = cy * rz - sy * rx;
+      quat[3] = cy * rw;
+      for (const bone of [foot, ball]) {
+        product(quat, 0, turns, bone * 4, two, 0);
+        this.led(bone, two, 0);
+      }
+      this.fk(thigh, ball + 1);
+    }
+  }
+
+  private led(bone: number, from: Float32Array, at: number): void {
+    this.isLed[bone] = 1;
+    for (let k = 0; k < 4; k += 1) this.ledTurns[bone * 4 + k] = from[at + k]!;
+  }
+
+  /** Hands that somebody asked for (`reachFor`). */
+  private lead(dt: number): void {
+    if (!this.arms) return;
+    for (let i = 0; i < 2; i += 1) {
+      const hand = this.hands[i]!;
+      const k = hand.given.to(hand.want, HAND_HALF, dt);
+      hand.want = 0;
+      if (k < 0.004) continue;
+      const { bones, palm } = this.arms[i ? 'r' : 'l'];
+      const g = this.group;
+      const x = hand.at.x - g.position.x,
+        z = hand.at.z - g.position.z;
+      const s = Math.sin(g.rotation.y),
+        c = Math.cos(g.rotation.y);
+      goal.set(x * c - z * s, hand.at.y - g.position.y, x * s + z * c);
+      handTurn.fromArray(this.turns, bones[2] * 4);
+      goal.sub(palmStep.copy(palm).applyQuaternion(handTurn));
+      handAt.fromArray(this.points, ids3(bones[2]));
+      goal.lerpVectors(handAt, goal, Math.min(k, 1));
+      reachArm(this.points, this.turns, bones, goal.x, goal.y, goal.z, two, 0);
+      this.led(bones[0], two, 0);
+      this.led(bones[1], two, 4);
+      handTurn.toArray(two);
+      this.led(bones[2], two, 0);
+      this.fk(bones[0], this.armEnds[i]);
+    }
   }
 
   /** Blinks, glances and speech: small things on top of the clip. */
@@ -978,7 +1414,10 @@ export class PersonRig {
         );
       }
     }
-    this.yaw = damp(this.yaw, yaw, 4.5, dt);
+    if (!this.lookAt && this.level < 2) {
+      // Nobody to look at: the eyes go ahead of the body, and there without delay.
+      this.yaw = damp(this.yaw, this.ahead.x, 14, dt);
+    } else this.yaw = damp(this.yaw, yaw, 4.5, dt);
     this.pitch = damp(this.pitch, pitch, 4.5, dt);
     // Somebody shorter is met with a slight bend, by tall people a little more.
     this.motion!.bend = Math.min(
@@ -989,7 +1428,12 @@ export class PersonRig {
 
   /** Lead the hands to the partner: bend first, then the arms, each time from where the clip has them. */
   touch(meet: readonly MeetSpec[], seconds: number): void {
+    this.meet(meet, seconds);
+    this.write();
+  }
+  private meet(meet: readonly MeetSpec[], seconds: number): void {
     if (!this.arms) return;
+    let led = false;
     const taller = 1.41 * (this.high - (this.partner?.high ?? this.high));
     let bow = 0;
     for (const m of meet) {
@@ -1004,31 +1448,22 @@ export class PersonRig {
     }
     if (bow > 0) {
       this.bow = bow;
-      this.solve();
+      this.fk();
     }
     for (const m of meet) {
       const k = this.leads(m) ? leading(m, seconds) : 0;
       if (k <= 0) continue;
       this.wristGoal(m, seconds, k);
       const { bones } = this.arms[m.hand];
-      const slot = m.hand === 'l' ? 0 : 1;
-      reachArm(
-        this.points,
-        this.turns,
-        bones,
-        goal.x,
-        goal.y,
-        goal.z,
-        this.ledTurns,
-        slot * 12,
-      );
-      for (let c = 0; c < 4; c += 1)
-        this.ledTurns[slot * 12 + 8 + c] = this.turns[bones[2] * 4 + c]!;
-      this.led[slot] = true;
+      reachArm(this.points, this.turns, bones, goal.x, goal.y, goal.z, two, 0);
+      this.led(bones[0], two, 0);
+      this.led(bones[1], two, 4);
+      this.led(bones[2], this.turns, bones[2] * 4);
+      led = true;
     }
-    if (this.led[0] || this.led[1] || bow > 0) this.solve();
+    if (led || bow > 0) this.fk();
     this.bow = 0;
-    this.led[0] = this.led[1] = false;
+    this.isLed.fill(0);
   }
 
   /** Is there anything to correct for this hand? */
@@ -1081,20 +1516,25 @@ export class PersonRig {
     out.add(this.group.position);
   }
 
-  /** Forward kinematics straight into the bone texture. */
-  private solve(): void {
+  /** Joints and turns of the pose, and all of it to the graphics card (viewers in src/dev). */
+  solve(): void {
+    this.fk();
+    this.write();
+  }
+
+  /** Forward kinematics: joints and turns in the axes of the body. */
+  private fk(first = 0, end = this.clips!.skeleton.parents.length): void {
     const { parents } = this.clips!.skeleton;
     const { rotations, pelvis } = this.pose!;
-    const { ids, offsets, points, turns, legScale } = this;
-    const joints = this.asset!.joints;
-    const out = this.bones.data;
+    const { ids, offsets, points, turns, legScale, isLed, ledTurns, root } =
+      this;
     const [refDrop, refAnkle, drop, ankle] = this.hipDrop as [
       number,
       number,
       number,
       number,
     ];
-    for (let i = 0; i < parents.length; i += 1) {
+    for (let i = first; i < end; i += 1) {
       const q = i * 4;
       const v = i * 3;
       let x = rotations[q]!;
@@ -1103,7 +1543,15 @@ export class PersonRig {
       let w = rotations[q + 3]!;
       const p = parents[i]!;
       if (p < 0) {
-        points[v] = points[v + 1] = points[v + 2] = 0;
+        // Lean, or a tumble, of the whole body.
+        points[v] = root[4]!;
+        points[v + 1] = root[5]!;
+        points[v + 2] = root[6]!;
+        product(root, 0, rotations, q, two, 0);
+        x = two[0]!;
+        y = two[1]!;
+        z = two[2]!;
+        w = two[3]!;
       } else {
         const px = turns[p * 4]!;
         const py = turns[p * 4 + 1]!;
@@ -1165,15 +1613,11 @@ export class PersonRig {
           z = bz;
           w = bw;
         }
-        for (let side = 0; side < 2; side += 1) {
-          if (!this.led[side]) continue;
-          const part = this.arms![side ? 'r' : 'l'].bones.indexOf(i);
-          if (part < 0) continue;
-          const o = side * 12 + part * 4;
-          x = this.ledTurns[o]!;
-          y = this.ledTurns[o + 1]!;
-          z = this.ledTurns[o + 2]!;
-          w = this.ledTurns[o + 3]!;
+        if (isLed[i]) {
+          x = ledTurns[q]!;
+          y = ledTurns[q + 1]!;
+          z = ledTurns[q + 2]!;
+          w = ledTurns[q + 3]!;
         }
         if (
           i === ids.neck ||
@@ -1212,7 +1656,22 @@ export class PersonRig {
       turns[q + 1] = y;
       turns[q + 2] = z;
       turns[q + 3] = w;
+    }
+  }
 
+  /** The bones as matrices, for the skin. */
+  private write(): void {
+    const { ids, points, turns } = this;
+    const joints = this.asset!.joints;
+    const out = this.bones.data;
+    const n = turns.length / 4;
+    for (let i = 0; i < n; i += 1) {
+      const q = i * 4;
+      const v = i * 3;
+      const x = turns[q]!;
+      const y = turns[q + 1]!;
+      const z = turns[q + 2]!;
+      const w = turns[q + 3]!;
       const m = i * 16;
       // The phone is only there while it is used.
       const s = i === ids.prop ? (this.motion!.phone > 0.5 ? 1 : 0) : 1;

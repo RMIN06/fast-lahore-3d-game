@@ -30,6 +30,7 @@ import { StartCard, WishCard } from './ui/StartCard';
 import { Talk } from './ui/Talk';
 import { isFree } from './ui/talk-rules';
 import { useTalkKeys } from './ui/typing';
+import { usePlate } from './ui/use-free-place';
 import { gameWords } from './ui/words';
 import { startVoice, useVoiceStore } from './voice';
 import './ui/friends.css';
@@ -147,6 +148,9 @@ export default function MultiplayerHud() {
 
   useTalkKeys(inside);
 
+  const side = useRef<HTMLDivElement>(null);
+  usePlate(side, playing);
+
   // On foot O is the key of FriendsButton (open.ts).
   useEffect(() => {
     if (!inside || !playing) return;
@@ -177,6 +181,7 @@ export default function MultiplayerHud() {
       )}
       <Suspense>{playing && !overlay && <CricketField />}</Suspense>
       <div
+        ref={side}
         className="friends-side"
         data-view={view}
         data-playing={playing}

@@ -211,7 +211,8 @@ describe('courts stand where the campus draws them', () => {
       expect(
         drawn(
           point(c, s * (c.length / 2 + FUTSAL_GOAL.depth), 0),
-          FUTSAL_GOAL.height,
+          // A match draws them a little higher than the campus has them.
+          southDetails.futsal.goal.h,
         ),
       ).toBe(true);
   });

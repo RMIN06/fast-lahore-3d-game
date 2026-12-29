@@ -509,6 +509,117 @@ describe('one pitch, several computers', () => {
     expect(got).toBe(true);
   });
 
+  test('a pass of a guest is never lost, also right after his page stood still', () => {
+    let played = 0,
+      got = 0,
+      all = 0;
+    for (const freeze of [0, 0.3, 0.65])
+      for (let k = 0; k < 4; k += 1) {
+        const r = room(2, {
+          mode: '5v5',
+          view: 'side',
+          lag: 0.06,
+          uneven: 0.09,
+          fps: [60, 30, 45, 24][k],
+        });
+        r.run(6);
+        const [host, guest] = r.list;
+        const g = host!.game,
+          you = own(guest!);
+        const s = g['dir'](you.team);
+        const mate = g.men.find(
+          (m) => m.team === you.team && !m.keeper && !m.you && m.n !== you.n,
+        )!;
+        r.run(1.2, () => {
+          clear(r);
+          g.stage.p(-s * 9, -6, 0, own(host!).who.at);
+          g.stage.p(-s * 2, -1, 0, you.who.at);
+          g.stage.p(6 * s, 2, 0, mate.who.at);
+          mate.goal.copy(mate.who.at);
+          mate.cool = 0;
+          g.drop(-s * 1.6, -1);
+        });
+        // He runs with it, his page stands still, and he passes at once.
+        guest!.input.down('KeyA');
+        r.run(0.3 + k * 0.07);
+        if (freeze) {
+          guest!.asleep = true;
+          r.run(freeze);
+          guest!.asleep = false;
+          r.run(0.05);
+        }
+        const { passes } = g.tally;
+        const had = guest!.game['owner'] === you;
+        tap(guest!, 'KeyJ');
+        let arrived = false;
+        r.run(2.2, () => {
+          const { owner } = g;
+          arrived ||=
+            owner !== undefined && owner.n !== you.n && owner.team === you.team;
+        });
+        guest!.input.up('KeyA');
+        if (!had) continue;
+        all += 1;
+        if (g.tally.passes > passes) played += 1;
+        if (arrived) got += 1;
+        r.list.forEach((f) => f.game.dispose());
+      }
+    console.log(`${all} passes, ${played} played, ${got} arrived`);
+    expect(all).toBeGreaterThan(8);
+    expect(played).toBe(all);
+    expect(got).toBeGreaterThanOrEqual(all - 2);
+  });
+
+  test('on an uneven line every man is nearly where he is for the host', () => {
+    const far: number[] = [];
+    for (const start of [8, 15, 22, 30]) {
+      const r = room(2, {
+        mode: '5v5',
+        view: 'side',
+        lag: 0.02,
+        uneven: 0.08,
+        fps: 30,
+      });
+      const [host, guest] = r.list as [Friend, Friend];
+      const keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD'];
+      let t = 0,
+        was = 0;
+      r.run(start + 12, (dt) => {
+        t += dt;
+        for (const f of r.list) {
+          const { phase, restart } = f.game.match;
+          if (phase !== 'restart' || !restart!.ready || restart!.left > 2)
+            continue;
+          if (f.game['taker'] === own(f)) tap(f, 'KeyJ');
+        }
+        if (t < start) return;
+        const k = Math.floor(t / 1.5) % 4;
+        if (k !== was) {
+          host.input.up(keys[was]!);
+          guest.input.up(keys[(was + 3) % 4]!);
+          host.input.down(keys[k]!);
+          guest.input.down(keys[(k + 3) % 4]!);
+          was = k;
+        }
+        if (r.list.some((f) => f.game.match.phase !== 'play')) return;
+        guest.game.men.forEach(({ who }, i) => {
+          const { at } = host.game.men[i]!.who;
+          far.push(Math.hypot(who.at.x - at.x, who.at.z - at.z));
+        });
+      });
+      r.list.forEach((f) => f.game.dispose());
+    }
+    far.sort((a, b) => a - b);
+    const at = (share: number) => far[Math.floor(far.length * share)]!;
+    console.log(
+      `uneven line: half under ${at(0.5).toFixed(2)} m, 95% under ${at(0.95).toFixed(2)} m`,
+    );
+    expect(far.length).toBeGreaterThan(10_000);
+    // Without the way ahead: 0.54 and 0.78 m.
+    expect(at(0.5)).toBeLessThan(0.4);
+    expect(at(0.95)).toBeLessThan(0.72);
+  }, 60_000);
+
   test('a guest takes the ball away with F', () => {
     const r = room(2);
     r.run(2);
@@ -730,6 +841,7 @@ describe('one pitch, several computers', () => {
       const ball = shown(guest!).clone();
       const did = new Set<string>(),
         saw = new Set<string>();
+      const long = new Map<string, { from: number; now: number }>();
       const steps: number[] = [];
       let most = 0,
         quickest = 0,
@@ -746,10 +858,18 @@ describe('one pitch, several computers', () => {
         ] as const)
           for (const m of f.game.men) {
             const { motion, t, waiting } = m.who;
-            if (!motion || motion.seconds < 0.5 || waiting || t < 0.2) continue;
+            if (!motion || motion.seconds < 0.5 || waiting) continue;
             // What begins at the very end is still on its way.
             if (m.n === own(guest!).n || (f === host && r.now() > 74)) continue;
-            all.add(`${m.n} ${MOTION_NAMES.get(motion) ?? '?'}`);
+            const what = `${m.n} ${MOTION_NAMES.get(motion) ?? '?'}`;
+            // Twelve words a second: what a kick cuts off sooner is never told.
+            if (f === host) {
+              const l = long.get(what);
+              const from = l && r.now() - l.now < 0.02 ? l.from : r.now();
+              long.set(what, { from, now: r.now() });
+              if (t < 0.2 || r.now() - from < 0.1) continue;
+            }
+            all.add(what);
           }
         if (guest!.last === seen) return;
         const took = guest!.last - seen;
@@ -1136,11 +1256,12 @@ describe('one pitch, several computers', () => {
       r.run(8);
       guest!.game.match.score[1] += 3;
       r.run(1);
-      const { score } = host!.game.match;
-      const goals = score.join('-');
       r.back(guest!);
       r.run(1.5);
+      // A goal may fall meanwhile; his own three are gone.
+      const goals = host!.game.match.score.join('-');
       expect(scores(r)).toEqual([goals, goals]);
+      expect(host!.game.match.score[1]).toBeLessThan(3);
       expect(r.list.map((f) => f.game['leading'])).toEqual([true, false]);
     });
 

@@ -11,9 +11,16 @@ const MOST = 0.45;
 const COUNTED = 16;
 /** The clock of the picture goes this much faster or slower to stay behind. */
 const HASTE = 0.12;
-/** After a pause it catches up quicker, the later it is (1/s), but nobody races (share). */
-const CATCH = 1,
-  RACE = 0.35;
+/**
+ * After a pause of your own page it catches up at once: from this late on (s),
+ * quicker the later it is (1/s), up to this much faster than time (share). The
+ * men still run there and do not jump: that is for `stride`.
+ */
+const LATE = 0.12,
+  CATCH = 9,
+  RACE = 4;
+/** Later than this (s) is no unevenness of the line: your page stood still. */
+const PAUSE = 0.1;
 /**
  * So many messages in a row all came later than any before by this much (s): his
  * page stood still for a moment, or the line is slower now. That is no unevenness.
@@ -23,8 +30,11 @@ const SHIFTED = 5,
 /** Nobody runs faster; a small gap is never closed faster than this (m/s). */
 export const SPRINT = 5.5;
 /** From here on it is more important to be at the right place (m), more and more (1/s). */
-const FAR = 0.8;
-const HURRY = 5;
+const FAR = 0.8,
+  FAR_PAUSED = 0.5;
+const HURRY = 9;
+/** So long after a pause of your own page everybody may be quicker than people run (s). */
+const PAUSED = 0.5;
 
 /**
  * The line of one sender: which moment of his clock is drawn now. It is just so
@@ -36,6 +46,11 @@ export class Line {
   private sent = -Infinity;
   /** The moment on his clock that is drawn. */
   at = NaN;
+  private rush = 0;
+  /** Your own page stood still a moment ago: what is drawn catches up. */
+  get paused() {
+    return this.rush > 0;
+  }
 
   /** A message of his moment `sent` has come `now`. False: his clock began anew. */
   hear(sent: number, now: number): boolean {
@@ -86,13 +101,14 @@ export class Line {
     const { quickest } = this;
     if (Number.isNaN(quickest)) return;
     const want = now - quickest - this.behind;
+    this.rush = want - this.at > PAUSE ? PAUSED : this.rush - dt;
     if (!(Math.abs(want - this.at) < 0.6)) {
       this.at = want;
       return;
     }
     this.at += dt;
     const late = want - this.at;
-    const haste = Math.min(RACE, Math.max(HASTE, late * CATCH));
+    const haste = Math.min(RACE, HASTE + Math.max(0, late - LATE) * CATCH);
     this.at += Math.min(haste * dt, Math.max(-HASTE * dt, late));
   }
 }
@@ -226,10 +242,28 @@ export class Track {
   }
 }
 
+/** Of the time that a man is seen late so much is made good (share), and at most (s). */
+const AHEAD = 0.75,
+  AHEAD_MOST = 0.16;
+/** So near to the ball (m) he is where he was told: his foot meets it. Free from there on. */
+const AT_BALL = 0.7,
+  OFF_BALL = 1.6;
+/**
+ * A man is seen `behind` seconds late, and the faster he runs the farther he is
+ * from his true place. So he is drawn this much ahead on his way (s). His speed
+ * changes evenly between two places, so nothing jumps when he turns. While the
+ * next news is `late`, his way is guessed already: that takes the place of this.
+ */
+export function ahead(behind: number, toBall: number, late = 0): number {
+  const free = (toBall - AT_BALL) / (OFF_BALL - AT_BALL);
+  const most = Math.min(AHEAD_MOST, behind * AHEAD) - late;
+  return Math.max(0, most) * Math.min(1, Math.max(0, free));
+}
+
 /**
  * The way (dx, dz) to the right place, but never faster than people run: a
  * mistake is made good on the way and not with a jump. Who slides at `speed`
- * may be quicker.
+ * may be quicker, and everybody for a moment after your own page was `paused`.
  */
 export function stride(
   dx: number,
@@ -237,10 +271,12 @@ export function stride(
   dt: number,
   speed: number,
   out: { x: number; z: number },
+  paused = false,
 ): void {
   const gap = Math.hypot(dx, dz);
-  const hurry = Math.max(0, gap - FAR) * HURRY;
-  const most = Math.min(FAST, Math.max(SPRINT, speed * 1.15) + hurry) * dt;
+  const hurry = Math.max(0, gap - (paused ? FAR_PAUSED : FAR)) * HURRY;
+  const top = Math.max(SPRINT, speed * 1.05) + hurry;
+  const most = Math.min(FAST + (paused ? 4 : 0), top) * dt;
   const k = gap > most ? most / gap : 1;
   out.x = dx * k;
   out.z = dz * k;

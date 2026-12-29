@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { clearFx, heartbeat } from '../fx/screen';
 import { fxPlay, fxWant } from '../fx/sound';
 import { useAppStore } from '../state/app-store';
@@ -8,30 +8,31 @@ import { useNpcStore, walkMap } from '../state/npc-store';
 import { usePlayerStore } from '../state/player-store';
 import { useSceneStore } from '../state/scene-store';
 import { playSound } from '../systems/audio-events';
-import { chatOf, friendOf, LAST_NIGHT, VOW, WAITING } from './script';
+import { prefersStill } from '../ui/motion';
+import { useSide } from '../ui/side';
+import { chatOf, filmNext, friendOf, LAST_NIGHT, VOW, WAITING } from './script';
 import { useOpeningStore } from './store';
 import './opening.css';
 
-// The opening over the picture: messages that hit on black, a call that rings while
-// the campus loads, black bars, words below. The film is src/opening/game.ts.
+// The opening over the picture: a phone in the dark on which messages come in, a call
+// that rings while the campus loads, black bars, words below. The film is
+// src/opening/game.ts.
 
 /**
  * When each message hits, and when all is said (ms). The browser moves them on its own
  * (opening.css), so they keep their time while the campus loads and the page stands still.
  */
-const HITS_MS = [450, 1600, 3250, 4450],
-  SAID_MS = 6350,
+const HITS_MS = [500, 1450, 2950, 3950],
+  SAID_MS = 5700,
   /** So far ahead the sounds are ordered: longer than the page ever stands still. */
   AHEAD_MS = 2500,
   /** Under the name of whoever calls, the words change. */
   WAIT_MS = 2600;
-/** Without a way for the guard there is no last night: the first day begins at once. */
-const PATIENCE_MS = 25_000;
 
 const useBody = () =>
   useAppStore((s) => s.profile?.avatar.body) ?? ('male' as const);
 
-/** Every message fills the dark and throws the one before it back. */
+/** What comes in on the phone, one after the other; the last one makes it shake. */
 function Messages() {
   const body = useBody(),
     chat = useMemo(() => [...chatOf(body), VOW], [body]);
@@ -40,7 +41,7 @@ function Messages() {
     let heard = 0;
     const timer = window.setInterval(() => {
       // The clock of the pictures: the first one can come late.
-      const since = list.current?.firstElementChild?.getAnimations()[0]
+      const since = list.current?.querySelector('p')?.getAnimations()[0]
         ?.startTime as number | null | undefined;
       if (since == null) return;
       const now = performance.now() - since;
@@ -64,27 +65,75 @@ function Messages() {
     }, 50);
     return () => window.clearInterval(timer);
   }, [chat]);
+  const friend = friendOf(body);
   return (
-    <ol className="opening-hits" ref={list}>
-      {chat.map((m, i) => (
-        <li
-          key={m.ur}
-          className={`${m.mine ? 'is-mine' : ''}${m === VOW ? ' is-vow' : ''}`}
-          style={
-            {
-              '--at': `${HITS_MS[i]}ms`,
-              '--next': `${HITS_MS[i + 1] ?? SAID_MS}ms`,
-              '--later': `${HITS_MS[i + 2] ?? SAID_MS}ms`,
-              '--vow': `${HITS_MS.at(-1)}ms`,
-            } as CSSProperties
-          }
-        >
-          <i aria-hidden />
-          <span lang="ur-Latn">{m.ur}</span>
-          <small>{m.en}</small>
-        </li>
-      ))}
-    </ol>
+    <>
+      <i className="opening-glow" aria-hidden />
+      <Handset
+        style={{ '--vow': `${HITS_MS.at(-1)}ms` } as CSSProperties}
+        shakes
+      >
+        <header className="opening-chat">
+          <b aria-hidden>{friend[0]}</b>
+          <strong>{friend}</strong>
+          <span>online</span>
+        </header>
+        <ol className="opening-hits" ref={list}>
+          {chat.map((m, i) => (
+            <li
+              key={m.ur}
+              className={`${m.mine ? 'is-mine' : ''}${m === VOW ? ' is-vow' : ''}`}
+              style={
+                {
+                  '--at': `${HITS_MS[i]}ms`,
+                  '--types': `${(HITS_MS[i - 1] ?? 0) + 380}ms`,
+                } as CSSProperties
+              }
+            >
+              {!m.mine && i > 0 && (
+                <i className="opening-types" aria-hidden>
+                  <i />
+                  <i />
+                  <i />
+                </i>
+              )}
+              <p>
+                <span lang="ur-Latn">{m.ur}</span>
+                <small>{m.en}</small>
+              </p>
+            </li>
+          ))}
+        </ol>
+      </Handset>
+    </>
+  );
+}
+
+/** The phone itself, held close to the face: its lower end is out of the picture. */
+function Handset({
+  style,
+  shakes = false,
+  children,
+}: {
+  style?: CSSProperties;
+  shakes?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`opening-set${shakes ? ' is-chat' : ''}`} style={style}>
+      <div className="opening-set__body">
+        <p className="opening-set__bar">
+          <span>23:47</span>
+          <svg viewBox="0 0 46 16" aria-hidden>
+            <path d="M2 14 v-4 M7 14 v-7 M12 14 v-10 M17 14 v-13" />
+            <rect x="26" y="3" width="15" height="10" rx="2.500" />
+            <path d="M44 6.500 v3" />
+            <path className="is-low" d="M28.500 5.500 h3 v5 h-3 Z" />
+          </svg>
+        </p>
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -106,35 +155,39 @@ function Call() {
   const m = WAITING[n % WAITING.length]!;
   const share = (1 + [world, ground, people].filter(Boolean).length) / 4;
   return (
-    <div className="opening-call" data-testid="opening-call">
-      <div className="opening-call__ring">
-        <i />
-        <i />
-        <i />
-        <svg viewBox="0 0 100 100" aria-hidden>
-          <circle cx="50" cy="50" r="47" pathLength="1" />
-          <circle
-            cx="50"
-            cy="50"
-            r="47"
-            pathLength="1"
-            style={{ strokeDashoffset: 1 - share }}
-          />
-        </svg>
-        <b>{friend[0]}</b>
+    <Handset>
+      <div className="opening-call" data-testid="opening-call">
+        <div className="opening-call__ring">
+          <i />
+          <i />
+          <i />
+          <svg viewBox="0 0 100 100" aria-hidden>
+            <circle cx="50" cy="50" r="47" pathLength="1" />
+            <circle
+              cx="50"
+              cy="50"
+              r="47"
+              pathLength="1"
+              style={{ strokeDashoffset: 1 - share }}
+            />
+          </svg>
+          <b>{friend[0]}</b>
+        </div>
+        <h2>{friend} is calling</h2>
+        <p key={n}>
+          <span lang="ur-Latn">{m.ur}</span>
+          <small>{m.en}</small>
+        </p>
+        <footer>Loading the campus</footer>
       </div>
-      <h2>{friend} is calling</h2>
-      <p key={n}>
-        <span lang="ur-Latn">{m.ur}</span>
-        <small>{m.en}</small>
-      </p>
-      <footer>Loading the campus</footer>
-    </div>
+    </Handset>
   );
 }
 
 /** The phone in the dark. It hides the loading, and the campus is drawn behind it. */
 function Phone() {
+  // One puts it away, and there is the campus.
+  const phone = useSide<HTMLElement>('down', 520);
   const read = useOpeningStore((s) => s.read);
   useEffect(() => {
     fxWant('heart', 'societyweek');
@@ -151,7 +204,7 @@ function Phone() {
     };
   }, []);
   return (
-    <section className="opening-phone" data-testid="opening-phone">
+    <section ref={phone} className="opening-phone" data-testid="opening-phone">
       {read ? <Call /> : <Messages />}
     </section>
   );
@@ -161,32 +214,42 @@ function Phone() {
 function useFilm() {
   const world = useSceneStore((s) => s.worldReady);
   const ground = usePlayerStore((s) => s.ready);
-  const people = useNpcStore((s) => s.status) !== 'loading';
   useEffect(() => {
     if (!world || !ground) return;
-    const end = () => useOpeningStore.getState().end();
-    let ran = false;
+    let tries = 0;
     const since = performance.now();
     const timer = window.setInterval(() => {
-      const games = useMiniGameStore.getState();
-      if (games.active) {
-        ran = true;
-        // It could not be downloaded.
-        if (games.hud?.score.startsWith('This game could not')) games.exit();
-        return;
-      }
-      if (ran) return end();
-      if (games.request) return;
+      const games = useMiniGameStore.getState(),
+        opening = useOpeningStore.getState();
+      // The film has ended it, and this page goes in a moment.
+      if (!opening.on) return;
+      // It could not be downloaded.
+      if (games.active && games.hud?.score.startsWith('This game could not'))
+        return games.exit();
       const { venue } = venueHere('bombfblock');
-      if (walkMap.query && venue)
+      const next = filmNext({
+        busy: Boolean(games.active || games.request),
+        began: opening.stage !== 'load',
+        tries,
+        mapComes: useNpcStore.getState().status === 'loading',
+        place: Boolean(walkMap.query && venue),
+        waited: performance.now() - since,
+      });
+      if (next === 'end') {
+        // Nobody asked for a game, so nobody hears that one did not come.
+        if (opening.stage === 'load')
+          useMiniGameStore.setState({ last: undefined });
+        opening.end();
+      } else if (next === 'ask' && venue) {
+        tries += 1;
         useMiniGameStore.setState({
           request: { id: 'bombfblock', mode: LAST_NIGHT, venue },
           last: undefined,
         });
-      else if (performance.now() - since > PATIENCE_MS) end();
+      }
     }, 100);
     return () => window.clearInterval(timer);
-  }, [world, ground, people]);
+  }, [world, ground]);
 }
 
 function Words() {
@@ -223,14 +286,34 @@ function Next() {
   );
 }
 
+const OPENS_MS = 900;
+/** The film is over and play has begun: its bars open like a curtain. */
+function openBars() {
+  if (prefersStill() || document.hidden) return;
+  for (const low of [false, true]) {
+    const bar = document.createElement('i');
+    bar.className = `opening-goes${low ? ' is-low' : ''}`;
+    document.body.append(bar);
+    bar.animate([{}, { transform: `translateY(${low ? 100 : -100}%)` }], {
+      duration: OPENS_MS,
+      easing: 'cubic-bezier(0.7, 0, 0.2, 1)',
+    }).onfinish = () => bar.remove();
+  }
+}
+
 export function OpeningHud() {
   useFilm();
   const stage = useOpeningStore((s) => s.stage);
   const title = useOpeningStore((s) => s.title);
+  const filmed = useRef(false);
+  filmed.current ||= stage !== 'load';
   useEffect(() => {
     const page = document.documentElement;
     page.classList.add('has-opening');
-    return () => page.classList.remove('has-opening');
+    return () => {
+      page.classList.remove('has-opening');
+      if (filmed.current) openBars();
+    };
   }, []);
   return (
     <div

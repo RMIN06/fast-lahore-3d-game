@@ -26,6 +26,8 @@ declare global {
       past: Moment[];
       /** What this page has sent for the game. */
       sent: { count: number; bytes: number; most: number };
+      /** A pass of the guest has reached somebody moved by the computer. */
+      passed?: boolean;
     };
   }
 }
@@ -78,6 +80,9 @@ async function prepare(page: Page) {
       requestAnimationFrame(tick);
       const g = game();
       if (!g?.men || !/play|restart/.test(g.match.phase)) return;
+      // Kept until somebody asks: he may have it for a moment only.
+      if (g.feet && !g.feet.you && g.feet.team !== g['you'].team)
+        window.__futsal!.passed = true;
       past.push({
         t: Date.now(),
         men: g.men.map((m) => [m.who.at.x, m.who.at.z]),
@@ -106,6 +111,7 @@ const lay = (page: Side, what: 'shot' | 'pass' | 'kickin', leads: boolean) =>
   page.evaluate(
     ([kind, leader]) => {
       const g = window.__futsal!.game()!;
+      window.__futsal!.passed = false;
       const { stage, pitch, men, match } = g;
       const mine = g['you'];
       const team = leader ? (mine.team === 0 ? 1 : 0) : mine.team;
@@ -173,7 +179,8 @@ const seen = (page: Side) =>
       men: g.men.map((m) => m.id.name),
       /** A man of the other team, moved by the computer, has it. */
       passed:
-        g.feet !== undefined && !g.feet.you && g.feet.team !== g['you'].team,
+        window.__futsal!.passed === true ||
+        (g.feet !== undefined && !g.feet.you && g.feet.team !== g['you'].team),
     };
   });
 

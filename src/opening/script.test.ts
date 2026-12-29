@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   chatOf,
+  filmNext,
   linesOf,
   otherBlock,
   rounded,
   soft,
+  spring,
+  TRIES,
   vertigo,
   VOW,
   WAITING,
@@ -53,6 +56,18 @@ describe('the block they talk about', () => {
 });
 
 describe('how the film moves', () => {
+  it('the camera has a weight: it starts slowly, never swings over and arrives', () => {
+    let at = 1,
+      speed = 0;
+    const way = [at];
+    for (let i = 0; i < 90; i += 1) {
+      [at, speed] = spring(at, speed, 5, 1 / 60);
+      way.push(at);
+    }
+    expect(way[0]! - way[1]!).toBeLessThan(way[5]! - way[6]!);
+    expect(Math.min(...way)).toBeGreaterThanOrEqual(0);
+    expect(at).toBeLessThan(0.01);
+  });
   it('a runner turns a corner in small steps', () => {
     const way = rounded([
       [0, 0, 0],
@@ -83,5 +98,37 @@ describe('how the film moves', () => {
       0, 0, 0.5, 1, 1,
     ]);
     expect(soft(0.1)).toBeLessThan(0.1);
+  });
+});
+
+describe('waiting for the film', () => {
+  const now = {
+    busy: false,
+    began: false,
+    tries: 0,
+    mapComes: false,
+    place: true,
+    waited: 0,
+  };
+  it('begins as soon as there is a place, and ends once after it', () => {
+    expect(filmNext(now)).toBe('ask');
+    expect(filmNext({ ...now, busy: true, tries: 1 })).toBe('wait');
+    expect(filmNext({ ...now, began: true, tries: 1 })).toBe('end');
+  });
+  it('is not lost on a slow computer: it waits as long as the walking map comes', () => {
+    const slow = { ...now, place: false, mapComes: true };
+    expect(filmNext({ ...slow, waited: 26_000 })).toBe('wait');
+    expect(filmNext({ ...slow, waited: 120_000 })).toBe('wait');
+    expect(filmNext({ ...slow, place: true, waited: 120_000 })).toBe('ask');
+  });
+  it('is asked for again when it did not come over a slow line', () => {
+    expect(filmNext({ ...now, tries: 1, waited: 60_000 })).toBe('ask');
+    expect(filmNext({ ...now, tries: TRIES })).toBe('end');
+  });
+  it('does not keep anybody when there is no place for it', () => {
+    const none = { ...now, place: false };
+    expect(filmNext({ ...none, waited: 1000 })).toBe('wait');
+    expect(filmNext({ ...none, waited: 26_000 })).toBe('end');
+    expect(filmNext({ ...none, mapComes: true, waited: 250_000 })).toBe('end');
   });
 });

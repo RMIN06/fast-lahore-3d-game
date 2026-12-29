@@ -50,6 +50,8 @@ export const settingsSchema = z.strictObject({
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
+/** No vehicle gives anybody more speed than this (m/s). */
+export const MOST_PUSH = 20;
 const id = z.number().int();
 export const noteSchema = z.discriminatedUnion('k', [
   /** From the leader or the host: the settings of this offer or match (the ids are the same). */
@@ -62,6 +64,19 @@ export const noteSchema = z.discriminatedUnion('k', [
     k: z.literal('solo'),
     match: soloMatch.optional(),
     s: settingsSchema.optional(),
+  }),
+  /**
+   * From the driver: his vehicle has run into this friend there, who is thrown up
+   * a little (scene/toss.ts). Speeds in m/s, `seed` 0..1.
+   */
+  z.strictObject({
+    k: z.literal('toss'),
+    to: playerIdSchema,
+    x: z.number().min(-2000).max(2000),
+    z: z.number().min(-2000).max(2000),
+    vx: z.number().min(-MOST_PUSH).max(MOST_PUSH),
+    vz: z.number().min(-MOST_PUSH).max(MOST_PUSH),
+    seed: z.number().min(0).max(1),
   }),
   /** He watches this match. */
   z.strictObject({ k: z.literal('view'), id }),

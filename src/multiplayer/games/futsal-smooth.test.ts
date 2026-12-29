@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { rng } from '../../systems/npc';
-import { Line, SPRINT, Track, newMark, stride } from './futsal-smooth';
+import { ahead, Line, newMark, SPRINT, stride, Track } from './futsal-smooth';
 
 /** Messages of somebody who runs `at(t)`, over a line of 80 to 150 ms. */
 function letters(
@@ -63,6 +63,61 @@ function watch(
   }
   return { most, off, behind: line.behind };
 }
+
+/**
+ * His own page stands still for `freeze` seconds, and MiniGameHost gives the
+ * next picture a quarter of a second at most. How long until he is right again,
+ * and the longest step on the way?
+ */
+function frozen(at: (t: number) => { x: number; z: number }, freeze: number) {
+  const { out, mark } = letters(12, at);
+  const line = new Line(),
+    track = new Track(),
+    now = newMark(),
+    step = { x: 0, z: 0 },
+    dt = 1 / 60;
+  let { x, z } = at(0);
+  let own = 0,
+    most = 0,
+    right = 0;
+  for (let time = 0; time < 11; time += dt) {
+    let by = dt;
+    if (time > 6 && time - dt <= 6) {
+      time += freeze;
+      by = 0.25;
+    }
+    // What came meanwhile is read before the first picture, by the old clock.
+    while (out.length && out[0]!.comes <= time) {
+      const { sent } = out.shift()!;
+      line.hear(sent + 500, own);
+      track.add(line, mark(sent));
+    }
+    own += by;
+    line.step(by, own);
+    if (!track.read(now)) continue;
+    const { paused } = line;
+    stride(now.x - x, now.z - z, by, Math.hypot(now.vx, now.vz), step, paused);
+    x += step.x;
+    z += step.z;
+    const is = at(time);
+    if (time <= 6) continue;
+    if (by === dt) most = Math.max(most, Math.hypot(step.x, step.z));
+    // A sprint, a fifth of a second old.
+    if (Math.hypot(is.x - x, is.z - z) > 1) right = time - 6 - freeze;
+  }
+  return { most, right };
+}
+
+describe('after a pause of your own page', () => {
+  const curve = (t: number) => ({ x: 4 * Math.sin(t), z: 4 * Math.cos(t) });
+  for (const freeze of [0.4, 0.65, 0.8, 1.2])
+    test(`${freeze} s: the others are right again soon, and run there`, () => {
+      const { most, right } = frozen(curve, freeze);
+      expect(right).toBeLessThan(0.3);
+      // No jump: less than a third of a metre from one picture to the next.
+      expect(most).toBeLessThan(0.3);
+    });
+});
 
 describe('friends without jumps', () => {
   const curve = (t: number) => ({ x: 4 * Math.sin(t), z: 4 * Math.cos(t) });
@@ -127,5 +182,22 @@ describe('friends without jumps', () => {
     expect(line.hear(0.5, 11)).toBe(false);
     line.step(0.01, 11);
     expect(line.at).toBeLessThan(0.51);
+  });
+});
+
+describe('a runner is drawn a little ahead', () => {
+  test('more on a slow line, but never far', () => {
+    expect(ahead(0, 9)).toBe(0);
+    expect(ahead(0.1, 9)).toBeLessThan(0.1);
+    expect(ahead(0.2, 9)).toBeGreaterThan(ahead(0.1, 9));
+    expect(ahead(0.45, 9)).toBeLessThan(0.2);
+    // The way is guessed already: not twice.
+    expect(ahead(0.2, 9, 0.05) + 0.05).toBeCloseTo(ahead(0.2, 9));
+    expect(ahead(0.2, 9, 1)).toBe(0);
+  });
+  test('at the ball he is where he was told, and it comes evenly', () => {
+    expect(ahead(0.2, 0.5)).toBe(0);
+    for (let d = 0; d < 4; d += 0.05)
+      expect(ahead(0.2, d + 0.05) - ahead(0.2, d)).toBeLessThan(0.012);
   });
 });

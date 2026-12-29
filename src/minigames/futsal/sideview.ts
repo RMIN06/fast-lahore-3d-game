@@ -18,10 +18,16 @@ const FOV = 35,
 /** The camera stops so far before the goal line. */
 const STOP = 7.2;
 /** It looks this far ahead of the ball (s), and towards the goal you attack (m). */
-const AHEAD = 0.42,
-  FORWARD = 1.3;
+const AHEAD = 0.5,
+  FORWARD = 1.5;
 /** How quickly it follows (1/s). */
-const FOLLOW = 3.6;
+const FOLLOW = 4.2;
+/** In front of a goal it comes nearer: so many degrees, from so far off it (m). */
+const GOAL = 5,
+  FROM = 9;
+/** A hard ball shakes it so much (m), for about this long (s). */
+const SHAKE = 0.07,
+  CALM = 0.09;
 
 export interface Seen {
   /** Ball: court metres and speed along the court. */
@@ -43,6 +49,9 @@ export class SideView {
   private speedA = 0;
   private speedB = 0;
   fov = FOV;
+  /** What is left of the last shake (0..1), and its time (s). */
+  private shaken = 0;
+  private time = 0;
   private restore: (() => void) | undefined;
   private open: Side | 0 = 0;
 
@@ -70,7 +79,14 @@ export class SideView {
     return clamp(b * 0.24 + yb * 0.08, -2, 2);
   }
 
+  /** Somebody has hit it hard (0..1). */
+  shake(hard: number) {
+    this.shaken = Math.max(this.shaken, hard);
+  }
+
   update(dt: number, seen: Seen) {
+    this.time += dt;
+    this.shaken *= Math.exp(-dt / CALM);
     // A spring without swinging: it never jerks when the ball is hit.
     const n = Math.max(1, Math.ceil(dt / 0.02)),
       h = dt / n;
@@ -87,7 +103,9 @@ export class SideView {
       Math.abs(seen.a - this.a),
       Math.abs(seen.ya - this.a),
     );
-    const least = FOV - this.near * NEARER;
+    const goal = this.stage.court.length / 2 - Math.abs(seen.a);
+    const least =
+      FOV - this.near * NEARER - GOAL * clamp((FROM - goal) / 5, 0, 1);
     const want = clamp(least + (apart - 7.5) * 2.4, least, WIDE);
     this.fov += (want - this.fov) * (1 - Math.exp(-2.5 * dt));
   }
@@ -95,8 +113,12 @@ export class SideView {
   place(from: Vector3, to: Vector3) {
     const { stage, side, a, b } = this;
     const line = stage.court.width / 2;
-    stage.p(a, side * (line + FAR) + b * 0.35, HIGH, from);
-    stage.p(a, b - side * 0.2, 0.3, to);
+    // Along its own way of looking only, so that a key still means the same.
+    const { shaken, time } = this;
+    const x = shaken * SHAKE * Math.sin(time * 71),
+      y = shaken * SHAKE * Math.sin(time * 93 + 1);
+    stage.p(a + x, side * (line + FAR) + b * 0.35, HIGH + y, from);
+    stage.p(a + x, b - side * 0.2, 0.3 + y, to);
   }
 
   /** Who watches from the camera's side would stand before the feet of the players. */

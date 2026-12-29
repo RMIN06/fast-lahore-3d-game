@@ -4,9 +4,7 @@ import { SettingsPanel } from './SettingsPanel';
 import { ControlsPanel, CreditsPanel } from './ReleaseScreens';
 import { loadedCampus } from '../world/campus';
 import { DAYS, formatTime } from '../systems/time';
-import { useTilt } from './motion';
-import { Backdrop } from './title/Backdrop';
-import letters from './title/letters.webp';
+import { useSide } from './side';
 
 const PANELS = [
   ['settings', 'Settings'],
@@ -15,7 +13,7 @@ const PANELS = [
 ] as const;
 
 /** Title (PRD §5): Continue restores the local save; New game goes to registration. */
-export function TitleScreen() {
+export function TitleScreen({ onNear }: { onNear: (near: boolean) => void }) {
   const setScreen = useAppStore((s) => s.setScreen);
   const continueGame = useAppStore((s) => s.continueGame);
   const peekSave = useAppStore((s) => s.peekSave);
@@ -24,7 +22,7 @@ export function TitleScreen() {
   const [panel, setPanel] = useState<(typeof PANELS)[number][0]>();
   const close = () => setPanel(undefined);
   const [, refresh] = useState(0);
-  const tilt = useTilt<HTMLDivElement>();
+  const side = useSide<HTMLDivElement>();
   const save = peekSave();
   const saved = save?.ok ? save.save : undefined;
   const department = saved
@@ -33,6 +31,10 @@ export function TitleScreen() {
       )?.name
     : undefined;
 
+  useEffect(() => {
+    onNear(Boolean(panel));
+    return () => onNear(false);
+  }, [panel, onNear]);
   useEffect(() => {
     if (!panel) return;
     const key = (event: KeyboardEvent) => {
@@ -43,14 +45,10 @@ export function TitleScreen() {
   }, [panel]);
 
   return (
-    <div
-      className={`screen title-screen${panel ? ' title-screen--panel' : ''}`}
-      ref={tilt}
-    >
-      <Backdrop zoom={panel ? 1.16 : 1.05} />
-      <div className="title-card">
+    <div className="screen title-screen">
+      <div className="side title-card" ref={side}>
         <h1 className="title-letters">
-          <img src={letters} alt="FAST Lahore Campus" draggable={false} />
+          <b>FAST</b> Lahore Campus
         </h1>
         <p className="title-lead">A walk through one day of campus life.</p>
         <p className="title-lead title-touch">
@@ -60,6 +58,7 @@ export function TitleScreen() {
           <button
             className={saved ? 'primary' : undefined}
             disabled={!saved}
+            hidden={!saved}
             onClick={() => continueGame()}
             data-testid="continue"
           >
@@ -112,15 +111,15 @@ export function TitleScreen() {
           )}
           {message && <p className="title-save">{message}</p>}
         </div>
+        <p className="title-legal">
+          Fan-made, not an official FAST NUCES product. Your details stay in
+          this browser. Map data © OpenStreetMap contributors; outlines traced
+          from Esri World Imagery.
+        </p>
       </div>
       {panel === 'settings' && <SettingsPanel onClose={close} />}
       {panel === 'controls' && <ControlsPanel onClose={close} />}
       {panel === 'credits' && <CreditsPanel onClose={close} />}
-      <p className="title-legal">
-        Fan-made, not an official FAST NUCES product. Your details stay in this
-        browser. Map data © OpenStreetMap contributors; outlines traced from
-        Esri World Imagery.
-      </p>
     </div>
   );
 }

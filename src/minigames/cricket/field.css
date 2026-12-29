@@ -144,6 +144,18 @@
   color: var(--chalk);
   font-size: 17px;
 }
+/* The seconds that are left: at zero the field stands as it is. */
+.field-side .field-time {
+  align-self: flex-start;
+  padding: 3px 14px 5px;
+  background: var(--lamp);
+  color: var(--ink);
+  font: 700 22px/1.2 var(--sign, sans-serif);
+}
+.field-side .field-time.is-short {
+  background: var(--leather);
+  color: #fff;
+}
 .field-side kbd {
   flex: none;
   min-width: 26px;

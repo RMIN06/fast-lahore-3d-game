@@ -9,6 +9,7 @@ import {
   now,
   overs,
   thisOver,
+  toGo,
   verdict,
 } from './match';
 import type { Match } from './match';
@@ -33,6 +34,19 @@ describe('cricket match rules', () => {
     count(m, { runs: 0 });
     expect(now(m)).toMatchObject({ striker: 0, balls: 6, runs: 7 });
     expect(overs(7)).toBe('1.1');
+  });
+
+  test('the strip says what is needed, and nothing more once it is over', () => {
+    const m = game(1);
+    expect(toGo(m)).toEqual(['6', 'balls left']);
+    for (let i = 0; i < 5; i += 1) count(m, { runs: 1 });
+    expect(toGo(m)).toEqual(['1', 'ball left']);
+    count(m, { runs: 1 });
+    expect(toGo(m)).toEqual(['Break', 'innings over']);
+    nextInnings(m);
+    expect(toGo(m)).toEqual(['Need 7', 'from 6 balls']);
+    for (let i = 0; i < 6; i += 1) count(m, { runs: 0 });
+    expect(toGo(m)).toEqual(['Result', 'match over']);
   });
 
   test('wide and no-ball: a run, no ball, and a free hit', () => {

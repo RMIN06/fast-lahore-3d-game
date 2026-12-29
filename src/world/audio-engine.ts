@@ -10,9 +10,10 @@ import { SoundBank } from './audio-bank';
 import type { GroupId } from './audio-bank';
 import { GROUPS, namesOf, SURFACES } from './audio-library';
 
-// The Web Audio side of the game's sound. All sounds are our own, synthesised
-// once by src/world/audio-library.ts (in a worker) and played from memory; only
-// footsteps are recordings (src/world/footstep-takes.ts). This file owns the
+// The Web Audio side of the game's sound. Sounds are computed once by
+// src/world/audio-library.ts (in a worker) and played from memory; recordings of
+// the same names take over as they arrive (src/world/audio-recorded.ts, and
+// src/world/footstep-takes.ts for steps). This file owns the
 // mixing desk (buses, echo, limiter), the pool of one-shot voices and the
 // loops. WHAT plays where and when is decided by src/world/audio-director.ts,
 // which `start()` loads.
@@ -136,6 +137,11 @@ const INTERFACE = /^(ui|phone|map|talk)-|^notice$|^your-turn$/;
 const STEADY =
   /^(ui|phone|map|talk|whistle|bell|notice|your-turn|call-|crowd-|cricket-appeal|clap-|go-|checkpoint|well-done|too-bad|power-|duff-)/;
 
+/** People beside a ground: they give way while a commentator speaks. */
+const STANDS = /^crowd-|^applause$/;
+/** What is left of them then: about 5 dB less, so that every word is understood. */
+const UNDER_VOICE = 0.55;
+
 /** Overall loudness of each group on the way out (see reference/shots/sound). */
 const DESK = { ambience: 2.4, effects: 1.7, steps: 1.7, ui: 1.7, echo: 1 };
 /** Steps: nothing below this (Hz), so no thump; and only a hint of the room. */
@@ -246,6 +252,8 @@ export class AudioEngine {
   private buses?: Record<BusId, Bus>;
   private echoes: { node: ConvolverNode; gain: GainNode }[] = [];
   private sends?: GainNode;
+  /** Everybody beside the ground goes through here. */
+  private stands?: GainNode;
   /** The echo that has faded out but is still being computed. */
   private spent?: ConvolverNode | undefined;
   private echo = 0;
@@ -373,6 +381,8 @@ export class AudioEngine {
       steps: this.bus(ctx, this.world, sends, STEP_FLOOR),
       ui: this.bus(ctx, this.master),
     };
+    this.stands = ctx.createGain();
+    this.stands.connect(this.buses.effects.outside);
     for (let i = 0; i < VOICES; i += 1) this.voices.push(newVoice(ctx));
     this.unsubscribe = onSound((id, o) => this.sound(id, o));
   }
@@ -402,6 +412,24 @@ export class AudioEngine {
       t,
       0.05,
     );
+  }
+
+  /** A commentator speaks from `from` to `to` (s, context time): the stands hush. */
+  speaking(from: number, to: number) {
+    const gain = this.stands?.gain;
+    const now = this.out?.currentTime;
+    if (!gain || now === undefined) return;
+    const at = Math.max(now, from - 0.06);
+    gain.cancelScheduledValues(at);
+    gain.setTargetAtTime(UNDER_VOICE, at, 0.07);
+    gain.setTargetAtTime(1, Math.max(at + 0.1, to), 0.35);
+  }
+  /** He stops in the middle of a line. */
+  silent() {
+    const now = this.out?.currentTime;
+    if (now === undefined || !this.stands) return;
+    this.stands.gain.cancelScheduledValues(now);
+    this.stands.gain.setTargetAtTime(1, now, 0.35);
   }
 
   /**
@@ -587,7 +615,8 @@ export class AudioEngine {
     this.play(name, {
       bus: INTERFACE.test(id) ? 'ui' : 'effects',
       at: o.at,
-      gain: hitGain(strength),
+      // No hit is as loud as the one before it (one decibel up or down).
+      gain: hitGain(strength) * (steady ? 1 : 0.89 + Math.random() * 0.22),
       cutoff: steady ? 20000 : hitCutoff(strength),
       rate: steady ? 1 : 0.97 + Math.random() * 0.06,
       delay: o.delay ?? 0,
@@ -663,7 +692,12 @@ export class AudioEngine {
     if (!buffer) return false;
 
     const b = this.buses[bus];
-    const port = voice.path.outside && bus !== 'ui' ? b.outside : b.inside;
+    const port =
+      voice.path.outside && bus !== 'ui'
+        ? bus === 'effects' && STANDS.test(name)
+          ? this.stands!
+          : b.outside
+        : b.inside;
     if (voice.port !== port) {
       if (voice.port) voice.pan.disconnect();
       voice.pan.connect(port);
@@ -751,6 +785,8 @@ export class AudioEngine {
       voices: this.stats.voices,
       dropped: this.stats.dropped,
       megabytes: Math.round(this.bank?.size ?? 0),
+      /** Sounds that are real recordings by now. */
+      recorded: this.bank?.recorded ?? [],
       echo: this.space,
     };
   }
@@ -999,6 +1035,8 @@ class LoopVoice implements Loop {
   private gain?: GainNode;
   private pan?: StereoPannerNode;
   private source?: AudioBufferSourceNode | undefined;
+  /** Between source and filter, to pass from one recording to another. */
+  private fade?: GainNode | undefined;
   private port?: AudioNode | undefined;
   private quietSince = Infinity;
   private g = 0;
@@ -1067,8 +1105,8 @@ class LoopVoice implements Loop {
   rest(now: number) {
     if (!this.source || now - this.quietSince < 2.5) return;
     this.source.stop();
-    this.source.disconnect();
-    this.source = undefined;
+    this.fade?.disconnect();
+    this.source = this.fade = undefined;
     this.pan?.disconnect();
     this.gain?.disconnect();
     this.port = undefined;
@@ -1098,6 +1136,9 @@ class LoopVoice implements Loop {
     if (!port) return;
     if (!this.source && !this.begin(ctx, t, bed)) return;
     this.quietSince = Infinity;
+    // The real recording has arrived while the computed one is playing.
+    const best = this.engine.bank?.get(this.id)?.[this.take];
+    if (best && best !== this.source!.buffer) this.pour(ctx, t, best);
     if (port !== this.port) {
       const last = this.last(bed);
       if (this.port) last.disconnect();
@@ -1142,13 +1183,27 @@ class LoopVoice implements Loop {
     if (!bed) this.gain!.connect(this.pan!);
     put(this.gain!.gain, 0, t);
     this.g = 0;
-    const source = ctx.createBufferSource();
+    this.pour(ctx, t, buffer);
+    return true;
+  }
+  /** Starts a buffer; one that is playing fades out under it. */
+  private pour(ctx: BaseAudioContext, t: number, buffer: AudioBuffer) {
+    const { source: old, fade: before } = this;
+    const source = ctx.createBufferSource(),
+      fade = ctx.createGain();
     source.buffer = buffer;
     source.loop = true;
-    source.connect(this.low);
+    if (old && before) {
+      fade.gain.value = 0;
+      fade.gain.setTargetAtTime(1, t, 0.4);
+      before.gain.setTargetAtTime(0, t, 0.4);
+      old.onended = () => before.disconnect();
+      old.stop(t + 2.5);
+    }
+    source.connect(fade).connect(this.low!);
     source.start(t, Math.random() * buffer.duration);
     this.source = source;
-    return true;
+    this.fade = fade;
   }
 }
 

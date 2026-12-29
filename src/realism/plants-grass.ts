@@ -28,7 +28,7 @@ export function lawnSquare(lawns: readonly P2[][]): {
 
 /** How far the tufts reach from the middle of their field (m): more tufts, a wider and denser carpet. */
 export const grassRadius = (count: number): number =>
-  4.5 + 9 * Math.sqrt(Math.min(1, count / 130_000));
+  4.5 + 9 * Math.sqrt(Math.min(1, count / 180_000));
 
 /** Cells along one side of the coarse map that answers "is there a lawn near here?". */
 const COARSE = 64;
@@ -37,6 +37,7 @@ function lawnMask(
   lawns: readonly P2[][],
   sq: { x: number; z: number; size: number },
   low: readonly Walk[],
+  rough: readonly P2[][],
 ): { texture: THREE.Texture; coarse: Uint8Array } {
   const N = 1024,
     el = document.createElement('canvas');
@@ -51,9 +52,10 @@ function lawnMask(
       c.fill();
     }
   };
-  // Red: lawn. Green: lower ground.
+  // Red: lawn. Green: lower ground, and a third of it where the grass is rough.
   draw(lawns, '#f00');
   c.globalCompositeOperation = 'lighter';
+  draw(rough, '#050');
   draw(
     low.map((l) => l.polygon),
     '#0f0',
@@ -79,12 +81,14 @@ function lawnMask(
 
 /**
  * Short mown grass around the camera. Each instance is a tuft of four one-triangle blades.
- * Tufts shrink and take the colour of the ground texture with distance, so no ring shows.
+ * Half of them stand in a small field near the feet, where one sees single blades. Tufts shrink and take the colour of the ground texture with distance, so no ring shows.
  */
 export function makeGrass(
   lawns: P2[][],
   count: number,
   low: readonly Walk[] = [],
+  /** Those of `lawns` that are not mown and watered: the sports ground, strips beside roads. */
+  rough: readonly P2[][] = [],
 ): GrassMesh {
   let mask: ReturnType<typeof lawnMask> | undefined;
   const sq = lawnSquare(lawns),
@@ -106,7 +110,9 @@ export function makeGrass(
   mat.defines = { ...mat.defines, FEW_SHADOW_READS: '' }; // see shadow-reads.ts
   patch(mat, 'grass', (s) => {
     s.uniforms.uTime = time;
-    s.uniforms.uMask = { value: (mask ??= lawnMask(lawns, sq, low)).texture };
+    s.uniforms.uMask = {
+      value: (mask ??= lawnMask(lawns, sq, low, rough)).texture,
+    };
     s.uniforms.uRadius = radius;
     s.vertexShader = s.vertexShader
       .replace(
@@ -115,7 +121,9 @@ export function makeGrass(
       )
       .replace(
         '#include <beginnormal_vertex>',
-        'vec3 objectNormal = vec3(0.0, 1.0, 0.0);',
+        `// Lit as ground, but no two blades catch quite the same light.
+        float turn = (seed.z + position.z * 0.27) * 6.2831853;
+        vec3 objectNormal = normalize(vec3(cos(turn) * 0.42, 1.0, sin(turn) * 0.42));`,
       )
       .replace(
         '#include <begin_vertex>',
@@ -123,32 +131,40 @@ export function makeGrass(
         // The field sits a little ahead of the viewer; tufts stay fixed to the ground.
         vec2 ahead = -vec2(viewMatrix[0][2], viewMatrix[2][2]);
         vec2 mid = cameraPosition.xz + ahead * uRadius * 0.6;
-        float field = uRadius * 2.0;
+        // Every second tuft belongs to the small field.
+        float close = step(0.5, fract(seed.w * 91.7)), reach = uRadius * mix(1.0, 0.42, close);
+        mid -= ahead * (uRadius - reach) * 0.6;
+        float field = reach * 2.0;
         vec2 base = seed.xy * field;
         base += floor((mid - base) / field + 0.5) * field;
-        vec2 off = abs(base - mid) / uRadius;
-        float near = 1.0 - smoothstep(0.55, 1.0, max(off.x, off.y));
+        vec2 off = abs(base - mid) / reach;
+        float near = 1.0 - smoothstep(0.5, 1.0, max(off.x, off.y));
         float dist = length(base - cameraPosition.xz);
         vec2 mask = texture2D(uMask, (base - vec2(${sq.x.toFixed(2)}, ${sq.z.toFixed(2)})) / ${sq.size.toFixed(2)}).rg;
-        float in01 = smoothstep(0.5, 0.75, mask.r);
-        vec3 lawn = lawnState(base);
-        float b = position.z, straw = step(0.94, fract(seed.w * 7.31));
+        float in01 = smoothstep(0.5, 0.75, mask.r), wild = step(0.2, mask.g) * step(mask.g, 0.5);
+        vec3 lawn = wild > 0.5 ? fieldState(base) : lawnState(base);
+        float b = position.z, straw = step(0.95, fract(seed.w * 7.31));
         float r1 = fract(seed.z * 13.7 + b * 0.37), r2 = fract(seed.w * 17.3 + b * 0.61);
-        float ang = (seed.z + b * 0.27) * 6.2831853, lean = mix(0.25, 1.05, r1) + straw * 2.5;
-        float hgt = mix(0.022, 0.050, r2) * mix(1.0, 0.75, lawn.x) * (1.0 - lawn.y) * in01 * near;
-        hgt *= 1.0 + 0.5 * smoothstep(0.55, 0.75, nValue(base * 2.7));
+        float ang = (seed.z + b * 0.27) * 6.2831853, lean = mix(0.2, 0.95, r1) + straw * 2.2;
+        float clump = smoothstep(0.5, 0.8, nValue(base * 2.7));
+        float hgt = mix(0.026, 0.056, r2) * mix(1.0, 0.7, lawn.x) * (1.0 - lawn.y) * in01 * near;
+        // On the sports ground single bunches grew longer than the rest.
+        hgt *= 1.0 + 0.45 * clump + wild * 1.1 * clump * clump * smoothstep(0.55, 0.8, nValue(base * 0.9 + 7.0));
         vec2 dirv = vec2(cos(ang), sin(ang));
-        float gust = sin(uTime * 1.6 + base.x * 0.5 + base.y * 0.35) * 0.12;
+        // Gusts run over the grass as slow waves; every blade trembles a little in them.
+        float wave = nValue(base * 0.22 - uTime * vec2(0.55, 0.3));
+        vec2 gust = vec2(0.8, 0.45) * (wave * wave * 0.75 + 0.1 * sin(uTime * 5.0 + seed.z * 40.0) * wave);
         // Far blades get wider, so the carpet keeps its density with fewer of them.
-        float wide = (0.0022 + 0.0009 * dist) * step(0.001, hgt) * mix(0.6, 1.0, near);
+        float wide = (0.0019 + 0.0011 * dist) * step(0.001, hgt) * mix(0.6, 1.0, near);
         vec3 transformed = vec3(base.x, ${LAWN_Y} + step(0.5, mask.g) * ${(low[0]?.y ?? 0).toFixed(2)}, base.y);
-        transformed.xz += (vec2(r1, r2) - 0.5) * 0.09 + vec2(-dirv.y, dirv.x) * position.x * wide + dirv * position.y * hgt * (lean + gust);
+        transformed.xz += (vec2(r1, r2) - 0.5) * 0.09 + vec2(-dirv.y, dirv.x) * position.x * wide + (dirv * lean + gust) * position.y * hgt;
         transformed.y += position.y * hgt * mix(1.0, 0.25, straw) + 0.004 * straw * hgt / 0.05;
         vec3 fresh = LAWN_MEAN * mix(vec3(0.80, 0.86, 0.75), vec3(1.35, 1.25, 1.30), r2);
         vec3 ground = LAWN_MEAN * mix(vec3(1.0), LAWN_DRY, lawn.x) * lawn.z;
-        vec3 blade = fresh * mix(vec3(1.0), LAWN_DRY, clamp(lawn.x + (r1 - 0.6) * 0.5, 0.0, 1.0)) * lawn.z * mix(0.55, 1.35, position.y);
+        // Dark at the root, where the blades stand in each other's shade.
+        vec3 blade = fresh * mix(vec3(1.0), LAWN_DRY, clamp(lawn.x + (r1 - 0.6) * 0.5, 0.0, 1.0)) * lawn.z * mix(0.6, 1.5, position.y);
         blade = mix(blade, vec3(0.36, 0.29, 0.15), straw * 0.8);
-        vBlade = mix(blade, ground, smoothstep(0.25, 1.0, dist / (uRadius * 1.5)));
+        vBlade = mix(blade, ground, smoothstep(0.3, 1.0, dist / (uRadius * 1.5)));
         vGlow = position.y * near;`,
       );
     s.fragmentShader = s.fragmentShader

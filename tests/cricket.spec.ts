@@ -88,6 +88,12 @@ const shot = async (page: Page, name: string) => {
  */
 async function bowl(page: Page, n: number) {
   await page.keyboard.press(`Digit${1 + (n % 8)}`);
+  // For another kind of ball the keeper walks up or back, and the bowler
+  // waits for him: only then does a held button mean the run-up.
+  await page.waitForTimeout(250);
+  await expect(page.getByTestId('cricket-word')).toHaveText(/^Set the mark/, {
+    timeout: 12_000,
+  });
   return page.evaluate(
     () =>
       new Promise<{

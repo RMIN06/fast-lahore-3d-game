@@ -1,4 +1,4 @@
-/* The card for somebody who sits in a classroom: a page torn from a register. */
+/* The board for somebody who sits in a classroom. */
 .seat-menu {
   position: fixed;
   right: 20px;
@@ -6,22 +6,21 @@
   z-index: 7;
   width: 340px;
   padding: 14px 16px 12px;
-  border: 1px solid var(--keyline);
-  border-radius: 12px;
-  background: #0c1130e6;
+  border-left: 6px solid var(--lamp);
+  background: #070c1ae0;
   zoom: var(--ui, 1);
-  animation: seat-menu-in 0.35s ease-out;
+  animation: seat-menu-in var(--ui-come) var(--out);
 }
 @keyframes seat-menu-in {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateX(40px);
   }
 }
 .seat-menu h2 {
   margin: 0 0 8px;
-  color: var(--glaze-light);
-  font: 600 19px/1.2 var(--sign);
+  font: 700 24px/1.1 var(--sign);
+  font-stretch: 85%;
 }
 .seat-menu ol {
   display: grid;
@@ -38,7 +37,6 @@
   width: 100%;
   padding: 6px 8px;
   border: 0;
-  border-radius: 8px;
   background: none;
   color: inherit;
   font-family: inherit;

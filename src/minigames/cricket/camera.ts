@@ -5,6 +5,7 @@ import { DEG } from './batting';
 import { runLeft } from './bodies';
 import { RUNUP } from './bowling';
 import { reachOf } from './fields';
+import type { Stroke } from './batting';
 import type { Cricket } from './game';
 
 // Where the picture is taken from.
@@ -31,7 +32,54 @@ export class Lens {
   /** Who the camera looks at after a boundary or a wicket. */
   starred: Athlete | undefined;
 
+  /** How hard the last blow still shakes the picture, 0..1. */
+  private blow = 0;
+  private shakes = 0;
+  /** The camera at the rope that waits for a sure four or six. */
+  private rope = 0;
+
   constructor(private readonly g: Cricket) {}
+
+  /** Bat, stumps: the picture jumps a little and is still again at once. */
+  jolt(strength: number) {
+    this.blow = Math.max(this.blow, strength);
+  }
+  private shaken(dt: number, fov: number) {
+    const { blow } = this;
+    if (blow < 0.02) return fov;
+    this.shakes += dt;
+    this.blow = blow * Math.exp(-9 * dt);
+    at.y += 0.035 * blow * Math.sin(this.shakes * 71);
+    look.y += 0.05 * blow * Math.sin(this.shakes * 83);
+    return fov - 3.5 * blow;
+  }
+  /** Low at the rope, a few steps beside the place where the ball goes over it. */
+  private atRope(s: Stroke) {
+    const { stage, ground, play, shown } = this.g;
+    if (!s.sure || play.phase === 'flight') return false;
+    const reach = reachOf(ground, s.angle);
+    if (reach < 27) return false;
+    const c = Math.cos(s.angle),
+      n = Math.sin(s.angle);
+    const gone = Math.hypot(play.ball.x - ground.crease, play.ball.z);
+    if (this.rope !== this.g.balls && gone < reach - 15) return false;
+    // To the side that is nearer the middle of the ground.
+    const side = n > 0 ? 1 : -1;
+    const d = reach - 3.2;
+    stage.p(
+      ground.crease - c * d + n * side * 5.5,
+      -n * d - c * side * 5.5,
+      1.15,
+      at,
+    );
+    look.copy(shown.position);
+    look.y = Math.max(look.y, stage.court.y + 0.5);
+    if (this.rope !== this.g.balls) {
+      this.rope = this.g.balls;
+      stage.cutTo(at, look);
+    }
+    return true;
+  }
 
   /** Your player beside the menu, which has the left of the picture. */
   portrait(from: Vector3, to: Vector3) {
@@ -78,8 +126,9 @@ export class Lens {
       stage.p(half - 6, -0.1, 0.9, to);
     } else if (this.g.batting) {
       // Over the keeper's head at a spinner, before him at a quick one.
-      stage.p(half + 4.7, 0.95, 2.9, from);
-      stage.p(half - 9.5, -0.1, 0.3, to);
+      // Before the leaves that hang down behind him.
+      stage.p(half + 4, 0.92, 2.75, from);
+      stage.p(half - 9.5, -0.1, 0.35, to);
     } else {
       stage.p(-half - 6.4, -1.5, 3.7, from);
       stage.p(half - 5.5, -0.1, 0.4, to);
@@ -146,7 +195,7 @@ export class Lens {
             : this.g.tv
               ? TV.fov
               : this.g.batting
-                ? 42
+                ? 45
                 : 28,
       gaze = 3;
     if (this.g.intro) return stage.film(dt, at, look, fov, 5, 5);
@@ -187,6 +236,9 @@ export class Lens {
         gaze = 7;
       }
       fov = 38;
+    } else if (after && this.g.phase !== 'end' && this.atRope(s)) {
+      fov = 48;
+      gaze = 9;
     } else if (after) {
       // From the other side of the bat, so the ball runs away into the picture.
       const back = s.angle + Math.PI;
@@ -213,10 +265,11 @@ export class Lens {
         const far = Math.hypot(look.x - at.x, look.z - at.z);
         const high = s.up > 0.3;
         fov = clamp(54 - far * 0.65, high ? 38 : 26, 50);
-        // A high ball stays in the upper half: the ground is never lost.
+        // A high ball stays in the upper half: the ground is never lost, not
+        // even behind the strip with the score.
         look.y = Math.min(
           look.y,
-          at.y + far * Math.tan(((fov / 2 - 5) * Math.PI) / 180),
+          at.y + far * Math.tan(((fov / 2 - 9) * Math.PI) / 180),
         );
         gaze = 6;
         if (this.cutIn < 99 && this.cutIn > 0) {
@@ -248,6 +301,7 @@ export class Lens {
       gaze = 6;
     }
     this.starred = star;
+    fov = this.shaken(dt, fov);
     stage.film(dt, at, look, fov, 3, gaze);
   }
 }

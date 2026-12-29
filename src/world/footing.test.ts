@@ -7,7 +7,7 @@ import { insideInterior } from '../systems/interior';
 import type { Vec3 } from '../systems/npc';
 import type { Vec2 } from '../types/campus';
 import { loadedCampus } from './campus';
-import { drawnGroundAt, Footing, footingAt, REACH } from './footing';
+import { drawnGroundAt, Footing, footingAt, REACH, soleAt } from './footing';
 import { interiorLayouts, outdoorGroundAt } from './interiors';
 import { createNpcSim, wayBetween } from './npc-world';
 
@@ -214,4 +214,35 @@ test('a crowd costs next to nothing', () => {
   const each = (performance.now() - start) / 200;
   console.log(`60 people: ${each.toFixed(3)} ms a frame`);
   expect(each).toBeLessThan(2);
+});
+
+test('every foot finds its own step on the stairs inside', () => {
+  let seen = 0;
+  for (const { frame, ramps } of interiorLayouts(loadedCampus.campus))
+    for (const { rect, y0, y1 } of ramps) {
+      seen += 1;
+      const v = (rect.v0 + rect.v1) / 2;
+      const levels = new Set<number>();
+      for (let k = 1; k < 200; k += 1) {
+        const u = rect.u0 + ((rect.u1 - rect.u0) * k) / 200,
+          ramp = y0 + ((y1 - y0) * k) / 200;
+        const y = soleAt(
+          frame.origin[0] + u * frame.u[0] + v * frame.v[0],
+          frame.origin[1] + u * frame.u[1] + v * frame.v[1],
+          ramp,
+        );
+        // The walking ramp goes through the middle of the steps.
+        expect(Math.abs(y! - ramp)).toBeLessThan(0.1);
+        levels.add(Math.round(y! * 1000));
+      }
+      expect(levels.size).toBeGreaterThan(10);
+    }
+  expect(seen).toBeGreaterThan(0);
+});
+
+test('outdoors a foot stands on what is drawn, and never on another level', () => {
+  const [x, , z] = at([40, 1.6]);
+  const ground = drawnGroundAt(x, z);
+  expect(soleAt(x, z, ground + 0.1)).toBeCloseTo(ground, 2);
+  expect(soleAt(x, z, ground + 3)).toBeUndefined();
 });

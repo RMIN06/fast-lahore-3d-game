@@ -121,7 +121,6 @@ const SEEN: Record<string, Record<string, Seen>> = {
   },
   'src/ui/title': {
     depth: ['6db68e79b06a', 'none', '2026-12-27'],
-    letters: ['29420a1065b3', 'none', '2026-12-27'],
     view: ['1beeb00d4dbe', 'none', '2026-12-27'],
   },
 };

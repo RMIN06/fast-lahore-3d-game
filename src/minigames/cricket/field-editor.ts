@@ -13,6 +13,7 @@ import {
 } from './fields';
 import type { OwnField } from './fields';
 import type { Ground } from './play';
+import { HURRY_UP } from './time-limit';
 import './field.css';
 
 // The plan on which the player sets his own field: the ground from above, seen
@@ -71,6 +72,8 @@ export class FieldEditor {
   private before: readonly (readonly [number, number])[] = [];
   private answer: 'saved' | 'left' | undefined;
   private page: Page | undefined;
+  /** The field with which it was opened. */
+  private opened = '';
 
   constructor(readonly ground: Ground) {}
 
@@ -80,6 +83,7 @@ export class FieldEditor {
     this.answer = undefined;
     this.chosen = 0;
     this.stand(field);
+    this.opened = JSON.stringify(this.field);
     if (globalThis.document?.body) this.page ??= new Page(this);
     this.page?.show(true);
     this.draw();
@@ -87,6 +91,17 @@ export class FieldEditor {
   /** Esc: close without a change; the next `update` answers 'left'. */
   leave(): void {
     if (this.open) this.answer = 'left';
+  }
+  /** The time for it is over: the field stands as it is, if it is allowed. */
+  timeUp(): void {
+    if (!this.open || this.answer) return;
+    const as = JSON.stringify(this.field);
+    if (as === this.opened || this.faults.length) this.leave();
+    else this.save();
+  }
+  /** Seconds that are left for it. */
+  time(left: number): void {
+    this.page?.time(left);
   }
   /** Space: keep it, if it is allowed. */
   save(): void {
@@ -175,6 +190,8 @@ class Page {
   private readonly dots: { g: Element; ghost: Element; way: Element }[] = [];
   private readonly rows: { row: HTMLElement; parts: HTMLElement[] }[] = [];
   private readonly verdict: HTMLElement;
+  private readonly clock: HTMLElement;
+  private shown = '';
   private readonly keep: HTMLButtonElement;
   /** From the pointer to the man, while he is dragged. */
   private grip: readonly [number, number] | undefined;
@@ -196,8 +213,10 @@ class Page {
       'p',
       side,
       'field-lead',
-      'The match waits. Put your five men where you want them, not on the red.',
+      'Put your five men where you want them, not on the red. When the time is up, the field stands as it is.',
     );
+    this.clock = put('p', side, 'field-time');
+    this.clock.dataset.testid = 'field-time';
     const ready = put('div', side, 'field-ready');
     put('span', ready, '', 'Start from');
     const first = editor.places.now.length;
@@ -240,6 +259,13 @@ class Page {
     document.body.append(root);
   }
 
+  time(left: number) {
+    const text = `${Math.ceil(left)}`;
+    if (text === this.shown) return;
+    this.shown = text;
+    this.clock.textContent = text;
+    this.clock.classList.toggle('is-short', left <= HURRY_UP);
+  }
   show(on: boolean) {
     this.grip = undefined;
     this.root.hidden = !on;

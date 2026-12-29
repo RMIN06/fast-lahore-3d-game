@@ -14,6 +14,7 @@ import { holdDuff } from '../../systems/duff-control';
 import { loadedCampus } from '../../world/campus';
 import { CampusMap } from '../CampusMap';
 import { useTilt } from '../motion';
+import { useSide } from '../side';
 import { MessagesTab, TasksTab, TimetableTab } from '../PhoneTabs';
 import { PHONE_APPS } from './apps';
 import { BUILT_IN, FAITH_APPS, parentOf, startsAfresh } from './built-in';
@@ -78,6 +79,7 @@ export function Phone() {
   const openApp = usePhoneStore((s) => s.openApp);
   const from = usePhoneStore((s) => s.from);
   const tilt = useTilt<HTMLElement>();
+  useSide('down', 170, tilt);
   const glass = useRef<HTMLDivElement>(null);
   const extra =
     PHONE_APPS.find((a) => a.id === open) ??

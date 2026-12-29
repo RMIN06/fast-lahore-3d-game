@@ -43,6 +43,19 @@ export const KICKS: Record<Kicked, readonly [Motion, Motion]> = {
   heel: [BACK_HEEL, BACK_HEEL_L],
 };
 
+/** A shot with less power than this, from nearer than this (m), is placed: it bends. */
+export const PLACED = 0.62,
+  BENDS = 9;
+/**
+ * Spin about the upright axis (rad/s) for a placed shot that goes `along` the
+ * court to `to` across it: out round the keeper and back in at the post.
+ */
+export const curl = (along: number, to: number) =>
+  Math.sign(along) * Math.sign(to) * 95 * Math.min(1, Math.abs(to));
+/** So long a chip at the goal is in the air (s): over a keeper who comes out. */
+export const chipTime = (metres: number) =>
+  Math.min(1.4, Math.max(1, 0.85 + metres * 0.045));
+
 /** The shot for a ball at this height, this far from the goal. */
 export function shotFor(
   height: number,
@@ -53,7 +66,7 @@ export function shotFor(
   if (height > HEAD) return 'header';
   if (height > AIR) return 'volley';
   if (power < 0.2 && metres < 9) return 'poke';
-  if (metres < 7.5 && power < 0.62) return luck < 0.72 ? 'placed' : 'laces';
+  if (metres < BENDS && power < PLACED) return luck < 0.72 ? 'placed' : 'laces';
   return 'laces';
 }
 

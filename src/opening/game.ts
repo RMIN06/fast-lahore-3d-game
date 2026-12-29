@@ -30,17 +30,18 @@ import { walkMap } from '../state/npc-store';
 import { strike } from '../state/weather-store';
 import { playSound } from '../systems/audio-events';
 import { pointInPolygon } from '../systems/campus-geometry';
+import { playerConfigFor } from '../systems/player-controller';
 import { DEFAULT_AVATAR } from '../systems/save';
 import { WEATHERS } from '../systems/weather';
 import { CharacterRig, personFor } from '../world/character-mesh';
 import { loadedCampus } from '../world/campus';
 import { outdoorBaseAt } from '../world/interiors';
-import { linesOf, otherBlock, rounded, soft, vertigo } from './script';
+import { linesOf, otherBlock, rounded, soft, spring, vertigo } from './script';
 import type { LineId } from './script';
 import { openingSeen, useOpeningStore } from './store';
 import type { OpeningState } from './store';
 
-// "The last night": a film of about a minute and a quarter, and nothing to press.
+// "The last night": a film of a little more than a minute, and nothing to press.
 // Storm, a guard with a torch, somebody who runs with the last box, the red button.
 // Black. Four years earlier: the same friend, whom one does not know yet.
 // Esc twice goes on to the next part.
@@ -73,19 +74,21 @@ const RUN = 105,
   /** So near behind one he is in the chase (m). */
   BEHIND = 5.5;
 const SECONDS = {
-  sky: 4.6,
-  light: 2.8,
-  feet: 1.5,
-  runner: 3,
-  side: 2.3,
-  rise: 2.8,
-  hide: 5.9,
-  boxes: 2.1,
-  chase: 4,
-  black: 5.2,
-  morning: 4.4,
-  leave: 5.2,
+  sky: 4,
+  light: 2.4,
+  feet: 1.3,
+  runner: 2.6,
+  side: 2,
+  rise: 2.4,
+  hide: 5.1,
+  boxes: 1.8,
+  chase: 3.6,
+  black: 3.9,
+  morning: 3.8,
+  leave: 4.6,
 };
+/** Behind the hedge: he calls, one sees the face, he goes on (s). */
+const HIDE = { heard: 1.3, face: 1.95, goes: 3.75 };
 /** Everything is drawn once behind the black (pictures). */
 const WARM = 32;
 /** Esc again within these seconds. */
@@ -101,19 +104,19 @@ interface Beat {
 }
 /** What the two say, and from where one sees it. */
 const TALK: readonly Beat[] = [
-  { line: 'where', shot: 'theirs', seconds: 2.5, friend: 'social.explainOne' },
-  { line: 'first', shot: 'mine', seconds: 2.4, you: 'social.explain' },
-  { line: 'lost', shot: 'two', seconds: 2.6, friend: 'social.laughHand' },
-  { line: 'sleep', shot: 'mine', seconds: 2.4, you: 'social.explainOne' },
-  { line: 'friends', shot: 'low', seconds: 2.7, friend: 'social.explain' },
+  { line: 'where', shot: 'theirs', seconds: 2.3, friend: 'social.explainOne' },
+  { line: 'first', shot: 'mine', seconds: 2.2, you: 'social.explain' },
+  { line: 'lost', shot: 'two', seconds: 2.4, friend: 'social.laughHand' },
+  { line: 'sleep', shot: 'mine', seconds: 2.3, you: 'social.explainOne' },
+  { line: 'friends', shot: 'low', seconds: 2.5, friend: 'social.explain' },
   {
     line: 'name',
     shot: 'hands',
-    seconds: 3.2,
+    seconds: 3,
     friend: 'social.shakeWarm',
     you: 'social.shakeWarm',
   },
-  { line: 'remember', shot: 'close', seconds: 3 },
+  { line: 'remember', shot: 'close', seconds: 2.8 },
 ];
 
 const forward = (yaw: number): [number, number] => [
@@ -134,6 +137,31 @@ const indoors = (way: readonly Vec3[]): boolean => {
     if (inside) return true;
   }
   return false;
+};
+
+/** A heavy thing on a spring without swinging: `now` goes to `to` and keeps its speed. */
+const drag = (
+  now: THREE.Vector3,
+  speed: THREE.Vector3,
+  to: THREE.Vector3,
+  ease: number,
+  dt: number,
+) => {
+  now.x = pull(now, speed, to, 'x', ease, dt);
+  now.y = pull(now, speed, to, 'y', ease, dt);
+  now.z = pull(now, speed, to, 'z', ease, dt);
+};
+const pull = (
+  now: THREE.Vector3,
+  speed: THREE.Vector3,
+  to: THREE.Vector3,
+  axis: 'x' | 'y' | 'z',
+  ease: number,
+  dt: number,
+): number => {
+  const [value, left] = spring(now[axis] - to[axis], speed[axis], ease, dt);
+  speed[axis] = left;
+  return to[axis] + value;
 };
 
 /** The player as others see them. */
@@ -205,6 +233,8 @@ export class LastNight extends WorldGame {
   private along = 0;
   private aside = 1;
   private readonly cover: Cover;
+  /** The camera of the last run, seen from its runner. */
+  private readonly front: Vec3;
   private readonly home: { position: Vec3; yaw: number };
   private night?: (() => void) | undefined;
   private readonly loops: FxLoop[] = [];
@@ -223,7 +253,14 @@ export class LastNight extends WorldGame {
   private readonly aim = new THREE.Vector3();
   private readonly eyeNow = new THREE.Vector3();
   private readonly aimNow = new THREE.Vector3();
+  /** How fast the camera moves: it has a weight, so it starts late and stops late. */
+  private readonly eyeSpeed = new THREE.Vector3();
+  private readonly aimSpeed = new THREE.Vector3();
+  private readonly eyeWas = new THREE.Vector3();
+  private readonly aimWas = new THREE.Vector3();
   private cut = true;
+  /** The first picture after a cut: the camera is in the movement already. */
+  private fresh = false;
   private side: readonly [number, number] = [1, 0];
 
   constructor(ctx: MiniGameContext) {
@@ -233,6 +270,7 @@ export class LastNight extends WorldGame {
       { campus } = loadedCampus,
       query = walkMap.query!;
     this.body = app.profile?.avatar.body ?? DEFAULT_AVATAR.body;
+    this.eyes = playerConfigFor(this.body).eyeHeight;
     const spawn = app.spawn!;
     this.home = { position: [...spawn.position], yaw: spawn.yaw };
     this.places = placesOf(campus, query);
@@ -306,6 +344,7 @@ export class LastNight extends WorldGame {
     this.long = wayLength(this.way);
     this.last = rounded(walk(query, to, line) ?? [to, line]);
     this.cover = this.findCover();
+    this.front = this.findFront();
 
     this.you = new You(this.root);
     this.hero = new Hero(this.root);
@@ -423,6 +462,45 @@ export class LastNight extends WorldGame {
           best = { along: from, aside };
         }
       }
+    return best;
+  }
+  /**
+   * Where the camera runs in front of the last run (ahead, up, aside): no parked car
+   * near the lens or between it and the runner. The low one is the best picture, so it
+   * wins where it is as free as a higher one.
+   */
+  private findFront(): Vec3 {
+    const run = (SECONDS.chase / 2) * PACE * 1.1;
+    let best: Vec3 = [5.2, 0.7, 0.7],
+      most = -Infinity;
+    for (const up of [0.7, 1.3, 1.8])
+      for (const ahead of [5.2, 4.2])
+        for (const aside of [0.7, -0.7, 0.2, 1.4, -1.4]) {
+          let free = 0;
+          for (let n = 0; n <= 8; n += 1) {
+            const { at, yaw } = pointAlong(this.last, BEHIND + (run * n) / 8),
+              [fx, fz] = forward(yaw);
+            at[1] = outdoorBaseAt(at[0], at[2]);
+            const eye: Vec3 = [
+              at[0] + fx * ahead + fz * aside,
+              at[1] + up,
+              at[2] + fz * ahead - fx * aside,
+            ];
+            // To both sides of the lens, and past both shoulders of the runner.
+            const clear =
+              this.room(eye, fz, 0, -fx, 1) >= 1 &&
+              this.room(eye, -fz, 0, fx, 1) >= 1 &&
+              [-0.5, 0, 0.5].every((x) =>
+                this.sees(eye, [at[0] + fz * x, at[1], at[2] - fx * x]),
+              );
+            if (clear) free += 1;
+          }
+          const score = free - up * 0.4 - Math.abs(ahead - 5.2) * 0.2;
+          if (score > most) {
+            most = score;
+            best = [ahead, up, aside];
+          }
+        }
     return best;
   }
   /** Something low beside the way (a car, a wall) with room behind it for the guard. */
@@ -576,16 +654,27 @@ export class LastNight extends WorldGame {
     cam.updateProjectionMatrix();
   }
   /**
-   * One picture: from `eye` to `aim`. The camera follows them softly (`ease`, 1/s;
-   * 0 = exactly), is held by a hand and never goes under the ground.
+   * One picture: from `eye` to `aim`. The camera follows them like something heavy
+   * (`ease`, 1/s; 0 = exactly), is held by a hand and never goes under the ground.
    */
   private shoot(dt: number, fov: number, hand = 1, ease = 0, roll = 0) {
     const { camera } = this.ctx,
-      { t, eyeNow, aimNow } = this,
-      k = this.cut || !ease ? 1 : 1 - Math.exp(-dt * ease);
+      { t, eyeNow, aimNow } = this;
+    if (this.cut || !ease) {
+      eyeNow.copy(this.eye);
+      aimNow.copy(this.aim);
+    } else {
+      if (this.fresh && dt > 0) {
+        this.eyeSpeed.subVectors(this.eye, this.eyeWas).divideScalar(dt);
+        this.aimSpeed.subVectors(this.aim, this.aimWas).divideScalar(dt);
+      }
+      drag(eyeNow, this.eyeSpeed, this.eye, ease, dt);
+      drag(aimNow, this.aimSpeed, this.aim, ease, dt);
+    }
+    this.fresh = this.cut || !ease;
     this.cut = false;
-    eyeNow.lerp(this.eye, k);
-    aimNow.lerp(this.aim, k);
+    this.eyeWas.copy(this.eye);
+    this.aimWas.copy(this.aim);
     camera.position.set(
       eyeNow.x +
         0.01 * hand * (Math.sin(t * 1.7) + 0.5 * Math.sin(t * 3.1 + 2)),
@@ -681,9 +770,10 @@ export class LastNight extends WorldGame {
   // ---- the film
 
   protected play(dt: number) {
+    if (this.quit) return;
     if (this.leaving >= 0) {
       this.leaving += dt;
-      if (this.leaving > 0.55) this.close();
+      if (this.leaving > 0.4) this.close();
       return;
     }
     this.s += dt;
@@ -712,7 +802,7 @@ export class LastNight extends WorldGame {
       this.toBlack();
     } else {
       this.leaving = 0;
-      lookTo({ black: 1 }, 0.45);
+      lookTo({ black: 1 }, 0.3);
     }
     return true;
   }
@@ -764,11 +854,11 @@ export class LastNight extends WorldGame {
       [fx, fz] = forward(toBlock),
       k = soft(this.s / SECONDS.sky);
     if (this.now(0.5, dt)) strike(160);
-    if (this.now(2.3, dt)) {
+    if (this.now(2, dt)) {
       strike(220);
       this.drum(1, 0.5);
     }
-    if (this.now(4, dt)) this.speak('out', 2.9);
+    if (this.now(3.3, dt)) this.speak('out', 2.8);
     const back = 40 - 27 * k,
       aside = 24 - 21 * k;
     this.eye.set(
@@ -777,7 +867,7 @@ export class LastNight extends WorldGame {
       line[2] - fz * back + fx * aside,
     );
     this.aim.set(middle[0], line[1] + 10 - 4 * k, middle[2]);
-    this.shoot(dt, 50 - 14 * k, 2, 0, 0.05 * (1 - k));
+    this.shoot(dt, 50 - 14 * k, 2, 7, 0.05 * (1 - k));
     if (this.s < SECONDS.sky) return;
     this.show({ title: undefined });
     this.lead = undefined;
@@ -843,6 +933,12 @@ export class LastNight extends WorldGame {
     this.pulse(dt, 0.5 - 0.12 * (this.along / this.long));
     return { at, yaw: this.you.yaw };
   }
+  /** Whoever carries the camera runs as well: a push with every step. */
+  private steps(strength = 1) {
+    const step = Math.abs(Math.sin(this.t * 9));
+    this.eye.y += 0.045 * strength * (step - 0.6);
+    this.aim.y += 0.02 * strength * (step - 0.6);
+  }
   /** Shoes in the puddles. */
   private feet(dt: number) {
     const { at, yaw } = this.runs(dt);
@@ -851,7 +947,7 @@ export class LastNight extends WorldGame {
     this.shoot(dt, 42, 2, 14, 0.06 * this.aside);
     if (this.s < SECONDS.feet) return;
     this.run('runner', 18, [3.6, 0.6, 0.9]);
-    this.speak('hurry', 2.8);
+    this.speak('hurry', 2.5);
     playSound('phone-buzz');
   }
   /** Low in front of the runner; the lightning shows the face. */
@@ -863,15 +959,17 @@ export class LastNight extends WorldGame {
       at,
       yaw,
       4.6 - 2.3 * soft(k),
-      0.4 + 0.75 * soft(k),
+      // Low at first, then over whatever stands beside the way.
+      0.4 + 0.95 * soft(Math.min(1, k * 1.6)),
       0.9 * this.aside,
       1.05 + 0.32 * k,
     );
     this.lampBeside(at, yaw, -this.aside);
-    this.shoot(dt, 40, 3, 10);
+    this.steps();
+    this.shoot(dt, 40, 3, 10, -0.03 * this.aside);
     if (this.s < SECONDS.runner) return;
     this.run('side', 38, [0.3, 1.2, 5.2]);
-    this.speak('light', 2.2);
+    this.speak('light', 2);
   }
   /** Beside the runner, through whatever stands between. */
   private beside(dt: number) {
@@ -886,7 +984,7 @@ export class LastNight extends WorldGame {
   private rise(dt: number) {
     const { at, yaw } = this.runs(dt),
       k = soft(this.s / SECONDS.rise);
-    if (this.now(1.3, dt)) strike(300);
+    if (this.now(1.1, dt)) strike(300);
     this.from(at, yaw, -1.3 - 6 * k, 1.35 + 3.6 * k, 0.6, 1.1, 7 * k);
     this.lamp(
       new THREE.Vector3(this.eye.x, at[1] + 2.2, this.eye.z),
@@ -922,41 +1020,43 @@ export class LastNight extends WorldGame {
     this.box.light(this.s % 0.9 < 0.25 ? 1 : 0.1, 0.8);
     this.box.tick(this.t);
     const here = yawTo(guard.at, at);
-    if (this.now(1.5, dt)) {
+    if (this.now(HIDE.heard, dt)) {
       this.speak('caught', 2);
       this.drum(1.3, 0.5);
     }
-    if (this.now(3.9, dt)) strike(140);
-    if (this.now(4.4, dt)) {
+    if (this.now(3.3, dt)) strike(140);
+    if (this.now(HIDE.goes, dt)) {
       this.speak('cat', 1.7);
       heartbeat(84, 0.6);
       guard.body.goto([stop, to], 1.5);
     }
     const looks =
-      this.s < 1.5
+      this.s < HIDE.heard
         ? yawTo(from, stop) + 0.35 * Math.sin(this.s * 3)
-        : this.s < 4.4
-          ? here + 0.22 * Math.sin((this.s - 1.5) * 2.1)
+        : this.s < HIDE.goes
+          ? here + 0.22 * Math.sin((this.s - HIDE.heard) * 2.1)
           : yawTo(stop, to);
-    if (this.s > 1.4 && this.s < 4.4) guard.body.face(at);
+    if (this.s > HIDE.heard && this.s < HIDE.goes) guard.body.face(at);
     guard.act(dt, looks, 5);
-    if (this.s < 2.2) {
+    if (this.s < HIDE.face) {
       // Over the back: the box blinks, and his light comes nearer.
       this.from(at, yaw, -2.5, 1.55, 0.9, 0.95, 3);
       this.shoot(dt, 44 - 3 * this.s, 1.5);
-    } else if (this.s < 4.35) {
+    } else if (this.s < HIDE.goes) {
       // The face; the light goes over it.
-      if (this.now(2.2, dt)) this.cut = true;
-      const k = (this.s - 2.2) / 2.15;
+      if (this.now(HIDE.face, dt)) this.cut = true;
+      const k = (this.s - HIDE.face) / (HIDE.goes - HIDE.face);
+      // Near, with a wide lens: a post of the rope fence stands a metre away.
+      const far = 0.94 - 0.06 * k;
       this.eye.set(
-        at[0] + fx * 0.25 + this.side[0] * (0.95 - 0.15 * k),
+        at[0] + fx * 0.35 + this.side[0] * far,
         at[1] + 1,
-        at[2] + fz * 0.25 + this.side[1] * (0.95 - 0.15 * k),
+        at[2] + fz * 0.35 + this.side[1] * far,
       );
-      this.aim.set(at[0] + fx * 0.22, at[1] + 0.9, at[2] + fz * 0.22);
-      this.shoot(dt, 36, 2);
+      this.aim.set(at[0] + fx * 0.2, at[1] + 0.92, at[2] + fz * 0.2);
+      this.shoot(dt, 54, 2);
     } else {
-      if (this.now(4.35, dt)) this.cut = true;
+      if (this.now(HIDE.goes, dt)) this.cut = true;
       this.from(at, yaw, -3.1, 1.9, -0.8, 0.95, 4);
       this.shoot(dt, 38, 1.5);
     }
@@ -1081,11 +1181,14 @@ export class LastNight extends WorldGame {
     const turn = this.you.yaw;
     if (this.s < half) {
       // In front of the runner, with a long lens: he comes nearer.
-      this.from(at, turn, 5.2, 0.7, 0.7, 1.15);
+      const [ahead, up, aside] = this.front;
+      this.from(at, turn, ahead, up, aside, 1.15);
+      this.steps(0.8);
       this.shoot(dt, 30, 4, 10, 0.03);
     } else {
       // At the back of the runner: the friend, the table, the block.
       this.from(at, turn, -2.1, 1.25, 0.8, 1.2, 5);
+      this.steps(1.4);
       this.shoot(dt, 58, 5, 12, -0.04);
     }
     if (this.s < SECONDS.chase) return;
@@ -1113,9 +1216,9 @@ export class LastNight extends WorldGame {
     const { line, toBlock } = this.places,
       [fx, fz] = forward(toBlock),
       { button } = this.table,
-      face = 1.6,
-      him = 4,
-      hand = 5,
+      face = 1.4,
+      him = 3.7,
+      hand = 4.6,
       face3 = new THREE.Vector3(
         line[0] + fx * 0.6,
         line[1] + 1.5,
@@ -1128,7 +1231,7 @@ export class LastNight extends WorldGame {
     this.blink(dt, Math.max(0.12, 0.4 - this.s * 0.06));
     if (this.now(face, dt) || this.now(him, dt) || this.now(hand, dt))
       this.cut = true;
-    if (this.now(1.9, dt)) this.speak('began', 2.6);
+    if (this.now(1.7, dt)) this.speak('began', 2.6);
     if (this.now(1, dt)) strike(260);
     if (this.now(him, dt)) {
       // He nearly has them.
@@ -1137,12 +1240,12 @@ export class LastNight extends WorldGame {
         line[1],
         line[2] - fz * 6.5 - fx * 0.8,
       ]);
-      slowMotion(0.45, 1.1);
+      slowMotion(0.5, 0.9);
       this.drum(1.2, 0.5);
     }
     if (this.now(hand, dt)) {
       this.hero.do('press');
-      slowMotion(0.42, 1.5);
+      slowMotion(0.45, 1.3);
     }
     if (this.s >= him && this.s < hand) {
       const g = this.guard.body;
@@ -1216,11 +1319,11 @@ export class LastNight extends WorldGame {
     this.go('black');
   }
   private black(dt: number) {
-    if (this.now(0.9, dt) && !this.quiet) {
+    if (this.now(0.7, dt) && !this.quiet) {
       fxPlay('fx-bomb-boom', { gain: 1.1 });
       fxPlay('fx-bomb-ringing', { gain: 0.6, delay: 0.5 });
     }
-    if (this.now(0.5, dt)) {
+    if (this.now(0.3, dt)) {
       this.night?.();
       this.night = undefined;
       this.hero.show(false);
@@ -1235,7 +1338,7 @@ export class LastNight extends WorldGame {
       this.friend.doing = undefined;
       this.friend.put(this.ahead(8, 3));
     }
-    if (this.now(this.quiet ? 0.7 : 2, dt)) {
+    if (this.now(this.quiet ? 0.5 : 1.5, dt)) {
       this.show({
         title: {
           kind: 'years',
@@ -1246,10 +1349,10 @@ export class LastNight extends WorldGame {
       this.drum(1.3);
     }
     // Behind the black the day is drawn already.
-    if (this.s > 0.7) this.dayView(0, 0.001);
+    if (this.s > 0.4) this.dayView(0, 0.001);
     if (this.s < SECONDS.black - (this.quiet ? 1.3 : 0)) return;
     this.go('morning');
-    lookTo({ black: 0 }, 1.4);
+    lookTo({ black: 0, edges: 0.15 }, 1);
     this.show({
       title: { kind: 'place', big: 'Day one', small: 'Monday, 11:04' },
     });
@@ -1282,7 +1385,7 @@ export class LastNight extends WorldGame {
   }
   private morning(dt: number) {
     this.dayView(soft(this.s / SECONDS.morning), dt);
-    if (this.now(1.9, dt)) {
+    if (this.now(1.3, dt)) {
       const to = this.ahead(1.3, 0.15);
       this.friend.goto(
         walk(walkMap.query!, this.friend.at, to) ?? [this.friend.at, to],
@@ -1338,11 +1441,11 @@ export class LastNight extends WorldGame {
     this.friend.update(dt);
     switch (b.shot) {
       case 'theirs': // over the player's shoulder
-        this.from(you, toIt, -0.8 + 0.16 * k, 1.66, -0.5, 1.5);
+        this.shoulder(you, toIt, k, -1);
         this.aim.set(it[0], it[1] + 1.5, it[2]);
         return this.shoot(dt, 38, 1);
       case 'mine': // over the shoulder of the other one
-        this.from(it, toYou, -0.75 + 0.14 * k, 1.64, 0.5, 1.5);
+        this.shoulder(it, toYou, k, 1);
         this.aim.set(you[0], you[1] + 1.48, you[2]);
         return this.shoot(dt, 36, 1);
       case 'two': // half round both of them
@@ -1353,22 +1456,26 @@ export class LastNight extends WorldGame {
         this.aim.set(it[0], it[1] + 1.46, it[2]);
         return this.shoot(dt, 46 - 5 * k, 1);
       case 'hands': {
-        // The hands, and up to the faces.
-        const up = soft((this.s - 1) / 1.4);
-        this.from(
-          mid,
-          toIt + Math.PI / 2,
-          0.95 + 1.1 * up,
-          1.02 + 0.4 * up,
-          0,
-          1 + 0.34 * up,
-        );
+        // The hands and both faces above them, a little nearer when they meet.
+        this.from(mid, toIt + Math.PI / 2, 2.25 - 0.3 * k, 1.4, 0, 1.33);
         return this.shoot(dt, 40, 1);
       }
-      case 'close': // nearer and nearer
-        this.from(it, toYou, 1.15 - 0.3 * k, 1.55, 0.16, 1.53);
+      case 'close': {
+        // Nearer and nearer. She is smaller than he is.
+        const face = this.body === 'female' ? 1.47 : 1.57;
+        this.from(it, toYou, 1.15 - 0.25 * k, face, 0.16, face);
         return this.shoot(dt, 30 - 5 * k, 1.2);
+      }
     }
+  }
+  /**
+   * Over a shoulder. A head without hair to be seen, under a hijab, is a large smooth
+   * shape from behind: there the camera stands so that it only cuts the edge.
+   */
+  private shoulder(at: Vec3, yaw: number, k: number, side: 1 | -1) {
+    if (this.body === 'female')
+      this.from(at, yaw, -0.42 + 0.1 * k, 1.6, side * 0.66, 1.5);
+    else this.from(at, yaw, -0.78 + 0.15 * k, 1.65, side * 0.5, 1.5);
   }
   private farewell() {
     heartbeat(0);
@@ -1383,11 +1490,14 @@ export class LastNight extends WorldGame {
       1.7,
     );
   }
-  /** One goes, turns round once more and waves; the camera goes into one's own eyes. */
+  /**
+   * One goes, turns round once more, waves and runs to his class; the camera goes into
+   * one's own eyes. When play begins he is a small figure far down the way.
+   */
   private leave(dt: number) {
     const you = this.home.position,
       { yaw } = this.home,
-      k = soft((this.s - 1.6) / (SECONDS.leave - 1.6)),
+      k = soft((this.s - 1.5) / (SECONDS.leave - 1.6)),
       [fx, fz] = forward(yaw);
     if (this.s <= dt) {
       this.you.rig.group.visible = true;
@@ -1396,12 +1506,20 @@ export class LastNight extends WorldGame {
         this.room([you[0], you[1] + 1.9, you[2]], -fx, 0, -fz, 3) - 0.35,
       );
     }
-    if (this.now(2.6, dt)) {
+    if (this.now(1.4, dt)) {
       this.friend.goto(undefined);
       this.friend.face(you);
       this.friend.doing = 'social.waveFar';
     }
-    if (this.now(2.2, dt)) {
+    if (this.now(2.7, dt)) {
+      const far = this.ahead(24, 2.6);
+      this.friend.doing = undefined;
+      this.friend.goto(
+        walk(walkMap.query!, this.friend.at, far) ?? [this.friend.at, far],
+        4.6,
+      );
+    }
+    if (this.now(1.8, dt)) {
       this.show({
         title: { kind: 'game', big: 'FAST LAHORE', small: 'It begins now.' },
       });
@@ -1413,19 +1531,20 @@ export class LastNight extends WorldGame {
       you,
       yaw,
       -Math.max(0.6, this.behind) * (1 - k),
-      1.62 + 0.4 * (1 - k),
+      this.eyes + 0.4 * (1 - k),
       -0.55 * (1 - k),
-      1.6,
+      this.eyes,
       8,
     );
     // The own head is not in the way of the own eyes.
     if (k > 0.55) this.you.rig.group.visible = false;
     this.shoot(dt, 46 + (FOV.first - 46) * k, 1 - k);
     if (this.s < SECONDS.leave) return;
-    this.show({ title: undefined });
-    this.leaving = 0.3;
-    lookTo({ black: 1 }, 0.2);
+    // This is the picture that play begins with: no black, only the bars open.
+    this.close();
   }
+  /** So high the player looks at the world. */
+  private readonly eyes: number;
   /** Room for the camera at one's back in the last picture (m). */
   private behind = 0;
 
