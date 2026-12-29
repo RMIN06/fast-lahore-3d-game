@@ -59,7 +59,7 @@ const THEM: Look = team('#a5304a', { number: '3', bottom: '#1f222b' });
 const RED = '#a5304a',
   PADDLE = '#d8372b',
   HIS_PADDLE = '#2b3047';
-const SCORE = { name: 'Nofal', color: RED } as const;
+const SCORE = { name: 'Haris', color: RED } as const;
 
 // ---------------------------------------------------------------- the basement
 
