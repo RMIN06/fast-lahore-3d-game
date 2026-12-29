@@ -26,6 +26,7 @@ await page.addInitScript(() =>
   ),
 );
 await page.goto(`http://127.0.0.1:${process.env.PORT ?? 5173}/`);
+await page.getByTestId('first-picture').click();
 await page.getByRole('button', { name: 'New game' }).click();
 await page.getByLabel('Roll number *').fill('23L-1234');
 await page.getByLabel('Department *').selectOption('cs');

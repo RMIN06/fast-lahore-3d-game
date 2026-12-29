@@ -284,6 +284,48 @@ export class Around implements Surroundings, ExitWorld {
     }
   }
 
+  /** Free way behind the bumper (m), at most `most`: walls, people, vehicles. */
+  behind(v: Motion, most: number): number {
+    const { origin, dir } = this.flat;
+    const [hx, hz] = v.spec.half;
+    dir.x = -Math.cos(v.yaw);
+    dir.y = 0;
+    dir.z = Math.sin(v.yaw);
+    origin.y = v.y + 0.45;
+    let least = most;
+    for (const side of [0, 0.85, -0.85]) {
+      const x = v.worldX(v.spec.mid - hx, side * hz),
+        z = v.worldZ(v.spec.mid - hx, side * hz);
+      // From a little inside, so that what touches the bumper is seen as well.
+      origin.x = x - dir.x * 0.3;
+      origin.z = z - dir.z * 0.3;
+      const hit = this.world.castRay(
+        this.flat,
+        least + 0.3,
+        true,
+        undefined,
+        undefined,
+        this.player,
+      );
+      if (hit) least = Math.max(0, hit.timeOfImpact - 0.3);
+    }
+    const near = (x: number, z: number, r: number) => {
+      const dx = x - v.x,
+        dz = z - v.z;
+      const far = dx * dir.x + dz * dir.z - (hx - v.spec.mid),
+        beside = Math.abs(dx * dir.z - dz * dir.x);
+      if (far > -0.3 && beside < hz + r)
+        least = Math.min(least, Math.max(0, far - r));
+    };
+    for (const p of this.people)
+      if (Math.abs(p.y - v.y) < 1.4) near(p.x, p.z, p.r);
+    if (this.loose)
+      for (const b of [this.loose.awake, this.loose.low])
+        for (const { motion: m } of b)
+          if (m !== v && Math.abs(m.y - v.y) < 1.4) near(m.x, m.z, 0.8);
+    return least;
+  }
+
   // ---- where one gets out ----
 
   floor(x: number, z: number, y: number): number | undefined {

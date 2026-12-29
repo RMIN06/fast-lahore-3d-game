@@ -5,6 +5,7 @@ import { LoadingSide } from '../ui/LoadingSide';
 import { useAppStore } from '../state/app-store';
 import { fetchBetween } from '../world/downloads';
 import { mayStartEarly, savesData, warmUp } from '../world/warm-up';
+import { whenQuiet } from '../ui/title/quiet';
 import { listenForArrows } from '../ui/arrow-focus';
 
 // The title and registration pages open at once; the game itself (graphics and
@@ -47,10 +48,13 @@ function useHeadStart(): boolean {
   useEffect(() => {
     if (!headStart) return;
     let timer: ReturnType<typeof setTimeout>,
+      quiet: (() => void) | undefined,
       live = true;
     const go = () =>
       void loadGame().then(
-        () => live && setEarly(true),
+        () => {
+          if (live) quiet = whenQuiet(() => setEarly(true));
+        },
         () => {
           if (live) timer = setTimeout(go, TRY_AGAIN_MS);
         },
@@ -59,6 +63,7 @@ function useHeadStart(): boolean {
     return () => {
       live = false;
       clearTimeout(timer);
+      quiet?.();
     };
   }, []);
   return early;

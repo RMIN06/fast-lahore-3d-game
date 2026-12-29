@@ -33,6 +33,7 @@ export type InputAction =
   | 'punch'
   | 'kick'
   | 'dodge'
+  | 'showAll'
   | `choice${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`;
 
 /** Key codes use KeyboardEvent.code; mouse buttons use Mouse0 (left) / Mouse2 (right). */
@@ -69,6 +70,8 @@ export const INPUT_MAP: Record<InputContext, Record<string, InputAction>> = {
     KeyR: 'punch',
     KeyC: 'kick',
     KeyZ: 'dodge',
+    // Held: everything of the HUD is there again (src/ui/Hud.tsx).
+    Tab: 'showAll',
     Escape: 'pause',
   },
   dialogue: { ...choices, Escape: 'pause' },
@@ -101,6 +104,7 @@ export const INPUT_MAP: Record<InputContext, Record<string, InputAction>> = {
     KeyP: 'phone',
     KeyM: 'map',
     KeyT: 'timePanel',
+    Tab: 'showAll',
     Mouse0: 'primary',
     Mouse2: 'secondary',
     Escape: 'pause',

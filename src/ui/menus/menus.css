@@ -1,0 +1,184 @@
+/*
+ * A page of the menus (MenuPage.tsx): a glass card at the left with its parts and a
+ * list, the living game at the right. Only transform and opacity move.
+ */
+.page {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  height: var(--screen-h);
+  color: var(--paper-white);
+  animation: page-comes var(--t-come) var(--e-come);
+}
+@keyframes page-comes {
+  from {
+    opacity: 0;
+  }
+}
+.page::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #120b24a6, #120b2400 72%);
+}
+.page--veil::before {
+  background: linear-gradient(150deg, #1d1335b8, #3a1538a8 62%, #7a2f2a94);
+  backdrop-filter: blur(9px) saturate(1.15);
+}
+.page > * {
+  position: relative;
+}
+.page h2 {
+  font: 700 var(--ui-title) / 0.95 var(--sign);
+  font-stretch: 75%;
+  letter-spacing: -0.01em;
+}
+.page__card {
+  position: absolute;
+  inset: var(--hud-edge) auto var(--hud-edge) var(--hud-edge);
+  display: flex;
+  flex-direction: column;
+  width: min(760px, calc(var(--screen-w) - 2 * var(--hud-edge)));
+  padding: 24px 26px 16px;
+  animation: card-comes var(--t-come) var(--e-come);
+}
+.page__body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 158px minmax(0, 1fr);
+  gap: 22px;
+  min-height: 0;
+  margin-top: 16px;
+}
+.page__body:not(:has(> .page__parts)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.page__parts {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.page__parts button {
+  position: relative;
+  min-height: 40px;
+  background: none;
+  box-shadow: none;
+  color: var(--paper-dim);
+  text-align: left;
+}
+.page__parts button::before {
+  content: '';
+  position: absolute;
+  inset: 9px auto 9px 3px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--marigold);
+  opacity: 0;
+  transform: scaleY(0.2);
+  transition:
+    transform var(--t-pop) var(--e-come),
+    opacity var(--t-pop);
+}
+.page__parts button[aria-current='true'] {
+  background: #fff7ea1f;
+  color: var(--paper-white);
+}
+.page__parts button[aria-current='true']::before {
+  opacity: 1;
+  transform: none;
+}
+.page__list {
+  min-height: 0;
+  margin-right: -14px;
+  padding: 4px 14px 14px 4px;
+  overflow: hidden auto;
+  scroll-padding: 14px 0;
+  scrollbar-color: #fff7ea55 transparent;
+  scrollbar-width: thin;
+}
+.page__foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  margin-top: 12px;
+}
+.page__foot > button {
+  flex: none;
+}
+.page__foot kbd {
+  margin: 0 0 3px 8px;
+}
+/* One line about what is chosen. Two rows have room, so nothing jumps. */
+.page__say {
+  flex: 1;
+  min-height: 2.6em;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.page p.page__say {
+  display: flex;
+  align-items: center;
+  color: var(--paper-white);
+}
+.page__aside {
+  position: absolute;
+  top: var(--hud-edge);
+  right: var(--hud-edge);
+  bottom: var(--hud-edge);
+  left: calc(760px + 2 * var(--hud-edge));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 14px;
+  pointer-events: none;
+}
+.page__aside > * {
+  pointer-events: auto;
+}
+/* The frame that glides from button to button (use-glide.ts). */
+.glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  opacity: 0;
+  box-shadow:
+    0 0 0 3px var(--marigold),
+    0 8px 26px #0008;
+  pointer-events: none;
+}
+.glide.is-on {
+  opacity: 1;
+}
+@media (max-width: 1080px) {
+  .page__card {
+    width: min(680px, calc(var(--screen-w) - 2 * var(--hud-edge)));
+  }
+  .page__aside {
+    left: calc(680px + 2 * var(--hud-edge));
+  }
+}
+@media (max-height: 640px) {
+  .page__card {
+    padding: 16px 22px 10px;
+  }
+  .page h2 {
+    font-size: 36px;
+  }
+  .page__body {
+    margin-top: 10px;
+  }
+  .page__parts button {
+    min-height: 36px;
+  }
+  .page__foot {
+    margin-top: 6px;
+  }
+}
+/* The gliding frame is the ring there. */
+:root .page [data-glide]:focus {
+  outline: none;
+}

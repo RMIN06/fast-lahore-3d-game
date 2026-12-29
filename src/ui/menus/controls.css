@@ -1,0 +1,97 @@
+.controls .controls-table + .controls-table {
+  margin-top: 26px;
+}
+.controls .controls-table caption {
+  padding-top: 4px;
+}
+.controls-table tr.is-down {
+  background: #ffb22438;
+}
+.controls-table tr.is-down kbd {
+  background: var(--marigold);
+  box-shadow: 0 1px 0 #8a5c06;
+  transform: translateY(2px);
+}
+.keys-way kbd + kbd {
+  margin-left: 4px;
+}
+.keys-way > i {
+  margin: 0 7px;
+  color: var(--paper-dim);
+  font:
+    400 14px 'Segoe UI Variable Text',
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+}
+.controls .page__aside {
+  justify-content: center;
+}
+.keyboard {
+  width: 100%;
+  max-width: 760px;
+  padding: 18px;
+}
+.keyboard svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.key rect {
+  fill: #fff7ea1a;
+}
+.key text {
+  fill: #d9cce080;
+  font-family: var(--sign);
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.key:is(.is-move, .is-act, .is-open) text {
+  fill: var(--dusk);
+}
+.key.is-move rect {
+  fill: #4fd3cb;
+}
+.key.is-act rect {
+  fill: var(--paper-white);
+}
+.key.is-open rect {
+  fill: #ff9db0;
+}
+.key.is-down rect {
+  fill: var(--marigold);
+}
+.key.is-down text {
+  fill: var(--dusk);
+}
+.keyboard ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 14px 0 0;
+  padding: 0;
+  font-size: 14px;
+  list-style: none;
+}
+.keyboard li::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 7px;
+  border-radius: 3px;
+  background: var(--paper-white);
+}
+.keyboard li.is-move::before {
+  background: #4fd3cb;
+}
+.keyboard li.is-open::before {
+  background: #ff9db0;
+}
+/* Beside the list there is no room for it. */
+@media (max-width: 1180px) {
+  .controls .page__aside {
+    display: none;
+  }
+}

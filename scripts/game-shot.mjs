@@ -30,6 +30,7 @@ await page.addInitScript(
   process.env.GRAPHICS ?? 'medium',
 );
 await page.goto(`http://localhost:${process.env.PORT ?? 5180}/`);
+await page.getByTestId('first-picture').click();
 await page.getByRole('button', { name: 'New game' }).click();
 await page.getByLabel('Roll number *').fill('23L-1234');
 await page.getByLabel('Department *').selectOption('cs');

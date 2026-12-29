@@ -3,7 +3,7 @@ import { useDriveStore } from '../../driving/store';
 import { inviteOf, offerFor } from '../../minigames/world/offers';
 import { useAppStore } from '../../state/app-store';
 import { useInviteStore } from '../../state/invite-store';
-import { useMiniGameStore } from '../../state/minigame-store';
+import { friendsFirst, useMiniGameStore } from '../../state/minigame-store';
 import { usePlayerStore } from '../../state/player-store';
 import { useTaskStore } from '../../state/task-store';
 import { skyMinutes } from '../../state/pretend';
@@ -12,6 +12,7 @@ import { useWorldStore } from '../../state/world-store';
 import { skyAt } from '../../systems/sky';
 import { sunTimes } from '../../systems/time';
 import { placeName } from '../../world/places';
+import { againFor } from './again';
 
 /** Nobody is asked before they have looked around, nor two things in a row (ms). */
 const FIRST_MS = 45_000,
@@ -20,6 +21,31 @@ const FIRST_MS = 45_000,
 
 /** Offers a game around the campus when the weather, the hour or the place fits. */
 export function WorldOffers() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const { active, last, start } = useMiniGameStore.getState();
+      const again = againFor(
+        {
+          code: e.code,
+          repeat: e.repeat,
+          onControl:
+            e.target instanceof HTMLElement &&
+            e.target.matches('button, input, select, textarea, a'),
+        },
+        {
+          playing: Boolean(active),
+          covered: useAppStore.getState().overlay !== null,
+          friends: Boolean(friendsFirst.current),
+          last,
+        },
+      );
+      if (!again) return;
+      e.preventDefault();
+      start(again.id, again.mode);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   useEffect(() => {
     let next = Date.now() + FIRST_MS;
     const timer = window.setInterval(() => {

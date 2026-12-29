@@ -10,6 +10,8 @@ import {
 } from '../realism/people';
 import type { Level, LevelHandle, PersonId } from '../realism/people';
 import type { ActName } from '../realism/acts';
+import type { MotionInput } from '../realism/people-motion';
+import { shadeBodies } from '../realism/contact-shade';
 
 // The characters the game places: a saved avatar or an NPC's look, mapped onto
 // the invented people of src/realism/people.ts (art/people.py, own work on CC0
@@ -179,8 +181,15 @@ export class CharacterRig extends PersonRig {
     this.move({ state, distance, dt, act, seat });
   }
 
+  /** Whoever moves has a shade under the feet (src/realism/contact-shade.ts). */
+  override move(input: MotionInput): void {
+    shadeBodies.add(this);
+    super.move(input);
+  }
+
   /** Free the rig; the crowd it belongs to lets go of it as well. */
   override dispose(): void {
+    shadeBodies.delete(this);
     this.shared?.rigs.delete(this);
     super.dispose();
   }

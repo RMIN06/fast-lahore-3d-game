@@ -87,7 +87,9 @@ describe('on the campus', () => {
         }
         expect(within(car.x, car.z, campus.boundary.polygon!)).toBe(true);
         // Like anybody else: back a little and round it.
-        still = car.speed < 0.3 ? still + 1 : Math.max(0, still - 0.5);
+        // (With its back to a wall it waits for the gas and does not go back for ever.)
+        if (back > 0) still = 0;
+        else still = car.speed < 0.3 ? still + 1 : Math.max(0, still - 0.5);
         if (still > 40 && gas && back < 0) {
           gas = 0;
           steer = -steer || 1;

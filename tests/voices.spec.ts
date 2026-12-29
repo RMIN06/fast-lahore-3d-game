@@ -4,7 +4,7 @@ import type * as SalamStore from '../src/state/salam-store';
 import type * as PlayerStore from '../src/state/player-store';
 import type * as TaskStore from '../src/state/task-store';
 import type * as Greetings from '../src/systems/greetings';
-import { goToPlace, startNewGame } from './helpers';
+import { goToPlace, startNewGame, toMenu } from './helpers';
 
 // M16: people greet the player with recorded salams; the text shows it as well.
 
@@ -100,6 +100,7 @@ test('people greet with a salam, a voice and a text; G answers', async ({
   });
   // Not part of the first load: the title page fetches the game ahead.
   await page.goto('/');
+  await toMenu(page);
   await expect(page.getByRole('button', { name: 'New game' })).toBeVisible();
   await page.waitForTimeout(4000);
   expect(fetched).toEqual([]);

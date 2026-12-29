@@ -7,8 +7,8 @@ import type { SaveStorage } from './save';
 
 const key = (name: string) => `fast-lahore.keep.${name}.v1`;
 
-/** What a game notes: best results, own runs, a story one has begun. */
-const OF_GAMES = /^(world-best|sport-best|ghost-.+|examweek)$/;
+/** What a game notes: best results, the goal of the day, own runs, a story one has begun. */
+const OF_GAMES = /^(world-best|sport-best|daily|ghost-.+|examweek)$/;
 let aside: SaveStorage | undefined;
 
 /**

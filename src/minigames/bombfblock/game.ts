@@ -27,6 +27,7 @@ import type { Circle } from '../../driving/parts';
 import { carFor } from '../free/car';
 import { LastNight } from '../../opening/game';
 import { LAST_NIGHT } from '../../opening/script';
+import { bestOf, clockText, noteBest } from '../world/best';
 import { WorldGame } from '../world/flow';
 import { Beacon } from '../world/marks';
 import { Somebody } from '../world/people';
@@ -1484,6 +1485,7 @@ export class BombGame extends WorldGame {
     this.film(true);
   }
   protected won() {
+    const quick = noteBest('bombfblock', Math.round(this.t), true);
     this.finish({
       summary: 'F Block is gone. One cup of chai survived, still hot.',
       score: { points: 50, caught: this.caught },
@@ -1493,6 +1495,9 @@ export class BombGame extends WorldGame {
           ? `${GUARD} saw you ${this.caught === 1 ? 'once' : `${this.caught} times`}.`
           : `${GUARD} never saw you.`,
         'Nobody was inside. F Block stands again when you look the next time.',
+        quick
+          ? `New best: ${clockText(this.t, false)}`
+          : `Done in ${clockText(this.t, false)} · your best ${clockText(bestOf('bombfblock') ?? this.t, false)}`,
       ],
     });
   }

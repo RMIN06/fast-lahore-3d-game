@@ -1,40 +1,49 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { clearSave, useAppStore } from '../state/app-store';
 import { SettingsPanel } from './SettingsPanel';
 import { ControlsPanel, CreditsPanel } from './ReleaseScreens';
 import { loadedCampus } from '../world/campus';
 import { DAYS, formatTime } from '../systems/time';
-import { useSide } from './side';
+import { frontWindow } from './title/arcade';
+import { Arches } from './title/Arches';
+import { fetchAhead } from './title/scenes';
+import type { SceneId } from './title/scenes';
+import { useSheet } from './title/stage';
+import { rememberArch, useFarewell } from './title/travel';
+import { Evening } from './title/Evening';
+import { Word } from './title/Word';
+import { wishForFriends } from './title/with-friends';
 
-const PANELS = [
-  ['settings', 'Settings'],
-  ['controls', 'Controls'],
-  ['credits', 'Credits'],
-] as const;
+type Panel = 'settings' | 'controls' | 'credits';
+
+interface Item {
+  id: string;
+  label: string;
+  scene: SceneId;
+  small?: boolean;
+  head: string;
+  text: string;
+  go: () => void;
+}
 
 /** Title (PRD §5): Continue restores the local save; New game goes to registration. */
-export function TitleScreen({ onNear }: { onNear: (near: boolean) => void }) {
+export function TitleScreen() {
   const setScreen = useAppStore((s) => s.setScreen);
   const continueGame = useAppStore((s) => s.continueGame);
   const peekSave = useAppStore((s) => s.peekSave);
   const message = useAppStore((s) => s.saveMessage);
   const clock = useAppStore((s) => s.settings.clock);
-  const [panel, setPanel] = useState<(typeof PANELS)[number][0]>();
-  const close = () => setPanel(undefined);
+  const [panel, setPanel] = useState<Panel>();
+  const [chosen, setChosen] = useState<string>();
+  const [sure, setSure] = useState(false);
   const [, refresh] = useState(0);
-  const side = useSide<HTMLDivElement>();
+  const page = useSheet<HTMLDivElement>();
+  const close = () => setPanel(undefined);
   const save = peekSave();
   const saved = save?.ok ? save.save : undefined;
-  const department = saved
-    ? loadedCampus.campus.departments.find(
-        (d) => d.id === saved.profile.departmentId,
-      )?.name
-    : undefined;
+  const who = saved && (saved.profile.displayName || saved.profile.rollNumber);
 
-  useEffect(() => {
-    onNear(Boolean(panel));
-    return () => onNear(false);
-  }, [panel, onNear]);
+  useEffect(fetchAhead, []);
   useEffect(() => {
     if (!panel) return;
     const key = (event: KeyboardEvent) => {
@@ -44,82 +53,210 @@ export function TitleScreen({ onNear }: { onNear: (near: boolean) => void }) {
     return () => window.removeEventListener('keydown', key);
   }, [panel]);
 
+  // The next page opens out of the arch that is in front now.
+  const leave = (go: () => void) => {
+    rememberArch(frontWindow());
+    go();
+  };
+  useFarewell(page, 'going--under', 900);
+
+  const items: Item[] = [
+    {
+      id: 'new',
+      label: 'New game',
+      scene: 'arrive',
+      head: 'A new student',
+      text: saved
+        ? 'New game replaces your saved game.'
+        : 'Show your card at the gate and walk in.',
+      go: () => {
+        wishForFriends(false);
+        leave(() => setScreen('register'));
+      },
+    },
+    {
+      id: 'friends',
+      label: 'Play with friends',
+      scene: 'meet',
+      head: 'Open a room',
+      text: 'Send your friends the code. You walk the same campus and play every match together.',
+      go: () => {
+        wishForFriends(true);
+        leave(() => (saved ? continueGame() : setScreen('register')));
+      },
+    },
+    {
+      id: 'settings',
+      label: 'Settings',
+      scene: 'six',
+      small: true,
+      head: 'Settings',
+      text: 'Picture, sound and clock.',
+      go: () => setPanel('settings'),
+    },
+    {
+      id: 'controls',
+      label: 'Controls',
+      scene: 'kick',
+      small: true,
+      head: 'Controls',
+      text: 'Every key on one page.',
+      go: () => setPanel('controls'),
+    },
+    {
+      id: 'credits',
+      label: 'Credits',
+      scene: 'read',
+      small: true,
+      head: 'Credits',
+      text: 'Who made what, and every licence.',
+      go: () => setPanel('credits'),
+    },
+  ];
+  if (saved) {
+    const department =
+      loadedCampus.campus.departments.find(
+        (d) => d.id === saved.profile.departmentId,
+      )?.name ?? saved.profile.departmentId;
+    const when =
+      clock === 'fast'
+        ? `${DAYS[saved.time.day]} ${formatTime(saved.time.minutes)}`
+        : 'Lahore time';
+    items.unshift({
+      id: 'continue',
+      label: 'Continue',
+      scene: 'late',
+      head: 'Go on where you stopped',
+      text: `${who} · ${department} · ${when}`,
+      go: () => {
+        wishForFriends(false);
+        leave(continueGame);
+      },
+    });
+    items.push({
+      id: 'delete',
+      label: sure ? 'Yes, delete it' : 'Delete save',
+      scene: 'guard',
+      small: true,
+      head: sure ? 'Are you sure?' : `Delete ${who}?`,
+      text: sure
+        ? 'Press it once more. This cannot be undone.'
+        : 'Your saved game will be gone. You are asked once more.',
+      go: () => {
+        if (!sure) return setSure(true);
+        clearSave();
+        setSure(false);
+        setChosen('new');
+        refresh((n) => n + 1);
+      },
+    });
+  }
+  const at = Math.max(
+    0,
+    items.findIndex((item) => item.id === chosen),
+  );
+  const now = items[at]!;
+  const choose = (id: string) => {
+    if (id === now.id) return;
+    setSure(false);
+    setChosen(id);
+  };
+
   return (
-    <div className="screen title-screen">
-      <div className="side title-card" ref={side}>
-        <h1 className="title-letters">
-          <b>FAST</b> Lahore Campus
+    <div
+      className={`screen start title-screen ${panel ? 'title-screen--reads' : ''}`}
+      ref={page}
+    >
+      <Evening at={at} />
+      <div className="sheet sheet--right">
+        <Arches items={items} chosen={at} />
+      </div>
+      <div className="words title-words">
+        <h1 className="logo" aria-label="FAST Lahore Campus">
+          <Word text="Fast Lahore" align="xMinYMid" />
         </h1>
-        <p className="title-lead">A walk through one day of campus life.</p>
-        <p className="title-lead title-touch">
-          You need a keyboard and a mouse: please open it on a computer.
-        </p>
-        <div className="menu title-menu">
-          <button
-            className={saved ? 'primary' : undefined}
-            disabled={!saved}
-            hidden={!saved}
-            onClick={() => continueGame()}
-            data-testid="continue"
-          >
-            Continue
-          </button>
-          {saved && (
-            <p className="title-save" data-testid="save-summary">
-              {saved.profile.displayName || saved.profile.rollNumber} ·{' '}
-              {department ?? saved.profile.departmentId} ·{' '}
-              {clock === 'fast'
-                ? `${DAYS[saved.time.day]} ${formatTime(saved.time.minutes)}`
-                : 'Lahore time'}
-            </p>
+        <nav className="title-list" aria-label="Main menu">
+          {/* Always there, so that a page without a saved game can say so. */}
+          {!saved && (
+            <button hidden disabled data-testid="continue">
+              Continue
+            </button>
           )}
+          {items.map(({ id, label, small, go }) => (
+            <MenuLine
+              key={id}
+              label={label}
+              small={small ?? false}
+              on={id === now.id}
+              primary={id === items[0]!.id}
+              testId={id === 'continue' ? 'continue' : `menu-${id}`}
+              onChoose={() => choose(id)}
+              onGo={go}
+            />
+          ))}
+        </nav>
+        <div className="title-tell" key={now.id + String(sure)}>
+          <h2>{now.head}</h2>
+          <p data-testid={now.id === 'continue' ? 'save-summary' : undefined}>
+            {now.text}
+          </p>
           {save && !save.ok && (
-            <p className="title-save title-save--bad" role="alert">
+            <p className="title-tell__bad" role="alert">
               Saved game could not be loaded: {save.error}
             </p>
           )}
-          <button
-            className={saved ? undefined : 'primary'}
-            onClick={() => setScreen('register')}
-          >
-            New game
-          </button>
-          {saved && (
-            <p className="title-save">New game replaces your saved game.</p>
-          )}
-          <div className="title-row">
-            {PANELS.map(([id, label]) => (
-              <button
-                key={id}
-                aria-expanded={panel === id}
-                onClick={() => setPanel(panel === id ? undefined : id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {saved && (
-            <button
-              className="link"
-              onClick={() => {
-                clearSave();
-                refresh((n) => n + 1);
-              }}
-            >
-              Delete save
-            </button>
-          )}
-          {message && <p className="title-save">{message}</p>}
+          {message && <p role="status">{message}</p>}
+          <p className="start__touch">
+            You need a keyboard and a mouse: please open it on a computer.
+          </p>
         </div>
         <p className="title-legal">
           Fan-made, not an official FAST NUCES product. Your details stay in
           this browser. Map data © OpenStreetMap contributors; outlines traced
           from Esri World Imagery.
         </p>
+        <p className="start__keys" aria-hidden>
+          <kbd>↑</kbd>
+          <kbd>↓</kbd> choose <kbd>Enter</kbd> go
+        </p>
       </div>
       {panel === 'settings' && <SettingsPanel onClose={close} />}
       {panel === 'controls' && <ControlsPanel onClose={close} />}
       {panel === 'credits' && <CreditsPanel onClose={close} />}
     </div>
+  );
+}
+
+function MenuLine({
+  label,
+  small,
+  on,
+  primary,
+  testId,
+  onChoose,
+  onGo,
+}: {
+  label: string;
+  small: boolean;
+  on: boolean;
+  primary: boolean;
+  testId: string;
+  onChoose: () => void;
+  onGo: () => void;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  return (
+    <button
+      ref={ref}
+      className={`title-line ${small ? 'title-line--small' : ''} ${on ? 'is-on' : ''} ${primary ? 'primary' : ''}`}
+      data-testid={testId}
+      aria-label={label}
+      onFocus={onChoose}
+      // The mouse and the keys choose the same way; there is only ever one.
+      onPointerMove={() => ref.current?.focus({ preventScroll: true })}
+      onClick={onGo}
+    >
+      {label}
+    </button>
   );
 }

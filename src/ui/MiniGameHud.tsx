@@ -8,6 +8,7 @@ import { useConductStore } from '../state/conduct-store';
 import { useMiniGameStore } from '../state/minigame-store';
 import { useTaskStore } from '../state/task-store';
 import { keepsBest } from '../systems/best-results';
+import { DailyLine } from './DailyGoal';
 import { KeysBar } from './KeysBar';
 import { MatchBoard } from './MatchBoard';
 import { useSide } from './side';
@@ -41,6 +42,9 @@ export function MiniGameHud() {
     </>
   );
 }
+
+/** The score without a running clock in it: only a point makes the number pop. */
+const pointsOf = (score = '') => score.replace(/\d+:\d\d|\d+(\.\d)? ?s\b/g, '');
 
 /** Mini-game HUD (score, clock, controls, charge) and the result card. */
 function GameHud() {
@@ -117,7 +121,9 @@ function GameHud() {
       >
         {hud?.match && <MatchBoard match={hud.match} />}
         <h2>{active.title}</h2>
-        <strong data-testid="mg-score">{hud?.score ?? ''}</strong>
+        <strong key={pointsOf(hud?.score)} data-testid="mg-score">
+          {hud?.score ?? ''}
+        </strong>
         <p data-testid="mg-status">{hud?.status ?? 'Starting…'}</p>
         {hud?.charge !== undefined && (
           <div className="minigame-hud__meter" aria-label="Power">
@@ -161,6 +167,7 @@ function Result({
           {last.best.best.text}
         </p>
       )}
+      <DailyLine game={last.finished ? last.id : undefined} />
       {last.details?.map((line) => (
         <p key={line}>{line}</p>
       ))}
@@ -264,7 +271,7 @@ function BoardPanel({
       data-testid="minigame-hud"
       data-state={board.state}
     >
-      <h2>{title}</h2>
+      {hud.score !== title && <h2>{title}</h2>}
       {board.players.length > 0 && (
         <ul className="board-panel__players">
           {board.players.map((p, i) => (

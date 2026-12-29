@@ -91,17 +91,18 @@ test('NPCs: lunch-time peak in the cafe stays within the performance budget', as
   expect(errors).toEqual([]);
 });
 
-test('NPCs: at night only the gate guards are on campus', async ({ page }) => {
+test('NPCs: at night only the guards are on campus', async ({ page }) => {
   test.setTimeout(120_000);
   await startNewGame(page);
   await expect(page.getByTestId('npc-status')).toHaveText('ready', {
     timeout: 30_000,
   });
   await setTime(page, 'Tue', '03:00');
-  // Tuesday's plans start at midnight; guards are on duty around the clock.
+  // Tuesday's plans start at midnight; guards are on duty around the clock: one at
+  // each of the four gates and one on his round.
   await expect
     .poll(() => count(page, 'npc-present'), { timeout: 20_000 })
-    .toBe(4);
+    .toBe(5);
 
   // Dev overlay navmesh viewer: one extra line draw over the campus.
   await page.getByRole('checkbox', { name: 'Labels' }).uncheck();

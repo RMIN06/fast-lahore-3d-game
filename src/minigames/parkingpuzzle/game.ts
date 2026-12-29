@@ -21,6 +21,7 @@ import type {
   Session,
 } from '../types';
 import { PIPE } from './bike';
+import { bestOf, noteBest } from '../world/best';
 import { Parking } from './rules';
 import type { Move } from './rules';
 import { HALF, Yard } from './yard';
@@ -242,6 +243,13 @@ export class ParkingSession implements Session {
   }
   private free(level: number, moves: number) {
     this.solved.set(level, Math.min(this.solved.get(level) ?? Infinity, moves));
+    this.kept.delete(level);
+  }
+  /** The fewest moves ever in this yard, read once. */
+  private readonly kept = new Map<number, number | undefined>();
+  private bestHere(level: number) {
+    if (!this.kept.has(level)) this.kept.set(level, bestOf(`parking:${level}`));
+    return this.kept.get(level);
   }
   /** To the next yard; with friends to one that nobody has done. */
   private goOn() {
@@ -580,6 +588,8 @@ export class ParkingSession implements Session {
     this.out = Math.min(4.6, 0.9 * s * s + 0.5 * s);
     if (t < 3.1) return;
     const best = LEVELS[this.level]!.moves;
+    // Only what one did oneself counts for the own best.
+    noteBest(`parking:${this.level}`, this.game.moves, true);
     this.free(this.level, this.game.moves);
     this.facts.push(this.level * 1000 + Math.min(999, this.game.moves));
     this.phase = 'won';
@@ -723,7 +733,7 @@ export class ParkingSession implements Session {
     return out;
   }
   private panel(best: number, moves: number): BoardHud {
-    const mine = this.solved.get(this.level);
+    const mine = this.bestHere(this.level) ?? this.solved.get(this.level);
     const play = this.phase === 'play';
     return {
       players: [

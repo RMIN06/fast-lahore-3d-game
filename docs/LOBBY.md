@@ -2,7 +2,7 @@
 
 **State: built and tested on one computer, not deployed, switched off.** Without `VITE_LOBBY_URL` the published game loads and shows nothing of it. Playing alone and the rooms for friends do not depend on it.
 
-Tested: the rules (unit tests), and two browsers with the plain local server. **Not yet tested:** the thin layer `lobby-worker.ts` on the real Cloudflare software; so far only with a stand-in (`lobby-worker.test.ts`). So before step 2 of "Switching it on" start it once with `wrangler dev` as below.
+Tested: the rules (unit tests), two browsers with the plain local server, and on 29 December 2026 the real program `lobby-worker.ts` on Cloudflare's own software on this computer (`wrangler dev`): `scripts/lobby-check.mjs` passed, and two browsers met, talked and played in one room. **Not yet tested:** many people at once, and the server on the internet.
 
 ## What it does
 
@@ -62,7 +62,8 @@ The real Worker runs here without an account, too: `npx wrangler@4.177.0 dev --c
 2. `npx wrangler@4.177.0 deploy --config src/multiplayer/server/lobby.jsonc`. It prints an address like `https://fast-lahore-lobby.<name>.workers.dev`.
 3. On Vercel, project of the game, Settings, Environment Variables, for Production: `VITE_LOBBY_URL` = `wss://fast-lahore-lobby.<name>.workers.dev,wss://fast-lahore-lobby.<name>.workers.dev:8443` (without `/lobby` at the end). Why two: `docs/MULTIPLAYER.md`, "Opening it for players".
 4. Publish the game again. The variable counts only for a new build.
-5. Look: open the game in two browsers, "Online 2" must be there, then a name, a line and an invitation.
+5. `node scripts/lobby-check.mjs wss://fast-lahore-lobby.<name>.workers.dev` must end with `ALL OK`. Better before step 3: then the players never see a lobby that does not work.
+6. Look: open the game in two browsers, "Online 2" must be there, then a name, a line and an invitation.
 
 If the game gets another address, it must also stand in `ALLOWED_ORIGINS` in `lobby.jsonc`, and step 2 again.
 

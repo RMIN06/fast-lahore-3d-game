@@ -539,6 +539,141 @@ export default {
     },
   },
 
+  /** The marker is lifted off the board: a short squeak and a tap. */
+  stop: {
+    lufs: -25,
+    takes: 3,
+    make: (sr, r) => {
+      const out = buf(seconds(sr, 0.32));
+      const n = seconds(sr, 0.06);
+      const x = buf(n);
+      let p = 0;
+      for (let i = 0; i < n; i += 1) {
+        p += (980 + 520 * (i / n)) / sr;
+        x[i] = Math.sin(TAU * p) * (0.5 + 0.5 * r());
+      }
+      mix(out, shape(x, hump(n, 0.7)), 0, 0.22);
+      strike(
+        out,
+        sr,
+        0.058,
+        vary(
+          [
+            [240, 1, 0.05],
+            [520, 0.8, 0.035],
+            [1150, 0.4, 0.018],
+          ],
+          r,
+          0.06,
+        ),
+        1,
+        0.0014,
+      );
+      return blur(out, sr, 0.5, 0.2);
+    },
+  },
+  /** A leather sole turns on the tiles: somebody is coming round. */
+  shoe: {
+    lufs: -20,
+    takes: 4,
+    out: 0.05,
+    make: (sr, r) => {
+      const out = buf(seconds(sr, 0.6));
+      const n = seconds(sr, range(r, 0.2, 0.28));
+      const x = pink(n, r);
+      sweep(x, sr, 'band', (i) => 420 + 760 * (i / n), 1.8);
+      const w = drift(n, sr, 28, r);
+      const env = hump(n, 0.7);
+      mix(
+        out,
+        shape(x, (i) => env(i) * (0.4 + w[i]!)),
+        0,
+        2.4,
+      );
+      strike(
+        out,
+        sr,
+        n / sr - 0.02,
+        vary(
+          [
+            [92, 1, 0.09],
+            [190, 0.7, 0.06],
+            [420, 0.35, 0.03],
+          ],
+          r,
+          0.07,
+        ),
+        0.8,
+        0.0025,
+      );
+      return blur(out, sr, 0.7, 0.26);
+    },
+  },
+  /** A chair creaks under somebody who turns round. */
+  seat: {
+    lufs: -23,
+    takes: 3,
+    out: 0.06,
+    make: (sr, r) => {
+      const out = buf(seconds(sr, 0.7));
+      const n = seconds(sr, 0.42);
+      const speed = drift(n, sr, 6, r);
+      const x = buf(n);
+      let p = 0;
+      for (let i = 0; i < n; i += 1) {
+        p += (60 + 150 * speed[i]! ** 2) / sr;
+        if (p >= 1) {
+          p -= 1;
+          x[i] = 0.5 + 0.5 * r();
+        }
+      }
+      const wood = band(new Float32Array(x) as Buf, sr, 480, 6);
+      mix(wood, band(x, sr, 1020, 8), 0, 0.7);
+      mix(out, shape(wood, hump(n, 0.5)), 0, 8);
+      cloth(out, sr, r, 0.1, 0.4, 0.4);
+      return blur(out, sr, 0.5, 0.2);
+    },
+  },
+  /** "Psst", close by. */
+  psst: {
+    lufs: -27,
+    takes: 2,
+    out: 0.05,
+    make: (sr, r) => {
+      const out = buf(seconds(sr, 0.5));
+      burst(out, sr, r, 0.002, 0.02, 'band', 900, 0.7, 0.5, 0.001);
+      const n = seconds(sr, 0.3);
+      const x = band(white(n, r), sr, 4300, 0.9);
+      mix(out, shape(x, hump(n, 0.8)), seconds(sr, 0.02), 0.5);
+      return out;
+    },
+  },
+  /** The page waits for an arrow: two soft taps of the glass. */
+  ask: {
+    lufs: -27,
+    takes: 1,
+    make: (sr, r) => {
+      const out = buf(seconds(sr, 0.22));
+      for (const t of [0.002, 0.085])
+        strike(
+          out,
+          sr,
+          t,
+          vary(
+            [
+              [620, 1, 0.03],
+              [1240, 0.5, 0.016],
+            ],
+            r,
+            0.01,
+          ),
+          1,
+          0.0016,
+        );
+      return out;
+    },
+  },
+
   /** An empty, dark room: a low pressure on the ears. */
   dark: {
     lufs: -29,

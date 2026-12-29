@@ -26,9 +26,9 @@ import { groundTypeAt, HARD } from '../../../world/ground-map';
 import type { GroundMap } from '../../../world/ground-map';
 import { outdoorBaseAt } from '../../../world/interiors';
 import type { MiniGameContext, MiniGameHud, Vec3 } from '../../types';
-import { clockText, noteBest, stars } from '../best';
+import { clockText, noteBest, stars, bestLine } from '../best';
 import { placeAt, worldGames } from '../data';
-import { Countdown, WorldGame } from '../flow';
+import { Countdown, LastSeconds, WorldGame } from '../flow';
 import { Beacon, GroundMarks } from '../marks';
 import { Somebody } from '../people';
 import { ground, progressOn, walkVia, wayLength } from '../routes';
@@ -958,8 +958,12 @@ class RainDash extends WorldGame {
   protected help() {
     return 'Shift: run · hold the mouse: umbrella tight · Space: jump over water';
   }
+  private readonly closing = new LastSeconds(15);
+  private kept?: { best?: string };
   protected extra() {
     const { wet, pages, time, strain, over, sheltered } = this.dash;
+    const urgent =
+      this.stage === 'play' && this.closing.update(this.closes - time);
     // From red to green while the roof brings it back.
     const bent = over ? 1 - folding(this.dash) : strain;
     const goal = this.met ? this.to : this.via;
@@ -967,6 +971,8 @@ class RainDash extends WorldGame {
     const said = this.caption && this.t < this.caption.until;
     return {
       wet: Math.min(0.75, wet / 130) + (over ? 0.15 : 0),
+      ...(this.kept ??= bestLine(this.key, (v) => `${v} points`)),
+      ...(urgent ? { urgent: 'score' as const } : {}),
       meters: [
         {
           label: 'Wet',

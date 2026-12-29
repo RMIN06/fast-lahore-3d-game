@@ -69,6 +69,7 @@ class GhostRace extends WorldGame {
   private real = 0;
   private penalty = 0;
   private inBed = false;
+  private readonly kept: { best?: string };
   private onLawn = false;
   private last: Vec3;
   private along = 0;
@@ -87,10 +88,8 @@ class GhostRace extends WorldGame {
         ? `Beat your own best run: ${clockText(own.time)}.`
         : 'Set your first time. A jogger made of light shows the way.',
       steps: [
-        'The see-through runner starts together with you.',
-        'Pass every ring of light in its order. The arrows show the way.',
-        `Stay on the paths: on the lawn the clock runs faster, a flower bed costs ${BED_S} seconds.`,
-        'Your best run is kept in this browser and is the next one to beat.',
+        'Pass the rings of light in order. The runner of light races you.',
+        `Stay on the paths: lawns are slow, a flower bed costs ${BED_S} s.`,
       ],
       keys: [
         ['W A S D', 'go'],
@@ -100,6 +99,7 @@ class GhostRace extends WorldGame {
       ],
       best: `${Math.round(metres)} metres · 3 stars under ${clockText(threeStars(metres), false)}`,
     });
+    this.kept = own ? { best: `Best: ${clockText(own.time)}` } : {};
     this.metres = metres;
     this.own = Boolean(own);
     this.rival = own ?? paceRun(way);
@@ -313,6 +313,11 @@ class GhostRace extends WorldGame {
     const n = this.splits.length;
     const gate = this.gates[Math.min(n, this.gates.length - 1)]!;
     return {
+      ...this.kept,
+      // On the lawn the clock runs away.
+      ...(this.onLawn && this.phase === 'play'
+        ? { urgent: 'status' as const }
+        : {}),
       meters: [
         {
           label: 'Way',

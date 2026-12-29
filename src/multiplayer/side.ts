@@ -541,6 +541,12 @@ useRoomStore.subscribe((s, was) => {
     return useSideStore.setState(NOTHING);
   }
   if (!timer) start();
+  // Back after a lost line: what was said meanwhile has not reached anybody.
+  if (s.status === 'in' && was.status === 'lost') {
+    tellSettings();
+    tellSolo();
+    tellView();
+  }
   if (s.offer !== was.offer && s.offer) {
     const { offer } = s;
     runsOut = Date.now() + offer.left;
@@ -597,8 +603,9 @@ useRoomStore.subscribe((s, was) => {
   if (s.peers !== was.peers) {
     const here = new Set(s.peers.map((p) => p.id));
     for (const id of saying.keys()) if (!here.has(id)) saying.delete(id);
-    // Somebody new does not wait until it is said again.
-    if (s.peers.some((p) => !was.peers.some((q) => q.id === p.id))) {
+    // Somebody new, or back after a lost line, does not wait until it is said again.
+    const before = new Map(was.peers.map((p) => [p.id, p.away]));
+    if (s.peers.some((p) => !p.away && before.get(p.id) !== false)) {
       tellSettings();
       tellSolo();
     }

@@ -27,6 +27,7 @@ import {
   SALAM,
   tellGreeting,
   voicesOf,
+  WHO,
 } from '../systems/greetings';
 import type {
   GreetingKind,
@@ -34,7 +35,7 @@ import type {
   Scene,
   Speaker,
 } from '../systems/greetings';
-import type { Archetype, Vec3 } from '../systems/npc';
+import type { Vec3 } from '../systems/npc';
 import type { SoundPath } from '../world/audio-engine';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
@@ -60,16 +61,6 @@ const COUNTER = 4.5;
 /** A moment to look around after a menu, a game or the start (s). */
 const SETTLE = 2;
 const MOUTH = 1.5;
-
-const WHO: Record<Archetype, string> = {
-  student: 'A student',
-  faculty: 'A teacher',
-  guard: 'The guard',
-  cafe_staff: 'Cafe staff',
-  librarian: 'The librarian',
-  medical: 'Medical staff',
-  shopkeeper: 'The shopkeeper',
-};
 
 const kinds = new Map<string, string>();
 /** Kind of room the player is in; `prayer` for prayer places in the open. */

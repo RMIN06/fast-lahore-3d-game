@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { playerPosition, startNewGame, waitForGame } from './helpers';
+import { playerPosition, startNewGame, toMenu, waitForGame } from './helpers';
 
 interface CampusData {
   departments: { id: string; spawnAnchor: string }[];
@@ -36,6 +36,7 @@ test('registration warns on roll number without blocking, and each department sp
   test.setTimeout(180_000);
   const errors = collectErrors(page);
   await page.goto('/');
+  await toMenu(page);
   await expect(
     page.getByRole('heading', { name: 'FAST Lahore Campus' }),
   ).toBeVisible();
@@ -146,6 +147,7 @@ test('save, reload and Continue restore position, time and settings; menus work'
 
   // Reload the page: Continue restores everything.
   await page.reload();
+  await toMenu(page);
   await expect(page.getByTestId('continue')).toBeEnabled();
   await expect(page.getByTestId('save-summary')).toContainText(
     `Ayesha · Computer Science · ${frozen}`,

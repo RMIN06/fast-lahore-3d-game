@@ -33,6 +33,8 @@ import { lookSpeed } from '../../state/look-speed';
 import { aimWithMouse, freeMouse } from '../../state/mouse-lock';
 import type { Venue } from '../venue';
 import { streetKeys } from './keys';
+import { AGAIN_HINT } from '../../ui/world/again';
+import { bestOf, ownBest } from '../world/best';
 import {
   count,
   finished,
@@ -996,6 +998,12 @@ export class StreetSession implements Session {
     this.arrowLook.color.set(Math.abs(left) < 0.05 ? '#7dff9b' : '#ffd98a');
   }
 
+  private kept?: number;
+  /** Read once; the result notes the new one. */
+  private bestRuns() {
+    return (this.kept ??= bestOf('streetcricket') ?? 0);
+  }
+
   hud(): MiniGameHud {
     const { score: s, level } = this;
     const rules =
@@ -1017,17 +1025,31 @@ export class StreetSession implements Session {
         help,
         keys,
         question: {
-          text: `Make ${level.target} in ${level.balls} balls.\n${rules}`,
+          text: [
+            `Make ${level.target} in ${level.balls} balls.`,
+            // The house rules are told once; Esc shows the keys any time.
+            ...(this.round === 0
+              ? [
+                  'Bounce it first: on the full into the fence is out.',
+                  'Line 1 · side fence 2 · bikes 3 · far fence 4.',
+                ]
+              : []),
+            ...(this.bestRuns() ? [`Your best: ${this.bestRuns()} runs.`] : []),
+          ].join('\n'),
           options: ['Take guard', 'Leave'],
         },
       };
     }
     const call = this.phase === 'called' ? this.last : undefined;
+    const left = level.balls - s.balls,
+      need = level.target - s.runs;
     return {
       score: `${s.runs} of ${level.target}`,
       status: call
         ? `${call.label}${call.label.endsWith('!') ? '' : '.'} “${call.shout}”`
-        : `${level.balls - s.balls} balls left · ${level.wickets - s.wickets} chances left`,
+        : left === 1
+          ? `LAST BALL! Need ${need}`
+          : `Need ${need} · ${left} balls left · ${level.wickets - s.wickets} chances left`,
       help: `${rules} ${help}`,
       keys,
     };
@@ -1050,12 +1072,14 @@ export class StreetSession implements Session {
     };
   }
 
+  private made?: MiniGameResult;
   result(): MiniGameResult | undefined {
     if (this.phase !== 'done') return undefined;
-    return {
+    return (this.made ??= {
       summary: verdict(this.roundsWon, this.total),
       score: { rounds: this.roundsWon, runs: this.total },
-    };
+      details: [ownBest('streetcricket', this.total, 'runs'), AGAIN_HINT],
+    });
   }
 
   dispose() {
