@@ -59,6 +59,24 @@ describe('computer player', () => {
           expect(g.legal.map(coordinates)).toContain(chooseMove(q, cap)!.move);
       }
   });
+  test('easy overlooks what can be taken back, medium and hard do not', () => {
+    // The queen can take a pawn that another pawn guards.
+    const fen = '4k3/8/2p5/3p4/8/8/8/3QK3 w - - 0 1';
+    const baited = (level: 'easy' | 'medium' | 'hard') => {
+      let n = 0;
+      for (let seed = 1; seed <= 60; seed += 1)
+        if (
+          chooseMove({ fen, moves: [], level, seed }, { nodes: 4000 })!.move ===
+          'd1d5'
+        )
+          n += 1;
+      return n;
+    };
+    expect(baited('easy')).toBeGreaterThan(5);
+    expect(baited('easy')).toBeLessThan(30);
+    expect(baited('medium')).toBe(0);
+    expect(baited('hard')).toBe(0);
+  }, 60_000);
   test('refuses a draw early on', () => {
     expect(
       acceptsDraw({ fen: START, moves: ['e2e4'], level: 'hard', seed: 1 }),

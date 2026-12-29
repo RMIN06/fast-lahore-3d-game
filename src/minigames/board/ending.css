@@ -1,0 +1,80 @@
+/* The end of a game at a table: a glass card over the top of the picture. */
+.table-end {
+  position: fixed;
+  top: 9%;
+  /* Clear of the panel on the right. */
+  left: calc(50% - 130px);
+  z-index: 7;
+  min-width: 300px;
+  max-width: min(520px, 56vw);
+  padding: 14px 34px 16px;
+  border: 2px solid var(--end-colour);
+  border-radius: var(--round, 10px);
+  background: var(--dusk-glass, #1d1335c7);
+  color: var(--paper-white, #fff7ea);
+  text-align: center;
+  pointer-events: none;
+  translate: -50% 0;
+  animation: table-end-come var(--t-come, 180ms)
+    var(--e-come, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+.table-end.is-win {
+  --end-colour: var(--marigold, #ffb224);
+}
+.table-end.is-lose {
+  --end-colour: var(--rose, #ff5d7a);
+}
+.table-end.is-even,
+.table-end.is-warn {
+  --end-colour: var(--tile-blue, #14b3ab);
+}
+.table-end strong {
+  display: block;
+  color: var(--end-colour);
+  font-size: clamp(30px, 4.4vw, 54px);
+  font-weight: 800;
+  line-height: 1.08;
+}
+.table-end p {
+  margin: 4px 0 0;
+  font-size: 18px;
+}
+.table-end ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+}
+.table-end kbd {
+  display: inline-block;
+  min-width: 26px;
+  margin-right: 7px;
+  padding: 2px 7px;
+  border-radius: var(--round-small, 6px);
+  background: var(--paper-white, #fff7ea);
+  color: var(--dusk, #1d1335);
+  font-size: 14px;
+  font-weight: 700;
+}
+.table-end.is-warn {
+  padding: 6px 26px 8px;
+  min-width: 0;
+}
+.table-end.is-warn strong {
+  font-size: 30px;
+}
+@keyframes table-end-come {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .table-end {
+    animation: none;
+  }
+}

@@ -33,26 +33,29 @@ export interface Strength {
   ms: number;
   /** Centipawns of "human" uncertainty when choosing between moves. */
   slack: number;
-  /** Chance of not looking further than one move ahead. */
+  /** Chance of not seeing the answer to a move at all: a piece is left hanging. */
   careless: number;
   /** Half moves that may come from the opening book. */
   book: number;
 }
 
+// Three honest strengths: the easy one is a beginner who takes what is offered
+// and often does not see what can be taken back, the medium one sees exchanges
+// but not far, the hard one gives all it has in a second and a half.
 export const LEVELS: Record<Level, Strength> = {
-  easy: { depth: 2, nodes: 30_000, ms: 400, slack: 70, careless: 0.3, book: 2 },
+  easy: { depth: 2, nodes: 30_000, ms: 400, slack: 80, careless: 0.3, book: 2 },
   medium: {
-    depth: 4,
-    nodes: 250_000,
-    ms: 1000,
-    slack: 14,
+    depth: 3,
+    nodes: 120_000,
+    ms: 800,
+    slack: 22,
     careless: 0,
     book: 6,
   },
   hard: {
     depth: 30,
     nodes: 4_000_000,
-    ms: 1800,
+    ms: 1500,
     slack: 0,
     careless: 0,
     book: 10,
@@ -685,8 +688,10 @@ export function chooseMove(
       }
     );
   }
-  const depth = random() < s.careless ? 1 : s.depth;
-  const list = engine.rank(game.position, { ...limits, depth });
+  const list =
+    random() < s.careless
+      ? glance(game.position)
+      : engine.rank(game.position, limits);
   // Moves close to the best one are chosen too, less often the worse they are.
   const top = list[0]!.score;
   const weights = list.map(({ score }) => Math.exp((score - top) / s.slack));
@@ -698,9 +703,22 @@ export function chooseMove(
   return {
     move: coordinates(list[i]!.move),
     score: list[i]!.score,
-    depth,
+    depth: s.depth,
     nodes: 0,
   };
+}
+
+/** Every move judged by how the board looks right after it, best first. */
+function glance(p: Position): { move: Move; score: number }[] {
+  return p
+    .legal()
+    .map((move) => {
+      p.play(move);
+      const score = -evaluate(p);
+      p.undo();
+      return { move, score };
+    })
+    .sort((x, y) => y.score - x.score);
 }
 
 /** Is a draw a fair result now? Used when you offer one. */

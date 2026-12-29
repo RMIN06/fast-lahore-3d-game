@@ -28,6 +28,7 @@ import type {
   Session,
 } from '../types';
 import { BOARD } from './board';
+import { Banner } from '../board/ending';
 import { acceptsDraw } from './engine';
 import type { Level, Question } from './engine';
 import { SIZE } from './pieces';
@@ -149,6 +150,9 @@ export class ChessSession implements Session {
   };
   private notice = '';
   protected noticeFor = 0;
+  /** The big words over the board: check, and how it ended. */
+  readonly banner = new Banner();
+  private overFor = 0;
   protected say = 'Choose your side.';
   private score = { played: 0, won: 0, drawn: 0 };
 
@@ -220,6 +224,7 @@ export class ChessSession implements Session {
     this.side = side;
     this.game = new ChessGame(fen);
     this.steps = [];
+    this.banner.hide();
     this.selected = this.hint = this.pendingPromotion = this.drag = undefined;
     this.computer.cancel();
     this.letGo();
@@ -450,6 +455,11 @@ export class ChessSession implements Session {
       return true;
     }
     if (code === 'Enter' || code === 'Space' || code === 'KeyE') {
+      // Another game at once; not by the press that was still meant for this one.
+      if (code === 'Enter' && this.phase === 'over') {
+        if (this.overFor > 1.2 && this.asking()) this.choose(0);
+        return true;
+      }
       if (this.phase !== 'play') return false;
       if (this.showCursor) this.press(this.cursor);
       this.showCursor = true;
@@ -592,6 +602,7 @@ export class ChessSession implements Session {
     else if (this.game.position.inCheck()) {
       this.sound('your-turn', to(this.game.moves.at(-1)!.move), 0.6);
       this.say = `${this.say}. Check!`;
+      this.banner.show({ mood: 'warn', title: 'Check!', seconds: 1.6 });
     }
   }
 
@@ -622,6 +633,36 @@ export class ChessSession implements Session {
       playSound('applause', { strength: 0.5, delay: 0.7 });
     this.say = this.verdict;
     this.marks();
+    this.overFor = 0;
+    this.announce(end.winner, end.reason);
+  }
+
+  /** How it ended, in big words over the board. */
+  private announce(winner: Color | undefined, reason: string) {
+    const moves = Math.ceil(this.game.moves.length / 2);
+    const again = this.asking();
+    this.banner.show({
+      mood:
+        winner === undefined ? 'even' : winner === this.side ? 'win' : 'lose',
+      title:
+        winner === undefined
+          ? 'Draw'
+          : reason === 'checkmate'
+            ? 'Checkmate!'
+            : winner === this.side
+              ? 'You won'
+              : 'You resigned',
+      line: `${this.verdict} · ${moves} move${moves === 1 ? '' : 's'}`,
+      ...(again
+        ? {
+            keys: [
+              ['Enter', 'play again'],
+              ['2', 'swap colours'],
+              ['3', 'leave the table'],
+            ] as const,
+          }
+        : {}),
+    });
   }
 
   get verdict(): string {
@@ -729,6 +770,8 @@ export class ChessSession implements Session {
   update(dt: number) {
     this.answer();
     this.noticeFor -= dt;
+    this.overFor += dt;
+    this.banner.update(dt);
     this.think(dt);
     const moving = this.hands.update(dt);
     if (this.set.update(dt, moving)) this.light.touch();
@@ -958,6 +1001,8 @@ export class ChessSession implements Session {
         ['1', 'yes, give up'],
         ['2', 'no, play on'],
       ];
+    if (this.phase === 'over')
+      return [['Enter', 'play again'], ['1–3', 'choose'], ...view];
     if (this.phase !== 'play') return [['1–3', 'choose'], ...view];
     if (!this.myTurn) return [...view, ['C', 'look from above']];
     const held = this.selected !== undefined;
@@ -1055,6 +1100,7 @@ export class ChessSession implements Session {
   }
 
   dispose() {
+    this.banner.hide();
     this.computer.dispose();
     this.hands.clear();
     this.set.dispose();
