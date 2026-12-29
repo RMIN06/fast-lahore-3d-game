@@ -137,7 +137,8 @@ export class FollowCamera {
   reach(free: number, dt: number): number {
     const F = CAMERA_FEEL;
     const goal = Math.min(free, F.arm + F.armRun * this.pace);
-    this.arm += (goal - this.arm) * half(goal < this.arm ? F.armIn : F.armOut, dt);
+    this.arm +=
+      (goal - this.arm) * half(goal < this.arm ? F.armIn : F.armOut, dt);
     if (this.arm > goal + F.slack) this.arm = goal + F.slack;
     return this.arm;
   }
@@ -147,7 +148,8 @@ export class FollowCamera {
     const F = CAMERA_FEEL;
     const goal = clamp(free, 0, F.shoulder);
     this.shoulder +=
-      (goal - this.shoulder) * half(goal < this.shoulder ? F.armIn : F.armOut, dt);
+      (goal - this.shoulder) *
+      half(goal < this.shoulder ? F.armIn : F.armOut, dt);
     if (this.shoulder > goal + F.slack) this.shoulder = goal + F.slack;
     return this.shoulder;
   }

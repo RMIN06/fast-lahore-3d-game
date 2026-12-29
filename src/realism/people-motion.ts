@@ -120,8 +120,11 @@ const FIRST_STEP = 0.2;
  */
 const JOG_FROM = 1.9,
   JOG_FULL = 2.4;
-/** Fastest change of pace shown (m/s per second). */
-const PICK_UP = 9;
+/** Fastest change of pace shown (m/s per second), and how much faster a runner brakes: with short quick steps. */
+const PICK_UP = 9,
+  BRAKES = 1.4;
+/** From walking to running and back takes arms and legs at least so long (s). */
+const CHANGES = 0.2;
 /** Slower than this on the spot does not need steps (rad/s). */
 const TURN_FROM = 1.1;
 
@@ -169,6 +172,8 @@ export class PersonMotion {
   private readonly layers: Layer[];
   private count = 1;
   private speed = 0;
+  /** How much of the gait is jogging and faster, 0..1. */
+  private jogs = 0;
   private idle: number;
   private started = false;
   private air = 0;
@@ -447,9 +452,15 @@ export class PersonMotion {
     const { dt, distance } = input;
     if (dt > 0) {
       // Arms and legs need a moment to change from walking to running.
-      const change = (distance / dt - this.speed) * Math.min(1, dt * 9);
-      const most = PICK_UP * dt;
+      const off = distance / dt - this.speed;
+      const quick = off < 0 ? 1 + BRAKES * this.style.drive : 1;
+      const change = off * Math.min(1, dt * 9 * quick);
+      const most = PICK_UP * quick * dt;
       this.speed += Math.min(Math.max(change, -most), most);
+      // Whoever sets off hard is through the speeds between in a moment; the arms are not.
+      const jog = between(this.speed / this.scale, JOG_FROM, JOG_FULL);
+      const step = this.style.drive > 0 ? dt / CHANGES : 1;
+      this.jogs += Math.min(Math.max(jog - this.jogs, -step), step);
     }
     this.halted = distance > 1e-4 ? 0 : this.halted + dt;
     this.since += dt;
@@ -522,7 +533,7 @@ export class PersonMotion {
 
   /** Share of jog, run and sprint in the current gait. */
   private jog(): number {
-    return between(this.speed / this.scale, JOG_FROM, JOG_FULL);
+    return this.jogs;
   }
   private run(): number {
     const { Jog, Run } = this.set.clips;

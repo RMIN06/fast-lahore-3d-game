@@ -800,7 +800,8 @@ export function PlayerRig() {
             room,
             s.player.collider,
             ARM_MARGIN,
-          ) - (room - CAMERA_FEEL.shoulder),
+          ) -
+            (room - CAMERA_FEEL.shoulder),
           delta,
         );
         const out = side + eye.ahead;

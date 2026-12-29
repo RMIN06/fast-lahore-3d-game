@@ -151,7 +151,11 @@ export function styleOf(
       1.45,
     ),
     bow: clamp(1 + 0.6 * tall, 0.4, 1.6),
-    drive: clamp(1 + 0.1 * thin - 0.35 * heavy - 0.6 * old - 0.3 * quiet, 0.2, 1),
+    drive: clamp(
+      1 + 0.1 * thin - 0.35 * heavy - 0.6 * old - 0.3 * quiet,
+      0.2,
+      1,
+    ),
   };
 }
 
@@ -385,15 +389,20 @@ function further(out: Float32Array, bone: number, more: number): void {
 /**
  * Somebody who runs hard: the hips turn with the leg that reaches forward and
  * the shoulders against them (rad), a foot in the air comes up so much higher
- * (m, and with it the knee), and the elbows are bent this much further.
+ * behind and again on its way to the front (m, and with it the knee), and the
+ * elbows are bent this much further.
  */
 const RUN_HIPS = 0.07,
   RUN_CHEST = 0.13,
   RUN_LIFT = 0.05,
-  RUN_ELBOW = 0.18;
+  RUN_KNEE = 0.11,
+  RUN_ELBOW = 0.36;
 /** From this height of the ankle a foot is in the air, over so much it is wholly (m). */
 const SWINGS = 0.2,
   SWINGS_OVER = 0.22;
+/** The knee is highest at this moment of the cycle of its leg, and comes up over so much of it. */
+const KNEE_AT = 0.85,
+  KNEE_OVER = 0.2;
 
 /** An ankle lower than this carries weight, one lower by CARRY all of it (m). */
 const LIFTED = 0.17,
@@ -505,6 +514,14 @@ export function applyStyle(
     const air = clamp((V[ANKLE + 1]! - SWINGS) / SWINGS_OVER, 0, 1);
     V[ANKLE2 + 1] =
       V[ANKLE + 1]! + RUN_LIFT * drive * air * air * (3 - 2 * air);
+    if (drive > 0) {
+      const own = phase + (leg.side < 0 ? 0 : 0.5) - KNEE_AT;
+      const off = Math.abs(own - Math.round(own)) / KNEE_OVER;
+      if (off < 1) {
+        const up = Math.cos((off * Math.PI) / 2);
+        V[ANKLE2 + 1]! += RUN_KNEE * drive * up * up;
+      }
+    }
     V[ANKLE2 + 2] = V[ANKLE + 2]! * stride;
     // The knee: as far along and out as the lengths ask, on the side it was.
     let dx = V[ANKLE2]! - V[HIP2]!,

@@ -162,9 +162,10 @@ describe('running hard', () => {
       for (const side of ['l', 'r']) {
         const ball = `ball_${side}`;
         if (a.at(ball).y < 0.022)
-          expect(a.at(ball).distanceTo(b.at(ball)), `${i} ${ball}`).toBeLessThan(
-            0.004,
-          );
+          expect(
+            a.at(ball).distanceTo(b.at(ball)),
+            `${i} ${ball}`,
+          ).toBeLessThan(0.004);
         knee = Math.max(knee, b.at(`calf_${side}`).y - a.at(`calf_${side}`).y);
         // The hand is nearer to the shoulder: the elbow is bent further.
         const span = (p: typeof a) =>
@@ -178,8 +179,8 @@ describe('running hard', () => {
     }
     expect(twist).toBeGreaterThan(0.15);
     expect(twist).toBeLessThan(0.25);
-    expect(knee).toBeGreaterThan(0.015);
-    expect(elbow).toBeGreaterThan(0.01);
+    expect(knee).toBeGreaterThan(0.05);
+    expect(elbow).toBeGreaterThan(0.02);
   });
 
   test('walking is as recorded, and so is everybody with a plain style', () => {

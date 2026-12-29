@@ -335,7 +335,13 @@ describe('free walk', () => {
     const wall = box('wall', [0, 1.25, -3], [10, 1.25, 0.125]);
     const player = new PlayerController(R, testWorld([wall]), [0, 0, 0]);
     run(player, 0.3, {});
-    player.step(DT, { forward: 1, right: 0, sprint: true, jump: false, yaw: 0 });
+    player.step(DT, {
+      forward: 1,
+      right: 0,
+      sprint: true,
+      jump: false,
+      yaw: 0,
+    });
     // Already under way in the first step.
     expect(player.feet()[2]).toBeLessThan(-0.015);
     run(player, 2, { forward: 1, sprint: true });
@@ -348,7 +354,9 @@ describe('free walk', () => {
     expect(player.feet()[0] - along).toBeGreaterThan(2);
     const from = player.feet();
     run(player, 1, {});
-    expect(Math.hypot(player.feet()[0] - from[0], player.feet()[2] - from[2])).toBeLessThan(0.6);
+    expect(
+      Math.hypot(player.feet()[0] - from[0], player.feet()[2] - from[2]),
+    ).toBeLessThan(0.6);
     expect(player.walk.speed).toBe(0);
   });
 
@@ -356,12 +364,21 @@ describe('free walk', () => {
     const player = new PlayerController(R, testWorld([]), [0, 0, 0]);
     run(player, 0.5, { forward: 1 });
     const before = player.feet();
-    player.step(DT, { forward: 1, right: 0, sprint: false, jump: false, yaw: 0 });
+    player.step(DT, {
+      forward: 1,
+      right: 0,
+      sprint: false,
+      jump: false,
+      yaw: 0,
+    });
     const after = player.feet();
     const out: [number, number, number] = [0, 0, 0];
     expect(player.feetAt(0, out)[2]).toBeCloseTo(before[2], 6);
     expect(player.feetAt(1, out)[2]).toBeCloseTo(after[2], 6);
-    expect(player.feetAt(0.5, out)[2]).toBeCloseTo((before[2] + after[2]) / 2, 6);
+    expect(player.feetAt(0.5, out)[2]).toBeCloseTo(
+      (before[2] + after[2]) / 2,
+      6,
+    );
     player.teleport([5, 0, 5]);
     expect(player.feetAt(0, out)).toEqual([5, 0, 5]);
     const stepper = new FixedStepper(1 / 60, 5);

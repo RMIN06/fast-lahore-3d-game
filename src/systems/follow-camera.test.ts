@@ -67,7 +67,7 @@ test('to the side it looks ahead, a little, and walking changes nothing', () => 
   expect(slow.reach(99, 1 / 60)).toBeCloseTo(CAMERA_FEEL.arm, 1);
 });
 
-test('another place is taken at once; stairs are rounded, also for one\'s own eyes', () => {
+test("another place is taken at once; stairs are rounded, also for one's own eyes", () => {
   const eye = new FollowCamera();
   eye.follow([0, 0, 0], 0, 0, WALK, RUN);
   eye.follow([40, 3, 9], 0, 1 / 60, WALK, RUN);
@@ -104,5 +104,7 @@ test('the arm comes in at once before a wall and goes out slowly', () => {
   expect(out).toBeLessThan(1.2);
   for (let i = 0; i < 120; i += 1) eye.reach(99, 1 / 60);
   expect(eye.arm).toBeCloseTo(CAMERA_FEEL.arm, 1);
-  expect(eye.beside(0.05, 1 / 60)).toBeLessThanOrEqual(0.05 + CAMERA_FEEL.slack);
+  expect(eye.beside(0.05, 1 / 60)).toBeLessThanOrEqual(
+    0.05 + CAMERA_FEEL.slack,
+  );
 });
