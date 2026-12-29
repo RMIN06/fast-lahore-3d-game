@@ -225,6 +225,16 @@ test('pause, settings, time, controls and a talk', async ({ page }) => {
   await test.step('settings: a slider lets go, a group is put back', async () => {
     await press(page, 'KeyS');
     const settings = page.getByRole('dialog', { name: 'Settings' });
+    await settings.getByRole('button', { name: 'On screen' }).click();
+    await at(page, 'Size of the display');
+    await press(page, 'ArrowRight');
+    const size = settings.getByRole('slider', { name: 'Size of the display' });
+    await expect(size).toHaveValue('105');
+    const always = settings.getByTestId('set-hud-always');
+    await always.check();
+    await settings.getByRole('button', { name: 'Reset On screen' }).click();
+    await expect(size).toHaveValue('100');
+    await expect(always).not.toBeChecked();
     await settings.getByRole('button', { name: 'Sound', exact: true }).click();
     await at(page, 'Volume');
     await press(page, 'ArrowRight', 'ArrowRight');

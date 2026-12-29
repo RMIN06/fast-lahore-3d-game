@@ -64,6 +64,14 @@ describe('settings', () => {
     expect(next.detail).toBeUndefined();
     expect({ ...mine, ...fresh(ALL_KEYS) }.clock).toBe('fast');
   });
+  it('knows the size of the display and whether it always stays', () => {
+    const screen = GROUPS.find((g) => g.id === 'screen')!.keys;
+    const same = { ...DEFAULT_SETTINGS, hudScale: 1, hudAlways: false };
+    expect(changed(same, screen)).toEqual([]);
+    const mine = { ...same, hudScale: 1.3, hudAlways: true };
+    expect(changed(mine, screen)).toEqual(['hudScale', 'hudAlways']);
+    expect(changed({ ...mine, ...fresh(screen) }, screen)).toEqual([]);
+  });
 });
 
 describe('places of the map', () => {

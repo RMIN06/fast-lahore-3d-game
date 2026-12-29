@@ -413,6 +413,22 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         {group(
           'screen',
           <>
+            <Slider
+              title="Size of the display"
+              say="How large clock, place, task and bars are while you play."
+              min={80}
+              max={160}
+              step={5}
+              value={Math.round((settings.hudScale ?? 1) * 100)}
+              set={(v) => setSettings({ hudScale: v / 100 })}
+            />
+            <Switch
+              title="Always show the display"
+              testId="set-hud-always"
+              say="Clock, place, task and bars stay. Off: they come when you need them."
+              on={settings.hudAlways ?? false}
+              set={(hudAlways) => setSettings({ hudAlways })}
+            />
             <Switch
               title="Mini-map"
               testId="set-minimap"

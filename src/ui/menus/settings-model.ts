@@ -13,7 +13,11 @@ export const GROUPS = [
   { id: 'sound', title: 'Sound', keys: ['volume', 'audio'] },
   { id: 'controls', title: 'Controls', keys: ['mouse', 'arrowKeysTurn'] },
   { id: 'comfort', title: 'Comfort', keys: ['scary', 'shake', 'motionBlur'] },
-  { id: 'screen', title: 'On screen', keys: ['miniMap', 'showFps'] },
+  {
+    id: 'screen',
+    title: 'On screen',
+    keys: ['hudScale', 'hudAlways', 'miniMap', 'showFps'],
+  },
   { id: 'time', title: 'Time', keys: [] },
 ] as const satisfies readonly {
   id: string;
@@ -30,6 +34,8 @@ const MISSING: Partial<Settings> = {
   scary: true,
   shake: true,
   motionBlur: true,
+  hudScale: 1,
+  hudAlways: false,
   miniMap: true,
   showFps: false,
 };
