@@ -34,7 +34,7 @@ def lin(code):
 
 
 PAINT = {k: lin(v) for k, v in {
-    "white": "eceae3", "trim": "f3f1ea", "cream": "e9dfcd", "panel": "c6cbbf", "dark": "1d1b1a", "steel": "a9adb0", "grey": "7f8386",
+    "white": "eceae3", "trim": "f3f1ea", "cream": "e9dfcd", "panel": "a7aca0", "dark": "1d1b1a", "steel": "a9adb0", "grey": "7f8386",
     "navy": "1a1a70", "yellow": "e6c61c", "pipe": "8a4033", "pvc": "c9c8c2", "rail": "5b251c", "roof": "b7ada0", "concrete": "a9a49a",
     "sand": "b5654e", "tank": "e2e5e6", "tankblue": "2c5a94", "inlay": "2c3338", "coping": "8e5a48", "frame": "2a2522",
     "pink": "bd7f6c", "lintel": "c79a85",
@@ -364,7 +364,10 @@ def tracery(w, mat, pts, xs, y, t, col=1.0):
 
 
 # ---------------------------------------------------------------- windows
-def pane(w, pts, y, lit=0.3, mat="glass"):
+LIT = 0.44  # share of the windows behind which somebody has left the light on in the evening (a guess)
+
+
+def pane(w, pts, y, lit=LIT, mat="glass"):
     put("glass_lit" if RNG.random() < lit else mat, w.m, [(x, y, z) for x, z in pts], (0, -1, 0))
 
 
@@ -413,7 +416,7 @@ def sill_course(w, cx, W, z, y0, y1):
 
 
 # ---------------------------------------------------------------- repeating bays
-def register(w, xs, n, pitch, reg, bands, lit=0.3, low_arch=False):
+def register(w, xs, n, pitch, reg, bands, lit=LIT, low_arch=False):
     """One row of recessed bays from z0 to z1 between xs and xs + n * pitch."""
     z0, z1 = reg["z"]
     hw, s1 = reg["recess"] / 2, QUOIN
@@ -693,6 +696,54 @@ def pipe(w, x, z0, z1, y=OUTER, r=0.045, col="pipe"):
         put("paint", w.m, [(x + r * math.cos(a), y - r + r * math.sin(a), z0), (x + r * math.cos(b), y - r + r * math.sin(b), z0),
                            (x + r * math.cos(b), y - r + r * math.sin(b), z1), (x + r * math.cos(a), y - r + r * math.sin(a), z1)],
             (math.cos((a + b) / 2), math.sin((a + b) / 2), 0), tint(col))
+
+
+def cable(w, pts, r=0.012, col="dark"):
+    """Thin loose cable through points (x, y, z) of the wall: three sides are enough."""
+    for a, b in zip(pts, pts[1:]):
+        d = (Vector(b) - Vector(a)).normalized()
+        u = d.cross(Vector((0, 1, 0)))
+        u = u.normalized() if u.length > 1e-3 else Vector((1, 0, 0))
+        v = d.cross(u)
+        ring = [u * math.cos(t) + v * math.sin(t) for t in (0.5, 2.6, 4.7)]
+        for k in range(3):
+            p, q = ring[k] * r, ring[(k + 1) % 3] * r
+            put("paint", w.m, [Vector(a) + p, Vector(a) + q, Vector(b) + q, Vector(b) + p], tuple(p + q), tint(col))
+
+
+def wall_box(w, x, z, y, s=0.09, col="trim"):
+    """Small junction box."""
+    w.box("paint", x - s, x + s, y - 0.06, y, z - s * 1.2, z + s * 1.2, tint(col, 0.9), skip="K")
+
+
+def fitting(w, f, x, L, flip):
+    """Pipes, cables, boxes and lamps screwed on a wall after it was built (`fittings` in blocks.json). x = place on the wall."""
+    kind, y = f["kind"], OUTER
+    z0, z1 = f.get("z", (0.0, 0.0))
+    if kind == "conduit":
+        pipe(w, x, z0, z1, y, f.get("r", 0.03), f.get("col", "steel"))
+        for k in range(1, int((z1 - z0) / 1.6) + 1):  # clips
+            z = z0 + k * 1.6
+            w.box("paint", x - 0.055, x + 0.055, y - 0.02, y, z, z + 0.04, tint("grey", 0.7), skip="KTB")
+    elif kind == "sag":  # hangs from x to x + span
+        span, n = f["span"] * (-1 if flip else 1), 9
+        cable(w, [(x + span * k / n, y - 0.03, z0 + (z1 - z0) * k / n - f["sag"] * 4 * (k / n) * (1 - k / n)) for k in range(n + 1)])
+    elif kind == "bundle":  # loose cables down a corner
+        for j in range(f["n"]):
+            wob = [0.05 * math.sin(k * 1.7 + j * 2.1) + 0.035 * j for k in range(9)]
+            cable(w, [(x + wob[k], y - 0.03 - 0.012 * (j % 2), z1 + (z0 - z1) * k / 8) for k in range(9)], 0.011, ("dark", "grey", "dark")[j % 3])
+    elif kind == "box":
+        wall_box(w, x, z0, y)
+    elif kind == "flood":  # on a short arm over the parapet
+        w.box("paint", x - 0.03, x + 0.03, y - 0.05, y, z0 - 0.5, z0, tint("steel", 0.7), skip="K")
+        floodlight(w, x, z0, y - 0.1)
+    elif kind == "ac":  # outdoor unit on two brackets, with its pipe up to the window
+        for a in (-0.3, 0.3):
+            w.box("paint", x + a - 0.02, x + a + 0.02, y - 0.42, y, z0 + 0.06, z0 + 0.1, tint("dark"), skip="K")
+        ac_unit(w, x, y - 0.04, z0, 0.95)
+        cable(w, [(x + 0.4, y - 0.1, z0 + 0.4), (x + 0.6, y - 0.03, z0 + 0.55), (x + 0.6, y - 0.03, z0 + 1.3)], 0.022, "trim")
+    else:
+        raise ValueError(f"fitting {kind}")
 
 
 FONT_CACHE = {}

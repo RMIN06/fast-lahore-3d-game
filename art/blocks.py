@@ -208,7 +208,11 @@ def hall_portal(w, p, st, edge, block):
             w.band(a, b, z, -0.18); w.band_side(s * half, -0.18, 2.4, z, s)
         turret(w, s * (hw + 0.54), 0.36, low)
         turret(w, s * (hw - 0.52), y0 + 0.46, H)
-        pipe(w, s * (hw + 0.1), 0, low, -0.18, 0.04, "pvc")
+        # Black rain pipe in the corner, with its hopper under the parapet and a shoe at the foot.
+        pipe(w, s * (hw + 0.12), 0.12, low - 0.35, -0.18, 0.06, "dark")
+        w.box("paint", s * (hw + 0.12) - 0.1, s * (hw + 0.12) + 0.1, -0.36, -0.18, low - 0.5, low - 0.24, tint("dark"), skip="K")
+        for z in (1.4, 3.6, 5.8, 7.9):
+            w.box("paint", s * (hw + 0.12) - 0.1, s * (hw + 0.12) + 0.1, -0.21, -0.18, z, z + 0.05, tint("dark"), skip="KTB")
     scallops(w, -hw + 1.05, hw - 1.05, H, st["scallop"], y0, y0 + 0.28)
     floodlight(w, 0.37, H + 0.57, y0 + 0.1)
     sx, pier = p["signSide"], (hw + rx) / 2
@@ -1517,7 +1521,7 @@ def turn(i):
     return math.tan(max(-2.0, min(2.0, -(b - a).angle_signed(c - b))) / 2)
 
 
-def wing(w, st, x0, x1, slit0, slit1, plain=False, low_arch=False, lit=0.3):
+def wing(w, st, x0, x1, slit0, slit1, plain=False, low_arch=False, lit=LIT):
     """Bays between x0 and x1 of a wall."""
     bands = st["bands"]
     L = x1 - x0
@@ -1715,6 +1719,10 @@ def build(bid):
                 mid = (run["from"] + run["to"]) / 2
                 x, z = w.world(L - mid if rev else mid, -0.7)
                 MAN["solids"].append(solid(x, z, run["to"] - run["from"] + 1, 0.6, 0.9, yaw_of(w)))
+        for f in block.get("fittings", []):
+            if orient(f["edge"]) == e:
+                rev = math.dist(f["edge"][0], e[0]) > math.dist(f["edge"][0], e[1])
+                fitting(w, f, L - f["at"] if rev else f["at"], L, rev)
         if L > 12:
             for j in range(int(L / 11)):
                 x = 0.62 + (j + 0.5) * L / max(1, int(L / 11))

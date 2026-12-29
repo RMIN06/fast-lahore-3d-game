@@ -283,7 +283,7 @@ export function facadeMaterial(
       m.vertexColors = true;
       // A little warmer than the raw texture, as in the photos; block F is clearly orange-red.
       if (bright) m.color.setRGB(1.12, 0.8, 0.52);
-      else m.color.setRGB(1.12, 0.93, 0.82);
+      else m.color.setRGB(1.06, 0.86, 0.74);
       // The walls in the photos are calmer than the texture: pull single bricks towards the mean, from afar
       // almost all the way, where the eye sees clumps of light and dark bricks instead of bricks. The colour there
       // is a brown between pink and tan (red to green 1.15 to 1.46 in seven photos), not the texture's deep red.
@@ -300,7 +300,15 @@ export function facadeMaterial(
           float bFar = smoothstep(0.25, 1.2, fwidth(vMapUv.y) * 40.0);
           diffuseColor.rgb = mix(diffuse * textureLod(map, vMapUv, 11.0).rgb, diffuseColor.rgb, mix(0.95, 0.5, bFar));
           float bGrey = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
-          diffuseColor.rgb = mix(diffuseColor.rgb, bGrey * vec3(1.72, 0.8, 0.53), 0.68);`;
+          diffuseColor.rgb = mix(diffuseColor.rgb, bGrey * vec3(1.76, 0.77, 0.45), 0.7);
+          // Weather: soot runs down from the parapet, dust and damp creep up from the ground, and salt blooms in pale clouds.
+          float wAcross = vW.x * 0.71 + vW.z * 0.71 + (vW.x - vW.z) * 0.37;
+          float wRun = smoothstep(0.42, 0.78, nFbm(vec2(wAcross * 2.1, vW.y * 0.13))) * smoothstep(3.0, 10.5, vW.y);
+          float wFoot = 1.0 - smoothstep(0.1, 0.5 + 1.1 * nFbm(vec2(wAcross * 0.55, 3.7)), vW.y);
+          float wSalt = smoothstep(0.6, 0.82, nFbm(vec2(wAcross, vW.y) * 0.62)) * (1.0 - smoothstep(4.0, 8.0, vW.y));
+          diffuseColor.rgb *= 1.0 - 0.34 * wRun;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.085, 0.062), 0.42 * wFoot);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.34, 0.28), 0.2 * wSalt);`;
       m.onBeforeCompile = (q, renderer) => {
         weathered.call(m, q, renderer);
         q.fragmentShader = q.fragmentShader.replace(

@@ -187,11 +187,11 @@ const EXTRA: Record<string, string> = {
   // The brick of the garden behind Gate-5: a dusty pink, paler where feet pass.
   path_blocks: `
     float pb = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
-    diffuseColor.rgb = mix(diffuseColor.rgb, pb * vec3(1.34, 0.98, 0.84), 0.62) * (1.26 + 0.22 * nFbm(vW.xz * 0.8 + 3.0));`,
+    diffuseColor.rgb = mix(diffuseColor.rgb, pb * vec3(1.29, 1.0, 0.8), 0.7) * (1.5 + 0.22 * nFbm(vW.xz * 0.8 + 3.0));`,
   // The straight row at the edge of paths and kerbs: a touch redder than the path.
   path_edge: `
     float pe2 = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
-    diffuseColor.rgb = mix(diffuseColor.rgb, pe2 * vec3(1.33, 0.98, 0.84), 0.45) * 1.16;`,
+    diffuseColor.rgb = mix(diffuseColor.rgb, pe2 * vec3(1.32, 0.98, 0.8), 0.5) * 1.26;`,
   // The shortcut to the open cafe: grey-beige, darker in the damp shade.
   path: `
     float pg = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));

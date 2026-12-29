@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { air, HAZE_GLSL, LAMP_GLSL, TORCH_GLSL } from './atmosphere';
+import { air, HAZE_GLSL, LAMP_GLSL, LAMP_POWER, TORCH_GLSL } from './atmosphere';
 import { CLEAR_VIEW, clearView } from './clear-view';
 import type { LeafCut } from './leaves-out';
 import { patch } from './materials';
@@ -249,7 +249,7 @@ const CORNER_LIGHT = /* glsl */ `
   #ifdef USE_FOG
   if (uDay < 0.7) {
     ${LAMP_GLSL}
-    vSky.rgb += vec3(1.0, 0.72, 0.43) * lampSum * (0.75 * hollow * 6.5 * PI); // little of it gets into a crown
+    vSky.rgb += vec3(1.0, 0.72, 0.43) * lampSum * (0.75 * hollow * ${LAMP_POWER.toFixed(1)} * PI); // little of it gets into a crown
   }
   ${HAZE_GLSL}
   vHaze = vec4(hazeColor, clamp(hazeAmount, 0.0, 0.94));

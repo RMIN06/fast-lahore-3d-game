@@ -28,6 +28,11 @@ export interface SkyLook {
   glow: number;
   /** 0..1 brightness of lamps and lit windows. */
   lamps: number;
+  /**
+   * Light from all sides on a clear night, thrown back by haze, walls and the city: without it
+   * everything that turns away from moon and lamps is black, and faces cannot be read.
+   */
+  around: Rgb;
 }
 
 interface Key {
@@ -44,11 +49,11 @@ interface Key {
 const KEYS: readonly Key[] = [
   {
     at: -14,
-    horizon: [0.035, 0.04, 0.072],
-    middle: [0.017, 0.022, 0.052],
-    zenith: [0.007, 0.01, 0.031],
-    light: [0.55, 0.66, 0.95],
-    strength: 0.55,
+    horizon: [0.05, 0.06, 0.1],
+    middle: [0.023, 0.031, 0.068],
+    zenith: [0.009, 0.013, 0.038],
+    light: [0.62, 0.72, 0.95],
+    strength: 1.5,
     haze: 0.003,
     exposure: 1.5,
   },
@@ -57,8 +62,8 @@ const KEYS: readonly Key[] = [
     horizon: [0.15, 0.125, 0.18],
     middle: [0.078, 0.082, 0.145],
     zenith: [0.036, 0.042, 0.088],
-    light: [0.6, 0.6, 0.85],
-    strength: 0.25,
+    light: [0.62, 0.66, 0.88],
+    strength: 0.5,
     haze: 0.0032,
     exposure: 1.2,
   },
@@ -114,6 +119,9 @@ const KEYS: readonly Key[] = [
   },
 ];
 
+/** What `around` is in the middle of the night. */
+const NIGHT_AROUND: Rgb = [0.36, 0.35, 0.39];
+
 const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -157,5 +165,6 @@ export function skyAt(minutes: number): SkyLook {
     sun: sun.direction,
     glow: smoothstep(-13, -4, el) * (1 - smoothstep(3, 14, el)),
     lamps: 1 - smoothstep(-2, 5, el),
+    around: mixRgb([0, 0, 0], NIGHT_AROUND, 1 - smoothstep(-13, -2, el)),
   };
 }
