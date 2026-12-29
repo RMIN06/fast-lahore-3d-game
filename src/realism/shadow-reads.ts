@@ -26,7 +26,7 @@ function swapBetween(
 }
 
 /** Shadows are looked up as if their map had at most this many texels a side. */
-const SOFT_GRID = '1250.0';
+const SOFT_GRID = '1700.0';
 
 /**
  * Same weights as three.js: a square of 4 x 4 texels. The middle and the corners come first; where all
@@ -35,7 +35,7 @@ const SOFT_GRID = '1250.0';
  * Materials with FEW_SHADOW_READS make do with the middle.
  */
 const SOFT = /* glsl */ `
-			// Hazy air blurs a shadow over about a third of a metre, on fine and coarse maps alike.
+			// Hazy air blurs a shadow over about a quarter of a metre, on fine and coarse maps alike.
 			vec2 grid = min( shadowMapSize, vec2( ${SOFT_GRID} ) );
 			vec2 texelSize = vec2( 1.0 ) / grid;
 			vec2 f = fract( shadowCoord.xy * grid + 0.5 );

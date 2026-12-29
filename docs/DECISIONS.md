@@ -1104,5 +1104,5 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Every entrance has a light over its steps.** It uses the eight lamp slots that are there, so nothing is added to the picture. Lamps outdoors are 1.8 times as strong as before (`OUTDOORS`); rooms and games keep their own.
 - **More windows are lit** (about two rooms in five behind plain glass), chosen by chance.
 - **Days are hazy as in the photos:** paler sky near the ground, more haze, misty mornings that clear before noon, redder evenings with pink clouds. The numbers are read off the photos by eye.
-- **Shadows have an edge of about a third of a metre** on every quality step, with the same number of reads.
+- **Shadows have an edge of about a quarter of a metre** on every quality step, with the same number of reads.
 - **The foot of walls, hedges, benches and posts is dark** (`src/realism/foot-shade.ts`): one picture of the campus from above, worked out while loading from outlines, solids and plants, read once by the ground. Parked cars keep their own shade.

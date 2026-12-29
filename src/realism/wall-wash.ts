@@ -117,10 +117,11 @@ const WASH_GLSL = /* glsl */ `
       for (int i = 0; i < 4; i++) {
         if (uPortals[i].z <= 0.0) break;
         vec2 aTo = vW.xz - uPortals[i].xy;
-        aDoor += uPortals[i].z * exp(-dot(aTo, aTo) / 46.0);
+        float aD = dot(aTo, aTo);
+        if (aD < 230.0) aDoor += uPortals[i].z * exp(-aD / 46.0);
       }
       float aNear = 1e12, aOn = 1.0;
-      for (int i = 0; i < 4; i++) {
+      if (uPower[0].w + uPower[1].w + uPower[2].w + uPower[3].w > 0.5) for (int i = 0; i < 4; i++) {
         vec2 aTo = uPower[i].xy - vW.xz; float aD = dot(aTo, aTo);
         if (uPower[i].w > 0.5 && aD < aNear) { aNear = aD; aOn = uPower[i].z; }
       }

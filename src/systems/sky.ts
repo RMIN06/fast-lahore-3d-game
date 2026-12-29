@@ -74,7 +74,7 @@ const KEYS: readonly Key[] = [
     zenith: [0.13, 0.14, 0.28],
     light: [1, 0.4, 0.2],
     strength: 0,
-    haze: 0.0052,
+    haze: 0.0042,
     exposure: 1.12,
   },
   {
@@ -84,7 +84,7 @@ const KEYS: readonly Key[] = [
     zenith: [0.19, 0.26, 0.44],
     light: [1, 0.5, 0.2],
     strength: 4,
-    haze: 0.0056,
+    haze: 0.0047,
     exposure: 1.04,
   },
   {
@@ -94,7 +94,7 @@ const KEYS: readonly Key[] = [
     zenith: [0.14, 0.26, 0.48],
     light: [1, 0.7, 0.41],
     strength: 5,
-    haze: 0.0052,
+    haze: 0.0045,
     exposure: 0.97,
   },
   {
@@ -173,7 +173,7 @@ export function skyAt(minutes: number): SkyLook {
     light: mixRgb(a.light, b.light, t),
     strength: mix(a.strength, b.strength, t),
     direction,
-    haze: mix(a.haze, b.haze, t) + 0.005 * morning,
+    haze: mix(a.haze, b.haze, t) + 0.0006 * morning,
     exposure: mix(a.exposure, b.exposure, t),
     day: smoothstep(-7, 6, el),
     stars: 1 - smoothstep(-15, -8, el),

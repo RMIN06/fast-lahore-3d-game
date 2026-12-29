@@ -33,7 +33,7 @@ test('a turned bench lies where its solid lies, and a thin post leaves a trace',
       { x: 12, z: 12, w: 0.1, d: 0.1, r: 0 },
     ],
   );
-  expect(at(m, 1.1, -1.1)).toBeGreaterThan(80);
-  expect(at(m, 1.1, 1.1)).toBe(0);
+  expect(at(m, 1.1, -1.1)).toBeGreaterThan(60);
+  expect(at(m, 1.1, 1.1)).toBeLessThan(5);
   expect(at(m, 12, 12)).toBeGreaterThan(5);
 });

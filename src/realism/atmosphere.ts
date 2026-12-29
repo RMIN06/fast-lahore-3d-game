@@ -181,8 +181,8 @@ export const LAMP_GLSL = /* glsl */ `
       if (uLamps[i].w <= 0.0) break; // nearestLamps fills the slots from the front
       vec3 toLamp = uLamps[i].xyz - vFogWorld;
       float lampD2 = dot(toLamp, toLamp);
-      if (lampD2 >= 324.0) continue; // its light ends at 18 m
-      float lampFade = 1.0 - lampD2 / 324.0, lampR = inversesqrt(lampD2 + 1e-4);
+      if (lampD2 >= 225.0) continue; // its light ends at 15 m
+      float lampFade = 1.0 - lampD2 / 225.0, lampR = inversesqrt(lampD2 + 1e-4);
       // The hood of the lantern keeps its light off what is above it.
       lampFade *= mix(0.3, 1.0, smoothstep(-0.75, -0.05, toLamp.y * lampR));
       lampSum += uLamps[i].w * lampFade * lampFade / (lampD2 + 5.0) * max(dot(lampN, toLamp * lampR) * 0.85 + 0.15, 0.0);
