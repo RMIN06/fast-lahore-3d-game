@@ -160,6 +160,49 @@
   }
 }
 
+/* The smallest window: every way out of the menu stays in the picture. */
+@media (max-height: 600px) {
+  .start-card--menu .start-card__plate {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .start-card--menu h2 {
+    font-size: 32px;
+  }
+  .start-card--menu .start-card__keys {
+    gap: 3px 12px;
+    margin-top: 6px;
+  }
+  .start-card--menu .start-card__keys dd {
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  .start-card--menu .start-card__keys .cap {
+    --size: 22px;
+    font-size: 12px;
+  }
+  .start-card--menu .start-card__keys .cap-cross .cap {
+    --size: 16px;
+    margin-bottom: 2px;
+    font-size: 10px;
+  }
+  .start-card--menu .start-card__keys .cap-mouse {
+    height: 25px;
+  }
+  .start-card--menu .menu {
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .start-card--menu .menu button {
+    min-height: 34px;
+    font-size: 17px;
+  }
+  .start-card--menu .menu .primary {
+    min-height: 40px;
+    font-size: 20px;
+  }
+}
+
 /* --- what to do now ---- */
 .goal-line {
   position: fixed;
