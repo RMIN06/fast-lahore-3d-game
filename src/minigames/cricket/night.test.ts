@@ -3,13 +3,16 @@ import { afterEach, expect, test } from 'vitest';
 import { air } from '../../realism/atmosphere';
 import { gameClock } from '../../state/clock-store';
 import { pretend, skyMinutes } from '../../state/pretend';
+import { skyAt } from '../../systems/sky';
 import { cricketCourt } from '../sports/courts';
 import { groundOf } from './ground';
 import {
+  EVENING,
   isNight,
   lightCircle,
   lightOf,
   lightRow,
+  lightsAlone,
   lightUp,
   mastHeads,
   NIGHT,
@@ -48,6 +51,27 @@ test('by day the light outside comes first, at night the dark ground', () => {
   expect(isNight(NIGHT)).toBe(true);
   expect(lightRow(false).map((r) => r.id)).toEqual(['outside', 'dark', 'lit']);
   expect(lightRow(true).map((r) => r.id)).toEqual(['dark', 'lit']);
+});
+
+test('whoever plays alone by day begins in the late afternoon', () => {
+  const row = lightsAlone(false);
+  expect(row.map((r) => r.id)).toEqual(['evening', 'outside', 'dark', 'lit']);
+  expect(lightOf(undefined, false, row)).toBe('evening');
+  expect(lightOf('outside', false, row)).toBe('outside');
+  expect(lightsAlone(true)).toEqual(lightRow(true));
+  // The sun is low but up, and the lamps glare already.
+  gameClock.minutes = noon;
+  const root = new Group(),
+    before = state();
+  const undo = lightUp(ground, 'evening', root);
+  expect(skyMinutes()).toBe(EVENING);
+  expect(isNight(skyMinutes())).toBe(false);
+  const { direction } = skyAt(EVENING);
+  expect(direction[1]).toBeGreaterThan(0.12);
+  expect(direction[1]).toBeLessThan(0.3);
+  expect(root.children.length).toBe(1);
+  undo();
+  expect(state()).toEqual(before);
 });
 
 test('an unknown or impossible choice falls back', () => {

@@ -20,10 +20,12 @@ import type { Ground } from './play';
 // already (`air.uTorch`, atmosphere.ts), hung high over the ground: no shader
 // gets longer for it, and nothing is compiled again.
 
-export type Light = 'dark' | 'lit' | 'outside';
+export type Light = 'evening' | 'dark' | 'lit' | 'outside';
 
 /** Hour of a night match that is played by day: the sky is black, the stars are out. */
 export const NIGHT = 21 * 60;
+/** An hour before sunset: gold light, long shadows, and the lamps are just on. */
+export const EVENING = 17 * 60 + 14;
 /** How bright the ground gets. White paint in the midday sun is about 1.6 on this scale. */
 const STRENGTH = 0.85;
 /**
@@ -57,9 +59,19 @@ export function lightRow(night: boolean): { id: Light; label: string }[] {
       ];
 }
 
+/** The same for somebody who plays alone: by day the evening light comes first. */
+export function lightsAlone(night: boolean): { id: Light; label: string }[] {
+  return night
+    ? lightRow(night)
+    : [{ id: 'evening', label: 'Late afternoon' }, ...lightRow(night)];
+}
+
 /** What was chosen the last time, or the usual light where that is not offered now. */
-export function lightOf(kept: unknown, night: boolean): Light {
-  const row = lightRow(night);
+export function lightOf(
+  kept: unknown,
+  night: boolean,
+  row = lightRow(night),
+): Light {
   return (row.find((r) => r.id === kept) ?? row[0]!).id;
 }
 
@@ -172,7 +184,9 @@ export function lightUp(
   const undo: (() => void)[] = [];
   const night = isNight();
   // The hour stands still under the lights: no morning comes during the match.
-  if (light !== 'outside' && (!night || light === 'lit'))
+  if (light === 'evening')
+    undo.push(pretendNow({ minutes: EVENING, hold: true }));
+  else if (light !== 'outside' && (!night || light === 'lit'))
     undo.push(
       pretendNow({ minutes: night ? gameClock.minutes : NIGHT, hold: true }),
     );
@@ -191,15 +205,16 @@ export function lightUp(
       uTorchShade.value = shade;
       uFlood.value.set(0, 0, 0, 0);
     });
-    if (root) {
-      const m = glare(mastHeads(x, z));
-      root.add(m);
-      undo.push(() => {
-        m.removeFromParent();
-        m.geometry.dispose();
-        (m.material as ShaderMaterial).dispose();
-      });
-    }
+  }
+  if (root && (light === 'lit' || light === 'evening')) {
+    const [x, z] = lightCircle(ground);
+    const m = glare(mastHeads(x, z));
+    root.add(m);
+    undo.push(() => {
+      m.removeFromParent();
+      m.geometry.dispose();
+      (m.material as ShaderMaterial).dispose();
+    });
   }
   const back = () => {
     if (last === back) last = undefined;

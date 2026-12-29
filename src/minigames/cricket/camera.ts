@@ -14,7 +14,8 @@ import type { Cricket } from './game';
 export const TAKE = 3.4;
 
 const at = new Vector3(),
-  look = new Vector3();
+  look = new Vector3(),
+  ball = new Vector3();
 
 /** The camera of the broadcast: behind the bowler's stumps, above the ground (m). */
 const TV = { back: 15, high: 6.4, fov: 26, frame: 8.5 };
@@ -114,6 +115,22 @@ export class Lens {
       if (out === 'BOWLED!' || out === 'bowled') {
         stage.p(half + 2.2, 1.5, 1, from);
         stage.p(half - 3, 0, 0.7, to);
+      } else if (out === 'runout' || out === 'RUN OUT!')
+        this.byTheLine(from, to);
+      else if (
+        (out === 'caught' || out === 'CAUGHT!') &&
+        !(this.g.play.done?.by ?? this.g.last?.by)
+      ) {
+        // From the middle of the ground, low, with him in the whole picture.
+        const { x, z } = this.g.scene;
+        const l = Math.max(1, Math.hypot(x, z));
+        stage.p(
+          x - (x / l) * 5.4 + (z / l) * 1.6,
+          z - (z / l) * 5.4 - (x / l) * 1.6,
+          1.15,
+          from,
+        );
+        stage.p(x, z, 0.9, to);
       } else {
         stage.p(half - 6.5, 4.6, 1.5, from);
         // The gloves are further back than the bat.
@@ -134,6 +151,16 @@ export class Lens {
       stage.p(half - 5.5, -0.1, 0.4, to);
     }
   }
+
+  /** Low beside the line where the wicket falls: bat, line and stumps in one picture. */
+  private byTheLine(from: Vector3, to: Vector3) {
+    const { stage, ground, scene } = this.g;
+    const end = Math.sign(scene.x) || 1;
+    stage.p(end * (ground.crease + 0.5), -5.2, 0.8, from);
+    stage.p(end * (ground.crease - 0.2), 0.5, 0.62, to);
+  }
+  /** The place of a run-out that is just coming. */
+  private atLine = false;
 
   /** Behind your own man, with the ball before him. */
   private goesWith(dt: number, who: Athlete) {
@@ -205,6 +232,11 @@ export class Lens {
     }
     if (this.g.taking) return stage.film(dt, at, look, 46, 4, 4);
     const s = play.stroke;
+    const moment = this.g.moments.now;
+    if (moment !== 'runout' && this.atLine) {
+      this.atLine = false;
+      this.cutIn = 0.001;
+    }
     const after =
       (this.g.phase === 'play' ||
         this.g.phase === 'result' ||
@@ -231,11 +263,33 @@ export class Lens {
     } else if (this.g.phase === 'play' && !this.g.batting && !after) {
       stage.p(-ground.half - 4.2, -1.5, 3.7, at);
     } else if (this.g.phase === 'replay') {
-      if (play.phase !== 'flight') {
+      const what = play.done?.out ?? this.g.last?.word;
+      const here = what === 'runout' || what === 'RUN OUT!';
+      const caught =
+        (what === 'caught' || what === 'CAUGHT!') &&
+        !(play.done?.by ?? this.g.last?.by);
+      if (caught) {
+        // The ball comes down into the picture; he never leaves it.
+        ball.copy(shown.position).sub(look).clampLength(0, 1.5);
+        look.addScaledVector(ball, 0.6);
+        gaze = 9;
+      } else if (play.phase !== 'flight' && !here) {
         look.copy(shown.position);
         gaze = 7;
       }
-      fov = 38;
+      fov = here ? 34 : caught ? 42 : 38;
+    } else if (moment === 'runout') {
+      this.g.scene.x =
+        (play.flying || Math.sign(this.g.scene.x)) * ground.crease;
+      this.byTheLine(at, look);
+      if (!this.atLine) stage.cutTo(at, look);
+      this.atLine = true;
+      fov = 34;
+      gaze = 9;
+    } else if (moment === 'six') {
+      // The whole swing first, a little nearer; then the ball.
+      fov = 40;
+      this.cutIn = play.t;
     } else if (after && this.g.phase !== 'end' && this.atRope(s)) {
       fov = 48;
       gaze = 9;
@@ -272,6 +326,11 @@ export class Lens {
           at.y + far * Math.tan(((fov / 2 - 9) * Math.PI) / 180),
         );
         gaze = 6;
+        if (moment === 'catch') {
+          // Quickly nearer, without a cut: him, the ball and the ground under it.
+          fov = clamp((2 * Math.atan(2.4 / far)) / DEG, 9, 30);
+          gaze = 12;
+        }
         if (this.cutIn < 99 && this.cutIn > 0) {
           this.cutIn = -1;
           stage.cutTo(at, look);
