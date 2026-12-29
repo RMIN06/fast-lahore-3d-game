@@ -29,7 +29,7 @@ const FAR: Record<VehicleKind, number> = {
   bike: 20,
 };
 /** Length and width of the soft shade under each kind. */
-const SHADE: Record<VehicleKind, [number, number]> = {
+export const SHADE: Record<VehicleKind, [number, number]> = {
   hatch: [4.0, 2.0],
   sedan: [4.95, 2.1],
   van: [3.8, 1.85],
@@ -175,7 +175,9 @@ function shadeMaterial(): THREE.MeshBasicMaterial {
         '#include <map_fragment>',
         `
       vec2 q = abs(vUv * 2.0 - 1.0);
-      diffuseColor.a = 0.72 * smoothstep(1.0, 0.45, q.x) * smoothstep(1.0, 0.3, q.y);`,
+      // An oval with full sides: a car is no circle, and its shade has no corners.
+      float r = pow(q.x * q.x * q.x + q.y * q.y * q.y, 1.0 / 3.0);
+      diffuseColor.a = 0.72 * (1.0 - smoothstep(0.45, 1.0, r));`,
       )
       // Dark stays dark: fade out with distance instead of turning into pale haze.
       .replace(
