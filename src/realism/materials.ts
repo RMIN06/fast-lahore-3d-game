@@ -147,9 +147,10 @@ const EXTRA: Record<string, string> = {
     vec3 lawn = lawnState(vW.xz);
     diffuseColor.rgb *= mix(vec3(1.0), LAWN_DRY, lawn.x) * lawn.z;
     diffuseColor.rgb = mix(diffuseColor.rgb, LAWN_SOIL * (0.7 + 0.6 * lawn.z * diffuseColor.g / 0.163), lawn.y);`,
-  // Zigzag pavers like the road, with oil spots where cars stand.
+  // Zigzag pavers like the road, greyer from dust and tyres, with oil spots where cars stand.
   carpark: `
-    float co = nFbm(vW.xz * 1.15 + 31.0);
+    float co = nFbm(vW.xz * 1.15 + 31.0), cg = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
+    diffuseColor.rgb = mix(diffuseColor.rgb, cg * vec3(1.13, 1.0, 0.84), 0.5) * (0.92 + 0.26 * nFbm(vW.xz * 0.17 + 5.0));
     diffuseColor.rgb *= 1.0 - 0.3 * smoothstep(0.66, 0.82, co);`,
   // Swept yard concrete: casting joints every 3 m and soft stains.
   concrete_pale: `
@@ -187,11 +188,11 @@ const EXTRA: Record<string, string> = {
   // The brick of the garden behind Gate-5: a dusty pink, paler where feet pass.
   path_blocks: `
     float pb = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
-    diffuseColor.rgb = mix(diffuseColor.rgb, pb * vec3(1.29, 1.0, 0.8), 0.7) * (1.5 + 0.22 * nFbm(vW.xz * 0.8 + 3.0));`,
+    diffuseColor.rgb = mix(diffuseColor.rgb, pb * vec3(1.24, 1.0, 0.74), 0.8) * (1.5 + 0.22 * nFbm(vW.xz * 0.8 + 3.0));`,
   // The straight row at the edge of paths and kerbs: a touch redder than the path.
   path_edge: `
     float pe2 = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
-    diffuseColor.rgb = mix(diffuseColor.rgb, pe2 * vec3(1.32, 0.98, 0.8), 0.5) * 1.26;`,
+    diffuseColor.rgb = mix(diffuseColor.rgb, pe2 * vec3(1.32, 0.98, 0.76), 0.6) * 1.26;`,
   // The shortcut to the open cafe: grey-beige, darker in the damp shade.
   path: `
     float pg = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));

@@ -741,6 +741,12 @@ def fitting(w, f, x, L, flip):
             cable(w, [(x + wob[k], y - 0.03 - 0.012 * (j % 2), z1 + (z0 - z1) * k / 8) for k in range(9)], 0.011, ("dark", "grey", "dark")[j % 3])
     elif kind == "box":
         wall_box(w, x, z0, y)
+    elif kind == "cctv":
+        cctv(w, x, z0, y)
+    elif kind == "post":  # small lamp on a steel stub at the lip of a cornice that leans `out` metres over the wall
+        w.box("paint", x - 0.09, x + 0.09, -f["out"], 0.18 - f["out"], z0, z0 + 0.03, tint("steel", 0.6), skip="B")
+        w.box("paint", x - 0.025, x + 0.025, 0.065 - f["out"], 0.115 - f["out"], z0, z0 + 0.34, tint("steel", 0.7), skip="B")
+        floodlight(w, x, z0 + 0.34, 0.1 - f["out"])
     elif kind == "flood":  # on a short arm over the parapet
         w.box("paint", x - 0.03, x + 0.03, y - 0.05, y, z0 - 0.5, z0, tint("steel", 0.7), skip="K")
         floodlight(w, x, z0, y - 0.1)

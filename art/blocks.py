@@ -1192,6 +1192,13 @@ def doors_upright():
         STORE["door"].uvs = [(u, 1 - v) for u, v in STORE["door"].uvs]
 
 
+def fittings_on(w, block, e, L):
+    for f in block.get("fittings", []):
+        if orient(f["edge"]) == e:
+            rev = math.dist(f["edge"][0], e[0]) > math.dist(f["edge"][0], e[1])
+            fitting(w, f, L - f["at"] if rev else f["at"], L, rev)
+
+
 def build_modern(block, st):
     d = block["balconySide"]
     own = [orient(d[k]) for k in ("edge", "wing", "jog")]
@@ -1206,6 +1213,7 @@ def build_modern(block, st):
                 w.front("paint", a, b, 0, st["top"], OUTER, CREAM)
         elif e not in own:
             modern_wall(w, st, *plan_of(e, front))
+        fittings_on(w, block, e, L)
     balcony_side(block, st)
 
 
@@ -1719,10 +1727,7 @@ def build(bid):
                 mid = (run["from"] + run["to"]) / 2
                 x, z = w.world(L - mid if rev else mid, -0.7)
                 MAN["solids"].append(solid(x, z, run["to"] - run["from"] + 1, 0.6, 0.9, yaw_of(w)))
-        for f in block.get("fittings", []):
-            if orient(f["edge"]) == e:
-                rev = math.dist(f["edge"][0], e[0]) > math.dist(f["edge"][0], e[1])
-                fitting(w, f, L - f["at"] if rev else f["at"], L, rev)
+        fittings_on(w, block, e, L)
         if L > 12:
             for j in range(int(L / 11)):
                 x = 0.62 + (j + 0.5) * L / max(1, int(L / 11))
