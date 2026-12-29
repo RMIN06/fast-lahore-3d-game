@@ -1009,7 +1009,11 @@ export class SneakGame implements Session {
         bombs: 1,
         text: 'Mission done: +1 bomb',
       });
-      this.outcome = this.sum('All five courses are saved, and nobody knows');
+      this.outcome = this.sum(
+        this.caught
+          ? 'All five courses are saved, after one warning'
+          : 'All five courses are saved, and nobody knows',
+      );
     } else this.outcome = this.sum('The bell was faster');
   }
   private sum(summary: string): MiniGameResult {

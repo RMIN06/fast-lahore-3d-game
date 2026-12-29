@@ -128,7 +128,8 @@ export class Blame {
     }
     if (now - lookAt < 60) {
       const before = (Object.keys(BEFORE) as (keyof typeof BEFORE)[])
-        .filter((k) => this.noticed[k] > 0.12)
+        // What the title says already is not said twice.
+        .filter((k) => k !== why && this.noticed[k] > 0.12)
         .sort((a, b) => this.noticed[b] - this.noticed[a])
         .map((k) => BEFORE[k]);
       if (before.length)

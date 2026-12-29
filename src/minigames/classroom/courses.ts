@@ -13,7 +13,7 @@ export const COURSES = [
 ] as const;
 
 /** Seconds of holding for one course, without the arrows. */
-export const COURSE_SECONDS = [3.8, 4.4, 5, 5.6, 6.2] as const;
+export const COURSE_SECONDS = [2.3, 2.8, 3.3, 3.8, 4.2] as const;
 /** Arrows that each course asks for. */
 export const ASKS = [1, 2, 2, 3, 3] as const;
 /** The page needs this long to open again, each time the phone comes out (s). */
