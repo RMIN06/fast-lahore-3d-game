@@ -10,12 +10,14 @@ import { mergeLamps, type LampPoint } from './lamps';
 import { worldMaterial } from './materials';
 import { joinFar } from './far-blocks';
 import { joinPlain } from './plain';
-import { breathe } from '../systems/slices';
+import { breathe, inSlices } from '../systems/slices';
 import { razed } from '../state/razed';
 import { loadFile } from '../world/downloads';
 import { growModels, makeGrass, makePlants, type PlantField } from './plants';
 import { leafSheets } from './plants-material';
-import { makeVehicles } from './vehicles';
+import { makeVehicles, type VehicleField } from './vehicles';
+import { piecesOf } from './cull/campus-cull';
+import { joinParts } from './cull/join-parts';
 import { makePools, type Pools } from './water';
 
 /** Every outdoor part, each built by a Blender script in art/. Missing ones are skipped. */
@@ -248,6 +250,9 @@ export interface World {
   /** Night lamp positions, one per post. */
   lamps: LampPoint[];
   gates: Gate[];
+  /** What the parts without a light model have in common, one mesh per material. */
+  joined: THREE.Group;
+  vehicles: VehicleField;
   /** `indoors`: the camera is inside a building. */
   update: (camera: THREE.Camera, indoors?: boolean) => void;
   /** What moves by itself; all else in the group stands still. */
@@ -370,9 +375,24 @@ export async function loadWorld(
     onMade?.(thing);
   const loaded = (await models).filter((p) => p !== undefined);
   const gates = (await leaves).filter((g) => g !== undefined);
+  // Blocks are cut into pieces later: first their shell is sorted (shell.ts).
+  const open = loaded.filter((p) => !p.lod).map((p) => p.group),
+    joined = (await inSlices(joinParts(open)))!,
+    whole: THREE.Mesh[] = [];
+  for (const part of [...open, joined]) {
+    part.updateMatrixWorld(true);
+    part.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.layers.mask) whole.push(o as THREE.Mesh);
+    });
+  }
+  for (const mesh of whole) {
+    piecesOf(mesh);
+    await breathe();
+  }
   const birds = makeBirds();
   group.add(
     ...loaded.map((p) => p.group),
+    joined,
     ...gates.map((g) => g.group),
     plants.group,
     grass,
@@ -402,6 +422,8 @@ export async function loadWorld(
     grass,
     lamps: mergeLamps(all('lamps')),
     gates,
+    joined,
+    vehicles,
     moves: new Set([...gates.map((g) => g.group), birds, cat.group]),
     stirred: () => {
       const now = stirs || vehicles.changes !== vehicleChanges;

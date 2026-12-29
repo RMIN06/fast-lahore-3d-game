@@ -12,7 +12,11 @@ import type { Outlook } from './outlook';
 const ROOMS = 'interior:';
 
 /** Can the campus outside show in this picture? Written while it is drawn, read by Interiors. */
-export const outsideShows = { now: true };
+export const outsideShows = {
+  now: true,
+  /** The openings of the block the player's camera is in: what the campus is seen through (cull/campus-cull.ts). */
+  through: undefined as Outlook | undefined,
+};
 
 /**
  * Leaves out of the picture what walls hide from somebody inside a block: the campus, other
@@ -91,6 +95,7 @@ export function leaveOutUnseen(
   scene.onBeforeRender = (_gl, _scene, eye) => {
     if (eye !== camera) return;
     outsideShows.now = true;
+    outsideShows.through = undefined;
     const { x, z } = eye.position;
     view.setFromProjectionMatrix(
       lens.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse),
@@ -104,6 +109,7 @@ export function leaveOutUnseen(
     }
     if (!own) return;
     outsideShows.now = own.outside;
+    outsideShows.through = own;
     const room = `${ROOMS}${own.layout.buildingId}`;
     for (let i = 0; i < scene.children.length; i += 1) {
       const top = scene.children[i]!;
@@ -139,5 +145,6 @@ export function leaveOutUnseen(
     scene.onBeforeRender = before;
     shadowMap.render = shadows;
     outsideShows.now = true;
+    outsideShows.through = undefined;
   };
 }

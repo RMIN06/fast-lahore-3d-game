@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { patch } from './materials';
+import type { Hides } from './cull/skyline';
 import { inWedge, wedge } from './plants-lod';
 import { loadFile } from '../world/downloads';
 import {
@@ -39,8 +40,6 @@ const SHADE: Record<VehicleKind, [number, number]> = {
 };
 /** The lists are sorted again after the camera has moved this far. */
 const STEP = 1.5;
-/** ... or has turned this far (cosine of 8 degrees; the wedge has 15 to spare on each side). */
-const TURNED = 0.99;
 
 /**
  * Sorts instances into near and far lists. `spots` holds x, z pairs; indices are
@@ -79,12 +78,19 @@ export function viewFirst(
   fz: number,
   half: number,
   spare: Uint16Array,
+  /** What houses hide counts as out of view. */
+  line?: Hides,
 ): number {
   let n = 0,
     rest = 0;
   for (let i = 0; i < count; i++) {
     const k = ids[i]!;
-    if (inWedge(spots[k * 2]! - x, spots[k * 2 + 1]! - z, REACH, fx, fz, half))
+    const vx = spots[k * 2]!,
+      vz = spots[k * 2 + 1]!;
+    if (
+      inWedge(vx - x, vz - z, REACH, fx, fz, half) &&
+      !line?.hides(vx - REACH, vz - REACH, vx + REACH, vz + REACH, HIGH)
+    )
       ids[n++] = k;
     else spare[rest++] = k;
   }
@@ -97,6 +103,8 @@ const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0).setPosition(0, -60, 0);
 
 /** Longest half length of a vehicle (m), with some room for its shadow's soft edge. */
 const REACH = 3;
+/** Higher than any of them, also one that leans on a kerb (m). */
+const HIGH = 3.5;
 
 /**
  * How many of the first `count` instances are needed so that every one inside the view is among them.
@@ -267,6 +275,9 @@ interface Row {
   far: THREE.InstancedMesh;
   nearIds: Uint16Array;
   farIds: Uint16Array;
+  /** The same, those in view first, as they lie on the graphics chip. */
+  nearDrawn: Uint16Array;
+  farDrawn: Uint16Array;
   /** How many the lists hold in all; the first ones, `mesh.count`, are in view. */
   nearAll: number;
   farAll: number;
@@ -301,6 +312,10 @@ export interface VehicleField {
   home: () => void;
   /** Goes up whenever one stands elsewhere than before. */
   changes: number;
+  /** Somebody asks for `choose` in every picture (cull/campus-cull.ts); else `update` does. */
+  chosen: boolean;
+  /** Draws those in view that no house hides. */
+  choose: (line?: Hides) => void;
 }
 
 /** The parked vehicles of the campus that is on the screen now. */
@@ -337,8 +352,10 @@ export function makeVehicles(
   const last = new THREE.Vector3(1e9, 0, 0),
     eye = new THREE.Vector3(),
     ahead = new THREE.Vector3(),
-    looked = new THREE.Vector3(),
-    spare = new Uint16Array(spots.length);
+    spare = new Uint16Array(spots.length),
+    order = new Uint16Array(spots.length);
+  let viewer: THREE.Camera | undefined,
+    half = Math.PI;
   if (!spots.length)
     return {
       group,
@@ -351,6 +368,8 @@ export function makeVehicles(
       back: () => {},
       home: () => {},
       changes: 0,
+      chosen: false,
+      choose: () => {},
     };
 
   // Everything shares one bounding sphere, so culling stays right while the lists change.
@@ -421,41 +440,59 @@ export function makeVehicles(
 
   /** One has moved: the lists stay, the pictures are written again. */
   let moved = false;
+  /** Puts those in view first and writes the list, if it is another one than before. */
+  const list = (
+    mesh: THREE.InstancedMesh,
+    ids: Uint16Array,
+    drawn: Uint16Array,
+    count: number,
+    row: Row,
+    line: Hides | undefined,
+    anew: boolean,
+  ) => {
+    for (let i = 0; i < count; i++) order[i] = ids[i]!;
+    const inView = viewFirst(
+      order,
+      count,
+      row.at,
+      eye.x,
+      eye.z,
+      ahead.x,
+      ahead.z,
+      half,
+      spare,
+      line,
+    );
+    let same = !anew && mesh.count === inView;
+    for (let i = 0; i < count && same; i++) same = drawn[i] === order[i];
+    if (same) return;
+    for (let i = 0; i < count; i++) drawn[i] = order[i]!;
+    draw(mesh, drawn, count, inView, row);
+  };
+  /** Which vehicles this picture needs. Same lists as before: nothing is written. */
+  const choose = (line?: Hides) => {
+    if (!viewer) return;
+    viewer.getWorldPosition(eye);
+    viewer.getWorldDirection(ahead);
+    const lens = viewer as THREE.PerspectiveCamera;
+    half = lens.isPerspectiveCamera
+      ? wedge(lens.fov / lens.zoom, lens.aspect, ahead.y)
+      : Math.PI;
+    ahead.setY(0).normalize();
+    for (const row of rows) {
+      list(row.near, row.nearIds, row.nearDrawn, row.nearAll, row, line, moved);
+      list(row.far, row.farIds, row.farDrawn, row.farAll, row, line, moved);
+    }
+    moved = false;
+  };
   const update = (camera: THREE.Camera) => {
     if (!rows.length) return;
+    viewer = camera;
     camera.getWorldPosition(eye);
-    camera.getWorldDirection(ahead);
-    if (
-      eye.distanceToSquared(last) < STEP * STEP &&
-      ahead.dot(looked) > TURNED
-    ) {
-      if (!moved) return;
-      moved = false;
-      for (const row of rows) {
-        draw(row.near, row.nearIds, row.nearAll, row.near.count, row);
-        draw(row.far, row.farIds, row.farAll, row.far.count, row);
-      }
+    if (eye.distanceToSquared(last) < STEP * STEP) {
+      if (!field.chosen) choose();
       return;
     }
-    looked.copy(ahead);
-    const lens = camera as THREE.PerspectiveCamera,
-      half = lens.isPerspectiveCamera
-        ? wedge(lens.fov / lens.zoom, lens.aspect, ahead.y)
-        : Math.PI,
-      flat = Math.hypot(ahead.x, ahead.z) || 1,
-      seen = (ids: Uint16Array, count: number, row: Row) =>
-        viewFirst(
-          ids,
-          count,
-          row.at,
-          eye.x,
-          eye.z,
-          ahead.x / flat,
-          ahead.z / flat,
-          half,
-          spare,
-        );
-    moved = false;
     last.copy(eye);
     for (const row of rows) {
       const n = splitByDistance(
@@ -472,9 +509,8 @@ export function makeVehicles(
       row.farIds.subarray(0, f).sort((a, b) => away(a) - away(b));
       row.nearAll = n;
       row.farAll = f;
-      draw(row.near, row.nearIds, n, seen(row.nearIds, n, row), row);
-      draw(row.far, row.farIds, f, seen(row.farIds, f, row), row);
     }
+    if (!field.chosen) choose();
   };
 
   const draco = new DRACOLoader().setDecoderPath('/draco/');
@@ -533,6 +569,8 @@ export function makeVehicles(
           far: mesh(`${kind}_far`, () => row.farAll),
           nearIds: new Uint16Array(mine.length),
           farIds: new Uint16Array(mine.length),
+          nearDrawn: new Uint16Array(mine.length),
+          farDrawn: new Uint16Array(mine.length),
           nearAll: 0,
           farAll: 0,
         };
@@ -569,6 +607,8 @@ export function makeVehicles(
     update,
     spots,
     changes: 0,
+    chosen: false,
+    choose,
     take(index) {
       const s = spots[index];
       if (!s) return;

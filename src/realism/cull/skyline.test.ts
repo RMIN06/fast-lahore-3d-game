@@ -38,6 +38,12 @@ describe('what a wall hides', () => {
     expect(line.hides(20, -3, 24, 3, 3)).toBe(false);
     expect(line.hides(20, -12, 24, -8, 3)).toBe(true);
   });
+  test('the far wall of a house, seen through its door, hides nothing', () => {
+    line.look(0, 1.6, 0, [{ ...one[0]!, in: [1, 0] }]);
+    expect(line.hides(20, -3, 24, 3, 3)).toBe(true);
+    line.look(0, 1.6, 0, [{ ...one[0]!, in: [-1, 0] }]);
+    expect(line.hides(20, -3, 24, 3, 3)).toBe(false);
+  });
   test('a house that is gone, a low wall and the box around the eye hide nothing', () => {
     line.look(0, 1.6, 0, one, () => true);
     expect(line.hides(20, -3, 24, 3, 3)).toBe(false);

@@ -19,14 +19,43 @@ export interface Wall {
   bx: number;
   bz: number;
   top: number;
+  /**
+   * Direction to the inside of the house. Such a wall hides only from outside: faces are drawn from
+   * one side, so whoever looks in at an open door sees through the far wall until the rooms are there.
+   */
+  in?: readonly [number, number];
 }
 
+/** Knows whether all of a box on the ground plan, up to the height `top`, is out of sight. */
+export interface Hides {
+  hides(x0: number, z0: number, x1: number, z1: number, top: number): boolean;
+}
+
+/** Directions of the ring: a multiple of 4. */
 const STEPS = 720,
-  TURN = Math.PI * 2;
+  /** A whole turn, as `turn` counts it. */
+  TURN = 4;
+
+/** Direction as a number from -2 to 2 that grows with the angle; cheap, and opposite ones differ by 2. */
+const turn = (x: number, z: number): number => {
+  const t = z / (Math.abs(x) + Math.abs(z) || 1);
+  return x >= 0 ? t : z >= 0 ? 2 - t : -2 - t;
+};
+/** The borders between the directions, as unit vectors. */
+const COS = new Float64Array(STEPS + 1),
+  SIN = new Float64Array(STEPS + 1);
+for (let i = 0; i <= STEPS; i += 1) {
+  const t = (i / STEPS) * TURN, // 0 ... 4
+    z = t <= 1 ? t : t <= 3 ? 2 - t : t - 4,
+    x = (t <= 1 || t >= 3 ? 1 : -1) * (1 - Math.abs(z)),
+    long = Math.hypot(x, z);
+  COS[i] = x / long;
+  SIN[i] = z / long;
+}
 /** A wall nearer than this hides nothing: the eye may be in it or look over its edge (m). */
 const CLOSE = 0.6;
 
-export class Skyline {
+export class Skyline implements Hides {
   /** How steeply the sight must rise to pass over the wall, per direction; 0: open. */
   private readonly rise = new Float32Array(STEPS);
   private readonly far = new Float32Array(STEPS);
@@ -51,15 +80,16 @@ export class Skyline {
     for (let i = 0; i < walls.length; i += 1) {
       const w = walls[i]!;
       if (w.top <= y || gone?.(w.of)) continue;
+      if (w.in && (x - w.ax) * w.in[0] + (z - w.az) * w.in[1] >= 0) continue;
       this.add(w.ax - x, w.az - z, w.bx - x, w.bz - z, w.top - y);
     }
   }
 
   private add(ax: number, az: number, bx: number, bz: number, high: number) {
-    let from = Math.atan2(az, ax),
-      wide = Math.atan2(bz, bx) - from;
-    if (wide > Math.PI) wide -= TURN;
-    if (wide < -Math.PI) wide += TURN;
+    let from = turn(ax, az),
+      wide = turn(bx, bz) - from;
+    if (wide > TURN / 2) wide -= TURN;
+    if (wide < -TURN / 2) wide += TURN;
     // Always counted the way the angle grows.
     if (wide < 0) {
       from += wide;
@@ -75,15 +105,14 @@ export class Skyline {
       long = Math.hypot(nx, nz) || 1,
       d = Math.abs(nx * ax + nz * az) / long;
     if (d < CLOSE) return;
-    const away = (angle: number) =>
-      (d * long) / Math.abs(nx * Math.cos(angle) + nz * Math.sin(angle));
-    let before = away(first * size);
-    for (let i = first; i < last; i += 1) {
-      const after = away((i + 1) * size),
+    const reach = d * long;
+    let k = ((first % STEPS) + STEPS) % STEPS,
+      before = reach / Math.abs(nx * COS[k]! + nz * SIN[k]!);
+    for (let i = first; i < last; i += 1, k = (k + 1) % STEPS) {
+      const after = reach / Math.abs(nx * COS[k + 1]! + nz * SIN[k + 1]!),
         // Along a straight wall the farther end of a direction is one of its two sides.
         most = Math.max(before, after),
-        rise = high / most,
-        k = ((i % STEPS) + STEPS) % STEPS;
+        rise = high / most;
       before = after;
       if (rise > this.rise[k]!) {
         this.rise[k] = rise;
@@ -100,26 +129,26 @@ export class Skyline {
     // Nearest point of the box.
     const dx = Math.max(x0 - x, 0, x - x1),
       dz = Math.max(z0 - z, 0, z - z1),
-      near = Math.hypot(dx, dz);
+      near = Math.sqrt(dx * dx + dz * dz);
     if (near < 1) return false;
     // The directions of its corners, counted from that of its middle: never more than half a turn.
-    const mid = Math.atan2((z0 + z1) / 2 - z, (x0 + x1) / 2 - x);
+    const mid = turn((x0 + x1) / 2 - x, (z0 + z1) / 2 - z);
     let low = 0,
       high = 0;
     for (let i = 0; i < 4; i += 1) {
-      let a = Math.atan2((i & 1 ? z1 : z0) - z, (i & 2 ? x1 : x0) - x) - mid;
-      if (a > Math.PI) a -= TURN;
-      if (a < -Math.PI) a += TURN;
-      low = Math.min(low, a);
-      high = Math.max(high, a);
+      let a = turn((i & 2 ? x1 : x0) - x, (i & 1 ? z1 : z0) - z) - mid;
+      if (a > TURN / 2) a -= TURN;
+      if (a < -TURN / 2) a += TURN;
+      if (a < low) low = a;
+      if (a > high) high = a;
     }
     const size = TURN / STEPS,
       first = Math.floor((mid + low) / size),
       last = Math.floor((mid + high) / size),
       up = top - y;
-    for (let i = first; i <= last; i += 1) {
-      const k = ((i % STEPS) + STEPS) % STEPS,
-        rise = this.rise[k]!;
+    let k = ((first % STEPS) + STEPS) % STEPS;
+    for (let i = first; i <= last; i += 1, k = (k + 1) % STEPS) {
+      const rise = this.rise[k]!;
       if (rise <= 0 || this.far[k]! > near || rise * near < up) return false;
     }
     return true;

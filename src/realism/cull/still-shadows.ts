@@ -125,7 +125,12 @@ export class StillShadows {
     const look = (o: Object3D) => {
       if (!o.visible || this.moves.has(o)) return;
       // What three.js never leaves out cannot be told apart later: it stays in the moving layer.
-      if (o instanceof Mesh && o.castShadow && o.frustumCulled) {
+      if (
+        o instanceof Mesh &&
+        o.castShadow &&
+        o.frustumCulled &&
+        o.layers.mask // none: another mesh draws it (join-parts.ts)
+      ) {
         this.next.add(o);
         if (box.intersectsObject(o)) {
           const g = o.geometry,

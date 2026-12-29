@@ -4,6 +4,7 @@ import {
   DepthTexture,
   DirectionalLight,
   HalfFloatType,
+  Mesh,
   UnsignedIntType,
   Vector2,
   WebGLRenderTarget,
@@ -31,7 +32,10 @@ import { useClockStore } from '../state/clock-store';
 import { film as filmPass } from '../state/film';
 import { powerAt, pretend, skyMinutes } from '../state/pretend';
 import { air } from '../realism/atmosphere';
+import { CampusCull, piecesOf } from '../realism/cull/campus-cull';
 import { StillShadows } from '../realism/cull/still-shadows';
+import { findWalls } from '../realism/cull/walls';
+import type { Wall } from '../realism/cull/skyline';
 import { onlyValidColours } from '../realism/glow';
 import { LensPass } from '../realism/lens-pass';
 import { nearestLamps } from '../realism/lamps';
@@ -92,6 +96,56 @@ function openBlock(world: World | undefined, id: string | undefined) {
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const restOf = () => (curtainOpen() ? 50 : 0);
+
+/** The walls of each block that hide what is behind them; found once in a visit. */
+const wallsFound = new Map<string, readonly Wall[]>();
+/** Longest piece of work beside play (ms). */
+const LONGEST = 5;
+
+/** Cuts a block into pieces and finds its walls, a little at a time. */
+async function prepareCull(
+  cull: CampusCull,
+  id: string,
+  block: Object3D,
+  model: Object3D,
+  { layout, outline }: Shape,
+  live: () => boolean,
+): Promise<void> {
+  const rest = () => wait(live() ? 30 : 0);
+  const meshes: Mesh[] = [];
+  model.traverse((o) => {
+    if (o instanceof Mesh) meshes.push(o as Mesh);
+  });
+  for (const mesh of meshes) {
+    if (!live()) return;
+    const outside = mesh.geometry.userData.outside as number | undefined;
+    piecesOf(mesh, outside ? [outside] : []);
+    await rest();
+  }
+  cull.add(model, [block, model], id);
+  let walls = wallsFound.get(id);
+  if (!walls) {
+    const work = findWalls(
+      id,
+      outline,
+      layout.doors.map((d) => d.position),
+      model,
+    );
+    let began = performance.now();
+    for (;;) {
+      const { done, value } = work.next();
+      if (done) {
+        wallsFound.set(id, (walls = value));
+        break;
+      }
+      if (performance.now() - began < LONGEST) continue;
+      await rest();
+      if (!live()) return;
+      began = performance.now();
+    }
+  }
+  cull.wall(id, outline, walls);
+}
 
 const files = Object.keys(GAME_FILES);
 const FINER = files.filter((f) => /^world\/tex\/[^/]+$/.test(f)),
@@ -293,21 +347,49 @@ export function RealWorld({ visible }: { visible: boolean }) {
   // `step` changes what presetOf returns in Automatic.
   useEffect(() => world?.apply(quality), [world, quality, step]);
 
-  // Inside a block its walls and roof turn invisible but keep the sun out.
+  // What the player cannot see is not drawn.
+  const [cull, setCull] = useState<CampusCull>();
   useEffect(() => {
     if (!world) return;
+    const open: (string | undefined)[] = [];
+    const made = new CampusCull(gl, scene, camera, [world.vehicles], () => {
+      const { location, throughTo } = useWorldStore.getState();
+      open[0] = location.buildingId;
+      open[1] = throughTo;
+      return open;
+    });
+    for (const { group, lod } of world.parts.values())
+      if (!lod) made.add(group);
+    made.add(world.joined);
+    world.vehicles.chosen = true;
+    setCull(made);
+    world.group.userData.cull = made; // for measuring from outside
+    return () => {
+      world.vehicles.chosen = false;
+      made.dispose();
+      setCull(undefined);
+    };
+  }, [gl, scene, camera, world]);
+
+  // Inside a block its walls and roof turn invisible but keep the sun out.
+  useEffect(() => {
+    if (!world || !cull) return;
     let live = true;
     void (async () => {
       for (const [id, shape] of blockShapes()) {
-        const block = world.parts.get(`block-${id}`)?.group;
+        const part = world.parts.get(`block-${id}`),
+          block = part?.group;
         if (block && live)
           await prepareShell(block, shape, () => wait(live ? 30 : 0));
+        const near = part?.lod ? part.lod.near : block;
+        if (block && near && live)
+          await prepareCull(cull, id, block, near, shape, () => live);
       }
     })();
     return () => {
       live = false;
     };
-  }, [world, joined]);
+  }, [world, joined, cull]);
   useEffect(() => openBlock(world, inside), [world, inside, joined]);
   // So does the next one while a passage leads the eye into it.
   useEffect(
