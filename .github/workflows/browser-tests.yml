@@ -4,11 +4,11 @@
 name: Browser tests
 on:
   push:
-    branches: [feature/rooms-check-2]
+    branches: [feature/feel-check]
 permissions:
   contents: read
 concurrency:
-  group: rooms-check-2
+  group: feel-check
   cancel-in-progress: true
 jobs:
   unit:
