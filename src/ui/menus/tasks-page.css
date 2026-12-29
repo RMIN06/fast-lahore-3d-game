@@ -112,3 +112,7 @@
   color: var(--marigold);
   font: 400 26px/1 var(--letters);
 }
+/* There are no parts beside the list. */
+.games-page.tasks-page .page__body {
+  grid-template-columns: minmax(0, 1fr);
+}

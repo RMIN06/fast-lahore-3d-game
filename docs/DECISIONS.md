@@ -1067,3 +1067,12 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **When it rains** each one notices it a little later than the next, and most of them run for a roof.
 - **Birds on the lawns** hop, peck and fly up when somebody comes near (`npc-birds.ts`); gone at night and in the rain.
 - **Nobody is drawn on top of the limit of the graphics step** (`npcCap`). What the crowd costs and what looks wrong in it is counted, not judged by eye: `npx vitest run src/systems/npc-life.test.ts`.
+
+## Cards and pages in one look — 2026-12-30
+
+- **One family:** every card and page is written on the evening of the start screen (`--evening`, `--letters`, `--text` in `look.css`), without a box. The blue side with the seam stays with the ground games.
+- **The choice of a place, the result and the start card** are in `src/ui/cards`. Each game lives in the arch: students of the start screen, an own drawing (`drawn.tsx`) or the picture of the game.
+- **Won, lost, level or done** is worked out from the sentence and the numbers of the result (`outcome.ts`). A game that was left has no card any more, only one line for 3.6 seconds that takes no key and does not free the mouse.
+- **Tasks bring points** (learning 20, exploring 30, the others 10), each one once until the campus is left. The amounts are a guess. **Jummah brings none and is not counted** in the progress of the day, and women do not see it on this page.
+- **A closed task can be reached:** the page sets the clock to the hour it opens (this changes to the fast day, because Lahore time cannot be moved).
+- **On a slow line** the letters and the first picture come before the program of the campus and all other pictures (`first-seen.ts`), but nothing waits longer than 6 seconds.

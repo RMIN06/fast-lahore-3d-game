@@ -95,8 +95,15 @@ const WON = /\byou(?:r team)? won\b|\bcheckmate: you won\b|\byou win\b/i,
   LOST = /\byou(?:r team)? los[te]\b|\bthey won\b/i,
   LEVEL = /\bdraw\b|\btie\b|\blevel\b/i;
 
+/** A run that came to nothing. */
+const FAILED = /^not today\b|does not count/i;
+/** Nothing to look at: somebody thought better of it, or the game did not load. */
+const NOTHING = /^another time\b|please try/i;
+export const hasResult = (summary: string): boolean => !NOTHING.test(summary);
+
 /** Won or lost: what the sentence says counts before the numbers. */
 function feelOf(summary: string, score: Score): [Feel, alone: boolean] {
+  if (FAILED.test(summary)) return ['lost', true];
   if (LOST.test(summary)) return ['lost', false];
   if (WON.test(summary)) return ['won', false];
   const { you, won, played, stars, present } = score;

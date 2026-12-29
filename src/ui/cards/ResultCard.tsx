@@ -9,7 +9,7 @@ import { DailyLine } from '../DailyGoal';
 import { useMenuStore } from '../menus/store';
 import { useSide } from '../side';
 import { useSheet } from '../title/stage';
-import { outcomeOf } from './outcome';
+import { hasResult, outcomeOf } from './outcome';
 import './cards.css';
 
 type Last = NonNullable<ReturnType<typeof useMiniGameStore.getState>['last']>;
@@ -20,10 +20,11 @@ const putAway = () => useMiniGameStore.setState({ last: undefined });
 const LEFT_MS = 3600;
 
 export function ResultCard({ last }: { last: Last }) {
-  const { finished, details, score } = last;
-  // "Another time, then." is a result too, but there is nothing to show for it.
-  const something = details?.length || (score && Object.keys(score).length);
-  return finished && something ? <Result last={last} /> : <Left last={last} />;
+  return last.finished && hasResult(last.summary) ? (
+    <Result last={last} />
+  ) : (
+    <Left last={last} />
+  );
 }
 
 /** Nothing came of it: one line that goes by itself. */

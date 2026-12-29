@@ -1,6 +1,12 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { goToPlace, startBasketball, startNewGame, toMenu } from './helpers';
+import {
+  goToPlace,
+  startBasketball,
+  startNewGame,
+  toMenu,
+  putAway,
+} from './helpers';
 
 // No uncovered woman, in no place and in no single picture (owner's rule). This test
 // looks over the shoulder of the renderer: before every picture it reads every drawn
@@ -251,10 +257,7 @@ test('the stories: Farewell, Rumours and the queue of Exam week', async ({
     await check(page, id, id === 'examweek' ? 0 : 2);
     await page.screenshot({ path: `test-results/covered-${id}.png` });
     await leave(page);
-    await page
-      .getByTestId('mg-result')
-      .getByRole('button', { name: 'Close' })
-      .click();
+    await putAway(page);
   }
   expect(errors).toEqual([]);
 });

@@ -363,6 +363,8 @@ test('pause, settings, time, controls and a talk', async ({ page }) => {
     await store(page, ...GAMES, { last });
     await opens(page, 'Play again', 'result');
     await press(page, 'ArrowRight');
+    await at(page, 'Another game');
+    await press(page, 'ArrowRight');
     await at(page, 'Close');
     await press(page, 'Enter');
     await expect(page.getByTestId('mg-result')).toBeHidden();
@@ -432,9 +434,8 @@ for (const [id, mode, place] of [
     await reach(page, 'ArrowDown', leave, 6);
     await press(page, 'Enter');
     await strict(running(page)).not.toContainText(':');
-    // Only "Close" is left on the card of a game that was given up.
-    await opens(page, 'Close');
-    await press(page, 'Enter');
+    // A game that was given up: one line, which takes no key and goes by itself.
+    await at(page, /^$/);
     await expect(page.getByTestId('mg-result')).toBeHidden();
     expect(errors).toEqual([]);
   });
@@ -446,8 +447,6 @@ test('table games and bike repair: which way, questions, Esc menu', async ({
   const errors = await setup(page);
   const close = async () => {
     await strict(running(page)).not.toContainText(':');
-    await opens(page, 'Close');
-    await press(page, 'Enter');
     await expect(page.getByTestId('mg-result')).toBeHidden();
   };
   await goToPlace(page, 'space:A-G-STUDENTCENTRE');
@@ -541,9 +540,7 @@ test('classroom, a story, a talk and WASTED', async ({ page }) => {
   await opens(page, /Go on/, 'quiz-esc');
   await leaveMenu(page);
   await strict(running(page)).not.toContainText(':');
-  // The result first, then the menu of the chair again.
-  await opens(page, 'Close');
-  await press(page, 'Enter');
+  // The menu of the chair again.
   await opens(page, /^1 /);
   await press(page, 'KeyE');
   await expect(page.getByTestId('seat-menu')).toBeHidden();

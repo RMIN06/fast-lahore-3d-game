@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { outcomeOf } from './outcome';
+import { hasResult, outcomeOf } from './outcome';
 
 const brief = (summary: string, score?: Record<string, number>) => {
   const { feel, head, numbers } = outcomeOf(summary, score);
@@ -91,4 +91,16 @@ describe('the card after a game', () => {
     expect(numbers).toHaveLength(3);
     expect(numbers[1]).toEqual({ value: '1,200', label: 'rupees' });
   });
+});
+
+test('a run that failed is lost; "another time" is no result', () => {
+  expect(outcomeOf('Not today: the guards saw you', {})).toMatchObject({
+    feel: 'lost',
+    head: 'Not this time',
+  });
+  expect(hasResult('Another time, then.')).toBe(false);
+  expect(hasResult('The game could not be loaded. Please try again.')).toBe(
+    false,
+  );
+  expect(hasResult('You won 5–3')).toBe(true);
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HomeSky } from './HomeSky';
+import { firstSeen } from './first-seen';
 import { fetchAhead } from './scenes';
 import { frontWindow } from './arcade';
 import { useSheet } from './stage';
@@ -22,7 +23,7 @@ export function FirstPicture({ onGo }: { onGo: () => void }) {
   useEffect(() => {
     const timer = setTimeout(() => {
       setLight(true);
-      fetchAhead();
+      void firstSeen().then(fetchAhead);
     }, 350);
     return () => clearTimeout(timer);
   }, []);

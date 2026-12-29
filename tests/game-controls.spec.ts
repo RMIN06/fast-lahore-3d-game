@@ -8,6 +8,7 @@ import {
   startBasketball,
   startNewGame,
   startRally,
+  putAway,
 } from './helpers';
 
 // The small games answer to the moment and the place that was meant: one short
@@ -178,10 +179,7 @@ test('six games answer to the moment and the aim', async ({ page }) => {
       await expect(page.getByTestId('mg-leaks')).toHaveText(
         'bodies 0 colliders 0 objects 0',
       );
-      await page
-        .getByTestId('mg-result')
-        .getByRole('button', { name: 'Close' })
-        .click();
+      await putAway(page);
     });
   expect(errors).toEqual([]);
 });

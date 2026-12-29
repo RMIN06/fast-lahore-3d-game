@@ -91,10 +91,13 @@ const inGame = () =>
   useAppStore.getState().overlay === null &&
   Boolean(useMiniGameStore.getState().active);
 
+/**
+ * Beside the map, between the way and the hint of the keys: the left edge above belongs
+ * to the bars, the task and the clock, which grow with the size of the words.
+ */
 const place: CSSProperties = {
-  top: 196,
-  bottom: 'auto',
-  left: 22,
+  bottom:
+    'calc((var(--hud-edge) + min(78px, var(--map-h) - 64px)) * var(--ui))',
   gap: 8,
   padding: '4px 6px 4px 12px',
   transform: 'none',

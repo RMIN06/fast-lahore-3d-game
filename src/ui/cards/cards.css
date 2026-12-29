@@ -421,6 +421,10 @@
   margin: 4px 0;
   padding: 2px 0 2px 14px;
   background: none;
+  font-size: 22px;
+}
+.cards-page .daily :is(b, small) {
+  font-size: 20px;
 }
 .result .result__more {
   max-width: 660px;
@@ -500,6 +504,7 @@
     .hud-meters,
     .hud-heading,
     .hud-location,
+    .guide-card,
     .mini-map,
     .controls-hint,
     .keys-bar

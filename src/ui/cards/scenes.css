@@ -166,7 +166,8 @@
 }
 @keyframes sc-jump {
   0%,
-  40% {
+  40%,
+  100% {
     transform: translate(118px, 392px);
     animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1);
   }

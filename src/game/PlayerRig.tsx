@@ -282,7 +282,8 @@ export function PlayerRig() {
   const riding = useDriveStore((s) => s.on);
   const minigameLast = useMiniGameStore((s) => s.last);
   useEffect(() => {
-    if (minigameLast) freeMouse();
+    // Only a result has buttons; the line about a game that was left goes by itself.
+    if (minigameLast?.finished) freeMouse();
   }, [minigameLast]);
   useEffect(() => {
     input.setContext(

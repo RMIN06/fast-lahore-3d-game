@@ -41,7 +41,7 @@
   font: 400 var(--ui-title) / 0.95 var(--letters);
   text-transform: uppercase;
 }
-.page__card {
+.page .page__card {
   position: absolute;
   inset: var(--hud-edge) auto var(--hud-edge) var(--hud-edge);
   display: flex;

@@ -138,6 +138,11 @@
   color: #fff;
 }
 
+/* What the game shows itself waits behind its card. */
+:root:has(.start-card) :is(.board-panel, .minigame-hud) {
+  visibility: hidden;
+}
+
 /* A narrow one has no free half. */
 @media (max-width: 960px) {
   .start-card__arch {
