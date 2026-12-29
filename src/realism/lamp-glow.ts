@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { air, LAMP_POWER } from './atmosphere';
-import { lampLight, type LampPoint } from './lamps';
+import { lampLight, OUTDOORS, type LampPoint } from './lamps';
 
 /** Everything people walk on near a lamp lies below this height. */
 const POOL_Y = 0.26;
@@ -80,7 +80,7 @@ void main() {
   vec3 light;
   if (vHigh > 0.0) {
     float flatD2 = dot(vAt, vAt), d2 = flatD2 + vHigh * vHigh, rim = max(1.0 - flatD2 / 144.0, 0.0);
-    light = vec3(0.24, 0.138, 0.066) * ${LAMP_POWER.toFixed(1)} * rim * rim / d2 * (vHigh * inversesqrt(d2) * 0.85 + 0.15);
+    light = vec3(0.24, 0.138, 0.066) * ${(LAMP_POWER * OUTDOORS).toFixed(1)} * rim * rim / d2 * (vHigh * inversesqrt(d2) * 0.85 + 0.15);
   } else {
     float r = max(1.0 - length(vAt), 0.0);
     light = vec3(1.0, 0.56, 0.2) * r * r * r * 0.55 + vec3(1.0, 0.78, 0.48) * smoothstep(0.62, 0.86, r) * 1.6;

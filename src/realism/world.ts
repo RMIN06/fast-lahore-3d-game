@@ -6,6 +6,9 @@ import { makeCat } from './cat';
 import type { Manifest } from './manifest';
 import { PARTS } from './parts';
 import { strewLeaves } from './litter';
+import { loadedCampus } from '../world/campus';
+import { BUSH } from '../world/ground-map';
+import { footMap, setFootShade } from './foot-shade';
 import { makeLampGlow } from './lamp-glow';
 import { mergeLamps, type LampPoint } from './lamps';
 import { worldMaterial } from './materials';
@@ -358,6 +361,22 @@ export async function loadWorld(
   grass.layers.set(1); // left out of the water mirror
   await breathe();
   const pools = makePools(all('pools'), q.mirror);
+  await breathe();
+  setFootShade(
+    footMap(
+      loadedCampus.campus.buildings.flatMap((b) =>
+        b.footprint ? [b.footprint] : [],
+      ),
+      [
+        ...described.flatMap((p) => p.manifest.solids),
+        ...all('plants').map(({ kind, x, z, s = 1, r = 0 }) => {
+          // Shrubs as wide as they are, trees by their trunk.
+          const [a, b] = BUSH[kind] ?? [0.25, 0.25];
+          return { x, z, w: 2 * a * s, d: 2 * b * s, r };
+        }),
+      ],
+    ),
+  );
   await breathe();
   const vehicles = makeVehicles(all('vehicles'), q.aniso);
   await breathe();
