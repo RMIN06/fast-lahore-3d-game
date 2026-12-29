@@ -6,6 +6,11 @@ import type { VehicleSpec } from './specs';
 // wheel, so it can neither turn over nor fall through. Walls, trees, people and
 // other vehicles are contacts that push it out and take its speed. No three.js, no
 // physics engine and nothing allocated per step: see `Surroundings`.
+//
+// Below walking pace a car follows its front wheels. Faster, each axle holds as
+// well as its tyres do (`tyre`): that depends on the weight on it, which goes
+// forward when one brakes, and on what pedals and handbrake ask of it. The front
+// wheels look where the car goes and only a little further, so keys are enough.
 
 export const GRAVITY = 9.81;
 
@@ -106,6 +111,36 @@ const PACE: Record<SurfaceKind, number> = {
   grass: 0.66,
 };
 
+/** Side slip at which a tyre holds best (rad), and how much further the keys turn it. */
+const BEST = 0.13,
+  ASKED = 1.22;
+/** What is left of the hold of a tyre that slides far. */
+const SLIDES = 0.78;
+/** The back holds a little better than the front: it follows. */
+const FOLLOWS = 1.14;
+/** Height of the middle over the length between the axles: how much weight moves. */
+const TIPS = 0.21;
+/** Between these speeds the tyres take over from the plain steering (m/s). */
+const CREEP = 2.6,
+  ROLLS = 5.2;
+/** How uneven it is: ups and downs of the body at speed (m). */
+const ROUGH: Record<SurfaceKind, number> = {
+  road: 0.0022,
+  floor: 0.0008,
+  dirt: 0.013,
+  grass: 0.02,
+};
+/** A wheel hangs down so far and goes up so far on its spring (m). */
+const HANGS = 0.075,
+  GIVES = 0.07;
+
+/** Hold of a tyre, 0..1, for a side slip of `x` times the best one: soft at the end. */
+export function tyre(x: number): number {
+  const k = Math.abs(x),
+    bell = (2 * k) / (1 + k * k);
+  return Math.sign(x) * (k < 1 ? bell : SLIDES + (1 - SLIDES) * bell);
+}
+
 const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
 const near = (from: number, to: number, step: number) =>
   Math.abs(to - from) <= step ? to : from + Math.sign(to - from) * step;
@@ -168,6 +203,23 @@ export class Motion {
   /** 0..1: tyres that slide sideways, and wheels that spin or are locked. */
   slide = 0;
   scrub = 0;
+  /** The same for the front and the back wheels: marks, smoke, sound. */
+  slideFront = 0;
+  slideBack = 0;
+  /** 0..1: how far the pedal has blocked the front wheels. */
+  locked = 0;
+  /** 0..1: wheels that turn faster than it moves. */
+  spinning = 0;
+  /** Speeding up along the nose, and pushed to the left by the tyres (m/s²), smoothed. */
+  surge = 0;
+  sway = 0;
+  /** Of each wheel on its spring, up is positive (m), in the order of `under`. */
+  readonly drop = [0, 0, 0, 0];
+  /** Set for one look: the hardest knock from the ground (m/s upwards at a wheel). */
+  jolt = 0;
+  /** A bent front pulls to one side (rad, left is positive). */
+  bent = 0;
+  private way = 0;
   gear = 0;
   /** Engine 0 (idle) … 1 (as fast as it goes). */
   revs = 0;
@@ -207,6 +259,9 @@ export class Motion {
     this.ahead = this.side = this.gas = this.braking = 0;
     this.nod = this.lean = this.heave = 0;
     this.nodV = this.leanV = this.heaveV = 0;
+    this.slide = this.scrub = this.slideFront = this.slideBack = 0;
+    this.locked = this.spinning = this.surge = this.sway = this.jolt = 0;
+    this.drop.fill(0);
     this.airborne = false;
     this.lost = this.down = this.backed = 0;
     this.trail.length = 0;
@@ -219,7 +274,10 @@ export class Motion {
   settleNow(env: Surroundings): void {
     this.airborne = false;
     for (let i = 0; i < 3; i += 1) this.settle(env, 1);
-    this.heave = this.heaveV = this.vy = this.landed = 0;
+    this.heave = this.heaveV = this.vy = this.landed = this.jolt = 0;
+    this.nod = this.nodV = this.leanV = 0;
+    this.lean = this.down;
+    this.drop.fill(0);
   }
 
   /** Somebody has bumped into it: it sways on its springs. */
@@ -328,7 +386,8 @@ export class Motion {
     // Nose (cos, −sin), right side (sin, cos).
     let f = this.vx * cos - this.vz * sin,
       s = this.vx * sin + this.vz * cos;
-    const before = f;
+    const before = f,
+      aside = s;
     const bike = spec.track === 0;
     const wet = 1 - 0.28 * env.wet;
     const hold = spec.grip * HOLD[this.surface] * wet * GRAVITY;
@@ -361,45 +420,133 @@ export class Motion {
         0.0022 * f * f +
         (gas > 0 ? 0 : 0.9) +
         (part > 1 ? 3 * (part - 1) + 0.6 : 0);
+      // A full brake holds the front wheels in the end: it slides on, and steers less.
+      const blocks = this.braking > 0.96 && f > 3.5;
+      this.locked = near(
+        this.locked,
+        blocks ? 1 : 0,
+        dt * (blocks ? 1.5 / (HOLD[this.surface] * wet) : 7),
+      );
       const stop =
         drag +
-        this.braking * Math.min(spec.brake, hold * 1.1) +
+        this.braking *
+          Math.min(spec.brake, hold * 1.1) *
+          (1 - 0.13 * this.locked) +
         (c.hand ? Math.min(5.2, hold * 0.6) : 0);
       f += (push - GRAVITY * Math.sin(this.slope) * (bike ? 0.7 : 1)) * dt;
       f = near(f, 0, stop * dt);
       // Standing on a slope it stays where it is.
       if (gas === 0 && Math.abs(f) < 0.12) f = 0;
 
+      const v = Math.hypot(f, s);
+      // How much the tyres have to say (0: it creeps, or goes backwards).
+      const tyres =
+        bike || f < 0 ? 0 : clamp((v - CREEP) / (ROLLS - CREEP), 0, 1);
+      const spun = this.spin,
+        slid = s;
+      let front = 0,
+        rear = 0;
+
       // Steering: less turn of the wheel the faster it goes.
       const calm = 1 / (1 + (Math.abs(f) / (bike ? 7.5 : 9.5)) ** 1.6);
-      const want = c.steer * spec.lock * (0.1 + 0.9 * calm);
+      let want = c.steer * spec.lock * (0.1 + 0.9 * calm);
+      // Way of the front axle, seen from the nose (left is positive).
+      const heads = -Math.atan2(s - spun * spec.front, Math.max(f, 0.5));
+      if (tyres > 0) {
+        const most = clamp(
+          heads + c.steer * BEST * ASKED + this.bent,
+          -spec.lock,
+          spec.lock,
+        );
+        want += (most - want) * tyres;
+      }
       const quick = spec.quick * (c.steer === 0 ? 1.5 : 1);
-      this.steer = near(this.steer, want, quick * dt * (0.45 + 0.55 * calm));
-      const base = spec.front - spec.rear;
-      let turn = (f * Math.tan(this.steer)) / base;
-      const loose = c.hand && Math.abs(f) > 3;
-      if (loose) turn *= 1.55;
-      // Nobody turns harder than the tyres hold.
-      const most = (hold * (loose ? 1.5 : 1.08)) / Math.max(Math.abs(f), 1.5);
-      turn = clamp(turn, -most, most);
-      this.spin = near(this.spin, turn, spec.turnIn * dt);
-      // The tyres pull the sideways speed out, as far as they hold.
-      const limit = hold * (loose ? 0.42 : 1) * dt;
-      const wish = -s * ease(bike ? 22 : 15, dt);
-      const pull = clamp(wish, -limit, limit);
-      s += pull;
-      const over = Math.abs(wish) > limit * 1.02 ? 1 : 0;
-      const slip = clamp((Math.abs(s) - 0.5) / 2.6, 0, 1);
-      this.slide = near(this.slide, Math.max(slip, over * slip), dt * 6);
-      const spinning =
+      this.steer = near(
+        this.steer,
+        want,
+        quick * dt * (tyres > 0 ? 0.62 + 0.38 * calm : 0.45 + 0.55 * calm),
+      );
+
+      if (tyres < 1) {
+        const base = spec.front - spec.rear;
+        let turn = (f * Math.tan(this.steer)) / base;
+        const loose = c.hand && Math.abs(f) > 3;
+        if (loose) turn *= 1.55;
+        // Nobody turns harder than the tyres hold.
+        const most = (hold * (loose ? 1.5 : 1.08)) / Math.max(Math.abs(f), 1.5);
+        turn = clamp(turn, -most, most);
+        this.spin = near(spun, turn, spec.turnIn * dt);
+        // The tyres pull the sideways speed out, as far as they hold.
+        const limit = hold * (loose ? 0.42 : 1) * (1 - 0.3 * this.locked) * dt;
+        const wish = -s * ease(bike ? 22 : 15, dt);
+        s += clamp(wish, -limit, limit);
+        const over = Math.abs(wish) > limit * 1.02 ? 1 : 0;
+        const slip = clamp((Math.abs(s) - 0.5) / 2.6, 0, 1);
+        front = rear = Math.max(slip, over * slip);
+      }
+      if (tyres > 0) {
+        // Weight goes to the front when it slows down, and to the back with gas.
+        const weight = clamp(0.5 - (TIPS * this.surge) / GRAVITY, 0.36, 0.66);
+        const at = this.steer - heads;
+        const back = Math.atan2(slid - spun * spec.rear, Math.max(f, 0.5));
+        // The front wheels pull, stop and steer: they share their hold.
+        const busy = clamp(push / hold, 0, 0.9);
+        const holdF =
+          hold *
+          weight *
+          Math.sqrt(1 - 0.55 * busy * busy) *
+          (1 - 0.38 * this.locked);
+        // With gas a slide lives on: the back lets go a little more.
+        const holdR =
+          hold *
+          (1 - weight) *
+          FOLLOWS *
+          (1 - 0.22 * this.gas * this.slideBack);
+        const forceF = holdF * tyre(at / BEST);
+        // Locked by the handbrake a tyre only rubs against the way it slides.
+        const forceR = c.hand
+          ? -holdR * 0.62 * Math.sin(back)
+          : -holdR * tyre(back / BEST);
+        const c1 = Math.cos(this.steer);
+        // Both to the right from here on; `forceF` pushes to the left.
+        const sf = -forceF * c1;
+        const s1 = slid + (sf + forceR) * dt;
+        const turns =
+          -(sf * spec.front + forceR * spec.rear) /
+          (0.36 * (spec.half[0] ** 2 + spec.half[1] ** 2));
+        const s2 = clamp(
+          (spun + turns * dt) * (1 - (c.hand ? 0.5 : 1.3) * dt),
+          -2.9,
+          2.9,
+        );
+        s += (s1 - s) * tyres;
+        this.spin += (s2 - this.spin) * tyres;
+        f = Math.max(
+          0,
+          f - Math.abs(forceF * Math.sin(this.steer)) * tyres * dt,
+        );
+        const fast = clamp(v / 6, 0, 1);
+        const over = (slip: number) =>
+          clamp((Math.abs(slip) - BEST * 1.06) / 0.3, 0, 1) * fast;
+        front += (over(at) - front) * tyres;
+        rear += (over(back) - rear) * tyres;
+      }
+      const lets = dt * 6;
+      this.slideFront = near(this.slideFront, front, lets);
+      this.slideBack = near(this.slideBack, rear, lets);
+      this.slide = Math.max(this.slideFront, this.slideBack);
+      this.spinning = near(
+        this.spinning,
         c.gas > 0.9 && f > 0.3 && f < 3.4 && spec.pull > 3.5 && !back
           ? 0.65 * (1 - f / 3.4)
-          : 0;
-      const locked =
-        Math.abs(f) > 1.5 && (c.hand || this.braking > 0.92)
+          : 0,
+        dt * 7,
+      );
+      const rubs =
+        c.hand && Math.abs(f) > 1.5
           ? clamp(Math.abs(f) / 9, 0.25, 1)
-          : 0;
-      this.scrub = near(this.scrub, Math.max(spinning, locked), dt * 7);
+          : this.locked * clamp(Math.abs(f) / 7, 0, 1);
+      this.scrub = near(this.scrub, Math.max(this.spinning, rubs), dt * 7);
     }
     this.engine(f, dt, c, gas);
 
@@ -408,11 +555,20 @@ export class Motion {
     this.vz = -f * sin + s * cos;
     this.move(dt, env);
     const way = this.ahead * dt;
-    this.roll += way / spec.wheel;
-    this.rollBack += c.hand
-      ? 0
-      : (way + this.scrub * (c.gas > 0.9 ? 6 * dt : 0)) / spec.wheel;
-    this.springs((this.ahead - before) / dt, this.ahead * this.spin, dt);
+    this.way += way;
+    // A car is pulled by its front wheels, a motorbike by the one at the back.
+    const slips = this.spinning * 7 * dt;
+    this.roll +=
+      (way * (1 - 0.9 * this.locked) + (bike ? 0 : slips)) / spec.wheel;
+    this.rollBack += c.hand ? 0 : (way + (bike ? slips : 0)) / spec.wheel;
+    const push = (this.ahead - before) / dt;
+    // Left is where the nose goes in a left turn; what a wall does is no weight.
+    const pulled = bike
+      ? this.ahead * this.spin
+      : this.ahead * this.spin - (this.side - aside) / dt;
+    this.surge += (clamp(push, -12, 12) - this.surge) * ease(9, dt);
+    this.sway += (clamp(pulled, -12, 12) - this.sway) * ease(12, dt);
+    this.springs(push, bike ? pulled : this.sway, dt);
     this.remember(dt);
   }
 
@@ -480,6 +636,7 @@ export class Motion {
     // The clutch slips when it starts off.
     if (this.gear === 0) want = Math.max(want, c.gas * 0.42);
     if (c.hand && c.gas) want = Math.max(want, 0.8);
+    want = Math.max(want, 0.95 * this.spinning);
     this.revs += (want - this.revs) * ease(this.shift > 0 ? 16 : 9, dt);
   }
 
@@ -629,6 +786,16 @@ export class Motion {
       }
       const x = i < 2 ? spec.front : spec.rear;
       if (env.ground(this.worldX(x, z), this.worldZ(x, z), from, under)) {
+        // How quickly it throws the wheel up or lets it fall.
+        const step = Math.abs(under.y - h[i]!);
+        if (step > 0.012 && step < STEP_DOWN && dt < 0.5) {
+          const kick =
+            step * clamp(this.speed, 1, 14) * (under.y > h[i]! ? 1 : -0.6);
+          this.jolt = Math.max(this.jolt, Math.abs(kick));
+          this.heaveV += 0.16 * kick;
+          this.nodV += (i < 2 ? 0.22 : -0.22) * kick;
+          this.leanV += (i % 2 ? -0.18 : 0.18) * kick;
+        }
         h[i] = under.y;
         found += 1;
         if (i === 0) this.surface = under.kind;
@@ -643,18 +810,27 @@ export class Motion {
     this.lost = 0;
     const [a, b, c, d] = h as [number, number, number, number];
     const goal = (a + b + c + d) / 4;
-    const k = ease(13, dt);
+    const k = ease(20, dt);
     const base = spec.front - spec.rear;
-    this.slope += (Math.atan2((a + b - c - d) / 2, base) - this.slope) * k;
-    if (spec.track)
-      this.bank +=
+    // The axles follow the ground at once, the body on its springs a moment later.
+    const rises = (Math.atan2((a + b - c - d) / 2, base) - this.slope) * k;
+    this.slope += rises;
+    if (dt < 0.5) this.nod = clamp(this.nod - rises * 0.55, -0.11, 0.11);
+    if (spec.track) {
+      const tips =
         (Math.atan2((a + c - b - d) / 2, spec.track * 2) - this.bank) * k;
+      this.bank += tips;
+      if (dt < 0.5) this.lean = clamp(this.lean - tips * 0.6, -0.14, 0.14);
+    }
     const y0 = this.y;
     if (this.y - goal > 0.07 && dt < 0.5) {
       this.airborne = true;
       this.vy -= GRAVITY * dt;
       this.y = Math.max(goal, this.y + this.vy * dt);
-      if (this.y > goal + 0.001) return;
+      if (this.y > goal + 0.001) {
+        this.drop.fill(-HANGS);
+        return;
+      }
       this.landed = Math.max(this.landed, -this.vy);
       this.heaveV += this.vy * 0.5;
       this.airborne = false;
@@ -667,19 +843,37 @@ export class Motion {
     this.y = Math.max(this.y, goal - 0.09);
     this.vy = 0;
     // The wheels go over a kerb, the body follows a moment later.
-    this.heave = clamp(this.heave - (this.y - y0) * 0.55, -0.09, 0.09);
+    this.heave = clamp(this.heave - (this.y - y0) * 0.8, -0.09, 0.09);
+    if (!spec.track) return;
+    for (let i = 0; i < 4; i += 1) {
+      const x = i < 2 ? spec.front : spec.rear,
+        z = i % 2 ? spec.track : -spec.track;
+      const plane = this.y + this.slope * x - this.bank * z;
+      this.drop[i] = clamp(h[i]! - plane, -HANGS, GIVES);
+    }
   }
 
   private springs(push: number, turn: number, dt: number): void {
     const { spec } = this;
     const bike = spec.track === 0;
     const a = clamp(push, -11, 8);
+    // Lawn and dirt shake it, a road only murmurs.
+    const shaken =
+      ROUGH[this.surface] *
+      (this.airborne ? 0 : clamp(Math.abs(this.ahead) / 6, 0, 1));
+    const q = this.way;
     const w = bike ? 13 : 9.5,
       damp = bike ? 0.7 : 0.42;
     this.nodV +=
-      (w * w * (a * spec.pitch - this.nod) - 2 * damp * w * this.nodV) * dt;
+      (w *
+        w *
+        (a * spec.pitch + 0.5 * shaken * Math.sin(q * 2.3 + 1) - this.nod) -
+        2 * damp * w * this.nodV) *
+      dt;
     this.nod += this.nodV * dt;
-    this.heaveV += (-190 * this.heave - 2 * 0.36 * 13.8 * this.heaveV) * dt;
+    const goal = shaken * (Math.sin(q * 1.9) + 0.6 * Math.sin(q * 3.1 + 2));
+    this.heaveV +=
+      (190 * (goal - this.heave) - 2 * 0.36 * 13.8 * this.heaveV) * dt;
     this.heave = clamp(this.heave + this.heaveV * dt, -0.1, 0.1);
     if (bike) {
       // A bike lies into the curve: the left side goes down in a left turn.
@@ -689,7 +883,8 @@ export class Motion {
         : (want - this.lean) * ease(9, dt);
       return;
     }
-    const want = clamp(turn, -11, 11) * spec.roll;
+    const want =
+      clamp(turn, -11, 11) * spec.roll + 0.8 * shaken * Math.sin(q * 1.7 + 4);
     this.leanV += (81 * (want - this.lean) - 2 * 0.4 * 9 * this.leanV) * dt;
     this.lean = clamp(this.lean + this.leanV * dt, -0.2, 0.2);
   }
