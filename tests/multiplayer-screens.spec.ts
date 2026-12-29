@@ -273,6 +273,11 @@ test('two friends press every button', async ({ browser }) => {
       page.getByTestId('lobby-friend').filter({ hasText: name });
     await expect(does(a, 'Bilal K')).toContainText('Choosing');
     // Who looks at the tutorial is waited for.
+    // The panel of the developers lies over the buttons; players never have it.
+    for (const page of [a, b])
+      await page.addStyleTag({
+        content: '.dev-overlay{pointer-events:none}',
+      });
     await b.getByTestId('ground-keys').getByRole('button').click();
     await expect(does(a, 'Bilal K')).toContainText('Watching the tutorial');
     await expect(b.getByTestId('tutorial')).toBeVisible({ timeout: 20_000 });

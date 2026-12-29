@@ -12,7 +12,7 @@ import type {
   Sample,
   ServerMessage,
 } from '../src/multiplayer/protocol';
-import { waitForGame } from './helpers';
+import { toMenu, waitForGame } from './helpers';
 import {
   CLOUDFLARE,
   ROOMS,
@@ -389,6 +389,7 @@ test('two games in one room, a way back after a loss, and no server', async ({
 
   // The own place also after loading the page again.
   await b.reload();
+  await toMenu(b);
   await b.getByRole('button', { name: 'Continue' }).click();
   await waitForGame(b);
   await enterRoom(b, 'Friend 2', code);
