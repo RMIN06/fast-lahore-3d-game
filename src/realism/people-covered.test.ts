@@ -315,6 +315,8 @@ describe('colours', () => {
           const outfit = new Color(cloth);
           const scarf = scarfOf(id, outfit, new Color(tone));
           expect(scarfOf(id, new Color(cloth), new Color(tone))).toBe(scarf);
+          // Seen from afar nobody may seem to go without a scarf.
+          expect(apart(scarf as Color, new Color(tone))).toBeGreaterThan(APART);
           expect(apart(scarf, outfit), `${id} ${cloth}`).toBeGreaterThan(APART);
           const name = `#${scarf.getHexString()}`;
           used.set(name, (used.get(name) ?? 0) + 1);

@@ -959,6 +959,13 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **The last night, second cut:** the same story and texts, about ten seconds shorter. The camera has a weight (a spring without swinging) and is in the movement right after a cut. The messages are on a phone. The film ends in the eyes of the player and its bars open into play, without black.
 - **The last night is never lost to a slow computer:** it waits as long as the walking map is being made (up to four minutes; before, 25 seconds) and asks up to six times for its file. It is given up only when there is no place for it.
 
+## Games around the campus, "next level" (29 December 2026, games-world)
+
+- The screen of the world games and of a fight uses the dusk tokens of `src/ui/look.css`. Start card, result card and the board signs belong to other parts and were not touched.
+- A game says which line of its score card warns (`WorldHud.urgent`) and what the own best is (`WorldHud.best`). Countdowns tick in their last seconds with the plain tick of the start, no melody.
+- Own best, kept in this browser (`world-best`): now also the fewest moves of each parking yard (only moves one made oneself), runs of street cricket, bikes repaired in one visit, and the time of Bomb F Block.
+- Enter on a result plays the same game again (world games and bike yard games), except when a button has the keyboard or friends are on (Enter is for talking there).
+- Street cricket tells the house rules in the first round only; later rounds show the target. The status line says how many runs are still needed.
 ## Cricket: bodies, crowd, evening — 2026-12-29
 
 - **Pictures only.** Who reaches a ball, who holds it and who is out is decided as before (`play.ts`). `moves.ts` chooses the move that fits: a catch low, high, over the shoulder or at full stretch to three sides, a stop headlong or sliding, a ball that jumps out of the hands. One small change in the logic: a man who dropped a ball cannot pick it up in the same instant (0.55 s), which was the time he needed already for the next try.
@@ -1012,6 +1019,21 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Boards and menus of the table games** (`minigame-hud.css`) are dusk glass now instead of the blue of the ground games. The signs with the keys keep the material of each game.
 - **Two new settings:** `hudScale` (0.8 to 1.6, size of the words) and `hudAlways` (everything stays). Both are on the settings page under "On screen".
 - **Tests that looked for the old places were changed with the wish:** `tests/minimap.spec.ts` (the map may not leave the screen at any edge; more parts are checked for lying on each other) and the unit tests of the map (rectangle instead of dial). `tests/hud.spec.ts` is new.
+
+## The new start screen (29 December 2026)
+
+The owner chose from three concepts: the first picture and the loading of A, the menu of B, the card of C.
+
+- **Four pages, one day:** FAST LAHORE behind the domes, the arcade with the menu, Gate 3 with the student card, and your name in the sky while a day goes by. Every page opens out of the picture of the one before (`src/ui/title/travel.ts`). Any key or click ends a movement; the next page answers under it already.
+- **The first picture comes once per visit.** Any key or click goes on. From the game one comes back to the menu at once.
+- **Pictures fill the window, words fit into it:** both are drawn on a sheet of 1600 x 900 (`stage.ts`).
+- **All pictures and clips come from the game's own figures and campus.** Only the chosen arch plays. No pattern lies behind the menu.
+- **"Play with friends" opens the room as soon as one stands on the campus** (`with-friends.ts`), with the saved game or after the card.
+- **"Delete save" is in the menu and asks once more.**
+- **Typefaces:** Protest Strike for titles and names, Figtree for small text; both are files of the game.
+- **The campus gets ready behind the pages only while nobody presses anything** (`src/ui/title/quiet.ts`): building it stops the page for moments, and every press has to answer at once.
+- **Less movement in the system settings:** still pictures, no ways between the pages.
+- **Tests go through `toMenu()`** in `tests/helpers.ts`; the order in the menu changed with the wish.
 ## Rooms on a bad line — 2026-12-29
 
 - **Short delay and a guess instead of a long wait.** Friends were drawn 400 ms in the past on every line, and still jumped when one message was late. Now the delay follows the line (130 to 600 ms) and a late message is bridged by a guess that is taken back softly. A wrong guess of some decimetres for a moment is better than a friend who freezes and leaps.
@@ -1035,3 +1057,13 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **The two head lamps use the light of the torch,** so no new lamp is counted in the picture. A broken lamp gives no light on its side.
 - **In a pause the lamps of car and instruments stay as they were.**
 - **Gaps between the panels of a car** are at most 6 mm wide and a dark shade of its paint. This is done when the model is loaded (`thinSeams` in `src/realism/vehicles.ts`); the model file is unchanged.
+## A livelier campus — 2026-12-29
+
+- **On Lahore time the lessons have a change of rooms:** they end at 9:50 and 11:20, the next bell is at 10:00 and 11:30. People leave one after the other, most are there in time, about one in seven comes at the last moment and runs. How many and how late is a guess.
+- **Friends who go the same way walk side by side and in step** (`npc-sim.ts`), men with men and women with women, one behind the other where it is narrow. Whoever is ahead waits. Everybody goes alone to the own chair, and nobody is called away from a prayer.
+- **Friends on the lawns visit the next circle more often** (`npc-friends.ts`: up to four visits of 3.4 to 5 minutes, before two of 4 to 6), because those who leave together no longer say goodbye to each other.
+- **Good manners are a layer over the plan of the day** (`npc-manners.ts`): looking up, stepping aside for a runner, a push and a friendly word when the player runs into somebody, eyes that follow a fast car. Plan and ways do not change, so nobody gets lost by it. People at prayer do not move and do not look.
+- **Staff at work:** a guard walks from gate to gate, gardeners go from bed to bed, cleaners sweep the halls between two doors (`npc-staff.ts`). Which guard goes where is a guess (invented people).
+- **When it rains** each one notices it a little later than the next, and most of them run for a roof.
+- **Birds on the lawns** hop, peck and fly up when somebody comes near (`npc-birds.ts`); gone at night and in the rain.
+- **Nobody is drawn on top of the limit of the graphics step** (`npcCap`). What the crowd costs and what looks wrong in it is counted, not judged by eye: `npx vitest run src/systems/npc-life.test.ts`.

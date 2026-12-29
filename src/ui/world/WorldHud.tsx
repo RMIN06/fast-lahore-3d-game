@@ -65,6 +65,21 @@ function Brief({
   );
 }
 
+/** What was just won, for a moment, when a score in points goes up. */
+function useGain(score: string) {
+  const [gain, setGain] = useState<{ n: number; key: number }>();
+  const before = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const found = /^(\d+) points/.exec(score);
+    const now = found ? Number(found[1]) : undefined;
+    const last = before.current;
+    before.current = now;
+    if (now !== undefined && last !== undefined && now > last)
+      setGain((g) => ({ n: now - last, key: (g?.key ?? 0) + 1 }));
+  }, [score]);
+  return gain;
+}
+
 function Panel({
   panel,
   low,
@@ -139,6 +154,7 @@ export default function WorldHud({
   // A flash that is repeated starts its movement again.
   const { flash } = world;
   const [said, setSaid] = useState('');
+  const gain = useGain(hud.score);
   useEffect(() => {
     if (flash) setSaid(flash.text);
   }, [flash]);
@@ -158,8 +174,24 @@ export default function WorldHud({
       {world.photo && <Photo photo={world.photo} />}
       <section className="world-plate" aria-label={title}>
         <h2>{title}</h2>
-        <strong data-testid="mg-score">{hud.score}</strong>
-        <p data-testid="mg-status">{hud.status}</p>
+        <strong
+          data-testid="mg-score"
+          className={world.urgent === 'score' ? 'is-urgent' : undefined}
+        >
+          {hud.score}
+        </strong>
+        {gain && (
+          <em key={gain.key} className="world-gain" aria-hidden>
+            +{gain.n}
+          </em>
+        )}
+        <p
+          data-testid="mg-status"
+          className={world.urgent === 'status' ? 'is-urgent' : undefined}
+        >
+          {hud.status}
+        </p>
+        {world.best && <p className="world-plate__best">{world.best}</p>}
         {world.meters?.map((m) => (
           <div
             key={m.label}

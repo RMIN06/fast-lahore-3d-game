@@ -206,7 +206,10 @@ describe('daily plans (archetypes, schedules, density)', () => {
     const monday = planDay(info, 0);
     expect(count(monday, 'student')).toBe(STUDENT_POOL);
     expect(count(monday, 'faculty')).toBe(8);
-    expect(count(monday, 'guard')).toBe(campus.gates.length);
+    // One more walks his round.
+    expect(count(monday, 'guard')).toBe(campus.gates.length + 1);
+    expect(count(monday, 'gardener')).toBe(2);
+    expect(count(monday, 'cleaner')).toBe(2);
     expect(count(monday, 'cafe_staff')).toBe(2);
     expect(count(monday, 'librarian')).toBe(1);
     expect(count(monday, 'medical')).toBe(1);
@@ -242,7 +245,8 @@ describe('daily plans (archetypes, schedules, density)', () => {
     expect(count(sat, 'student')).toBeLessThan(STUDENT_POOL / 2);
     expect(count(sun, 'student')).toBeLessThan(10);
     expect(count(sun, 'faculty')).toBe(0);
-    expect(count(sun, 'guard')).toBe(campus.gates.length);
+    expect(count(sun, 'guard')).toBe(campus.gates.length + 1);
+    expect(count(sun, 'gardener') + count(sun, 'cleaner')).toBe(0);
   });
   test('students go gate → class in their block → cafe (lunch) → … → leave; Jummah on Fridays', () => {
     for (const plan of planDay(info, 0).filter(
@@ -314,8 +318,8 @@ test(
     );
     expect(sim.stats.pathFailures).toBe(0);
     expect(sim.stats.maxActive).toBe(ACTIVE_CAP); // the cap was reached and held
-    // Density by time: night is guards only; late morning is busy.
-    expect(presentAt3).toBe(campus.gates.length);
+    // Density by time: night is guards only (at the gates and one on his round); late morning is busy.
+    expect(presentAt3).toBe(campus.gates.length + 1);
     expect(presentAt11).toBeGreaterThan(80);
     // Everyone except guards has left by the end of the day.
     expect(sim.present.every((n) => n.day.archetype === 'guard')).toBe(true);

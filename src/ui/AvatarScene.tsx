@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import { proportions, statePose } from '../systems/character';
@@ -7,14 +8,41 @@ import { CharacterRig } from '../world/character-mesh';
 import { favour } from '../world/downloads';
 import { prefersStill } from './motion';
 
+/** The figure looks a little to the left, at the guard. Characters face -Z, the camera looks from +Z. */
+const AHEAD = Math.PI - 0.42;
+/** A change of clothes is one quick turn (s); the clothes change while the back is seen. */
+const TURN_S = 0.52,
+  CHANGE_AT = 0.45;
+/** The card photo is drawn again this often (s). */
+const PHOTO_EVERY = 0.1;
+/** Head and shoulders in the picture of the whole figure: middle, top and height of the cut. */
+const FACE = { x: 0.5, y: 0.075, h: 0.27 };
+
 /** The same character the game uses, breathing, turned a little by the mouse. */
-function Person({ avatar }: { avatar: Avatar }) {
-  const rig = useMemo(() => new CharacterRig(avatar.body, avatar), [avatar]);
-  const p = useMemo(() => proportions(avatar.body), [avatar.body]);
-  const turn = useRef<Group>(null);
+function Person({
+  avatar,
+  photo,
+}: {
+  avatar: Avatar;
+  photo?: RefObject<HTMLCanvasElement> | undefined;
+}) {
   const still = useMemo(prefersStill, []);
+  const [worn, setWorn] = useState(avatar);
+  const rig = useMemo(() => new CharacterRig(worn.body, worn), [worn]);
+  const p = useMemo(() => proportions(worn.body), [worn.body]);
+  const turn = useRef<Group>(null);
   const mouse = useRef(0);
+  const spin = useRef(1);
+  const next = useRef(avatar);
+  const since = useRef(0);
   useEffect(() => () => rig.dispose(), [rig]);
+  useEffect(() => {
+    if (next.current === avatar) return;
+    next.current = avatar;
+    if (still) setWorn(avatar);
+    // A second choice during the turn is taken along, not queued.
+    else if (spin.current >= CHANGE_AT) spin.current = 0;
+  }, [avatar, still]);
   useEffect(() => {
     const move = (event: PointerEvent) => {
       mouse.current = (event.clientX / window.innerWidth) * 2 - 1;
@@ -22,47 +50,85 @@ function Person({ avatar }: { avatar: Avatar }) {
     window.addEventListener('pointermove', move);
     return () => window.removeEventListener('pointermove', move);
   }, []);
-  useFrame(({ clock }, delta) => {
+  // Priority 1: this component draws, so that the photo is taken of the same moment.
+  useFrame(({ clock, gl, scene, camera }, delta) => {
     rig.applyPose(statePose(p, 'idle', still ? 0 : clock.elapsedTime));
     const g = turn.current;
-    if (!g) return;
-    // Characters face -Z; the camera looks from +Z.
-    const to = Math.PI + 0.32 - (still ? 0 : mouse.current * 0.55);
-    g.rotation.y += (to - g.rotation.y) * Math.min(1, delta * 4);
-  });
+    if (g) {
+      const before = spin.current;
+      spin.current = Math.min(1, before + delta / TURN_S);
+      if (before < CHANGE_AT && spin.current >= CHANGE_AT)
+        setWorn(next.current);
+      const k = 1 - (1 - spin.current) ** 3;
+      const lean = still ? 0 : mouse.current * 0.4;
+      g.rotation.y = AHEAD - lean + (k - 1) * Math.PI * 2;
+    }
+    gl.render(scene, camera);
+    since.current += delta;
+    const card = photo?.current;
+    if (!card || since.current < PHOTO_EVERY) return;
+    since.current = 0;
+    const pen = card.getContext('2d'),
+      from = gl.domElement;
+    if (!pen) return;
+    const h = from.height * FACE.h,
+      w = (h * card.width) / card.height;
+    pen.clearRect(0, 0, card.width, card.height);
+    pen.drawImage(
+      from,
+      from.width * FACE.x - w / 2,
+      from.height * FACE.y,
+      w,
+      h,
+      0,
+      0,
+      card.width,
+      card.height,
+    );
+  }, 1);
   return (
-    <group ref={turn} rotation={[0, Math.PI + 0.32, 0]}>
+    <group ref={turn} rotation={[0, AHEAD, 0]}>
       <primitive object={rig.group} />
     </group>
   );
 }
 
-export default function AvatarScene({ avatar }: { avatar: Avatar }) {
+export default function AvatarScene({
+  avatar,
+  photo,
+}: {
+  avatar: Avatar;
+  photo?: RefObject<HTMLCanvasElement> | undefined;
+}) {
   // Before the figure below asks for its body.
   useLayoutEffect(() => favour('world/people/'), []);
   return (
     <Canvas
-      camera={{ position: [0, 1.15, 4.3], fov: 27 }}
+      camera={{ position: [0, 1.15, 5.2], fov: 22 }}
       dpr={[1, 1.5]}
-      // The stage is turned and scaled by CSS: measure its layout size.
+      // The sheet is scaled by CSS: measure its layout size.
       resize={{ offsetSize: true }}
       gl={{ alpha: true, powerPreference: 'low-power' }}
       onCreated={({ camera }) => camera.lookAt(0, 0.93, 0)}
       aria-hidden
     >
-      {/* Dusk outside the arch: a warm lamp from the left, blue sky behind. */}
-      <hemisphereLight args={['#aab4f0', '#6b3b33', 1.5]} />
-      <directionalLight position={[-2.4, 3, 3]} intensity={3} color="#ffd9a8" />
+      {/* Morning at the gate: a low sun from the right, blue sky from the left. */}
+      <hemisphereLight args={['#dfe6ff', '#a8805c', 1.9]} />
       <directionalLight
-        position={[2.5, 2.5, -2.5]}
-        intensity={3.2}
-        color="#7fb4ff"
+        position={[2.6, 2.6, 2.6]}
+        intensity={3.4}
+        color="#ffd9a0"
+      />
+      <directionalLight
+        position={[-2.5, 2.5, -2.5]}
+        intensity={2.2}
+        color="#b7d0ff"
       />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]}>
-        <circleGeometry args={[0.34, 40]} />
-        <meshBasicMaterial color="#0a0d22" transparent opacity={0.45} />
+        <circleGeometry args={[0.36, 40]} />
+        <meshBasicMaterial color="#1a1024" transparent opacity={0.4} />
       </mesh>
-      <Person avatar={avatar} />
+      <Person avatar={avatar} photo={photo} />
     </Canvas>
   );
 }

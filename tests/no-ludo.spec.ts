@@ -1,6 +1,12 @@
 import { expect, test } from '@playwright/test';
 import minigames from '../data/minigames.json' with { type: 'json' };
-import { goToPlace, leaveByMenu, startNewGame, waitForGame } from './helpers';
+import {
+  goToPlace,
+  leaveByMenu,
+  startNewGame,
+  toMenu,
+  waitForGame,
+} from './helpers';
 
 // Ludo is gone (owner's decision, 24 December 2026): the list of games, the
 // table where it was played, and what older versions left in the browser.
@@ -106,6 +112,7 @@ test('no ludo in the list, carrom at its table, old records still load', async (
 
   // The save of that visit goes on.
   await page.reload();
+  await toMenu(page);
   await page.getByTestId('continue').click();
   await waitForGame(page);
   expect(errors).toEqual([]);

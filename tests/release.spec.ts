@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { FIXED, STEPS } from '../src/systems/quality';
-import { startNewGame } from './helpers';
+import { startNewGame, toMenu } from './helpers';
 
 // M14: loading screen and load time, credits and controls, presets, the
 // pause-menu controls help, and the WebGL fallback.
@@ -11,6 +11,7 @@ test('title: Credits (map author, data attribution) and Controls (from the input
   page,
 }) => {
   await page.goto('/');
+  await toMenu(page);
   await page.getByRole('button', { name: 'Credits' }).click();
   const credits = page.getByRole('dialog', { name: 'Credits' });
   await expect(credits).toContainText('Abdul Moiez');
@@ -50,6 +51,7 @@ test('loading screen, load time within budget, presets, controls in the pause me
     ),
   );
   await page.goto('/');
+  await toMenu(page);
   await page.getByRole('button', { name: 'New game' }).click();
   await page.getByLabel('Roll number *').fill('23L-1234');
   await page.getByLabel('Department *').selectOption('cs');
@@ -123,6 +125,7 @@ test('no WebGL: a clear message instead of a broken game', async ({ page }) => {
     } as typeof original;
   });
   await page.goto('/');
+  await toMenu(page);
   await page.getByRole('button', { name: 'New game' }).click();
   await page.getByLabel('Roll number *').fill('23L-1234');
   await page.getByLabel('Department *').selectOption('cs');

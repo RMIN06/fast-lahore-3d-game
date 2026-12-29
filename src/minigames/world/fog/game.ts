@@ -18,9 +18,9 @@ import { groundTypeAt, PLANTED } from '../../../world/ground-map';
 import type { GroundMap } from '../../../world/ground-map';
 import { outdoorBaseAt } from '../../../world/interiors';
 import type { MiniGameContext, MiniGameHud, Vec3, WorldHud } from '../../types';
-import { bestOf, clockText, noteBest, stars } from '../best';
+import { bestOf, clockText, noteBest, stars, bestLine } from '../best';
 import { placeAt, worldGames } from '../data';
-import { WorldGame } from '../flow';
+import { LastSeconds, WorldGame } from '../flow';
 import { Somebody } from '../people';
 import { insideBuilding } from '../rain/van';
 import { ground, pointAlong, walk, wayLength } from '../routes';
@@ -796,9 +796,19 @@ export class FogFriend extends WorldGame {
       }),
     };
   }
+  private readonly closing = new LastSeconds(15);
+  private readonly kept = bestLine(KEY, (v) => `${v} points`);
   protected extra() {
     const friend = this.callers[0];
+    const plan = ROUNDS[this.round];
+    const urgent =
+      this.phase === 'play' &&
+      plan !== undefined &&
+      this.pause <= 0 &&
+      this.closing.update(plan.limit - this.used);
     return {
+      ...(urgent ? { urgent: 'status' as const } : {}),
+      ...this.kept,
       captions: this.lines,
       marks: ROUNDS.map((_, i) => ({
         label: `Round ${i + 1}`,

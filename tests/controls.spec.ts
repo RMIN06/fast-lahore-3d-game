@@ -14,6 +14,7 @@ import {
   startRally,
   startNewGame,
   teleport,
+  toMenu,
 } from './helpers';
 
 // Arrow keys: walking and running beside W A S D, turning (a setting), the
@@ -75,6 +76,7 @@ test('registration: fields keep their arrows, buttons and choices use them', asy
 }) => {
   const errors = watch(page);
   await page.goto('/');
+  await toMenu(page);
   // It has the focus from the start (tests/menus.spec.ts looks at every menu).
   await expect(page.getByRole('button', { name: 'New game' })).toBeFocused();
   await press(page, 'ArrowDown');

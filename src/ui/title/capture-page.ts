@@ -1,7 +1,7 @@
 /**
  * Makes the title picture from the game's own world (never part of the build: only
- * `capture.mjs` in this folder loads it). It draws one high quality view of the campus
- * and a matching depth picture, which the title screen turns back into a 3D view.
+ * `scripts/photo-hunt.mjs` loads it). It draws one high quality view of the campus
+ * and a matching depth picture with it.
  */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';

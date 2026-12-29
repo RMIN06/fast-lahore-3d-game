@@ -24,7 +24,7 @@ import { CharacterRig } from '../world/character-mesh';
 import { ContactShade } from '../realism/contact-shade';
 import { air } from '../realism/atmosphere';
 import { NpcGeometryCache, npcLook } from '../world/npc-meshes';
-import { Footing, soleAt } from '../world/footing';
+import { drawnGroundAt, Footing, soleAt } from '../world/footing';
 import { createNpcSim, wayBetween } from '../world/npc-world';
 import { loadFile } from '../world/packed';
 import { loadedCampus } from '../world/campus';
@@ -32,8 +32,13 @@ import { interiorLayouts } from '../world/interiors';
 import type { Activity, MotionInput } from '../realism/people-motion';
 import { RUN_FROM, WALK_FROM } from '../systems/character';
 import { ACTIVE_CAP, ACTIVE_RADIUS } from '../systems/npc-sim';
-import type { NpcState } from '../systems/npc-sim';
-import { hash, rng } from '../systems/npc';
+import type { NpcSim, NpcState } from '../systems/npc-sim';
+import { hash, lunchSpots, rng } from '../systems/npc';
+import { Manners, Movement } from '../systems/npc-manners';
+import type { Bystander } from '../systems/npc-manners';
+import { bumpedWords, WHO } from '../systems/greetings';
+import { GroundBirds } from '../world/npc-birds';
+import { TOOLS } from '../world/npc-tools';
 import { BESIDE, inSlices } from '../systems/slices';
 import type { Vec3 } from '../systems/npc';
 import {
@@ -70,7 +75,7 @@ import { walkRef } from '../state/guide-store';
 import { pretend } from '../state/pretend';
 import { isWet } from '../state/weather-store';
 import { useDebugStore } from '../state/debug-store';
-import { crowd } from '../state/salam-store';
+import { crowd, useSalamStore } from '../state/salam-store';
 import { driver } from '../driving/hook';
 import { fighting } from '../fight/hook';
 import { seatAt, seatMissing } from '../state/seats';
@@ -99,6 +104,22 @@ const NOTICE = 4.5;
 const TALK = 1.7;
 /** Someone who turns to a friend takes a moment for it (rad/s). */
 const TURN_SPEED = 3;
+declare global {
+  interface Window {
+    /** Development and tests: everybody on the campus, also those who are not drawn. */
+    __crowd?: NpcSim;
+  }
+}
+
+/** Nobody turns faster than this, also while walking (rad/s). */
+const FASTEST_TURN = 7;
+/** Friends who walk side by side get into step this quickly (cycles/s). */
+const IN_STEP = 0.07;
+/** Words with a friend on the way: the eyes go there for some seconds, then ahead again. */
+const CHAT = 6.5;
+/** The broom goes from side to side (rad, and rad/s). */
+const SWEEP = 0.3,
+  SWEEP_PACE = 2.4;
 /** Closer than this two people would be on one chair; this close two teachers have one class (m). */
 const SAME_CHAIR = 0.45;
 const SAME_CLASS = 7;
@@ -137,6 +158,8 @@ interface Shown {
   turned: boolean;
   /** Where the wish wants them to look. */
   eyes: Vector3;
+  /** What `Manners` needs to know, written over every frame. */
+  stands: Bystander & { at: [number, number, number] };
 }
 
 /** A plain wooden stool: round seat, four legs. */
@@ -156,7 +179,6 @@ function stoolGeometry() {
   return merged;
 }
 
-/** Someone alone checks a phone now and then; two people standing close talk. */
 const onFloor = (npc: NpcState, [, y]: Vec3) =>
   Math.abs(npc.position[1] - y) < 1.5;
 /** One chair for one person, and one teacher for one class: a character of a task comes first. */
@@ -171,9 +193,52 @@ function inPlaceOf(actor: ActorPose, npc: NpcState): boolean {
   );
 }
 
+/** Someone alone checks a phone now and then; two people standing close talk. */
 function activityOf(s: Shown, clock: number): Activity {
   if (s.company) return 'talk';
   return Math.sin(clock * 0.09 + s.habit * 40) > 0.55 ? 'phone' : 'none';
+}
+
+/** The one somebody walks beside: the friend ahead, or whoever walks beside them. */
+function friendOf(
+  s: Shown,
+  all: ReadonlyMap<string, Shown>,
+): Shown | undefined {
+  const { npc } = s;
+  if (npc.beside && npc.lead) return all.get(npc.lead.day.id);
+  for (const other of all.values())
+    if (other.npc.beside && other.npc.lead === npc) return other;
+  return undefined;
+}
+
+/** Friends on the way look at each other now and then, one after the other. */
+function chatting(
+  s: Shown,
+  all: ReadonlyMap<string, Shown>,
+  clock: number,
+  out: Vector3,
+): Vector3 | undefined {
+  const friend = friendOf(s, all);
+  if (!friend) return undefined;
+  const turn = (clock / CHAT + s.habit) % 1;
+  if (turn > 0.42) return undefined;
+  const [x, y, z] = friend.npc.position;
+  // Half ahead: nobody walks with the head turned right round.
+  return out.set(
+    x - Math.sin(s.yaw) * 0.55,
+    y + EYES,
+    z - Math.cos(s.yaw) * 0.55,
+  );
+}
+
+/** Whoever walks beside a friend gets into step, a little in every picture. */
+function inStep(s: Shown, all: ReadonlyMap<string, Shown>, dt: number): void {
+  const mine = s.rig.motion;
+  const lead = s.npc.lead && all.get(s.npc.lead.day.id)?.rig.motion;
+  if (!mine || !lead) return;
+  let off = lead.phase - mine.phase;
+  off -= Math.round(off);
+  mine.phase += Math.min(Math.max(off, -IN_STEP * dt), IN_STEP * dt);
 }
 
 /** Not walking and not praying: free for an act. */
@@ -287,6 +352,54 @@ export function Npcs() {
     [],
   );
   const timers = useRef({ choose: 0, publish: 0, clock: 0 });
+  /** How they behave when the player or a car comes, and the birds on the lawns. */
+  const manners = useMemo(() => {
+    const own = new Manners();
+    own.free = (x, y, z, fromX, fromZ) => {
+      const { query } = walkMap;
+      if (!query) return false;
+      const from = query.findClosestPoint(
+        { x: fromX, y, z: fromZ },
+        { halfExtents: { x: 0.4, y: 0.8, z: 0.4 } },
+      );
+      if (!from.success) return false;
+      const hit = query.raycast(from.polyRef, from.point, { x, y, z });
+      return hit.success && hit.t >= 1;
+    };
+    let said = 0;
+    own.onBump = (id, x, y, z) => {
+      const person = crowd.people.get(id)?.npc.day;
+      if (!person) return;
+      said += 1;
+      const at: Vec3 = [x, y, z];
+      useSalamStore
+        .getState()
+        .remark(
+          WHO[person.archetype],
+          bumpedWords(person, said),
+          person.id,
+          at,
+        );
+      void import('../fx/sound').then(({ fxPlay }) =>
+        fxPlay(`fx-drive-oye-${person.body === 'female' ? 'f' : 'm'}`, {
+          at: [x, y + 1.5, z],
+          gain: 0.7,
+        }),
+      );
+    };
+    return {
+      own,
+      player: new Movement(),
+      car: new Movement(),
+      list: [] as Bystander[],
+      carEyes: new Vector3(),
+      friend: new Vector3(),
+      walks: { x: 0, y: 0, z: 0, speed: 0 },
+      sky: { minutes: 0, wet: false },
+    };
+  }, []);
+  const birds = useRef<GroundBirds>(undefined);
+  useEffect(() => () => birds.current?.dispose(), []);
 
   useEffect(() => {
     let disposed = false;
@@ -324,6 +437,7 @@ export function Npcs() {
           },
         };
         walkMap.query = sim.query;
+        if (import.meta.env.DEV) window.__crowd = sim.sim;
         setWorld(created);
         walkMap.route = sim.sim.route;
         walkRef.find = (from, to) => wayBetween(sim.query, from, to);
@@ -460,6 +574,12 @@ export function Npcs() {
             footing: new Footing(),
             turned: false,
             eyes: new Vector3(),
+            stands: {
+              id: npc.day.id,
+              at: [...npc.position],
+              stays: false,
+              prays: false,
+            },
           };
           shown.current.set(npc.day.id, s);
         }
@@ -534,6 +654,32 @@ export function Npcs() {
     npcFeet.length = 0;
     walkers.length = 0;
     scratch.eyes.set(observer[0], observer[1] + EYES, observer[2]);
+    // Who is about to be run into steps aside; a fast car is looked after.
+    const { seat } = driver;
+    const drives = seat !== undefined && !seat.walks;
+    const { list } = manners;
+    list.length = 0;
+    for (const s of shown.current.values()) {
+      const { stands, npc } = s;
+      [stands.at[0], stands.at[1], stands.at[2]] = npc.position;
+      stands.prays = s.motion.activity === 'pray';
+      stands.stays =
+        stands.prays ||
+        s.motion.state === 'sit' ||
+        npc.offMesh ||
+        fighting.person?.(npc.day.id) !== undefined ||
+        driver.dodge?.(npc.day.id) !== undefined;
+      list.push(stands);
+    }
+    const comes = manners.player.update(dt, ...observer);
+    const car = drives ? manners.car.update(dt, ...seat.at) : undefined;
+    if (car) manners.carEyes.set(car.x, car.y + 1, car.z);
+    manners.own.update(
+      dt,
+      list,
+      drives || player.mode === 'free' || !curtainOpen() ? undefined : comes,
+      car,
+    );
     for (const s of shown.current.values()) {
       npcFeet.push(s.npc.position);
       const p = s.npc.position;
@@ -550,14 +696,24 @@ export function Npcs() {
       const bout = fighting.person?.(s.npc.day.id);
       const aside =
         bout ?? (prayer || sits ? undefined : driver.dodge?.(s.npc.day.id));
+      const polite = aside ? undefined : manners.own.of(s.npc.day.id);
+      const besides = polite !== undefined && polite.moved > 0.2 * dt;
+      const tool = s.npc.day.activities[s.npc.index]?.tool;
+      const sweeps =
+        tool === 'broom' && s.speed < WALK_FROM && !besides && !polite?.eyes;
       const facing =
-        aside?.yaw ?? (sits ? undefined : wish?.yaw) ?? s.npc.heading;
+        aside?.yaw ??
+        (sits
+          ? undefined
+          : (polite?.yaw ?? (sweeps ? undefined : wish?.yaw))) ??
+        s.npc.heading;
       const diff = Math.atan2(
         Math.sin(facing - s.yaw),
         Math.cos(facing - s.yaw),
       );
       let turn = diff * Math.min(1, dt * 8);
-      if (!sits && wish?.yaw !== undefined) s.turned = true;
+      turn = Math.min(Math.max(turn, -FASTEST_TURN * dt), FASTEST_TURN * dt);
+      if (!sits && !polite?.yaw && wish?.yaw !== undefined) s.turned = true;
       else if (sits || s.speed > WALK_FROM || Math.abs(diff) < 0.05)
         s.turned = false;
       if (s.turned)
@@ -573,12 +729,14 @@ export function Npcs() {
       const y =
         p[1] + s.drop + s.footing.update(p, s.yaw, !sits && !s.npc.offMesh, dt);
       s.rig.group.position.set(
-        p[0] + (aside?.x ?? 0),
+        p[0] + (aside?.x ?? polite?.x ?? 0),
         y + (aside?.y ?? 0),
-        p[2] + (aside?.z ?? 0),
+        p[2] + (aside?.z ?? polite?.z ?? 0),
       );
       s.rig.group.visible = !(sits && seatMissing(s.under));
-      s.rig.group.rotation.y = s.yaw;
+      s.rig.group.rotation.y = sweeps
+        ? s.yaw + Math.sin(t.clock * SWEEP_PACE + s.habit * 6) * SWEEP
+        : s.yaw;
       // A glance when the player comes close, not a stare.
       const close =
         Math.abs(p[0] - observer[0]) < NOTICE &&
@@ -586,11 +744,18 @@ export function Npcs() {
         Math.abs(p[1] - observer[1]) < 2;
       const glances =
         !prayer && close && Math.sin(t.clock * 0.7 + s.habit * 60) > -0.35;
-      s.rig.lookAt = wish?.eyes
-        ? s.eyes
-        : glances && wish?.eyes !== null
-          ? scratch.eyes
-          : undefined;
+      s.rig.lookAt =
+        polite?.eyes === 'car'
+          ? manners.carEyes
+          : polite?.eyes === 'player'
+            ? scratch.eyes
+            : wish?.eyes
+              ? s.eyes
+              : glances && wish?.eyes !== null
+                ? scratch.eyes
+                : s.speed > WALK_FROM
+                  ? chatting(s, shown.current, t.clock, manners.friend)
+                  : undefined;
       s.motion.act = wish?.act;
       s.rig.partner = wish?.with
         ? shown.current.get(wish.with)?.rig
@@ -606,6 +771,11 @@ export function Npcs() {
             ? 'walk'
             : 'idle';
       s.motion.distance = moved;
+      if (besides) {
+        // A step aside, or back again.
+        if (s.motion.state === 'idle') s.motion.state = 'walk';
+        s.motion.distance = Math.max(moved, polite.moved);
+      }
       s.motion.dt = dt;
       s.motion.turning = dt > 0 ? turn / dt : 0;
       s.motion.activity = prayer
@@ -629,12 +799,13 @@ export function Npcs() {
         s.motion.prayer = (prayer.ends - prayer.begins) * second - 1;
       }
       s.rig.move(s.motion);
+      if (s.npc.beside) inStep(s, shown.current, dt);
       if (
         s.rig.group.visible &&
         Math.hypot(p[0] - observer[0], p[2] - observer[2]) < HELD_NEAR &&
         Math.abs(p[1] - observer[1]) < 3
       ) {
-        held.add(s.rig, sits ? s.spread : undefined);
+        held.add(s.rig, tool ? TOOLS[tool] : sits ? s.spread : undefined);
         if (s.rig.motion)
           noises.hear(
             s.rig.motion,
@@ -669,6 +840,22 @@ export function Npcs() {
       }
     }
     held.end();
+    if (curtainOpen()) {
+      birds.current ??= new GroundBirds(
+        root,
+        lunchSpots(loadedCampus.campus, ['lawn']).filter((_, i) => i % 4 === 0),
+        (x, z) => Math.max(0, drawnGroundAt(x, z)),
+      );
+      const { walks, sky } = manners;
+      const who = car ?? comes;
+      walks.x = who.x;
+      walks.y = who.y;
+      walks.z = who.z;
+      walks.speed = Math.hypot(who.vx, who.vz);
+      sky.minutes = gameClock.minutes;
+      sky.wet = isWet();
+      birds.current.update(dt, walks, npcFeet, sky);
+    }
     stools.count = seated;
     stools.instanceMatrix.needsUpdate = true;
 

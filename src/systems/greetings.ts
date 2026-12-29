@@ -14,9 +14,10 @@ export const ANSWER_KEY = { code: 'KeyG', label: 'G' } as const;
 
 /**
  * `notice`: somebody sees the player coming. `talk`: the player begins a
- * conversation. `friends`: two people meet. `answer`: the player answers.
+ * conversation. `friends`: two people meet. `answer`: the player answers. `remark`:
+ * no greeting, only words, for example of somebody the player ran into.
  */
-export type GreetingKind = 'notice' | 'talk' | 'friends' | 'answer';
+export type GreetingKind = 'notice' | 'talk' | 'friends' | 'answer' | 'remark';
 
 export interface Greeting {
   kind: GreetingKind;
@@ -43,6 +44,56 @@ export function onGreeting(listener: Listener): () => void {
 }
 export function tellGreeting(greeting: Greeting): void {
   for (const l of listeners) l(greeting);
+}
+
+// ---- when the player runs into somebody ----
+
+/** Who that is, on the screen. */
+export const WHO: Record<Archetype, string> = {
+  student: 'A student',
+  faculty: 'A teacher',
+  guard: 'The guard',
+  cafe_staff: 'Cafe staff',
+  librarian: 'The librarian',
+  medical: 'Medical staff',
+  shopkeeper: 'The shopkeeper',
+  gardener: 'The gardener',
+  cleaner: 'The cleaner',
+};
+
+/** Friendly, never rude; no name and nothing about faith. */
+const BUMPED: Record<'male' | 'female' | 'elder' | 'guard', readonly string[]> =
+  {
+    male: [
+      'Oye, aaram se!',
+      'Arre bhai, dekh ke!',
+      'Careful, yaar!',
+      'Late ho kya? Go, go!',
+      'Meri chai gir jaati!',
+    ],
+    female: [
+      'Excuse me!',
+      'Dekh ke chalein, please.',
+      'Careful!',
+      'Aaram se, please!',
+    ],
+    elder: ['Beta, aaram se.', 'Slowly, beta, slowly.', 'Dekh ke chalo, beta.'],
+    guard: ['No running here, please.', 'Aaram se! Nobody is chasing you.'],
+  };
+/** What somebody says who was run into; `turn` counts up, so nothing comes twice in a row. */
+export function bumpedWords(
+  { archetype, body }: Pick<Speaker, 'archetype' | 'body'>,
+  turn: number,
+): string {
+  const list =
+    archetype === 'guard'
+      ? BUMPED.guard
+      : body === 'female'
+        ? BUMPED.female
+        : archetype === 'student'
+          ? BUMPED.male
+          : BUMPED.elder;
+  return list[turn % list.length]!;
 }
 
 // ---- voices ----
@@ -95,6 +146,8 @@ const BY_WORK: Record<Archetype, VoiceRole> = {
   faculty: 'teacher',
   medical: 'teacher',
   cafe_staff: 'warm',
+  gardener: 'elder',
+  cleaner: 'warm',
   student: 'student',
 };
 export const roleOf = (s: Speaker): VoiceRole =>

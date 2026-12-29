@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { toMenu } from './helpers';
 
 // The opening of the game for somebody who has never been here: nothing is stored in
 // this browser, so these tests do not use `startNewGame`.
@@ -15,6 +16,7 @@ const watch = (page: Page) => {
 
 async function register(page: Page, body: 'Male' | 'Female') {
   await page.goto('/');
+  await toMenu(page);
   await page.getByRole('button', { name: 'New game' }).click();
   await page.getByLabel('Roll number *').fill('23L-1234');
   await page.getByLabel('Department *').selectOption({ index: 1 });

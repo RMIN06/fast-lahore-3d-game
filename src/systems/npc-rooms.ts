@@ -100,6 +100,8 @@ export function studyRooms({
 
 /** Nobody sits down on a chair before the last one had this long to get up (minutes). */
 const CHANGE_OVER = 10;
+/** On Lahore time a minute is long: the next lesson begins eight minutes after the last. */
+export const CHANGE_OVER_REAL = 6;
 
 /** Which chair of a room is whose, and when. */
 export class Chairs {
@@ -109,6 +111,7 @@ export class Chairs {
     private readonly seatsOf: (spaceId: string) => readonly Seat[],
     /** Can one walk to this chair and back? Asked only for chairs somebody wants. */
     private readonly usable: (spaceId: string, chair: Vec3) => boolean,
+    private readonly changeOver = CHANGE_OVER,
   ) {}
 
   /** The free chair somebody likes most (lowest `taste`) for this time, or none. */
@@ -121,7 +124,8 @@ export class Chairs {
     const free = this.seatsOf(spaceId)
       .filter((chair) =>
         (this.booked.get(chair) ?? []).every(
-          ([a, b]) => from >= b + CHANGE_OVER || until <= a - CHANGE_OVER,
+          ([a, b]) =>
+            from >= b + this.changeOver || until <= a - this.changeOver,
         ),
       )
       .map((chair) => ({ chair, wish: taste(chair) }))

@@ -2,6 +2,7 @@ import { Group, InstancedMesh } from 'three';
 import { playSound } from '../../systems/audio-events';
 import { useMiniGameStore } from '../../state/minigame-store';
 import { usePlayerStore } from '../../state/player-store';
+import { AGAIN_HINT } from '../../ui/world/again';
 import { yawTo } from '../kit';
 import type {
   MiniGameContext,
@@ -155,7 +156,11 @@ export abstract class WorldGame implements Session {
   protected finish(result: MiniGameResult) {
     if (this.phase === 'over') return;
     this.phase = 'over';
-    this.outcome = result;
+    // With friends (their games carry a crew) Enter is for talking: no hint there.
+    this.outcome =
+      result.details && !('crew' in this)
+        ? { ...result, details: [...result.details, AGAIN_HINT] }
+        : result;
   }
   protected toward(target: readonly number[]): number {
     const { player } = this.ctx;
@@ -192,6 +197,25 @@ export abstract class WorldGame implements Session {
   dispose() {
     for (const back of this.undo.splice(0).reverse()) back();
     freeTree(this.root);
+  }
+}
+
+/** A dry tick for each of the last seconds. */
+export class LastSeconds {
+  private said = Infinity;
+  constructor(private readonly from = 10) {}
+  /** Call it with the seconds that are left; true while they are the last ones. */
+  update(left: number): boolean {
+    if (left > this.from || left <= 0) {
+      this.said = Infinity;
+      return false;
+    }
+    const now = Math.ceil(left);
+    if (now < this.said) {
+      this.said = now;
+      playSound('go-tick', { strength: now <= 3 ? 0.7 : 0.35 });
+    }
+    return true;
   }
 }
 

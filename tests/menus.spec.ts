@@ -1,6 +1,6 @@
 import { expect as strict, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { goToPlace, startNewGame, waitForGame } from './helpers';
+import { goToPlace, startNewGame, waitForGame, toMenu } from './helpers';
 
 // Every menu can be used with the keys alone from the moment it opens: its
 // first button has the focus and a ring, the arrows move, Enter and Space
@@ -20,6 +20,15 @@ const focus = (page: Page) =>
       e && getComputedStyle(e).outlineStyle !== 'none'
         ? parseFloat(getComputedStyle(e).outlineWidth)
         : 0;
+    // The start screen shows the choice in its own way: a bar beside the large word,
+    // a thick red line under what one writes on the card.
+    const markOf = (e: HTMLElement) =>
+      e.matches('.title-line.is-on')
+        ? parseFloat(getComputedStyle(e, '::before').width)
+        : e.matches('.card__lines :is(input, select)') &&
+            getComputedStyle(e).boxShadow !== 'none'
+          ? parseFloat(getComputedStyle(e).borderBottomWidth)
+          : 0;
     // The pause menu has one frame for all buttons: it counts where it really lies.
     const frame = el
       .closest('[role=dialog]')
@@ -41,7 +50,12 @@ const focus = (page: Page) =>
       )
         .replace(/\s+/g, ' ')
         .trim(),
-      ring: Math.max(ringOf(el), ringOf(el.closest('label')), framed ? 3 : 0),
+      ring: Math.max(
+        ringOf(el),
+        ringOf(el.closest('label')),
+        markOf(el),
+        framed ? 3 : 0,
+      ),
       seen: box.top >= -1 && box.bottom <= innerHeight + 1 && box.height > 0,
     };
   });
@@ -136,12 +150,15 @@ test('title pages, from the first picture into the game', async ({ page }) => {
     ),
   );
   await page.goto('/');
+  await toMenu(page);
   // The very first picture may take long; the focus comes with it.
   await strict(page.getByRole('button', { name: 'New game' })).toBeFocused({
     timeout: 60_000,
   });
   await opens(page, 'New game', 'title');
   await press(page, 'ArrowDown');
+  await at(page, 'Play with friends');
+  await press(page, 'ArrowDown', 'ArrowDown');
   await at(page, 'Controls');
   await press(page, 'Enter');
   await opens(page, 'On campus', 'title-controls');
@@ -162,14 +179,15 @@ test('title pages, from the first picture into the game', async ({ page }) => {
   await expect(list).toBeHidden();
   // Back on the button that opened it.
   await opens(page, 'Controls');
-  await press(page, 'ArrowLeft', 'Enter');
+  await press(page, 'ArrowUp', 'Enter');
   await opens(page, /Low/, 'title-settings');
   await press(page, 'Escape');
   await opens(page, 'Settings');
-  await press(page, 'ArrowUp', 'Enter');
-  await opens(page, /Roll number/, 'register');
+  await press(page, 'ArrowUp', 'ArrowUp', 'Enter');
+  await opens(page, /Display name/, 'register');
+  await press(page, 'Tab');
   await page.keyboard.type('23L-1234');
-  await press(page, 'Tab', 'Tab');
+  await press(page, 'Tab');
   // By its first letters: on a Mac the arrows only open the list.
   await page.keyboard.type('Comp');
   await strict(page.getByLabel('Department')).toHaveValue('cs');

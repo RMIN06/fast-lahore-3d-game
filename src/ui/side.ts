@@ -36,7 +36,7 @@ const sideStands = (but: Element) =>
   );
 
 /** Only a picture from now on: nothing finds, reads or presses it. */
-function silence(el: HTMLElement) {
+export function silence(el: HTMLElement) {
   for (const part of [el, ...el.querySelectorAll('*')])
     if (!part.closest('svg'))
       for (const name of ['role', 'aria-label', 'data-testid', 'id', 'name'])

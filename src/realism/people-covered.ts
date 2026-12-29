@@ -58,14 +58,14 @@ export function covered(id: PersonId, raw: PersonAsset): PersonAsset {
   return { ...raw, person: id };
 }
 
-/** Quiet colours of the scarves. */
+/** Quiet colours of the scarves; none of them may pass for skin. */
 export const SCARVES = [
   '#d8cdb8', // sand
   '#7f8a96', // grey blue
   '#39445a', // navy
   '#8a6067', // old rose
   '#66786a', // sage
-  '#b3937a', // clay
+  '#3f6a70', // deep teal
   '#4d3b49', // plum
   '#a9b4bd', // mist
 ] as const;
@@ -84,7 +84,7 @@ export const apart = (a: Color, b: Color): number =>
 
 /**
  * The colour of somebody's scarf: always the same one for the same person in the same
- * clothes, and never the colour of the kameez.
+ * clothes, and never the colour of the kameez or of the skin.
  */
 export function scarfOf(
   person: string,
@@ -98,7 +98,8 @@ export function scarfOf(
   const from = (h >>> 0) % LINEAR.length;
   for (let k = 0; k < LINEAR.length; k += 1) {
     const colour = LINEAR[(from + k) % LINEAR.length]!;
-    if (apart(colour, outfit) > APART) return colour;
+    if (apart(colour, outfit) > APART && apart(colour, skin) > APART)
+      return colour;
   }
   return LINEAR[from]!;
 }
