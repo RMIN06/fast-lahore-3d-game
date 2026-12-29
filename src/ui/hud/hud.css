@@ -1,0 +1,729 @@
+/*
+ * The HUD of the walk over the campus (Hud.tsx and this folder). Colours and times
+ * are those of look.css.
+ *
+ * Walking about, only the small map is there. Every other part has one corner,
+ * comes when it changes or matters (180 ms, 8 px), stays about 3.5 s and goes
+ * (400 ms). Holding Tab calls all of it back. A number that changes pops and counts.
+ * A warning beats once a second, never faster. Only transform and opacity move.
+ *
+ *   top left      health, stamina, confidence; under them the task
+ *   top right     the DC notices with their reasons; under them the news
+ *   over the map  the place, and day, time and direction when called
+ *   lower middle right   what E does: never over the player
+ */
+
+/* --- comes and goes ---------------------------------------------------------- */
+.comes {
+  opacity: 0;
+  transform: translate(
+    calc(var(--at-x, 0px) + var(--from-x, 0px)),
+    calc(var(--at-y, 0px) + var(--from-y, 8px))
+  );
+  transition:
+    opacity var(--t-go) var(--e-go),
+    transform var(--t-go) var(--e-go);
+}
+.comes.is-here {
+  opacity: 1;
+  transform: translate(var(--at-x, 0px), var(--at-y, 0px));
+  transition:
+    opacity var(--t-come) var(--e-come),
+    transform var(--t-come) var(--e-come);
+}
+@keyframes hud-warn {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes hud-pop {
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+/* --- the frame: everything of the walk hangs in it ---------------------------- */
+.hud-clock {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  color: var(--paper-white);
+  text-shadow:
+    0 1px 2px #000d,
+    0 0 12px #0009;
+  pointer-events: none;
+}
+/* A menu or the phone is in front. */
+.hud-clock--back {
+  visibility: hidden;
+}
+
+/* --- a number that changes ----------------------------------------------------- */
+.hud-count {
+  position: relative;
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+.hud-count__n {
+  display: inline-block;
+}
+.hud-count.is-new .hud-count__n {
+  animation: hud-pop calc(var(--t-pop) * 2) var(--e-pop);
+}
+/* "+40" and "−33": the sign says which way, the colour only helps. */
+.hud-count__by {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  margin-left: 7px;
+  font: 700 14px/1.2 var(--sign);
+  white-space: nowrap;
+  animation: hud-by 1s var(--e-come) forwards;
+}
+.hud-count__by.is-up {
+  color: var(--leaf);
+}
+.hud-count__by.is-down {
+  color: #ff9db0;
+}
+@keyframes hud-by {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  18%,
+  62% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+/* --- top left: the three bars --------------------------------------------------- */
+.hud-meters {
+  position: absolute;
+  top: var(--hud-edge);
+  left: var(--hud-edge);
+}
+.meter {
+  --c: var(--paper-white);
+  --from-x: -8px;
+  --from-y: 0px;
+  --at-y: calc(var(--row, 0) * 26px);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 20px;
+  white-space: nowrap;
+}
+.meter.is-health {
+  --c: var(--is-health);
+}
+.meter.is-stamina {
+  --c: var(--is-stamina);
+}
+.meter.is-confidence {
+  --c: var(--is-confidence);
+}
+.hud-sign {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: var(--c);
+  stroke: var(--dusk-deep);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  overflow: visible;
+}
+.meter__bar {
+  position: relative;
+  width: 148px;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #120b24c7;
+  box-shadow: 0 0 0 1.5px #120b24c7;
+}
+.meter__bar i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform-origin: 0 50%;
+}
+/* What was lost stays pale for a moment and then follows. */
+.meter__was {
+  background: var(--paper-white);
+  opacity: 0.75;
+  transition: transform var(--t-count) var(--e-go) 0.35s;
+}
+.meter__left {
+  background: var(--c);
+  transition: transform var(--t-count) var(--e-come);
+}
+.meter__n {
+  min-width: 3ch;
+  color: #fff;
+  font: 700 15px/1 var(--sign);
+}
+/* Low: the sign beats once a second. Very low: the bar is striped as well. */
+.meter[data-state='bad'] .hud-sign {
+  animation: hud-warn 1s ease-in-out infinite;
+}
+.meter[data-state='bad'] .meter__left {
+  background: repeating-linear-gradient(
+    110deg,
+    var(--c) 0 6px,
+    #fff7ea 6px 9px
+  );
+}
+
+/* --- under them: the task ------------------------------------------------------- */
+.hud-task {
+  --from-x: -8px;
+  --from-y: 0px;
+  --at-y: 0px;
+  position: absolute;
+  top: var(--hud-edge);
+  left: var(--hud-edge);
+  display: grid;
+  gap: 2px;
+  max-width: min(330px, 34vw);
+  margin: 0;
+  padding: 9px 14px 10px 17px;
+  border-radius: var(--round);
+  background: var(--dusk-glass);
+  box-shadow: inset 0 0 0 1px #fff7ea1f;
+  color: var(--paper-white);
+  font-size: 15px;
+  line-height: 1.35;
+  text-shadow: none;
+}
+/* The marigold thread at its left: this is what to do. */
+.hud-task::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 7px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--marigold);
+}
+.hud-task.is-free::before {
+  background: var(--tile-blue);
+}
+.hud-task b {
+  color: #fff;
+  font: 700 19px/1.2 var(--sign);
+}
+.hud-task kbd {
+  margin: 0 0 0 2px;
+}
+.hud-meters[data-rows='1'] ~ .hud-task {
+  --at-y: 32px;
+}
+.hud-meters[data-rows='2'] ~ .hud-task {
+  --at-y: 58px;
+}
+.hud-meters[data-rows='3'] ~ .hud-task {
+  --at-y: 84px;
+}
+
+/* --- top right: the DC notices ---------------------------------------------------- */
+.notices {
+  --from-x: 8px;
+  --from-y: 0px;
+  position: absolute;
+  top: var(--hud-edge);
+  right: var(--hud-edge);
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+.notices__marks {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.notices__marks li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  width: 32px;
+}
+.notice-mark {
+  width: 32px;
+  height: 32px;
+  overflow: visible;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+/* Not there: a faint place for it. */
+.notice-mark.is-none .notice-mark__sheet {
+  fill: #120b2466;
+  stroke: #fff7ea59;
+  stroke-width: 1.5;
+  stroke-dasharray: 2.5 2.5;
+}
+.notice-mark.is-none :is(.notice-mark__fold, .notice-mark__lines, .notice-mark__seal) {
+  display: none;
+}
+/* Somebody has noticed: the outline only. */
+.notice-mark.is-seen .notice-mark__sheet {
+  fill: #120b2499;
+  stroke: #fff;
+  stroke-width: 2.2;
+}
+.notice-mark.is-seen .notice-mark__fold {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.2;
+}
+.notice-mark.is-seen :is(.notice-mark__lines, .notice-mark__seal) {
+  display: none;
+}
+/* Written: filled, with its lines and the seal. */
+.notice-mark.is-given .notice-mark__sheet {
+  fill: var(--is-notice);
+  stroke: var(--dusk-deep);
+  stroke-width: 1.6;
+  paint-order: stroke;
+}
+.notice-mark.is-given .notice-mark__fold {
+  fill: #a31212;
+  stroke: var(--dusk-deep);
+  stroke-width: 1.2;
+}
+.notice-mark.is-given .notice-mark__lines {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.8;
+}
+.notice-mark.is-given .notice-mark__seal {
+  fill: #fff;
+}
+.notices__marks li.is-given .notice-mark {
+  animation: hud-pop calc(var(--t-pop) * 2.5) var(--e-pop);
+}
+/* They lose you: the outline beats, slowly. */
+.notices__marks li.is-fading .notice-mark {
+  animation: hud-warn 1s ease-in-out infinite;
+}
+/* One more and everything is gone. */
+.notices.is-danger li.is-given:last-of-type .notice-mark,
+.notices.is-danger li.is-given:has(+ li:not(.is-given)) .notice-mark {
+  animation: hud-warn 1s ease-in-out infinite;
+}
+/* What it was for. */
+.notices__reason {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--dusk-glass);
+  box-shadow: inset 0 0 0 1px #fff7ea40;
+  order: 2;
+}
+.reason-mark {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--paper-white);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.notices__why {
+  --from-x: 8px;
+  --from-y: 0px;
+  max-width: min(300px, 36vw);
+  margin: 0;
+  padding: 4px 10px 5px;
+  border-radius: var(--round-small);
+  background: var(--dusk-glass);
+  color: #fff;
+  font: 600 14px/1.3 var(--sign);
+  text-align: right;
+  text-shadow: none;
+}
+
+/* --- under them: the news -------------------------------------------------------- */
+.feed {
+  position: fixed;
+  top: calc(var(--hud-edge) + 104px);
+  right: var(--hud-edge);
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: min(360px, 40vw);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+  transition: transform var(--t-come) var(--e-come);
+}
+/* What was won has the first place. */
+:root:has(.won) .feed {
+  transform: translateY(98px);
+}
+/* An offer of the phone hangs there too: everything else moves down. */
+:root:has(.invite) .feed {
+  transform: translateY(92px);
+}
+:root:has(.invite) .won {
+  top: calc(var(--hud-edge) + 196px);
+}
+:root:has(.invite):has(.won) .feed {
+  transform: translateY(190px);
+}
+/* The letter of the committee lies there: afterwards. */
+:root:has(.dc-notice) .feed {
+  opacity: 0;
+}
+.feed__line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 13px 9px 10px;
+  border-radius: var(--round);
+  background: var(--dusk-glass);
+  box-shadow: inset 0 0 0 1px #fff7ea1f;
+  color: #fff;
+  font: 600 16px/1.3 var(--sign);
+  text-wrap: balance;
+  animation: feed-in var(--t-come) var(--e-come) both;
+}
+.feed__line.is-going {
+  animation: feed-out var(--t-go) var(--e-go) both;
+}
+@keyframes feed-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+@keyframes feed-out {
+  to {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+.feed-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--paper-dim);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.feed-mark.is-note {
+  fill: var(--tile-blue);
+  stroke: none;
+}
+.feed-mark.is-good {
+  stroke: var(--leaf);
+}
+.feed-mark.is-bad {
+  stroke: var(--rose);
+}
+.feed-mark.is-friend {
+  stroke: var(--is-online);
+}
+.feed-mark.is-place {
+  stroke: var(--marigold);
+}
+/* Said again: it counts up. */
+.feed__count {
+  flex: none;
+  min-width: 26px;
+  padding: 1px 6px 2px;
+  border-radius: 9px;
+  background: var(--marigold);
+  color: var(--dusk-deep);
+  font: 700 14px/1.2 var(--sign);
+  text-align: center;
+  animation: hud-pop calc(var(--t-pop) * 2) var(--e-pop);
+}
+
+/* --- over the map: the place ------------------------------------------------------ */
+.hud-location {
+  --from-x: -8px;
+  --from-y: 0px;
+  position: absolute;
+  bottom: var(--over-map);
+  left: var(--hud-edge);
+  display: block;
+  max-width: 46vw;
+}
+.place-sign {
+  position: relative;
+  display: grid;
+  padding-bottom: 9px;
+  color: #fff;
+  animation: place-comes var(--t-come) var(--e-come);
+}
+.place-sign b {
+  font: 700 30px/1.05 var(--sign);
+  letter-spacing: 0.01em;
+}
+.place-sign small {
+  margin-top: 2px;
+  color: var(--paper-white);
+  font-size: 15px;
+}
+/* Three tiles under the name: rose, marigold, turquoise. */
+.place-sign::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 46px;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--rose) 0 30%,
+    transparent 30% 35%,
+    var(--marigold) 35% 65%,
+    transparent 65% 70%,
+    var(--tile-blue) 70%
+  );
+}
+@keyframes place-comes {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+
+/* --- over the place: day, time, direction; only when called ------------------------ */
+.hud-time {
+  --from-x: -8px;
+  --from-y: 0px;
+  position: absolute;
+  bottom: calc(var(--over-map) + 72px);
+  left: var(--hud-edge);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hud-time strong {
+  display: block;
+  color: #fff;
+  font: 700 26px/1 var(--sign);
+  font-variant-numeric: tabular-nums;
+}
+.hud-time strong span {
+  font-weight: 600;
+}
+.hud-day {
+  font-size: 14px;
+}
+/* The sky of this hour behind the domes, in a small round window. */
+.sky-window {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 11px;
+  box-shadow: 0 0 0 1.5px #fff7ea59;
+}
+.sky-window svg {
+  position: absolute;
+  inset: 0 -8%;
+  width: 116%;
+  height: 100%;
+}
+.hud-heading {
+  --from-x: -8px;
+  --from-y: 0px;
+  position: absolute;
+  bottom: calc(var(--over-map) + 76px);
+  left: calc(var(--hud-edge) + 172px);
+}
+.hud-compass {
+  display: block;
+  padding: 4px 9px 5px;
+  border-radius: var(--round-small);
+  background: var(--dusk-glass);
+  color: #fff;
+  font: 700 15px/1.2 var(--sign);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow: none;
+}
+
+/* --- what E does: beside the middle, never over the player -------------------------- */
+.interact-prompt {
+  position: fixed;
+  top: 60%;
+  left: calc(50% + clamp(84px, 8.5vw, 170px));
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 5px 15px 5px 5px;
+  border-radius: 21px;
+  background: #120b2494;
+  color: var(--paper-white);
+  font-size: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: prompt-in var(--t-come) var(--e-come);
+}
+.interact-prompt strong {
+  color: #fff;
+  font: 700 21px/1 var(--sign);
+}
+@keyframes prompt-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+/* The key, and the ring that fills while it has to be held. */
+.key-ring {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+.key-ring kbd {
+  min-width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--paper-white);
+  box-shadow: 0 2px 0 #0009;
+  color: var(--dusk-deep);
+  font: 700 17px/1 var(--sign);
+  text-shadow: none;
+}
+.key-ring[data-held] {
+  width: 42px;
+  height: 42px;
+}
+.key-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-width: 3;
+  transform: rotate(-90deg);
+}
+.key-ring circle:first-child {
+  stroke: #fff7ea40;
+}
+.key-ring circle:last-child {
+  stroke: var(--marigold);
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--t-press) linear;
+}
+
+/* --- the first keys: beside the map, for the first seconds only ---------------------- */
+.controls-hint {
+  position: fixed;
+  bottom: var(--hud-edge);
+  left: calc(var(--hud-edge) + var(--map-w) + 16px);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  padding: 9px 16px 10px;
+  border-radius: var(--round);
+  background: var(--dusk-glass);
+  box-shadow: inset 0 0 0 1px #fff7ea1f;
+  color: var(--paper-white);
+  font-size: 15px;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: prompt-in var(--t-come) var(--e-come);
+}
+.hud-clock--back ~ .controls-hint {
+  visibility: hidden;
+}
+.controls-hint > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.controls-hint kbd {
+  margin-bottom: 0;
+  border-radius: 6px;
+  background: var(--paper-white);
+  box-shadow: 0 2px 0 #0009;
+  color: var(--dusk-deep);
+}
+.controls-hint kbd:last-of-type {
+  margin-right: 4px;
+}
+.controls-hint__look {
+  color: var(--marigold);
+  font: 700 17px var(--sign);
+}
+
+/* The size of the words: larger on big screens (--ui), and as the settings say. */
+:root :is(.hud-clock, .feed, .interact-prompt, .controls-hint, .won, .greeting) {
+  zoom: calc(var(--ui) * var(--hud-scale, 1));
+}
+
+@media (max-width: 1100px), (max-height: 660px) {
+  .place-sign b {
+    font-size: 25px;
+  }
+  .hud-time {
+    bottom: calc(var(--over-map) + 64px);
+  }
+  .hud-heading {
+    bottom: calc(var(--over-map) + 68px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .comes,
+  .comes.is-here {
+    transform: translate(var(--at-x, 0px), var(--at-y, 0px));
+    transition-duration: 1ms;
+  }
+  .hud-count.is-new .hud-count__n,
+  .hud-count__by,
+  .notices__marks li .notice-mark,
+  .feed__count,
+  .meter .hud-sign,
+  .place-sign,
+  .interact-prompt,
+  .controls-hint {
+    animation: none !important;
+  }
+  .feed__line,
+  .feed__line.is-going {
+    animation-duration: 1ms;
+  }
+}

@@ -7,6 +7,7 @@ import { useDriveStore } from '../driving/store';
 import { MINIGAMES } from '../minigames/registry';
 import type { MiniGameId } from '../minigames/schema';
 import { metresText } from '../systems/guide';
+import { KeyRing } from './hud/KeyRing';
 import { useSide } from './side';
 import './guide.css';
 
@@ -60,7 +61,7 @@ export function PlayPrompt() {
   if (!here.length || taken || busy || playing || rides) return null;
   return (
     <p className="interact-prompt play-prompt" data-testid="play-prompt">
-      <kbd>E</kbd>
+      <KeyRing label="E" />
       <strong>Play</strong>
       <span>{here.map((id) => MINIGAMES[id].title).join(' or ')}</span>
     </p>
