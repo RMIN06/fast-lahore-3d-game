@@ -8,7 +8,15 @@ import type { Avatar } from '../systems/save';
 import { wheelPlace } from './cabin';
 import { catchesDash } from './dash';
 import type { Motion } from './motion';
-import { besideDoor, facingDoor, otherDoor } from './approach';
+import {
+  besideDoor,
+  facingDoor,
+  otherDoor,
+  partsIn,
+  partsOut,
+} from './approach';
+import { BUILD } from './cut';
+import { SPECS } from './specs';
 import type { VehicleSpec } from './specs';
 
 // The player at the wheel: hands on the rim or the bars, feet on pedals, pegs or
@@ -18,6 +26,9 @@ import type { VehicleSpec } from './specs';
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
 /** Hips of somebody who stands (m, of a 1.75 m person). */
 const STANDS = 0.947;
+/** How far a door opens (rad, model.ts), and its inner handle from the hinge (m). */
+const DOOR = 1.05,
+  HANDLE = 0.52;
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(Math.max(v, a), b);
 const soft = (k: number) => {
@@ -211,7 +222,7 @@ export class Rider {
     for (const side of [0, 1] as const) {
       const out = side ? 1 : -1;
       this.knee.set(x + 0.34, y + 0.17, z + out * 0.13);
-      p.hands[side].lerp(this.knee, bike ? late : this.grab);
+      p.hands[side].lerp(this.knee, bike ? late : this.grab[side]);
       if (bike)
         p.feet[side].lerp(this.knee.set(x + 0.32, 0.32, out * 0.17), late);
       else p.feet[side].x -= (front ? 0 : 0.2) * p.sat[side];
@@ -222,8 +233,9 @@ export class Rider {
     this.figure.tick?.(dt);
   }
   private readonly knee = V();
-  /** How far the hands have come from the door to where they stay. */
-  private grab = 1;
+  /** How far each hand has come from the door to where it stays. */
+  private readonly grab: [number, number] = [1, 1];
+  private lastK = 0;
 
   private inCar(spec: VehicleSpec, m: Motion, k: number): void {
     const p = this.pose;
@@ -269,7 +281,11 @@ export class Rider {
     // Ten to two on the wheel, and round with it as far as arms go.
     const w = wheelPlace(spec);
     const round = clamp(-m.steer * 4.2, -0.95, 0.95);
-    const grab = (this.grab = part(k, 0.7, 1));
+    // The hand on the side of the door pulls it shut, or pushes it open, and goes with it.
+    const swings =
+      DOOR * (k < this.lastK ? partsOut(spec, 1 - k) : partsIn(spec, k)).door;
+    this.lastK = k;
+    const hinge = BUILD[spec.kind]!.door[0] + sx - SPECS[spec.kind].seat[0];
     for (const s of [0, 1] as const) {
       const a = (s ? 1.2 : -1.2) + round;
       const y = Math.cos(a) * w.r,
@@ -282,10 +298,24 @@ export class Rider {
       );
       // Before that: one on the door, one on the roof.
       const door = (s === 1) === out > 0;
+      const grab = (this.grab[s] = door ? part(k, 0.87, 1) : part(k, 0.7, 1));
+      const pull = door ? part(k, 0.58, 0.72) : 0;
       const hx = door ? dx + 0.05 : sx + 0.15,
         hy = door ? 0.98 : Math.min(1.4, spec.height - 0.06),
         hz = out * (door ? Math.abs(dz) - 0.3 : spec.half[1] - 0.06);
-      h.set(mix(hx, h.x, grab), mix(hy, h.y, grab), mix(hz, h.z, grab));
+      h.set(
+        mix(mix(hx, hinge - HANDLE * Math.cos(swings), pull), h.x, grab),
+        mix(mix(hy, sy + 0.24, pull), h.y, grab),
+        mix(
+          mix(
+            hz,
+            out * (spec.half[1] - 0.13 + HANDLE * Math.sin(swings)),
+            pull,
+          ),
+          h.z,
+          grab,
+        ),
+      );
       p.reach[s] = Math.max(
         grab,
         part(k, 0, 0.12) * (1 - part(k, 0.5, 0.65)) * (door ? 1 : 0.9),

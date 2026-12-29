@@ -28,7 +28,7 @@ export const walkRef: {
 
 interface GuideState {
   /** Where the player is being led. */
-  goal: (Arrival & { game: MiniGameId; title: string }) | undefined;
+  goal: (Arrival & { game?: MiniGameId; title: string }) | undefined;
   /** Metres left, and where to turn (radians, 0 is straight ahead). */
   metres: number;
   turn: number;
@@ -38,6 +38,8 @@ interface GuideState {
   here: readonly MiniGameId[];
   showWay: (id: MiniGameId) => boolean;
   goNow: (id: MiniGameId) => boolean;
+  /** To any place: the waypoint of the large map. */
+  lead: (at: Arrival, title: string) => void;
   stop: () => void;
 }
 
@@ -97,6 +99,10 @@ export const useGuideStore = create<GuideState>((set, get) => ({
       }, FADE_MS);
     }, FADE_MS);
     return true;
+  },
+  lead: (at, title) => {
+    putAway();
+    set({ goal: { ...at, title }, metres: 0 });
   },
   stop: () => set({ goal: undefined }),
 }));

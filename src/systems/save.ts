@@ -81,8 +81,12 @@ export const settingsSchema = z.object({
   shake: z.boolean().optional(),
   /** Fast drives and replays smear, on high quality; missing means yes. */
   motionBlur: z.boolean().optional(),
-  /** The round map in the upper right corner; missing means yes. */
+  /** The small map in the lower left corner; missing means yes. */
   miniMap: z.boolean().optional(),
+  /** How large the words of the HUD are; missing means 1. */
+  hudScale: z.number().min(0.8).max(1.6).optional(),
+  /** Clock, place, task and bars stay on the screen all the time; missing means no. */
+  hudAlways: z.boolean().optional(),
   /** How fast the mouse turns the view; missing means 1. */
   mouse: z.number().min(0.25).max(3).optional(),
   /** Master volume 0..1 (M12 audio). */

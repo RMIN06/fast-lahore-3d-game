@@ -41,8 +41,9 @@ import {
 } from './class/room';
 
 // Don't get caught (src/minigames/classroom/sneak.ts): hold Space and the phone
-// saves courses, let go and it is hidden. The numbers are those of the game: a
-// quarter of a second to hide, three seconds of ringing, seen twice and it is over.
+// saves courses, answer its arrows, let go and it is hidden. The numbers are those
+// of the game: a quarter of a second to hide, the shoe right after the marker,
+// three seconds of ringing, seen twice and it is over.
 
 const COURSES = [
   'Operating Systems',
@@ -52,6 +53,11 @@ const COURSES = [
   'Digital Logic',
 ] as const;
 
+/** Arrows that a course asks for, as in courses.ts. */
+const ASKS = [1, 2, 2, 3, 3] as const;
+/** From here on somebody whispers. */
+const BRIGHT = 0.62;
+
 interface Page {
   /** Courses that are safe, and the bar of the next one 0..1. */
   done: number;
@@ -60,6 +66,10 @@ interface Page {
   /** The thumb is on it. */
   holds?: boolean;
   call?: boolean;
+  /** Waits for this arrow (degrees from up), with this share of its time. */
+  ask?: readonly [turn: number, left: number] | undefined;
+  /** How much of its light is on the wall, 0..1. */
+  light?: number;
   t: number;
 }
 /** The registration page as phone.ts paints it; small phones get bars for names. */
@@ -81,6 +91,12 @@ function page(c: C, w: number, p: Page) {
       align: 'right',
       color: p.left < 15 ? '#ff8a7e' : ink.white,
     });
+    if (big || p.light) {
+      const full = Math.min(1, p.light ?? 0.2);
+      box(c, 16, 68, 170, 14, 3, '#33485a');
+      box(c, 16, 68, 170 * full, 14, 3, full > BRIGHT ? '#ff8a7e' : '#ffd27a');
+      box(c, 16 + 170 * BRIGHT, 64, 4, 22, 1, ink.white);
+    }
     COURSES.forEach((name, i) => {
       const y = 104 + i * 62,
         safe = i < p.done,
@@ -98,6 +114,8 @@ function page(c: C, w: number, p: Page) {
       );
       if (now && p.part)
         box(c, 13, y + 3, 262 * Math.min(1, p.part), 48, 8, '#ffc65c');
+      for (let n = 1; n <= ASKS[i]!; n += 1)
+        box(c, 11 + (264 * n) / (ASKS[i]! + 1), y + 36, 6, 18, 0, '#12202c');
       const color = safe ? '#0f8a5f' : now ? '#12202c' : '#8a9aa3';
       c.lineWidth = big ? 4.5 : 7;
       c.strokeStyle = color;
@@ -130,6 +148,28 @@ function page(c: C, w: number, p: Page) {
       big ? 468 : 480,
       { size: big ? 32 : 52, color: ink.white },
     );
+    if (p.ask) {
+      const [turn, left] = p.ask,
+        tone = left < 0.35 ? '#ff8a7e' : '#ffd27a';
+      box(c, 6, 420, 276, 150, 14, '#12202c');
+      box(c, 18, 552, 252 * left, 10, 3, tone);
+      at(c, 144, 486, { turn }, () => {
+        c.beginPath();
+        c.moveTo(0, -56);
+        for (const [ax, ay] of [
+          [54, 4],
+          [22, 4],
+          [22, 54],
+          [-22, 54],
+          [-22, 4],
+          [-54, 4],
+        ] as const)
+          c.lineTo(ax, ay);
+        c.closePath();
+        c.fillStyle = tone;
+        c.fill();
+      });
+    }
     if (p.call) {
       const x = Math.sin(p.t * 60) * 4;
       box(c, 8 + x, 150, 272, 236, 22, '#b3261e');
@@ -195,6 +235,8 @@ interface Scene {
   x?: number;
   dark?: number;
   joy?: number;
+  /** The class representative at the left turns round, 0..1. */
+  cr?: number;
 }
 /** The dark lesson with its one lamp over the board. */
 function lesson(c: C, s: Scene) {
@@ -218,7 +260,13 @@ function lesson(c: C, s: Scene) {
     [1, stiff],
   ]);
   for (const [px, look] of FAR_ROW) pupil(c, cam, px, 2.3, look, t, { pose });
-  for (const [px, look] of NEAR_ROW) pupil(c, cam, px, 4.1, look, t, { pose });
+  NEAR_ROW.forEach(([px, look], i) => {
+    const cr = i ? 0 : (s.cr ?? 0);
+    pupil(c, cam, px, 4.1, look, t, {
+      pose: cr ? stiff : pose,
+      turn: 270 - 180 * cr,
+    });
+  });
   if (dark > 0) {
     // The class is only shapes against the light.
     const g = c.createLinearGradient(0, 200, 0, 420);
@@ -284,7 +332,7 @@ const panel = (
 ) =>
   slip(
     c,
-    { left, of: 108, words: 'to the bell' },
+    { left, of: 100, words: 'to the bell' },
     [
       ['Saved', `${done} of 5`],
       ['Seen', warned(warnings), hot],
@@ -302,7 +350,7 @@ function aimOf(c: C, t: number) {
   inHand(
     c,
     between(t, 0, 0.5, ease.out),
-    { t, done, part: all - done, left: 108 - all * 17, holds: done < 5 },
+    { t, done, part: all - done, left: 100 - all * 16, holds: done < 5 },
     222,
     690,
     282,
@@ -324,7 +372,7 @@ function holdIt(c: C, t: number) {
   lesson(c, { t });
   const holds = t > OUT && t < IN,
     up = Math.min(between(t, OUT, OUT + 0.26), 1 - between(t, IN, IN + 0.26)),
-    // The first course takes five seconds; here a third of it is there already.
+    // Half of the first course is there already; its arrow has been answered.
     all = 0.32 + between(t, OUT + 0.2, OUT + 3.6, ease.linear) * 0.68;
   const saved = all >= 1;
   inHand(c, up, {
@@ -484,42 +532,87 @@ function calls(c: C, t: number) {
   });
 }
 
-// ---- 6
+// ---- the arrows of the page
 
-function bell(c: C, t: number) {
-  const rung = 4.4,
-    light = between(t, rung, rung + 0.8);
-  const sir = lesson(c, {
-    t,
-    round: between(t, 1.4, 2.2),
-    writes: 1 - between(t, 1, 1.3),
-    up: between(t, 1.2, 1.5),
-    dark: 0.8 * (1 - light),
-    mood: light > 0.5 ? 'happy' : 'plain',
-  });
-  inHand(c, 1 - between(t, 0.6, 0.9), {
-    t,
-    done: 5,
-    left: 12 - t,
-  });
-  panel(c, Math.max(0, 12 - t * 2.7), 5);
-  if (t < rung) eye(c, 0);
-  label(c, 'Keep still …', 480, 452, {
-    show: during(t, 1.4, rung, 0.25),
-    back: '#5c6aa0',
+function arrows(c: C, t: number) {
+  const first = t < 4.2;
+  const [dx, dy] = shake(t, 6.3, 5);
+  c.translate(dx, dy);
+  lesson(c, { t });
+  // Right arrow: the bar goes on. Too late: it falls back to the notch before.
+  const part = first
+    ? 0.18 +
+      between(t, 0.3, 1.4, ease.linear) * 0.32 +
+      between(t, 2.5, 4.2, ease.linear) * 0.5
+    : t < 6.3
+      ? between(t, 4.2, 4.9, ease.linear) * 0.333
+      : between(t, 6.6, 7.6, ease.linear) * 0.3;
+  const waits = (t > 1.4 && t < 2.5) || (t > 4.9 && t < 6.3);
+  inHand(
+    c,
+    1,
+    {
+      t,
+      done: first ? 0 : 1,
+      part,
+      left: 88 - t,
+      holds: true,
+      ask: waits
+        ? first
+          ? [0, 1 - (t - 1.4) / 1.5]
+          : [90, 1 - (t - 4.9) / 1.4]
+        : undefined,
+    },
+    196,
+    480,
+    292,
+  );
+  eye(c, between(t, 6.3, 6.6) * 0.2, 250, 500);
+  stamp(c, 'tick', 700, 260, pop(t, 2.55) * (1 - between(t, 3.9, 4.1)), 48);
+  stamp(c, 'cross', 700, 260, pop(t, 6.35), 48);
+  label(c, 'Bzzz!', 262, 300, {
+    show: pop(t, 6.35),
+    back: '#c9482f',
     size: 26,
   });
-  if (t > rung) {
-    waves(c, 480, 40, t, { to: 90, r: 120, wide: 70, color: '#ffe2a0' });
-    speech(c, 'Class over.', sir.head[0], sir.head[1] - 18, {
-      show: pop(t, rung + 0.4),
-      up: 12,
-      aside: 70,
+}
+
+// ---- the light and the class representative
+
+function others(c: C, t: number) {
+  const cr = between(t, 5.3, 5.8) - between(t, 7.3, 7.8);
+  lesson(c, { t, cr });
+  const light = Math.min(1, 0.25 + 0.17 * t);
+  const up =
+    1 -
+    between(t, 3, 3.26) +
+    between(t, 3.9, 4.16) -
+    between(t, 5, 5.26);
+  inHand(c, Math.max(0, Math.min(1, up)), {
+    t,
+    done: 2,
+    part: 0.2 + Math.min(t, 3) * 0.12,
+    left: 66 - t,
+    holds: up > 0.9,
+    light: t < 3.4 ? light : 0.2,
+  });
+  panel(c, 66 - t, 2);
+  eye(c, 0);
+  if (t > 2.1 && t < 3.6)
+    speech(c, 'Psst. Your light!', 250, 330, {
+      show: pop(t, 2.1) * (1 - between(t, 3.4, 3.6)),
+      up: 16,
+      aside: -30,
       size: 24,
     });
-    sparkle(c, 480, 250, 120, t);
-  }
-  stamp(c, 'tick', 480, 280, pop(t, rung + 0.8), 60);
+  if (t > 4.6 && t < 6)
+    waves(c, 300, 372, t, { to: -90, r: 80, wide: 60, color: '#ffd27a' });
+  label(c, 'CR', 330, 452, {
+    show: pop(t, 4.6),
+    back: '#5c6aa0',
+    size: 24,
+  });
+  stamp(c, 'tick', 480, 230, pop(t, 6.2), 54);
 }
 
 const tutorial: Tutorial = {
@@ -528,35 +621,30 @@ const tutorial: Tutorial = {
   steps: [
     {
       title: 'Save five courses',
-      text: 'Register five courses on your phone before the bell rings. The teacher must not see the phone.',
+      text: 'Register five courses on your phone before the bell. Three teachers: the first is hard, the last is nearly impossible.',
       seconds: 7,
       draw: aimOf,
     },
     {
       title: 'Hold Space: the phone is out',
-      text: 'Hold Space while the marker writes: the bar fills and the course is saved. Let go, and the phone is hidden.',
+      text: 'Hold Space while the marker writes: the bar fills. Let go, and the phone is hidden. Saved all five? Then keep still.',
       seconds: 7,
       keys: [{ key: 'Hold Space', down: [[OUT, IN]] }],
       draw: holdIt,
     },
     {
-      title: 'Seen twice: the office',
-      text: 'The small eye opens while somebody sees the phone. Seen once, you lose a course. Seen twice: you go to the office.',
-      seconds: 8.6,
+      title: 'Answer the arrows',
+      text: 'The bar stops at every mark. Press the arrow on the phone in time. Wrong or late: it buzzes, and the bar falls back.',
+      seconds: 7.8,
       keys: [
-        {
-          key: 'Hold Space',
-          down: [
-            [0.4, 3.3],
-            [4.8, 6],
-          ],
-        },
+        { key: 'Hold Space', down: [[0, 7.8]] },
+        { key: 'Arrows', down: [[2.35, 2.65]] },
       ],
-      draw: tooLate,
+      draw: arrows,
     },
     {
       title: 'Listen: every look has a sound',
-      text: 'A cough, a shoe, or the marker stops: let go at that moment. The class sits up straight only now and then, sometimes for nothing.',
+      text: 'The marker stops: let go! A shoe right after it means a real turn. No shoe? Only a bluff. Never come back at the same moment.',
       seconds: 8.4,
       keys: [
         {
@@ -570,17 +658,41 @@ const tutorial: Tutorial = {
       draw: signs,
     },
     {
+      title: 'Light and the CR',
+      text: 'Somebody whispers? Your light is too bright: hide it for two seconds. A chair creaks? The CR turns round and tells.',
+      seconds: 8,
+      keys: [
+        {
+          key: 'Hold Space',
+          down: [
+            [0, 3],
+            [3.9, 5],
+          ],
+        },
+      ],
+      draw: others,
+    },
+    {
+      title: 'Seen twice: the office',
+      text: 'The small eye opens when you are noticed, and it hardly closes again. Seen once: a course is gone. Seen twice: the office.',
+      seconds: 8.6,
+      keys: [
+        {
+          key: 'Hold Space',
+          down: [
+            [0.4, 3.3],
+            [4.8, 6],
+          ],
+        },
+      ],
+      draw: tooLate,
+    },
+    {
       title: 'E stops a call',
       text: 'Somebody from home calls you. Press E within three seconds, or the whole class hears it.',
       seconds: 5.6,
       keys: [{ key: 'E', down: [[3.1, 3.45]] }],
       draw: calls,
-    },
-    {
-      title: 'Keep still until the bell',
-      text: 'All five are saved? Leave the phone away. One last look, then the bell rings and you have won.',
-      seconds: 7,
-      draw: bell,
     },
   ],
 };

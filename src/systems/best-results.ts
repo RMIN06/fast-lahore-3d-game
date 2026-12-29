@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { MiniGameResult } from '../minigames/types';
+import { dailyScore, noteDaily } from './daily';
 import { readKept, writeKept } from './keep';
 
 // The best result of each sport, one for each way to play it, kept in this
@@ -93,14 +94,13 @@ export function noteResult(
 /** After a draw the score of a futsal match is the one of its penalties. */
 const BY_PENALTIES = /after the golden goal\. /;
 
-/** The same for the result of a session. */
-export const noteFinished = (
+/** The same for the result of a session, which may also be the goal of the day. */
+export function noteFinished(
   game: string,
   mode: string,
   { summary, score }: MiniGameResult,
-) =>
-  noteResult(
-    game,
-    mode,
-    game === 'futsal' && BY_PENALTIES.test(summary) ? {} : score,
-  );
+) {
+  const real = game === 'futsal' && BY_PENALTIES.test(summary) ? {} : score;
+  noteDaily(game, dailyScore(game, mode, real));
+  return noteResult(game, mode, real);
+}

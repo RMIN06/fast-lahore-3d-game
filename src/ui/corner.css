@@ -1,16 +1,29 @@
-/* The upper right corner: size and place of the mini-map. The bar of health
-   stands at its rim. `:root.has-map` is set while the map is visible; whatever
-   else hangs in this corner begins at `--corner`. */
+/* The lower left corner: size and place of the small map. `:root.has-map` is set
+   while the map is visible; whatever else stands in this corner begins over it.
+   (`--map-size` and `--corner` are the names older neighbours use.) */
 :root {
-  --map-size: 148px;
+  --map-w: 216px;
+  --map-h: 146px;
+  --map-size: var(--map-h);
   --corner-right: 20px;
   --corner: 20px;
+  /* The lower edge of what stands over the map. */
+  --over-map: var(--hud-edge);
 }
 :root.has-map {
-  --corner: calc(var(--map-size) + 36px);
+  --over-map: calc(var(--hud-edge) + var(--map-h) + 12px);
+  /* The offer of the phone (.invite) hangs at this height: under the DC notices. */
+  --corner: 124px;
 }
 @media (max-width: 1100px), (max-height: 660px) {
   :root {
-    --map-size: 112px;
+    --map-w: 178px;
+    --map-h: 120px;
   }
+}
+/* While one writes to friends, the line stands over the map, not on it. */
+:root.has-map
+  .friends-side:not([data-playing='true'])
+  > .talk[data-open='true'] {
+  bottom: calc((var(--hud-edge) + var(--map-h) + 12px) * var(--ui));
 }

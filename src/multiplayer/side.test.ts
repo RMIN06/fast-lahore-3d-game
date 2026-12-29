@@ -295,6 +295,24 @@ describe('somebody who walked away', () => {
     vi.advanceTimersByTime(100);
     expect(notes('set')).toHaveLength(1);
   });
+  it('tells them at once to a friend who is back after a lost line, and when you are', () => {
+    welcome();
+    hear({ t: 'offer', offer: offer(1, ['p1']) });
+    // Hidden: nothing is said again by the timer.
+    vi.stubGlobal('document', { hidden: true });
+    hear({ t: 'peer', peer: { ...peer('p2'), away: true } });
+    vi.advanceTimersByTime(3000);
+    FakeSocket.now.notes = [];
+    hear({ t: 'peer', peer: peer('p2') });
+    vi.advanceTimersByTime(100);
+    expect(notes('set')).toHaveLength(1);
+    vi.advanceTimersByTime(3000);
+    FakeSocket.now.notes = [];
+    useRoomStore.setState({ status: 'lost' });
+    useRoomStore.setState({ status: 'in' });
+    vi.advanceTimersByTime(100);
+    expect(notes('set')).toHaveLength(1);
+  });
 });
 
 it('a friend can only show his own game', () => {

@@ -20,11 +20,12 @@ import { createPhysicsWorld, initRapier } from '../systems/physics';
 import type { Rapier, World } from '../systems/physics';
 import {
   cameraArmLength,
+  faceWay,
   FixedStepper,
   PlayerController,
   playerConfigFor,
-  speedOf,
 } from '../systems/player-controller';
+import { CAMERA_FEEL, FollowCamera } from '../systems/follow-camera';
 import type { Vec3 } from '../systems/player-controller';
 import { MAX_FRAME } from '../systems/input-map';
 import { ArrowTurn } from '../systems/arrow-turn';
@@ -86,8 +87,14 @@ import { lookSpeed } from '../state/look-speed';
 // src/systems; this component only wires it up.
 
 const MAX_PITCH = 1.45;
-const ARM_LENGTH = 3.5;
-const SHOULDER = 0.35;
+/** The ray of the arm stops so far before a wall (m). */
+const ARM_MARGIN = 0.25;
+/** Scratch of the camera: where it looks, the way back, to the right, the head and the shoulder. */
+const lookWay: Vec3 = [0, 0, 0],
+  armWay: Vec3 = [0, 0, 0],
+  aside: Vec3 = [0, 0, 0],
+  head: Vec3 = [0, 0, 0],
+  pivot: Vec3 = [0, 0, 0];
 /** Overlays that pause game time while open. */
 
 interface Sim {
@@ -98,7 +105,7 @@ interface Sim {
   furniture: FurnitureSwitch;
 }
 
-/** Turns the body the short way round to a heading. */
+/** Turns the body the short way round to a heading: in a game with a pace of its own, and on the spot. */
 const towards = (from: number, to: number, dt: number) =>
   from +
   Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, dt * 12);
@@ -211,6 +218,12 @@ export function PlayerRig() {
   const arrowTurn = useMemo(() => new ArrowTurn(), []);
   const keeper = useMemo(() => new ViewKeeper(), []);
   const lastFeet = useRef<Vec3>();
+  /** Feet as they are drawn: between two steps of the physics. */
+  const drawn = useMemo<Vec3>(() => [0, 0, 0], []);
+  const was = useMemo<Vec3>(() => [0, 0, 0], []);
+  const eye = useMemo(() => new FollowCamera(), []);
+  /** The lens this component set last, to know that nobody else changed it. */
+  const lensSet = useRef(0);
   const publishTimer = useRef(0);
   const focusTimer = useRef(0);
   const played = useRef<{ last?: object | undefined; until: number }>({
@@ -641,6 +654,13 @@ export function PlayerRig() {
       tasks.setSeated(undefined);
       jump = false;
     }
+    // For the footsteps: the way the steps of this picture wanted, and what came of it.
+    let wanted = 0,
+      made = 0;
+    // A game with a pace of its own, or a blow: all of the speed at once, as ever.
+    const pace = own?.move
+      ? { walk: own.move.speed, sprint: own.move.speed }
+      : game?.pace;
     if (ride) {
       s.player.teleport(ride.at);
       bodyYaw.current = ride.yaw;
@@ -652,14 +672,18 @@ export function PlayerRig() {
           sprint,
           jump,
           yaw: look.current.yaw,
-          pace: own?.move
-            ? { walk: own.move.speed, sprint: own.move.speed }
-            : game?.pace,
+          pace,
         });
         jump = false;
+        wanted += s.player.asked;
+        made += s.player.made;
       }
+    else s.player.rest();
 
-    const feet = s.player.feet();
+    // Where physics has the feet, and where this picture shows them: the steps
+    // of the physics have their own beat, the pictures lie between two of them.
+    const at = s.player.feet();
+    const feet = ride ? at : s.player.feetAt(stepper.share, drawn);
     // Animate from the distance actually moved (feet stay planted at any
     // speed); turn the body toward its movement. Teleports are not motion.
     const prev = lastFeet.current ?? feet;
@@ -668,11 +692,27 @@ export function PlayerRig() {
     let moved = Math.hypot(dx, dz);
     if (moved > 2 || (ride && !ride.walks)) moved = 0;
     // From the seat to the ground beside the door is no step either.
-    lastFeet.current = ride && !ride.walks ? undefined : feet;
+    if (ride && !ride.walks) lastFeet.current = undefined;
+    else {
+      was[0] = feet[0];
+      was[1] = feet[1];
+      was[2] = feet[2];
+      lastFeet.current = was;
+    }
     if (ride) {
       // The way to the door turns the body as well.
     } else if (moved / Math.max(delta, 1e-3) > 0.3) {
-      bodyYaw.current = towards(bodyYaw.current, Math.atan2(-dx, -dz), delta);
+      const way = Math.atan2(-dx, -dz);
+      // On a planted foot the body already comes round to where the keys want to go.
+      const sin = Math.sin(look.current.yaw),
+        cos = Math.cos(look.current.yaw);
+      const planted = s.player.walk.planting;
+      const to = planted
+        ? Math.atan2(sin * forward - cos * right, cos * forward + sin * right)
+        : way;
+      bodyYaw.current = pace
+        ? towards(bodyYaw.current, way, delta)
+        : faceWay(bodyYaw.current, to, delta, planted);
     } else if (current === 'first') bodyYaw.current = look.current.yaw;
     else if (arrowTurn.turning)
       bodyYaw.current = towards(bodyYaw.current, look.current.yaw, delta);
@@ -708,64 +748,106 @@ export function PlayerRig() {
     character.group.position.set(feet[0], feet[1], feet[2]);
     character.group.rotation.y = bodyYaw.current;
     character.move(motion);
-    // For the footsteps: what the keys asked for and what came of it.
-    const push = still || seat || current === 'free' ? 0 : steps * stepper.dt;
-    const length = Math.hypot(forward, right);
-    const asked = length > 0 ? push * speedOf(config, sprint, game?.pace) : 0;
-    const sin = Math.sin(look.current.yaw),
-      cos = Math.cos(look.current.yaw);
     playerMove.moved = moved;
-    playerMove.asked = asked;
-    playerMove.made = asked
-      ? (dx * (-sin * forward + cos * right) -
-          dz * (cos * forward + sin * right)) /
-        length
-      : 0;
+    playerMove.asked = wanted;
+    playerMove.made = made;
     playerMove.grounded = s.player.grounded;
     playerMove.phase =
       current === 'first' ? undefined : character.motion?.phase;
     // First person: hidden-body policy.
     character.group.visible = current !== 'first' && (!ride || ride.walks);
 
+    const lens = camera as PerspectiveCamera;
     if (current !== 'free' && !game?.ownsCamera && !ride) {
       const { yaw, pitch } = look.current;
+      const first = current === 'first';
+      eye.follow(
+        feet,
+        yaw,
+        Math.min(delta, 0.1),
+        config.walkSpeed,
+        config.sprintSpeed,
+        first,
+        s.player.grounded,
+      );
+      const [ex, ey, ez] = eye.at;
       camera.rotation.set(0, 0, 0);
-      if (current === 'first') {
-        camera.position.set(feet[0], feet[1] + config.eyeHeight, feet[2]);
+      if (first) {
+        camera.position.set(ex, ey + config.eyeHeight, ez);
         camera.rotation.order = 'YXZ';
         camera.rotation.set(pitch, yaw, 0);
       } else {
         // Shoulder-follow spring arm that shortens before hitting walls.
-        const view: Vec3 = [
-          -Math.sin(yaw) * Math.cos(pitch),
-          Math.sin(pitch),
-          -Math.cos(yaw) * Math.cos(pitch),
-        ];
-        const back: Vec3 = [-view[0], -view[1], -view[2]];
-        const pivot: Vec3 = [
-          feet[0] + Math.cos(yaw) * SHOULDER,
-          feet[1] + config.eyeHeight - 0.05,
-          feet[2] - Math.sin(yaw) * SHOULDER,
-        ];
-        const arm = cameraArmLength(
-          s.R,
-          s.world,
-          pivot,
-          back,
-          ARM_LENGTH,
-          s.player.collider,
+        lookWay[0] = -Math.sin(yaw) * Math.cos(pitch);
+        lookWay[1] = Math.sin(pitch);
+        lookWay[2] = -Math.cos(yaw) * Math.cos(pitch);
+        armWay[0] = -lookWay[0];
+        armWay[1] = -lookWay[1];
+        armWay[2] = -lookWay[2];
+        const rx = (aside[0] = Math.cos(yaw)),
+          rz = (aside[2] = -Math.sin(yaw));
+        head[0] = ex;
+        head[1] = ey + config.eyeHeight - 0.05;
+        head[2] = ez;
+        // Beside a wall the shoulder comes in, so that the eye is never in it.
+        const room = CAMERA_FEEL.shoulder + ARM_MARGIN;
+        const side = eye.beside(
+          cameraArmLength(
+            s.R,
+            s.world,
+            head,
+            aside,
+            room,
+            s.player.collider,
+            ARM_MARGIN,
+          ) -
+            (room - CAMERA_FEEL.shoulder),
+          delta,
+        );
+        const out = side + eye.ahead;
+        pivot[0] = head[0] + rx * out;
+        pivot[1] = head[1];
+        pivot[2] = head[2] + rz * out;
+        const arm = eye.reach(
+          cameraArmLength(
+            s.R,
+            s.world,
+            pivot,
+            armWay,
+            CAMERA_FEEL.arm + CAMERA_FEEL.armRun,
+            s.player.collider,
+            ARM_MARGIN,
+          ),
+          delta,
         );
         camera.position.set(
-          pivot[0] + back[0] * arm,
-          pivot[1] + back[1] * arm,
-          pivot[2] + back[2] * arm,
+          pivot[0] + armWay[0] * arm,
+          pivot[1] + armWay[1] * arm,
+          pivot[2] + armWay[2] * arm,
         );
         camera.lookAt(
-          pivot[0] + view[0],
-          pivot[1] + view[1],
-          pivot[2] + view[2],
+          pivot[0] + lookWay[0],
+          pivot[1] + lookWay[1],
+          pivot[2] + lookWay[2],
         );
       }
+      // At a run the lens is a little wider. The phone has a lens of its own.
+      if (!useCameraStore.getState().up) {
+        const want = FOV[current] + eye.widen * (first ? 0.5 : 1);
+        if (Math.abs(lens.fov - want) > 0.02) {
+          lens.fov = want;
+          lens.updateProjectionMatrix();
+        }
+        lensSet.current = want;
+      }
+    } else {
+      eye.forget();
+      // Whoever takes the camera gets the plain lens, unless they set their own already.
+      if (current !== 'free' && lens.fov === lensSet.current) {
+        lens.fov = FOV[current];
+        lens.updateProjectionMatrix();
+      }
+      lensSet.current = 0;
     }
 
     // M10 interaction: what is in front of the player, and E to use it.
@@ -775,7 +857,7 @@ export function PlayerRig() {
       tasks.setFocus(
         tasks.seated || app.overlay || ride
           ? undefined
-          : findFocus(s, feet, look.current.yaw),
+          : findFocus(s, at, look.current.yaw),
       );
     }
     // Many games are played with E. The presses that still come when one ends
@@ -838,9 +920,9 @@ export function PlayerRig() {
     publishTimer.current += delta;
     if (publishTimer.current >= 0.1) {
       publishTimer.current = 0;
-      s.furniture.update(feet);
+      s.furniture.update(at);
       state.publish({
-        position: feet,
+        position: at,
         yaw: look.current.yaw,
         grounded: s.player.grounded,
         sprinting: sprint && (forward !== 0 || right !== 0),

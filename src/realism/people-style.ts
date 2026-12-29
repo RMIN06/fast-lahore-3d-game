@@ -29,6 +29,11 @@ export interface PersonStyle {
   praying: number;
   /** How far one bends towards somebody shorter who is looked at. */
   bow: number;
+  /**
+   * How hard one runs (0 as recorded, 1 a fit student): shoulders against the
+   * hips, knees up, elbows bent. Walking is not touched.
+   */
+  drive: number;
 }
 
 export const PLAIN_STYLE: Readonly<PersonStyle> = {
@@ -42,6 +47,7 @@ export const PLAIN_STYLE: Readonly<PersonStyle> = {
   sitting: 1,
   praying: 1,
   bow: 1,
+  drive: 0,
 };
 
 /** What is known about a body besides its height. */
@@ -145,6 +151,11 @@ export function styleOf(
       1.45,
     ),
     bow: clamp(1 + 0.6 * tall, 0.4, 1.6),
+    drive: clamp(
+      1 + 0.1 * thin - 0.35 * heavy - 0.6 * old - 0.3 * quiet,
+      0.2,
+      1,
+    ),
   };
 }
 
@@ -156,6 +167,8 @@ interface Ids {
   neck: number;
   armL: number;
   armR: number;
+  foreL: number;
+  foreR: number;
   legs: readonly {
     side: number;
     thigh: number;
@@ -184,6 +197,8 @@ function idsOf(skeleton: Skeleton59): Ids {
     neck: id('neck_01'),
     armL: id('upperarm_l'),
     armR: id('upperarm_r'),
+    foreL: id('lowerarm_l'),
+    foreR: id('lowerarm_r'),
     legs: (['l', 'r'] as const).map((s) => {
       const knee = step(`thigh_${s}`, `calf_${s}`);
       const ankle = step(`calf_${s}`, `foot_${s}`);
@@ -223,7 +238,7 @@ function middleOf(clip: Clip, ids: Ids): Float32Array {
 }
 
 // Quaternions as numbers in one scratch array: x, y, z, w.
-const Q = new Float64Array(4 * 8);
+const Q = new Float64Array(4 * 9);
 const V = new Float64Array(3 * 12);
 /** out = a * b */
 function times(
@@ -310,7 +325,8 @@ const PELVIS = 0,
   THIGH2 = 16,
   CALF2 = 20,
   TURN = 24,
-  BACK = 28;
+  BACK = 28,
+  PELVIS2 = 32;
 const AT = 0,
   HIP = 3,
   KNEE = 6,
@@ -344,6 +360,50 @@ function tip(out: Float32Array, bone: number, x: number, z: number): void {
   for (let k = 0; k < 4; k += 1) out[bone * 4 + k] = Q[BACK + k]!;
 }
 
+/** Turn a bone about the upright axis of its parent. */
+function swivel(out: Float32Array, bone: number, y: number): void {
+  Q[TURN] = 0;
+  Q[TURN + 1] = Math.sin(y / 2);
+  Q[TURN + 2] = 0;
+  Q[TURN + 3] = Math.cos(y / 2);
+  times(Q, BACK, Q, TURN, out, bone * 4);
+  for (let k = 0; k < 4; k += 1) out[bone * 4 + k] = Q[BACK + k]!;
+}
+/** The same turn of a bone against its parent, `more` times as far (an elbow bent further). */
+function further(out: Float32Array, bone: number, more: number): void {
+  const i = bone * 4;
+  const sign = out[i + 3]! < 0 ? -1 : 1;
+  const x = out[i]! * sign,
+    y = out[i + 1]! * sign,
+    z = out[i + 2]! * sign;
+  const v = Math.sqrt(x * x + y * y + z * z);
+  if (v < 1e-6) return;
+  const half = Math.atan2(v, out[i + 3]! * sign) * more;
+  const k = Math.sin(half) / v;
+  out[i] = x * k;
+  out[i + 1] = y * k;
+  out[i + 2] = z * k;
+  out[i + 3] = Math.cos(half);
+}
+
+/**
+ * Somebody who runs hard: the hips turn with the leg that reaches forward and
+ * the shoulders against them (rad), a foot in the air comes up so much higher
+ * behind and again on its way to the front (m, and with it the knee), and the
+ * elbows are bent this much further.
+ */
+const RUN_HIPS = 0.07,
+  RUN_CHEST = 0.13,
+  RUN_LIFT = 0.05,
+  RUN_KNEE = 0.11,
+  RUN_ELBOW = 0.36;
+/** From this height of the ankle a foot is in the air, over so much it is wholly (m). */
+const SWINGS = 0.2,
+  SWINGS_OVER = 0.22;
+/** The knee is highest at this moment of the cycle of its leg, and comes up over so much of it. */
+const KNEE_AT = 0.85,
+  KNEE_OVER = 0.2;
+
 /** An ankle lower than this carries weight, one lower by CARRY all of it (m). */
 const LIFTED = 0.17,
   CARRY = 0.08;
@@ -363,6 +423,9 @@ export function applyStyle(
   walks: number,
   free: number,
   bend = 0,
+  /** Gait cycle 0..1 (the left foot is furthest forward at 0), and how much of the picture runs. */
+  phase = 0,
+  runs = 0,
 ): void {
   if (stands <= 0) return;
   const ids = idsOf(skeleton);
@@ -400,6 +463,15 @@ export function applyStyle(
   const more = p[0]! * (style.sway - 1) * walks;
   V[AT2] = p[0]! + more;
   V[AT2 + 2] = p[2]!;
+  // Running hard: the hips go with the leg in front, the feet stay on their way.
+  const drive = style.drive * runs;
+  const beat = drive > 0 ? Math.cos(2 * Math.PI * phase) : 0;
+  const hips = -RUN_HIPS * drive * beat;
+  Q[TURN] = 0;
+  Q[TURN + 1] = Math.sin(hips / 2);
+  Q[TURN + 2] = 0;
+  Q[TURN + 3] = Math.cos(hips / 2);
+  times(Q, PELVIS2, Q, TURN, Q, PELVIS);
 
   // Longer steps bring the hips down, shorter ones up: a leg that carries weight
   // stays as straight as it was.
@@ -437,9 +509,19 @@ export function applyStyle(
     reach(HIP, AT, PELVIS, leg.hip);
     reach(KNEE, HIP, THIGH, leg.knee);
     reach(ANKLE, KNEE, CALF, leg.ankle);
-    reach(HIP2, AT2, PELVIS, leg.hip);
+    reach(HIP2, AT2, PELVIS2, leg.hip);
     V[ANKLE2] = V[ANKLE]! + leg.side * stance;
-    V[ANKLE2 + 1] = V[ANKLE + 1]!;
+    const air = clamp((V[ANKLE + 1]! - SWINGS) / SWINGS_OVER, 0, 1);
+    V[ANKLE2 + 1] =
+      V[ANKLE + 1]! + RUN_LIFT * drive * air * air * (3 - 2 * air);
+    if (drive > 0) {
+      const own = phase + (leg.side < 0 ? 0 : 0.5) - KNEE_AT;
+      const off = Math.abs(own - Math.round(own)) / KNEE_OVER;
+      if (off < 1) {
+        const up = Math.cos((off * Math.PI) / 2);
+        V[ANKLE2 + 1]! += RUN_KNEE * drive * up * up;
+      }
+    }
     V[ANKLE2 + 2] = V[ANKLE + 2]! * stride;
     // The knee: as far along and out as the lengths ask, on the side it was.
     let dx = V[ANKLE2]! - V[HIP2]!,
@@ -474,12 +556,22 @@ export function applyStyle(
     V[KNEE2 + 2] = V[HIP2 + 2]! + dz * along + kz * wide;
     follow(THIGH2, HIP, KNEE, HIP2, KNEE2, THIGH);
     follow(CALF2, KNEE, ANKLE, KNEE2, ANKLE2, CALF);
-    local(r, leg.thigh, PELVIS, THIGH2);
+    local(r, leg.thigh, PELVIS2, THIGH2);
     local(r, leg.calf, THIGH2, CALF2);
     local(r, leg.foot, CALF2, FOOT);
   }
   p[0] = V[AT2]!;
   p[1] = V[AT2 + 1]!;
+  if (drive > 0) {
+    for (let k = 0; k < 4; k += 1) r[ids.pelvis * 4 + k] = Q[PELVIS2 + k]!;
+    // The shoulders against the hips; the eyes stay on the way.
+    const chest = RUN_CHEST * drive * beat;
+    swivel(r, ids.spine, (chest - hips) * 0.5);
+    swivel(r, ids.chest, (chest - hips) * 0.5);
+    swivel(r, ids.neck, -chest * 0.8);
+    further(r, ids.foreL, 1 + RUN_ELBOW * drive);
+    further(r, ids.foreR, 1 + RUN_ELBOW * drive);
+  }
 
   // The upper body: lean, a bend towards someone, shoulders over the hips.
   const lean = (style.lean * (0.4 + 0.6 * walks) + bend * (1 - walks)) * free;

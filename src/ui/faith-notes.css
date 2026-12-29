@@ -7,8 +7,8 @@
   margin: 0;
   padding: 9px 18px;
   border-radius: 10px;
-  background: rgb(12 17 48 / 88%);
-  color: var(--marble);
+  background: #1d1335e0;
+  color: var(--paper-white);
   font-size: calc(15px * var(--ui));
   transform: translateX(-50%);
   pointer-events: none;

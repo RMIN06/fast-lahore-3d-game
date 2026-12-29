@@ -23,6 +23,7 @@ import type { Body } from '../../systems/character';
 import { hash } from '../../systems/npc';
 import { Bib } from './bib';
 import type { BibLook } from './bib';
+import { shadeBodies } from '../../realism/contact-shade';
 import { personFor } from '../../world/character-mesh';
 import type { Look } from '../../world/character-mesh';
 import { BodySolver, PEOPLE_JOINTS } from './body';
@@ -188,6 +189,8 @@ class PersonFigure implements Figure {
   private pants: TrackPants | undefined;
   private level = 1;
   private gone = false;
+  /** Bones by name, for the shade under the feet (src/realism/contact-shade.ts). */
+  private named: ReadonlyMap<string, Bone> | undefined;
   private clock: number;
   private blinkIn: number;
 
@@ -241,6 +244,8 @@ class PersonFigure implements Figure {
       ),
     );
     skeleton.computeBoneTexture();
+    this.named = new Map(bones.map((b) => [b.name, b]));
+    shadeBodies.add(this);
     // The material reads cloth and skin tint after the last bone.
     const data = skeleton.boneMatrices as Float32Array;
     const cloth = new Color(this.shirt);
@@ -301,6 +306,13 @@ class PersonFigure implements Figure {
     geometry.setDrawRange(ranges[level]!.start, ranges[level]!.count);
   }
 
+  joint(name: string, out: Vector3): boolean {
+    const bone = this.named?.get(name);
+    if (!bone) return false;
+    out.setFromMatrixPosition(bone.matrixWorld);
+    return true;
+  }
+
   tick(dt: number) {
     this.clock += dt;
     this.blinkIn -= dt;
@@ -315,6 +327,7 @@ class PersonFigure implements Figure {
   dispose() {
     if (this.gone) return;
     this.gone = true;
+    shadeBodies.delete(this);
     this.group.clear();
     this.bib?.dispose();
     this.pants?.dispose();

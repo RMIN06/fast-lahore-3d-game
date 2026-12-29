@@ -42,7 +42,7 @@ export function PhoneSettings() {
       {slider('Duff', duff, (volume) =>
         useDuffStore.getState().setVolume(volume),
       )}
-      <label className="phone-setting phone-setting--check">
+      <label className="phone-setting check">
         <input
           type="checkbox"
           checked={!muted}
@@ -50,7 +50,7 @@ export function PhoneSettings() {
         />
         Show new class messages
       </label>
-      <label className="phone-setting phone-setting--check">
+      <label className="phone-setting check">
         <input
           type="checkbox"
           data-testid="phone-minimap"

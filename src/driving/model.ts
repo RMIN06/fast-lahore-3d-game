@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { loadVehicle } from '../realism/vehicles';
+import { shadeVehicle, VEHICLE_SHADE } from '../realism/contact-shade';
 import type { VehicleKind } from '../realism/manifest';
 import { Bikes } from '../minigames/parkingpuzzle/bike';
 import { makeCabin, makeSteering, wheelPlace } from './cabin';
@@ -12,6 +13,9 @@ import type { Motion } from './motion';
 import type { VehicleSpec } from './specs';
 import { SPECS } from './specs';
 
+/** Which of the two lamps. */
+export type Side = 'none' | 'right' | 'left' | 'both';
+
 // What one sees of a vehicle somebody drives or has driven: its own wheels that
 // turn and steer, a body on springs, lamps, a door that opens, a cabin.
 
@@ -21,8 +25,8 @@ export interface Look {
   glass: Panes;
   /** A burnt wreck: black all over. */
   burnt: boolean;
-  /** One of its head lamps is dark. */
-  dark: boolean;
+  /** Its head lamps that are broken; `true`: the right one. */
+  dark: boolean | Side;
 }
 
 /**
@@ -212,7 +216,8 @@ function lined(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
     wears(s);
   };
   m.customProgramCacheKey = () => 'vehicle-lined';
-  return m;
+  // The lining of doors and roof gets the light inside as well.
+  return catchesDash(m, false, 'gl_FrontFacing ? 0.0 : 1.0');
 }
 
 /** Parts of one kind, shared by all cars of it. */
@@ -226,6 +231,7 @@ class Kit {
       roughness: 0.86,
       metalness: 0,
     }),
+    true,
   );
   readonly glass = glassOf();
   /** Cabin of a wreck. */
@@ -237,6 +243,7 @@ class Kit {
       roughness: 0.95,
       metalness: 0,
     }),
+    true,
   );
   /** Pieces that no car uses now. They share buffers, so they go all at once. */
   private readonly free = new Map<string, Skin[]>();
@@ -295,8 +302,8 @@ export interface VehicleModel {
   set(m: Motion, lamps: Lamps, stand: number, door: number): void;
   /** Dents, windows, soot: called when something has changed. */
   look(l: Look): void;
-  /** Lets the dials light up what is round them (cars only). */
-  shine?(): void;
+  /** Light inside for this picture: of the dials (if they are on) and the street (cars only). */
+  shine?(lit?: boolean): void;
   /** Lens positions in the frame of `body`: head right, head left, tail right, tail left. */
   readonly lenses: readonly THREE.Vector3[];
   dispose(): void;
@@ -332,10 +339,10 @@ class CarModel implements VehicleModel {
   /** Shared by the lamps of this car. */
   private readonly worn = {
     uDents: { value: FOUR.map(() => new THREE.Vector4()) },
-    /** 1: the right head lamp is dark, 2: all of them. */
-    uDark: { value: 0 },
+    /** The right and the left head lamp are dark (1), and all others too (2). */
+    uDark: { value: new THREE.Vector2() },
   };
-  private readonly firstLens = new THREE.Vector3();
+  private readonly headLens = [new THREE.Vector3(), new THREE.Vector3()];
   /** Its windows once one of them is broken; the program is that of the whole ones. */
   private readonly broke = new THREE.Vector4();
   private readonly broken = glassOf(this.broke);
@@ -405,7 +412,7 @@ class CarModel implements VehicleModel {
           );
       }
     }
-    if (this.lenses[0]) this.firstLens.copy(this.lenses[0]);
+    this.headLens.forEach((l, i) => this.lenses[i] && l.copy(this.lenses[i]));
     const inside = new THREE.Mesh(kit.cabin, kit.inside);
     inside.receiveShadow = true;
     this.body.add(inside);
@@ -442,17 +449,18 @@ class CarModel implements VehicleModel {
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nvarying float vSide; uniform float uDark, uHead;',
+          '#include <common>\nvarying float vSide; uniform float uHead; uniform vec2 uDark;',
         )
         .replace(
           '#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>
-          if (uDark > 1.5 || (uDark > 0.5 && uHead > 0.5 && vSide > 0.0)) {
-            totalEmissiveRadiance *= 0.0; diffuseColor.rgb *= uDark > 1.5 ? 0.06 : 0.35;
+          float dark = vSide > 0.0 ? uDark.x : uDark.y;
+          if (dark > 1.5 || (dark > 0.5 && uHead > 0.5)) {
+            totalEmissiveRadiance *= 0.0; diffuseColor.rgb *= dark > 1.5 ? 0.06 : 0.35;
           }`,
         );
     };
-    m.customProgramCacheKey = () => 'car-lamp';
+    m.customProgramCacheKey = () => 'car-lamp-2';
   }
 
   look(l: Look): void {
@@ -470,10 +478,20 @@ class CarModel implements VehicleModel {
     writeDents(l, (i, x, y, z, w) =>
       this.worn.uDents.value[i]!.set(x, y, z, w),
     );
-    this.worn.uDark.value = l.burnt ? 2 : l.dark ? 1 : 0;
-    // No glow before the dark one: its place goes under the ground.
-    this.lenses[0]?.copy(this.firstLens);
-    if (l.dark && this.lenses[0]) this.lenses[0].y = -900;
+    const dark = l.dark === true ? 'right' : l.dark || 'none';
+    const out = [
+      dark === 'right' || dark === 'both',
+      dark === 'left' || dark === 'both',
+    ];
+    const worst = (gone: boolean) => (l.burnt ? 2 : gone ? 1 : 0);
+    this.worn.uDark.value.set(worst(out[0]!), worst(out[1]!));
+    // No glow before a dark one: its place goes under the ground.
+    this.headLens.forEach((at, i) => {
+      const lens = this.lenses[i];
+      if (!lens) return;
+      lens.copy(at);
+      if (l.burnt || out[i]) lens.y = -900;
+    });
     for (const mesh of this.cabin)
       mesh.material = l.burnt ? kit.soot : kit.inside;
     this.dials.group.visible = !l.burnt;
@@ -497,7 +515,9 @@ class CarModel implements VehicleModel {
     this.wheels.forEach((mesh, n) => {
       const z = n > 1 ? spec.track : -spec.track,
         rear = n % 2 === 1;
-      m1.makeTranslation(rear ? spec.rear : spec.front, spec.wheel, z);
+      // Each on its own spring: up on the kerb, down in the hole.
+      const drop = m.drop[(rear ? 2 : 0) + (n > 1 ? 1 : 0)]!;
+      m1.makeTranslation(rear ? spec.rear : spec.front, spec.wheel + drop, z);
       if (!rear) m1.multiply(m2.makeRotationY(m.steer));
       m1.multiply(m2.makeRotationZ(-(rear ? m.rollBack : m.roll)));
       // The piece was cut out at the front axle.
@@ -518,8 +538,8 @@ class CarModel implements VehicleModel {
     if (back) back.emissiveIntensity = lamps.back * 3;
     this.dials.set(m.speed, m.revs, lamps.tail > 0);
   }
-  shine(): void {
-    this.dials.shine();
+  shine(lit?: boolean): void {
+    this.dials.shine(lit);
   }
 
   dispose(): void {
@@ -605,7 +625,7 @@ class BikeModel implements VehicleModel {
       this.dents[i]!.needsUpdate = true;
     });
     // It has only one: weak, and gone with the fire.
-    this.shines = l.burnt ? 0 : l.dark ? 0.45 : 1;
+    this.shines = l.burnt ? 0 : l.dark && l.dark !== 'none' ? 0.45 : 1;
   }
   private shines = 1;
 
@@ -731,6 +751,8 @@ export class Garage {
       return undefined;
     }
     this.root.add(model.group);
+    // A parked one has its shade from the car park; this one takes its own with it.
+    shadeVehicle(model.group, ...VEHICLE_SHADE[kind]);
     return model;
   }
 
