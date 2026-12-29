@@ -64,6 +64,60 @@ function watch(
   return { most, off, behind: line.behind };
 }
 
+/**
+ * His own page stands still for `freeze` seconds, and MiniGameHost gives the
+ * next picture a quarter of a second at most. How long until he is right again,
+ * and the longest step on the way?
+ */
+function frozen(at: (t: number) => { x: number; z: number }, freeze: number) {
+  const { out, mark } = letters(12, at);
+  const line = new Line(),
+    track = new Track(),
+    now = newMark(),
+    step = { x: 0, z: 0 },
+    dt = 1 / 60;
+  let { x, z } = at(0);
+  let own = 0,
+    most = 0,
+    right = 0;
+  for (let time = 0; time < 11; time += dt) {
+    let by = dt;
+    if (time > 6 && time - dt <= 6) {
+      time += freeze;
+      by = 0.25;
+    }
+    // What came meanwhile is read before the first picture, by the old clock.
+    while (out.length && out[0]!.comes <= time) {
+      const { sent } = out.shift()!;
+      line.hear(sent + 500, own);
+      track.add(line, mark(sent));
+    }
+    own += by;
+    line.step(by, own);
+    if (!track.read(now)) continue;
+    stride(now.x - x, now.z - z, by, Math.hypot(now.vx, now.vz), step);
+    x += step.x;
+    z += step.z;
+    const is = at(time);
+    if (time <= 6) continue;
+    if (by === dt) most = Math.max(most, Math.hypot(step.x, step.z));
+    // A sprint, a fifth of a second old.
+    if (Math.hypot(is.x - x, is.z - z) > 1) right = time - 6 - freeze;
+  }
+  return { most, right };
+}
+
+describe('after a pause of your own page', () => {
+  const curve = (t: number) => ({ x: 4 * Math.sin(t), z: 4 * Math.cos(t) });
+  for (const freeze of [0.4, 0.65, 0.8, 1.2])
+    test(`${freeze} s: the others are right again soon, and run there`, () => {
+      const { most, right } = frozen(curve, freeze);
+      expect(right).toBeLessThan(0.3);
+      // No jump: less than a third of a metre from one picture to the next.
+      expect(most).toBeLessThan(0.3);
+    });
+});
+
 describe('friends without jumps', () => {
   const curve = (t: number) => ({ x: 4 * Math.sin(t), z: 4 * Math.cos(t) });
   /** Runs, stands still, and runs back at once. */

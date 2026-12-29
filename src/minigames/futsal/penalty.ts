@@ -2,13 +2,17 @@
 // in time. Pure numbers. `b` is metres across the goal from its middle, `h` the
 // height above the ground, times are seconds after the kick.
 
+import { FUTSAL_GOAL } from '../sports/courts';
+
+const POST = FUTSAL_GOAL.width / 2;
+
 /** From letting go of the button to the kick (s). */
 export const KICK_AFTER = 0.25;
 /** The mouse moves the mark this much slower than the view: goals are small. */
 const CALM = 0.6;
 /** More power than this lifts the ball. */
 const CLEAN = 0.75;
-const LIFT = 0.8;
+const LIFT = 1.05;
 /** Height the mark has when you look straight ahead (m). */
 const LEVEL = 0.95;
 
@@ -44,8 +48,8 @@ export interface Dive {
 }
 /** Without a dive a keeper covers this much to each side (m). */
 export const STAND = 0.5;
-const FAST = 3.5,
-  LONGEST = 1.75;
+const FAST = 3.7,
+  LONGEST = POST + 0.22;
 
 /** How far the hands are after diving for `time` seconds. */
 export const reach = (time: number) =>
@@ -74,8 +78,8 @@ export interface TheirShot extends Mark {
 export function theirShot(random: () => number, dive?: Dive): TheirShot {
   const wild = random() < 0.08;
   let side = random() < 0.5 ? -1 : 1;
-  const b = wild ? 1.8 : 0.4 + 0.95 * random();
-  const h = 0.12 + 1.4 * random();
+  const b = wild ? POST + 0.3 : 0.4 + (POST - 0.55) * random();
+  const h = 0.12 + (FUTSAL_GOAL.height - 0.65) * random();
   const time = 0.48 + 0.12 * random();
   if (dive && dive.at < TOO_EARLY) side = -dive.side;
   return { b: side * b, h, time };

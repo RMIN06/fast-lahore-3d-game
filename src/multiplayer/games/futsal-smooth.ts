@@ -11,9 +11,14 @@ const MOST = 0.45;
 const COUNTED = 16;
 /** The clock of the picture goes this much faster or slower to stay behind. */
 const HASTE = 0.12;
-/** After a pause it catches up quicker, the later it is (1/s), but nobody races (share). */
-const CATCH = 1,
-  RACE = 0.35;
+/**
+ * After a pause of your own page it catches up at once: from this late on (s),
+ * quicker the later it is (1/s), up to this much faster than time (share). The
+ * men still run there and do not jump: that is for `stride`.
+ */
+const LATE = 0.12,
+  CATCH = 9,
+  RACE = 4;
 /**
  * So many messages in a row all came later than any before by this much (s): his
  * page stood still for a moment, or the line is slower now. That is no unevenness.
@@ -23,8 +28,8 @@ const SHIFTED = 5,
 /** Nobody runs faster; a small gap is never closed faster than this (m/s). */
 export const SPRINT = 5.5;
 /** From here on it is more important to be at the right place (m), more and more (1/s). */
-const FAR = 0.8;
-const HURRY = 5;
+const FAR = 0.5;
+const HURRY = 9;
 
 /**
  * The line of one sender: which moment of his clock is drawn now. It is just so
@@ -92,7 +97,7 @@ export class Line {
     }
     this.at += dt;
     const late = want - this.at;
-    const haste = Math.min(RACE, Math.max(HASTE, late * CATCH));
+    const haste = Math.min(RACE, HASTE + Math.max(0, late - LATE) * CATCH);
     this.at += Math.min(haste * dt, Math.max(-HASTE * dt, late));
   }
 }
@@ -240,7 +245,8 @@ export function stride(
 ): void {
   const gap = Math.hypot(dx, dz);
   const hurry = Math.max(0, gap - FAR) * HURRY;
-  const most = Math.min(FAST, Math.max(SPRINT, speed * 1.15) + hurry) * dt;
+  const top = Math.max(SPRINT, speed * 1.15) + hurry;
+  const most = Math.min(FAST + Math.min(4, hurry * 0.4), top) * dt;
   const k = gap > most ? most / gap : 1;
   out.x = dx * k;
   out.z = dz * k;

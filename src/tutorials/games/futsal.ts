@@ -337,7 +337,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Pass with J',
-      text: 'Hold a direction: the green ring shows who gets the ball. Press J. Now you are that player.',
+      text: 'Hold a direction: the green ring shows who gets the ball. Tap J. Hold J a little longer and the ball goes into the run in front of them.',
       seconds: 7,
       keys: [
         { key: 'W', down: [[0.8, 3]] },
@@ -421,7 +421,7 @@ const tutorial: Tutorial = {
     },
     {
       title: 'Shoot with K',
-      text: 'Hold K and let go in the green. W is the far corner of the goal, S the near one.',
+      text: 'Hold K and let go in the green. W is the far corner, S the near one. Space while you hold K lifts it over the keeper.',
       seconds: 7,
       keys: [
         { key: 'Hold K', down: [[1.2, 1.85]] },

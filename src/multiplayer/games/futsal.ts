@@ -69,6 +69,9 @@ const LEADERLESS = 4;
 const NAMED = 20_000;
 /** After your kick the ball you see is right until the leader can have heard of it. */
 const OWN_KICK = 0.45;
+/** A friend's kick that cannot be played at once is tried for so long (s). */
+const OWED = 0.3;
+type FriendKick = Extract<FutsalEvent, { k: 'shot' | 'pass' | 'tackle' }>;
 /** Farther off than this is another place, not a small mistake (m). */
 const JUMP = 3;
 /** A friend asks for the ball for so long, as the game for one has it (s). */
@@ -600,11 +603,24 @@ export class SharedFutsal extends FutsalMatch {
     }
   }
 
+  /**
+   * A kick of a friend that could not be played yet: on this computer he, or
+   * the ball, is a little behind what he sees. It is tried again for a moment.
+   */
+  private readonly owed = new Map<Man, { e: FriendKick; until: number }>();
+  private friendKicks(m: Man, e: FriendKick) {
+    this.owed.delete(m);
+    if (!this.friendKick(m, e) && e.k !== 'tackle')
+      this.owed.set(m, { e, until: this.time + OWED });
+  }
+  private kicksOwed() {
+    for (const [m, { e, until }] of this.owed)
+      if (this.time > until || e.c !== this.c || this.friendKick(m, e))
+        this.owed.delete(m);
+  }
+
   /** His foot was there before his word: the ball comes back to it. */
-  private friendKicks(
-    m: Man,
-    e: Extract<FutsalEvent, { k: 'shot' | 'pass' | 'tackle' }>,
-  ) {
+  private friendKick(m: Man, e: FriendKick): boolean {
     const { ball, stage, match } = this;
     const { y } = stage.court;
     const far = this.distance(m);
@@ -618,17 +634,17 @@ export class SharedFutsal extends FutsalMatch {
       ball.y - y > TOP ||
       !canReach(far, Math.max(ball.speed, Math.hypot(vx, vz)))
     )
-      return;
+      return false;
     if (e.k === 'tackle') {
       if (match.phase === 'play' && m.cool <= 0 && this.owner !== m)
         this.swing(m, 'inside', 'tackle', 0.05, ball.x, ball.y, ball.z, 0);
-      return;
+      return true;
     }
     const r = match.phase === 'restart' ? match.restart : undefined;
     const may = r
       ? r.ready && r.team === m.team && !this.kicks(m.team)
       : match.phase === 'play';
-    if (!may || m.cool > 0.6) return;
+    if (!may || m.cool > 0.6) return false;
     const [a, b, h] = e.to;
     stage.p(a / 100, b / 100, Math.max(ball.spec.radius, h / 100), p);
     const { x, y: up, z } = p;
@@ -643,6 +659,7 @@ export class SharedFutsal extends FutsalMatch {
         metres: this.toGoal(m),
         verdict: e.verdict,
       });
+    return true;
   }
   private friendFeints(m: Man, e: Extract<FutsalEvent, { k: 'feint' }>) {
     const motion = MOTIONS[e.how];
@@ -1060,6 +1077,10 @@ export class SharedFutsal extends FutsalMatch {
   protected override get line(): Side {
     return -1;
   }
+  /** The time of the others goes on. */
+  protected override get stops() {
+    return false;
+  }
   /** Your man stands where you left him: only keys and the referee move him. */
   protected override get guides() {
     return false;
@@ -1426,6 +1447,7 @@ export class SharedFutsal extends FutsalMatch {
     if (!this.started) this.wait(dt);
     else if (leads) {
       this.friends(dt);
+      this.kicksOwed();
       this.taking();
       super.update(dt);
     } else this.echo(dt);

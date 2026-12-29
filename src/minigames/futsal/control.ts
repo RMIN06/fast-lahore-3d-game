@@ -39,8 +39,8 @@ export const PACES: Record<Level, Pace> = {
   hard: { walk: 3.5, sprint: 4.4 },
 };
 export const WITH_BALL = 0.93;
-/** Legs push so hard (m/s²): setting off, turning with the ball, stopping. */
-export const GRIP = { start: 11, ball: 13, stop: 15 } as const;
+/** Legs push so hard (m/s²): setting off, with the ball, back with it, stopping. */
+export const GRIP = { start: 13, ball: 15, turn: 19, stop: 18 } as const;
 
 /** What the levels give: seconds they leave you alone, and how a tackle works. */
 export const HELP: Record<
@@ -119,8 +119,14 @@ export function mateFor(
     let n: number;
     if (asked) {
       const off = Math.acos(Math.max(-1, Math.min(1, (x * da + y * db) / d)));
-      // The own keeper only when you really mean him.
-      n = off + d * 0.012 + (o.keeper ? 0.55 : 0);
+      // Of two about there the one who can get it; the own keeper only when
+      // you really mean him.
+      n =
+        off +
+        d * 0.012 -
+        Math.max(-1, Math.min(1, free(i))) * 0.13 +
+        (d < 1.8 ? 0.3 : 0) +
+        (o.keeper ? 0.55 : 0);
     } else
       n =
         Math.abs(d - 6) * 0.12 -
@@ -167,6 +173,66 @@ export function timeToBall(
     y = b - m.b,
     d = Math.hypot(x, y) || 1;
   return (d - (m.va * x + m.vb * y) * (0.25 / d)) / chase + wrong;
+}
+
+/** Held for longer than this (s), a pass goes into the run ... */
+const THROUGH = 0.2,
+  /** ... the longer, the further; from here on it goes by itself. */
+  FURTHEST = 0.7;
+/** How far into the run a pass goes that was held so long (0..1); 0: to his feet. */
+export const intoRun = (held: number) =>
+  held < THROUGH
+    ? 0
+    : Math.min(1, 0.25 + (0.75 * (held - THROUGH)) / (FURTHEST - THROUGH));
+
+/**
+ * The pass key: a tap plays to the feet, holding it plays into the run. It
+ * counts when it is let go. Pressed just before the ball is there it waits for
+ * it; pressed for something else (winning the ball) it is no pass.
+ */
+export class PassKey {
+  /** Seconds it is held while the ball could be kicked. */
+  held = 0;
+  private armed = false;
+  private left = 0;
+
+  /** A pass is on its way out: the key is down, or it waits for the ball. */
+  get waits() {
+    return this.armed;
+  }
+  reset() {
+    this.armed = false;
+    this.held = this.left = 0;
+  }
+  /** Every frame. Returns how long it was held when the pass shall go now. */
+  fire(
+    input: InputState,
+    can: boolean,
+    keep: number,
+    dt: number,
+  ): number | undefined {
+    const press = input.take('pass', keep) ?? input.take('secondary', keep);
+    if (press) {
+      this.armed = true;
+      this.held = 0;
+      this.left = keep - press.ago + dt;
+    }
+    if (!this.armed) return undefined;
+    if (!can) {
+      this.held = 0;
+      this.left -= dt;
+      if (this.left <= 0) this.reset();
+      return undefined;
+    }
+    const down = Math.max(input.heldFor('pass'), input.heldFor('secondary'));
+    if (down > 0 && this.held < FURTHEST) {
+      this.held = Math.min(down, this.held + dt);
+      return undefined;
+    }
+    const { held } = this;
+    this.reset();
+    return held;
+  }
 }
 
 /** Holds a key or a mouse button for power: whichever is used. */

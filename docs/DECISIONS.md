@@ -918,3 +918,12 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Light shafts, motion blur and soft background only on "High" and "Ultra"** (`src/realism/lens-pass.ts`), one pass that is skipped when nothing is asked for. A game asks with `smear` or `focusOn` (`src/fx/lens.ts`) in every picture. Today only fast driving does.
 - **Motion blur and soft background are off for people whose computer asks for less motion,** and there is a switch in the settings.
 - **The mirror of wet ground, pools and polished floors existed already** and stayed. Screen-space reflection was not tried: the mirror already shows more than that could.
+## Futsal feels like the big football games — 2026-12-29
+
+- **The keys stay, holding them gives more:** J tapped plays to the feet, J held plays into the run (the ring runs ahead to the place). K let go early bends the ball with the inside of the foot, later it is hit with the laces and dips. Space while J or K is held lifts the ball.
+- **What you do with the ball is never decided for you.** Before, the computer could pass it on in the very picture in which you got it.
+- **The goal of a match is 3.40 m wide and 2.30 m high** (`FUTSAL_GOAL`, before 3.00 and 2.05; owner: "a little bigger"). The match draws its own frames and hides those of the campus. Outside a match the campus still has the old size: its part is baked (`art/south.py`, `data/details/south.json`).
+- **What a room sends is unchanged.** The page of the leader decides every goal; a friend with an old page plays along and only sees the smaller goal. A bent shot is worked out from the kind of kick, so nothing new is sent.
+- **A kick of a guest that the leader cannot play at once is tried again for 0.3 s** (`OWED`), and after a pause of the page the clock of the others catches up at up to five times the speed.
+- **How well it plays is measured:** `QUALITY=8 npx vitest run --reporter=verbose src/minigames/futsal/quality.test.ts` lets the computer play against itself and counts passes, shots, goals and crowding; `LEVELS=8` does the same for the three levels (`level.test.ts`).
+- **The picture stands still for 0.02 to 0.05 s when a shot is hit hard**, only alone: in a room the time of the others goes on.
