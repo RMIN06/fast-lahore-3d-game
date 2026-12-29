@@ -483,7 +483,13 @@ html:has(.class-hud__slip dl > :nth-child(4))
   .friends-side[data-playing='true'] {
   --lines: 4;
 }
-html:has(.class-hud__slip) .friends-side > :not(.friends-card) {
+/* A game outside has its box there; how high it is, is measured (use-free-place.ts). */
+html:has(.world-plate) .friends-side[data-playing='true'] {
+  --below: calc(var(--plate, 230px) + 8px);
+  top: var(--below);
+  max-height: calc(100vh / var(--ui) - var(--below) - 12px);
+}
+html:has(.class-hud__slip, .world-plate) .friends-side > :not(.friends-card) {
   flex: none;
 }
 
