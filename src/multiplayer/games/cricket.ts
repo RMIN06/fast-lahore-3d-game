@@ -14,6 +14,7 @@ import {
   KINDS,
   release,
   RUNUP,
+  kindOf,
 } from '../../minigames/cricket/bowling';
 import type { Delivery } from '../../minigames/cricket/bowling';
 import {
@@ -95,17 +96,23 @@ const BEHIND = 0.15;
 const BUFFER = 0.1;
 /** How often the batter tells how far he is (s). */
 const TELL = 0.1;
-/** Time to bowl a ball; then the computer bowls it. */
-const AIMING = 12;
-const COMPUTER_THINKS = 1.2;
+/** The computer never dawdles: so long after everybody could be ready (s). */
+const COMPUTER_THINKS = 0.3;
 /** The bowler waits so long for a batter who is not at the crease yet. */
 const READY = 12;
 /** The same for the very first ball: some still watch the teams walk in. */
 const WALKING = 30;
-/** The bowler may set his field for so long (s). */
-const EDITING = 40;
-/** The chief gives the bowler this much more, for the line. */
-const GRACE = 4;
+/** The chief gives the bowler this much more than his time, for the line. */
+const GRACE = 6;
+/** The clock of the chief is told this often while the bowler has time (s). */
+const TICK = 1;
+/**
+ * The bowler runs in already, and here somebody is still on his way: so long
+ * the run-up waits for him, then he is there. When the computer bowls nobody is
+ * ahead of the others, and there is time to walk (s).
+ */
+const CATCHES_UP = 0.6,
+  STROLLS = 4;
 /** He may still watch the last ball and the break: so long for his word that he can begin. */
 const WATCHING = 15;
 /** No word of the batter in the middle of a ball: the chief plays it on. */
@@ -185,6 +192,15 @@ const input = z.discriminatedUnion('do', [
 /** Where a friend stands in the field; null: his usual place. */
 const spot = z.tuple([metres, metres]);
 const place = z.number().int().min(0).max(7);
+/** Where the last boundaries went: the computer moves its men there. */
+const hits = z
+  .array(
+    z.strictObject({
+      deg: z.number().min(-720).max(720),
+      high: z.boolean(),
+    }),
+  )
+  .max(2);
 const role = z.enum([...BATTING, ...POSTS]);
 const wishes = z.array(role.nullable()).max(8);
 export const cricketEvent = z.discriminatedUnion('k', [
@@ -200,6 +216,33 @@ export const cricketEvent = z.discriminatedUnion('k', [
     field,
     keep: place.nullable(),
   }),
+  /**
+   * From the bowler, or from the chief for the computer: the field as it stands
+   * now, so that all see it before he runs in. `lock`: he runs in, and it stays
+   * like this until the ball is dead; `own` is where the friends stand then.
+   * Pages from before 29 December 2026 do not know this word and leave it out.
+   */
+  z.strictObject({
+    k: z.literal('plan'),
+    b: ball,
+    field,
+    keep: place.nullable(),
+    hits,
+    own: z.array(spot.nullable()).max(8).optional(),
+    lock: z.boolean(),
+    /** How far the keeper stands behind the stumps for this bowler's ball (m). */
+    back: z.number().min(0).max(12),
+    limit: seconds,
+  }),
+  /** From the chief: so much time the bowler has left. New as well. */
+  z.strictObject({
+    k: z.literal('clock'),
+    b: ball,
+    left: seconds,
+    limit: seconds,
+  }),
+  /** From a fielder: he looks for another place on his map. New as well. */
+  z.strictObject({ k: z.literal('sets'), b: ball, on: z.boolean() }),
   /** From the bowler: the ball has left the hand. */
   z.strictObject({
     k: z.literal('bowl'),
@@ -212,15 +255,7 @@ export const cricketEvent = z.discriminatedUnion('k', [
     swing: z.number().min(-50).max(50),
     turn: z.number().min(-50).max(50),
     noball: z.boolean(),
-    /** Where the last boundaries went: the computer moves its men there. */
-    hits: z
-      .array(
-        z.strictObject({
-          deg: z.number().min(-720).max(720),
-          high: z.boolean(),
-        }),
-      )
-      .max(2),
+    hits,
     /** Where the friends of the bowler stand, in the order of his team. */
     own: z.array(spot.nullable()).max(8),
     /** The friend who keeps wicket; null: the computer. */
@@ -267,6 +302,7 @@ export const cricketEvent = z.discriminatedUnion('k', [
   z.strictObject({ k: z.literal('wish'), who: place, role }),
 ]);
 type CricketEvent = z.infer<typeof cricketEvent>;
+type Plan = Extract<CricketEvent, { k: 'plan' }>;
 
 /** Hundredths are enough on the line. */
 const short = (n: number) => Math.round(n * 100) / 100;
@@ -357,8 +393,6 @@ export class SharedCricket extends Cricket {
   private spoken = '';
   private readonly sides: View;
   private time = 0;
-  /** When the bowler could begin. */
-  private since = 0;
   /** When this ball came up. */
   private came = 0;
   /** The batter is at the crease for this ball. */
@@ -372,6 +406,17 @@ export class SharedCricket extends Cricket {
   >();
   /** The field of this ball, as the bowler has sent it. */
   private given: Field | undefined;
+  /** What the bowler has told about his field, by ball. */
+  private readonly plans = new Map<number, Plan>();
+  /** The ball for which everybody here has his place already. */
+  private fixed = -1;
+  private fixedAt = 0;
+  /** The ball for which the chief has told the field of the computer. */
+  private planFor = -1;
+  /** Friends who have their map open, and for which ball. */
+  private readonly setting = new Map<string, number>();
+  private nextTick = 0;
+  private tickedLimit = 0;
   /** What you had chosen for the ball before. */
   private mine: Cricket['field'] | undefined;
   /** Who has asked for a review, and who has not. */
@@ -383,6 +428,10 @@ export class SharedCricket extends Cricket {
   /** Places of the friends who run and keep wicket for this ball. */
   private runner: number | undefined;
   private keep: number | undefined;
+  /** How far back the keeper stands, before the ball itself is known (m). */
+  private keeperAt: number | undefined;
+  /** The ball the computer has chosen for its bowler. */
+  private robots: Delivery | undefined;
   /** The batter has called; the friend who runs has not answered yet. */
   private shout: { do: 'run' | 'back'; t: number } | undefined;
   /** The friend who runs has said no. */
@@ -394,9 +443,6 @@ export class SharedCricket extends Cricket {
     { who: number; role: 'bat' | 'bowl'; until: number } | undefined;
   /** Whether your team bat the next ball; what was chosen before is for the other part. */
   private batsNext: boolean | undefined;
-  /** Since when the bowler sets his field. */
-  private edits = 0;
-  private nextUp = 0;
   private readonly deliveries = new Map<number, Bowl>();
   private readonly words = new Map<number, Told>();
   /** Taken over from a batter who went silent. */
@@ -769,13 +815,14 @@ export class SharedCricket extends Cricket {
   /** The wishes have changed: at once, as long as the ball has not begun. */
   private seats() {
     const { at, runner, keep } = this;
-    if (this.phase !== 'ready' || this.taking || !this.match) return;
-    if (this.runs.has(at) || this.deliveries.has(at)) return;
+    if (this.locked || this.taking || !this.match) return;
+    if (this.phase !== 'ready') return;
     this.assign();
     if (runner === this.runner && keep === this.keep) return;
     this.play = this.newPlay();
     face(this.match, this.sides, at);
     this.place(true);
+    if (this.youBowl) this.planned();
   }
   /** The captain says yes to the one who has asked. */
   private grants() {
@@ -838,7 +885,7 @@ export class SharedCricket extends Cricket {
       this.layout = layout.id;
     }
     // While the ball is on its way nobody looks at a map.
-    const calm = this.phase === 'ready' && !this.taking;
+    const calm = this.phase === 'ready' && !this.taking && !this.locked;
     const mayPlace = calm && this.free(k);
     let next = open;
     if (input.consume('swap')) next = open === 'roles' ? undefined : 'roles';
@@ -852,6 +899,11 @@ export class SharedCricket extends Cricket {
       (this.phase === 'runup' && (this.yours || this.youBowl));
     if (next === 'roles' && (busy || this.editor.open)) next = undefined;
     if (next !== open) useCricketField.setState({ open: next });
+    // The bowler waits for whoever still looks for his place.
+    if ((next === 'map') !== this.mapOpen) {
+      this.mapOpen = next === 'map';
+      this.send({ k: 'sets', b: this.at, on: this.mapOpen });
+    }
     if (this.time < this.nextDraw) return;
     this.nextDraw = this.time + DRAWN;
     const shown = this.onDesk(own);
@@ -860,6 +912,8 @@ export class SharedCricket extends Cricket {
     this.drawn = text;
     useCricketField.setState(shown);
   }
+  /** Your map is open, as the others have heard it. */
+  private mapOpen = false;
   /** The ready layout that you took last. */
   private layout: string | undefined;
   private keyOf(m: Member, team: 0 | 1, i: number) {
@@ -868,7 +922,7 @@ export class SharedCricket extends Cricket {
   /** You have chosen another place: your man walks there, the others see it. */
   private goTo(to: Spot) {
     const k = this.myMan;
-    if (this.phase !== 'ready' || !this.free(k)) return;
+    if (this.phase !== 'ready' || this.locked || !this.free(k)) return;
     const at = this.fit(to, this.besides(k));
     this.stands.set(this.room.you, at);
     this.play.stand(k, ...at);
@@ -984,6 +1038,16 @@ export class SharedCricket extends Cricket {
       this.moves(id, e.at);
       return;
     }
+    if (e.k === 'sets') {
+      if (e.on) this.setting.set(id, e.b);
+      else this.setting.delete(id);
+      return;
+    }
+    if (e.k === 'clock') {
+      if (trusted && e.b === this.at && this.phase === 'ready')
+        this.limit.hear(e.left, e.limit);
+      return;
+    }
     if (e.k === 'field') {
       const man = this.manOf(id);
       if (man === undefined || !this.decides || e.b !== this.at) return;
@@ -1048,7 +1112,7 @@ export class SharedCricket extends Cricket {
       return;
     }
     if (!roles || e.b !== next) return;
-    const bowls = e.k === 'up' || e.k === 'run' || e.k === 'bowl';
+    const bowls = ['up', 'plan', 'run', 'bowl'].includes(e.k);
     if (!trusted && !his(bowls ? roles.bowler : roles.batter)) return;
     switch (e.k) {
       case 'set':
@@ -1056,11 +1120,18 @@ export class SharedCricket extends Cricket {
         break;
       case 'up':
         this.up = e.b;
-        if (this.at === e.b) this.since = this.time;
+        if (this.at === e.b) this.limit.spent = 0;
+        break;
+      case 'plan':
+        this.plans.set(e.b, e);
+        if (this.at === e.b && !this.locked) this.follows(e);
         break;
       case 'run':
         if (e.on) this.runs.set(e.b, { field: e.field, keep: e.keep });
-        else this.runs.delete(e.b);
+        else {
+          this.runs.delete(e.b);
+          this.loosens();
+        }
         break;
       case 'bowl': {
         const { x, z, kind, time, swing, turn, noball } = e;
@@ -1109,12 +1180,17 @@ export class SharedCricket extends Cricket {
     }
     this.at = log.length;
     this.comes.clear();
-    for (const m of [this.runs, this.deliveries, this.words, this.reviews])
+    for (const m of [
+      this.runs,
+      this.deliveries,
+      this.words,
+      this.reviews,
+      this.plans,
+    ])
       for (const b of m.keys()) if (b < this.at) m.delete(b);
     this.match = scoreBefore(log, this.sides);
     this.asking.close();
     if (this.editor.open) this.editor.leave();
-    this.edits = 0;
     if (now(this.match).marks.length === 0) {
       this.past = [];
       this.hits = [];
@@ -1134,12 +1210,13 @@ export class SharedCricket extends Cricket {
       : (this.mine ??= loadOwn(this.ground) ? 'own' : 'normal');
     this.given = undefined;
     this.moved = [];
-    this.own = undefined;
+    this.own = this.keeperAt = this.robots = undefined;
     this.balls += 1;
     this.live.begin();
     this.announcer.before(this.match);
     this.counted = this.saw = undefined;
-    this.since = this.came = this.time;
+    this.came = this.time;
+    this.fixed = -1;
     this.mark.x = this.markX(0);
     this.mark.z = -0.15;
     this.next = this.myBall();
@@ -1150,7 +1227,11 @@ export class SharedCricket extends Cricket {
       name: helped ? 'The computer' : room.nameOf(bowler),
       note: `to ${who(batter)}`,
     };
+    const plan = this.plans.get(this.at);
+    if (plan) this.takesPlan(plan);
     this.prepare();
+    if (plan) this.limit.hear(plan.limit, plan.limit);
+    this.planned();
     if (helped) this.word = 'Two extras: the computer bowls this ball';
     else if (this.batting)
       this.word = this.isYou(batter)
@@ -1181,6 +1262,7 @@ export class SharedCricket extends Cricket {
           }
         : { power: FRIEND.power }),
       skill: FIELDING[this.level],
+      ...(this.keeperAt !== undefined && { back: this.keeperAt }),
     };
   }
   protected override team() {
@@ -1393,7 +1475,7 @@ export class SharedCricket extends Cricket {
   /** He has gone to another place, and is seen walking there. */
   private moves(id: string, at: Spot) {
     const k = this.manOf(id);
-    if (!this.free(k) || this.own) return;
+    if (!this.free(k) || this.own || this.locked) return;
     if (this.phase === 'ready') this.play.stand(k, ...this.fit(at));
   }
   /** Before the ball you walk to where you want to stand. */
@@ -1588,7 +1670,7 @@ export class SharedCricket extends Cricket {
   protected override ready() {
     if (this.taking && this.takesField()) return;
     const { at, roles, time } = this;
-    const { batter, bowler } = roles;
+    const { batter } = roles;
     if (this.yours && this.wait < 0 && this.set !== at) {
       this.set = at;
       this.send({ k: 'set', b: at });
@@ -1602,43 +1684,168 @@ export class SharedCricket extends Cricket {
       !this.yours &&
       time - this.came < (at ? READY : WALKING)
     ) {
-      this.since = time;
+      this.limit.spent = 0;
       this.wait = Math.max(this.wait, 0.05);
     }
     const mine = this.youBowl && !this.deliveries.has(at);
     if (mine) {
-      if (this.since < time && this.up !== at) {
+      if (this.wait < 0 && this.up !== at) {
         this.up = at;
+        this.limit.spent = 0;
         this.send({ k: 'up', b: at });
       }
       super.ready();
-      if (this.isReady) {
-        if (time - this.since > AIMING) this.robotBowls();
-      } else if (this.isRunning) this.tellRun(true);
+      if (this.isRunning) this.tellRun(true);
       return;
     }
     this.ctx.input.consume('primary');
     if (this.deliveries.has(at) || this.runs.has(at)) {
+      this.takesPlaces();
       if (this.wait >= 0) return;
-      const b = this.deliveries.get(at);
-      const run = this.runs.get(at);
-      this.given = b?.field ?? run!.field;
-      this.keeps(b ? b.keep : run!.keep);
-      this.moved = b?.hits ?? [];
-      this.own = b?.own;
-      // His men take their places while he runs in: the batter looks for gaps.
-      this.play = this.newPlay();
+      // Nobody walks about any more when the bowler sets off.
+      if (!this.bodies.settled) {
+        const patience = this.runs.has(at) ? CATCHES_UP : STROLLS;
+        if (time - this.fixedAt < patience) return;
+        this.bodies.settle();
+      }
       this.phase = 'runup';
       this.clock = -RUNUP - (this.decides ? BUFFER : BUFFER + BEHIND);
-    } else if (
-      this.isChief &&
-      time - this.since >
-        (this.plays(bowler) && !roles.helped
-          ? AIMING + GRACE + (this.up === at ? 0 : WATCHING)
-          : COMPUTER_THINKS)
-    )
-      this.robotBowls();
+      return;
+    }
+    if (!this.isChief) return;
+    const { spent, limit } = this.limit;
+    if (this.humanBowls) {
+      const grace = GRACE + (this.up === at ? 0 : WATCHING);
+      if (spent > limit + grace) this.robotBowls();
+      return;
+    }
+    // All shall see the field of the computer before its bowler runs in.
+    if (this.planFor !== at) {
+      this.planFor = at;
+      this.moved = this.hits.slice(-2);
+      this.next = this.robots = this.robotBall();
+      this.play = this.newPlay();
+      this.tellPlan(false);
+    }
+    if (spent > COMPUTER_THINKS) this.robotBowls();
   }
+  /** A friend bowls this ball, and he is there. */
+  private get humanBowls() {
+    const { bowler, helped } = this.roles;
+    return this.plays(bowler) && !helped;
+  }
+
+  // ------------------------------------------------ the field and its lock
+
+  override get locked(): boolean {
+    if (super.locked) return true;
+    const { at } = this;
+    if (this.phase !== 'ready') return false;
+    if (this.runs.has(at) || this.deliveries.has(at)) return true;
+    return this.humanBowls && this.limit.over;
+  }
+  /** The bowler's own time; for all the others it runs as well. */
+  protected override get counts() {
+    return this.phase === 'ready' && !this.taking && !this.coming
+      ? this.wait < 0
+      : false;
+  }
+  protected override get clockFor() {
+    if (!this.counts || !this.humanBowls || this.locked) return undefined;
+    if (this.set !== this.at && !this.yours) return undefined;
+    const { bowler } = this.roles;
+    return {
+      who: this.isYou(bowler)
+        ? 'Your field, your ball'
+        : `${this.room.nameOf(bowler)} sets the field`,
+      left: this.limit.left,
+      limit: this.limit.limit,
+    };
+  }
+  /** The bowler has another field: the others see it at once. */
+  protected override planned() {
+    if (!this.youBowl || this.deliveries.has(this.at)) return;
+    this.mine = this.field;
+    this.tellPlan(false);
+  }
+  private tellPlan(lock: boolean) {
+    this.send({
+      k: 'plan',
+      b: this.at,
+      field: this.spots(),
+      keep: this.keep ?? null,
+      hits: this.moved,
+      ...(this.own && { own: this.own }),
+      lock,
+      back: kindOf(this.next!.kind).back,
+      limit: this.limit.limit,
+    });
+  }
+  /** What the bowler has told about his field, for the next `newPlay`. */
+  private takesPlan({ field, keep, hits, own, lock, back }: Plan) {
+    this.given = field;
+    this.keeperAt = back;
+    this.moved = hits;
+    if (lock) this.own = own;
+    this.keep = keep ?? undefined;
+  }
+  /** The same while the ball is up here: they walk there. */
+  private follows(plan: Plan) {
+    const { keep } = this;
+    if (this.phase !== 'ready' || this.taking || !this.match) {
+      if (this.taking) this.takesPlan(plan);
+      return;
+    }
+    this.takesPlan(plan);
+    if (!this.limit.over)
+      this.limit.limit = Math.max(this.limit.limit, plan.limit);
+    this.play = this.newPlay();
+    if (keep !== this.keep) this.place(true);
+  }
+  /** He runs in: from now on everybody stays where the bowler has seen him. */
+  private takesPlaces() {
+    const { at } = this;
+    if (this.fixed === at) return;
+    this.fixed = at;
+    this.fixedAt = this.time;
+    const b = this.deliveries.get(at);
+    const run = this.runs.get(at);
+    const plan = this.plans.get(at);
+    this.given = b?.field ?? run!.field;
+    this.moved = b?.hits ?? [];
+    this.own = b?.own ?? (plan?.lock ? plan.own : undefined);
+    this.keeperAt = b ? kindOf(b.delivery.kind).back : plan?.back;
+    this.keeps(b ? b.keep : run!.keep);
+    this.play = this.newPlay();
+  }
+  /** He has stopped and goes back to his mark: they may move again. */
+  private loosens() {
+    this.fixed = -1;
+    this.own = undefined;
+    if (this.phase === 'ready' && this.match) this.play = this.newPlay();
+  }
+  /** Somebody still looks for his place on the map. */
+  protected override holdsUp() {
+    if (!this.limit.over)
+      for (const [id, b] of this.setting)
+        if (b === this.at && this.there(id) && this.manOf(id) !== undefined)
+          return `${this.nameOf(id)} still chooses a place…`;
+    return super.holdsUp();
+  }
+  /** The clock of the chief counts for everybody. */
+  private ticks() {
+    const {
+      limit,
+      limit: { limit: most },
+    } = this;
+    if (!this.isChief || !this.humanBowls || this.up !== this.at) return;
+    if (this.phase !== 'ready' || this.locked) return;
+    if (this.time < this.nextTick && most === this.tickedLimit) return;
+    this.nextTick = this.time + TICK;
+    this.tickedLimit = most;
+    this.send({ k: 'clock', b: this.at, left: short(limit.left), limit: most });
+  }
+
   /** Who keeps wicket for this ball, as the bowler has seen it. */
   private keeps(keep: number | null) {
     if (this.keep === (keep ?? undefined)) return;
@@ -1655,6 +1862,11 @@ export class SharedCricket extends Cricket {
   }
   private tellRun(on: boolean) {
     this.mine = this.field;
+    if (on) {
+      // Whatever a friend says from now on is for the next ball.
+      this.own = this.standing();
+      this.tellPlan(true);
+    } else this.loosens();
     this.send({
       k: 'run',
       b: this.at,
@@ -1664,37 +1876,29 @@ export class SharedCricket extends Cricket {
     });
   }
   private spots(): Field {
+    // The field of a bowler who has gone stands as he has left it.
+    if (this.given && !this.youBowl) return this.given;
     return spotsOf(this.field, this.ground).map(([deg, m]) => [deg, m]);
   }
-  /** The bowler draws his field: the others wait for him, but not for ever. */
-  private draws(dt: number) {
-    const { editor, time, at } = this;
-    if (!editor.open) return;
-    this.since = time;
-    this.edits += dt;
-    if (this.edits > EDITING) editor.leave();
-    if (time < this.nextUp) return;
-    this.nextUp = time + 3;
-    this.send({ k: 'up', b: at });
-  }
-
-  private robotBowls() {
+  private robotBall(): Delivery {
     const { ground, state, past, roles } = this;
     const over = Math.floor(now(this.match!).balls / 6);
-    this.field = chooseField(state);
+    return roles.helped
+      ? delivery(ground, 'fast', this.markX(0), -0.15)
+      : chooseBall(
+          ground,
+          bowlerOf(over, BOWLERS),
+          this.level,
+          state,
+          past,
+          this.ctx.random,
+        );
+  }
+  private robotBowls() {
     this.putBowl({
-      delivery: roles.helped
-        ? delivery(ground, 'fast', this.markX(0), -0.15)
-        : chooseBall(
-            ground,
-            bowlerOf(over, BOWLERS),
-            this.level,
-            state,
-            past,
-            this.ctx.random,
-          ),
+      delivery: this.robots ?? this.robotBall(),
       field: this.spots(),
-      hits: this.hits.slice(-2),
+      hits: this.moved,
       own: this.standing(),
       keep: this.keep ?? null,
       slip: 0,
@@ -1738,6 +1942,7 @@ export class SharedCricket extends Cricket {
       this.phase = 'ready';
       this.wait = 0.25;
       this.clock = -RUNUP;
+      this.loosens();
       this.place(true);
       return;
     }
@@ -1745,6 +1950,7 @@ export class SharedCricket extends Cricket {
     // However long the word took: the ball begins now.
     this.clock = this.clock - b.slip > 0.1 ? 0 : this.clock - b.slip;
     this.next = b.delivery;
+    this.keeperAt = undefined;
     this.given = b.field;
     this.moved = b.hits;
     this.own = b.own;
@@ -1767,7 +1973,7 @@ export class SharedCricket extends Cricket {
         delivery: this.next!,
         field: this.spots(),
         hits: [],
-        own: this.standing(),
+        own: this.own ?? this.standing(),
         keep: this.keep ?? null,
         slip: this.slip,
       });
@@ -1979,7 +2185,7 @@ export class SharedCricket extends Cricket {
     this.ownVoices();
     this.grants();
     this.desk();
-    this.draws(dt);
+    this.ticks();
     this.correct();
     this.heed();
     this.hurries();
@@ -1999,7 +2205,7 @@ export class SharedCricket extends Cricket {
     if (this.phase === 'play') this.unanswered();
     if (this.phase === 'play' && !this.decides) this.follow(dt);
     else if (this.phase === 'play') this.before = this.play.t;
-    if (this.phase === 'ready' && !this.runs.has(this.at)) this.walk(dt);
+    if (this.phase === 'ready' && !this.locked) this.walk(dt);
     this.fields(dt);
     super.update(dt);
     if (this.match) {
@@ -2055,7 +2261,7 @@ export class SharedCricket extends Cricket {
     const who = (m: Member, does: string) =>
       this.isYou(m) ? `you ${does}` : `${room.nameOf(m)} ${does}s`;
     const waits = phase === 'ready' && this.youBowl && this.set === this.at;
-    const left = Math.ceil(Math.max(0, AIMING - this.time + this.since));
+    const left = Math.ceil(this.limit.left);
     return {
       ...base,
       status: [
@@ -2193,11 +2399,7 @@ export class SharedCricket extends Cricket {
               does: bats ? 'bats' : 'bowls',
               who: bats ? r.bat : r.bowl,
               size,
-              open:
-                !undecided ||
-                (this.phase === 'ready' &&
-                  !this.runs.has(at) &&
-                  !this.deliveries.has(at)),
+              open: !undecided || (this.phase === 'ready' && !this.locked),
               order: {
                 team: own === 1 ? 1 : 0,
                 role: bats ? 'bat' : 'bowl',

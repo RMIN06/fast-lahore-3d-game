@@ -88,7 +88,7 @@ In the class games what one does helps or troubles the others (`forFriends` and 
 
 In basketball one against one everybody moves his own body and sends it. Only the computer of whoever had the ball last says what becomes of it, every such word has a number, and the others ask it (`games/basketball-duel.ts`). With more than two friends the next pair comes on after every basket.
 
-In cricket the umpire sees the same on all screens (`chance` in `games/cricket.ts`). Whoever lost his decision may ask for a review, and his word (`ask`) goes to everybody. The bowler sends the five places of his field, so his own field works too.
+In cricket the umpire sees the same on all screens (`chance` in `games/cricket.ts`). Whoever lost his decision may ask for a review, and his word (`ask`) goes to everybody. The bowler sends the five places of his field, so his own field works too. He tells every change at once (`plan`), and with his first step that the field is closed. The host tells once a second how much time he has left (`clock`); at zero he runs in by himself, and if he is not there the host bowls for him a few seconds later.
 
 A game says its keys in `keys` or in `help`. The bar shows only words with a key; all other words of `help` (your team, when you play) go to the card at the right (`notesOf` in `games/order.ts`).
 

@@ -165,6 +165,8 @@ export function runLeft(before: number) {
 const p = new Vector3();
 /** Nobody is faster than this on the way to his place (m/s). */
 const HURRY = 11;
+/** So near to his place he stands there (m). */
+const STANDS = 0.75;
 
 export class Bodies {
   readonly you: Athlete;
@@ -397,6 +399,32 @@ export class Bodies {
     p.x += gap.x;
     p.z += gap.z;
   }
+  /** Where somebody of the field should stand before the ball; in `p`. */
+  private post(k: number) {
+    const { stage, play, ground } = this.g;
+    if (k === play.bowler)
+      return stage.p(-ground.crease - runLeft(RUNUP), -0.75, 0, p);
+    const m = this.g.whereIs(k);
+    return stage.p(m.x, m.z, 0, p);
+  }
+  /** The field stands: everybody is at his place, the bowler at his mark. */
+  get settled(): boolean {
+    for (let k = 0; k < this.men.length; k += 1) {
+      this.post(k);
+      const { at } = this.men[k]!;
+      if (Math.hypot(p.x - at.x, p.z - at.z) > STANDS) return false;
+    }
+    return true;
+  }
+  /** There is no time left to walk: they are there. */
+  settle() {
+    this.men.forEach((who, k) => {
+      this.post(k);
+      this.arrived(who);
+      if (Math.hypot(p.x - who.at.x, p.z - who.at.z) > STANDS)
+        who.place(p.x, this.g.stage.court.y, p.z, who.yaw);
+    });
+  }
   /** Seconds until the bowler sets off, and until the ball leaves his hand. */
   private get sets() {
     return this.g.phase === 'ready' ? Math.max(0, this.g.wait) : 0;
@@ -486,10 +514,11 @@ export class Bodies {
     const who = this.men[k]!,
       m = this.g.whereIs(k);
     stage.p(m.x, m.z, 0, p);
-    this.eases(dt, who, this.goes);
-    // A new field: they walk there.
-    if (!this.g.glides && Math.hypot(p.x - who.at.x, p.z - who.at.z) > 0.7)
-      who.go(dt, p.x, p.z, 7);
+    // There before the bowler sets off, not only when the ball leaves his hand.
+    this.eases(dt, who, Math.max(1.2, this.sets));
+    // A new field: they walk there, from far away they run.
+    const far = this.g.glides ? 0 : Math.hypot(p.x - who.at.x, p.z - who.at.z);
+    if (far > 0.7) who.go(dt, p.x, p.z, far > 12 ? HURRY : 7);
     else who.follow(dt, p.x, p.z);
     if (k === play.keeper && this.g.phase !== 'ready')
       who.stand(this.g.clock > 0.35 ? FIELD_READY : CROUCH);
@@ -652,7 +681,7 @@ export class Bodies {
   /** Who lies or slides at the line, and how far he is with it. */
   private readonly low = new Map<
     Athlete,
-    { motion: Motion; t: number; sad?: boolean }
+    { motion: Motion; t: number; sad?: boolean; dust?: number }
   >();
 
   /** Out after a dive: he gets up first, then he is sorry. */
@@ -661,10 +690,15 @@ export class Bodies {
     const was = this.low.get(who);
     if (now === FULL_DIVE || now === BAT_SLIDE) {
       if (now === FULL_DIVE && who.untilContact < -0.5) who.rate = 1.4;
+      // Three puffs of clay behind him while he slides.
+      const n = was?.dust ?? 0;
+      const slides = n < 3 && who.untilContact < -0.09 * n;
+      if (slides) this.g.scrapes(who.at, now === FULL_DIVE ? 0.9 : 0.5);
       this.low.set(who, {
         motion: who.motion!,
         t: who.t,
         sad: was?.sad ?? false,
+        dust: (was?.dust ?? 0) + Number(slides),
       });
     } else if (was && now === DISMAY && !was.sad) {
       who.play(was.motion, was.t);
