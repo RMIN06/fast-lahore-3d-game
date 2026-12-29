@@ -25,6 +25,9 @@ function swapBetween(
   return source.slice(0, a + start.length) + to + source.slice(b);
 }
 
+/** Shadows are looked up as if their map had at most this many texels a side. */
+const SOFT_GRID = '1700.0';
+
 /**
  * Same weights as three.js: a square of 4 x 4 texels. The middle and the corners come first; where all
  * eight agree (most pixels lie well inside light or shade) the other eight are not read. Only a slanted
@@ -32,15 +35,21 @@ function swapBetween(
  * Materials with FEW_SHADOW_READS make do with the middle.
  */
 const SOFT = /* glsl */ `
-			vec2 texelSize = vec2( 1.0 ) / shadowMapSize;
-			vec2 f = fract( shadowCoord.xy * shadowMapSize + 0.5 );
+			// Hazy air blurs a shadow over about a quarter of a metre, on fine and coarse maps alike.
+			vec2 grid = min( shadowMapSize, vec2( ${SOFT_GRID} ) );
+			vec2 texelSize = vec2( 1.0 ) / grid;
+			vec2 f = fract( shadowCoord.xy * grid + 0.5 );
 			vec2 uv = shadowCoord.xy - f * texelSize;
 			#define SHADOW_READ( x, y ) texture2DCompare( shadowMap, uv + vec2( x, y ) * texelSize, shadowCoord.z )
 			#ifdef FEW_SHADOW_READS
 			// On plants, their trunks and pots nobody sees that an edge is a little less soft.
 			shadow = mix( mix( SHADOW_READ( 0.0, 0.0 ), SHADOW_READ( 1.0, 0.0 ), f.x ), mix( SHADOW_READ( 0.0, 1.0 ), SHADOW_READ( 1.0, 1.0 ), f.x ), f.y );
 			#else
-			float middle = SHADOW_READ( 0.0, 0.0 ) + SHADOW_READ( 1.0, 0.0 ) + SHADOW_READ( 0.0, 1.0 ) + SHADOW_READ( 1.0, 1.0 );
+			// The weak shadows of the moon (Environment.tsx) make do with that as well.
+			vec4 inner = vec4( SHADOW_READ( 0.0, 0.0 ), SHADOW_READ( 1.0, 0.0 ), SHADOW_READ( 0.0, 1.0 ), SHADOW_READ( 1.0, 1.0 ) );
+			if ( shadowIntensity < 0.72 ) shadow = mix( mix( inner.x, inner.y, f.x ), mix( inner.z, inner.w, f.x ), f.y );
+			else {
+			float middle = dot( inner, vec4( 1.0 ) );
 			vec4 corner = vec4( SHADOW_READ( -1.0, -1.0 ), SHADOW_READ( 2.0, -1.0 ), SHADOW_READ( -1.0, 2.0 ), SHADOW_READ( 2.0, 2.0 ) );
 			float lit = middle + dot( corner, vec4( 1.0 ) );
 			shadow = step( 4.0, lit );
@@ -52,6 +61,7 @@ const SOFT = /* glsl */ `
 				mix( SHADOW_READ( 1.0, -1.0 ), SHADOW_READ( 1.0, 2.0 ), f.y ) +
 				mix( mix( corner.x, corner.y, f.x ), mix( corner.z, corner.w, f.x ), f.y )
 			) * ( 1.0 / 9.0 );
+			}
 			#endif
 `;
 

@@ -29,7 +29,7 @@ export const groundKind = (material: string): number | undefined =>
   PAVED.test(material) ? HARD : LOOSE.test(material) ? SOFT : undefined;
 
 /** Half length (local x) and half depth of the plants people walk around, at scale 1. */
-const BUSH: Partial<Record<PlantKind, [number, number]>> = {
+export const BUSH: Partial<Record<PlantKind, [number, number]>> = {
   hedge: [0.5, 0.4],
   redhedge: [0.5, 0.4],
   column: [0.25, 0.25],

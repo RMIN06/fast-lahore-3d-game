@@ -33,12 +33,16 @@ const FADE_FROM = 38,
  */
 export const lampLight = { value: new Vector4(0, FADE_FROM, FADE_TO, 0) };
 
-/** Writes the lamps nearest to `eye` into the shader slots; far ones fade out. */
+/** The lamps of the campus are this much stronger than a lamp of brightness 1 in the shaders. */
+export const OUTDOORS = 1.8;
+
+/** Writes the lamps nearest to `eye` into the shader slots, `power` times as bright; far ones fade out. */
 export function nearestLamps(
   lamps: readonly LampPoint[],
   eye: Vector3,
   brightness: number,
   slots: Vector4[],
+  power = 1,
 ): void {
   let used = 0;
   lampLight.value.x = brightness;
@@ -57,7 +61,7 @@ export function nearestLamps(
         0,
         Math.min(1, (edge - d) / Math.max(edge - start, 0.01)),
       );
-      slots[used++]!.set(l[0], l[1], l[2], brightness * fade);
+      slots[used++]!.set(l[0], l[1], l[2], brightness * power * fade);
     }
   }
   for (; used < slots.length; used += 1) slots[used]!.set(0, -1000, 0, 0);
