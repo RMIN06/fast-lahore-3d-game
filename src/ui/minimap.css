@@ -1,61 +1,62 @@
 /*
- * The round mini-map (MiniMap.tsx): dark blue enamel, a brass rim, the campus in
- * flat, loud colours. Its size and place come from corner.css. No shadow and no
- * filter on anything that turns.
+ * The small map (MiniMap.tsx): a lying rectangle of dusk glass in the lower left
+ * corner, the campus in flat colours, the way in rose. Its size comes from
+ * corner.css. No shadow and no filter on anything that turns; only transform and
+ * opacity move.
  */
 .mini-map {
   position: fixed;
-  top: 20px;
-  right: var(--corner-right);
+  bottom: var(--hud-edge);
+  left: var(--hud-edge);
   z-index: 7;
-  width: var(--map-size);
-  height: var(--map-size);
-  border-radius: 50%;
-  background: conic-gradient(
-    from 210deg,
-    #8c6426,
-    #f2d28a 12%,
-    #b98a3c 24%,
-    #7d571f 42%,
-    #e8c273 58%,
-    #a87a30 74%,
-    #f6dc9c 86%,
-    #8c6426
-  );
+  width: var(--map-w);
+  height: var(--map-h);
+  border-radius: 14px;
+  background: var(--dusk-deep);
   box-shadow:
-    inset 0 0 0 1px #4a3210,
-    0 3px 0 #070b26,
-    0 9px 18px #00000080;
+    0 0 0 1.5px #fff7ea47,
+    0 0 0 4px #120b2499,
+    0 10px 22px #0000008c;
   pointer-events: none;
   user-select: none;
   zoom: var(--ui);
+  animation: map-comes var(--t-page) var(--e-come);
+}
+@keyframes map-comes {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 .mini-map[hidden] {
   display: none;
 }
 .mini-map__glass {
   position: absolute;
-  inset: 5px;
+  inset: 0;
   overflow: hidden;
-  border-radius: 50%;
-  background: #1f2a6a;
+  border-radius: inherit;
+  background: #2b2147;
   isolation: isolate;
 }
-/* A thin light line and the dark edge of the enamel, over the picture. */
+/* The edge of the glass and a darker lower part, over the picture. */
 .mini-map__glass::after {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 2;
-  border-radius: 50%;
-  box-shadow:
-    inset 0 0 0 2.5px #131a48,
-    inset 0 0 0 3.5px #f3eee499,
-    inset 0 0 14px 3px #0a0f33b3;
+  z-index: 3;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    #120b2426,
+    transparent 30% 72%,
+    #120b2480
+  );
+  box-shadow: inset 0 0 0 1px #120b24;
 }
 .mini-map__sheet {
   position: absolute;
-  top: 50%;
+  top: calc(var(--mark) * 100%);
   left: 50%;
   width: 0;
   height: 0;
@@ -80,11 +81,44 @@
   opacity: 0.16;
 }
 
+/* --- the way to the goal: a rose line on the picture --- */
+.mini-map__route {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+.mini-map__route polyline {
+  fill: none;
+  stroke: var(--is-route);
+  stroke-width: 4.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  paint-order: stroke;
+}
+/* No way is known (inside, another floor): the straight line, in dashes. */
+.mini-map__route polyline.is-straight {
+  stroke-dasharray: 2 7;
+  stroke-width: 4px;
+}
+/* Where they look for the player. */
+.mini-map__search {
+  position: absolute;
+  border-radius: 50%;
+  background: #ff3b3b40;
+  box-shadow: inset 0 0 0 5px #ff3b3bb3;
+  animation: hud-warn 1s ease-in-out infinite;
+}
+
 /* --- what stays upright --- */
 :is(.mini-map__letter, .mini-map__goal, .mini-map__car, .mini-map__north) {
   position: absolute;
-  top: 50%;
+  top: calc(var(--mark) * 100%);
   left: 50%;
+  z-index: 4;
   will-change: transform;
 }
 :is(
@@ -99,14 +133,14 @@
 .mini-map__letter {
   display: grid;
   place-items: center;
-  width: 17px;
-  height: 17px;
-  margin: -8.5px;
-  border-radius: 3px;
-  background: #1f2a6a;
-  box-shadow: 0 0 0 1px var(--marble);
+  width: 18px;
+  height: 18px;
+  margin: -9px;
+  border-radius: 5px;
+  background: var(--dusk);
+  box-shadow: 0 0 0 1px #fff7eab3;
   color: #fff;
-  font: 700 13px/1 var(--sign);
+  font: 700 14px/1 var(--sign);
 }
 .mini-map__letter[data-here] {
   display: none;
@@ -114,73 +148,132 @@
 .mini-map__north {
   display: grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
-  margin: -8px;
+  width: 17px;
+  height: 17px;
+  margin: -8.5px;
   border-radius: 50%;
-  background: #131a48;
-  box-shadow: 0 0 0 1px #f2d28a;
-  color: #fff;
-  font: 700 12px/1 var(--sign);
+  background: var(--paper-white);
+  color: var(--dusk-deep);
+  font: 700 14px/1 var(--sign);
 }
+/* The goal: a rose ring with a white heart; further away than the edge, smaller. */
 .mini-map__goal {
-  width: 13px;
-  height: 13px;
-  margin: -6.5px;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
   border-radius: 50%;
-  background: #ff4fa0;
+  background: #fff;
   box-shadow:
-    inset 0 0 0 3px #ff4fa0,
-    inset 0 0 0 7px #fff,
+    inset 0 0 0 3.5px var(--is-route),
     0 0 0 1.5px #3a0a2c;
 }
-/* Further away than the rim: the same mark, smaller. */
 .mini-map__goal.is-far {
   width: 10px;
   height: 10px;
   margin: -5px;
+  box-shadow:
+    inset 0 0 0 2.5px var(--is-route),
+    0 0 0 1.5px #3a0a2c;
 }
 .mini-map__car {
-  width: 9px;
-  height: 9px;
-  margin: -4.5px;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
   border-radius: 3px;
-  background: #4fe0ff;
-  box-shadow: 0 0 0 1.5px #0b1440;
+  background: var(--tile-blue);
+  box-shadow: 0 0 0 1.5px var(--dusk-deep);
 }
 .mini-map__car[hidden] {
   display: none;
 }
 .mini-map__you {
   position: absolute;
-  top: calc(50% - 10px);
+  top: calc(var(--mark) * 100% - 10px);
   left: calc(50% - 10px);
+  z-index: 5;
   width: 20px;
   height: 20px;
 }
 .mini-map__you path {
-  fill: var(--sun);
-  stroke: #10163c;
+  fill: var(--paper-white);
+  stroke: var(--dusk-deep);
   stroke-width: 1.8;
   stroke-linejoin: round;
 }
-/* The floor, on a small plate under the arrow. The rim itself is the bar of health's. */
+
+/* --- on the frame: how far it is, and the floor --- */
+.mini-map__far {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 6px;
+  border-radius: 9px;
+  background: var(--dusk-glass);
+  color: #fff;
+  font: 700 14px/1.2 var(--sign);
+  font-variant-numeric: tabular-nums;
+}
+.mini-map__far[hidden],
+.mini-map__far:has(span:empty) {
+  display: none;
+}
+.mini-map__far i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--is-route);
+}
 .mini-map__storey {
   position: absolute;
-  bottom: 26px;
-  left: 50%;
-  min-width: 22px;
-  padding: 2px 5px;
-  border-radius: 4px;
-  background: #1f2a6a;
-  box-shadow: 0 0 0 1px #f2d28a;
+  top: 7px;
+  left: 7px;
+  z-index: 6;
+  min-width: 24px;
+  padding: 3px 6px;
+  border-radius: 9px;
+  background: var(--dusk-glass);
   color: #fff;
-  font: 700 13px/1 var(--sign);
+  font: 700 14px/1.2 var(--sign);
   text-align: center;
-  transform: translateX(-50%);
+}
+
+/* --- somebody is after the player: the frame is red and beats once a second.
+       The marks top right say the same with their shape. --- */
+.mini-map__alarm {
+  position: absolute;
+  inset: -4px;
+  z-index: 7;
+  border-radius: 18px;
+  box-shadow:
+    inset 0 0 0 4px var(--is-notice),
+    inset 0 0 26px 2px #ff3b3b8c;
+  opacity: 0;
+  transition: opacity var(--t-go) var(--e-go);
+}
+.mini-map[data-hunt='seen'] .mini-map__alarm {
+  opacity: 0.55;
+}
+.mini-map[data-hunt='hunted'] .mini-map__alarm {
+  opacity: 1;
+  animation: hud-warn 1s ease-in-out infinite;
+}
+.mini-map[data-hunt='fading'] .mini-map__alarm {
+  opacity: 0.4;
+  animation: hud-warn 2s ease-in-out infinite;
 }
 
 /* A film runs: only the picture. */
 .playing-film .mini-map {
   visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mini-map,
+  .mini-map__alarm,
+  .mini-map__search {
+    animation: none !important;
+  }
 }

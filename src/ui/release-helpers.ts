@@ -23,6 +23,7 @@ const ACTION_LABEL: Partial<Record<InputAction, string>> = {
   horn: 'Horn',
   headlights: 'Headlights',
   reset: 'Stuck: back on free ground',
+  showAll: 'Show clock, place, task and bars (hold)',
 };
 /** The same key does something else at the wheel. */
 const AT_THE_WHEEL: Partial<Record<InputAction, string>> = {
@@ -75,6 +76,22 @@ function moveRow(context: InputContext, arrowsTurn: boolean) {
     arrows.length === 4 ? 'arrows' : arrows.map((c) => ARROWS[c]).join(' ');
   return [letters.join(' '), named].filter(Boolean).join(' or ');
 }
+
+/** The keys of a row one by one: "W A S D or arrows" is two ways, "M" is one. */
+export const keyWays = (keys: string): string[][] =>
+  keys
+    .split(/ or | \/ /)
+    .map((way) => (/ mouse$/.test(way) ? [way] : way.split(' ')));
+
+/** Does this physical key belong to that row? */
+export const isKeyOf = (keys: string, code: string): boolean =>
+  keyWays(keys)
+    .flat()
+    .some(
+      (k) =>
+        k === (ARROWS[code] ?? KEY_LABEL(code)) ||
+        (k === 'arrows' && code in ARROWS),
+    );
 
 /** Bindings per context, grouped by action, from INPUT_MAP. */
 export function controlsTable(context: InputContext, arrowsTurn = false) {

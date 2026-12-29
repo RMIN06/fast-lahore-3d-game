@@ -68,6 +68,174 @@ export interface MoveInput {
 
 export type Vec3 = [number, number, number];
 
+/**
+ * How the walk over the campus gathers speed, brakes and turns: by feel, after
+ * the way big open-world games answer the keys. A game with a pace of its own
+ * (`MoveInput.pace`) keeps the old way: full speed at once.
+ */
+export const WALK_FEEL = {
+  /** Share of the wanted speed that is there in the first step. */
+  kick: 0.25,
+  /** Seconds from standing to walking pace, and to a full run. */
+  toWalk: 0.25,
+  toRun: 0.45,
+  /** Gathering speed: this share of what is missing per second, and a little more. */
+  eager: 4,
+  /** Braking: this share of the speed per second, and at least so much (m/s²). */
+  brake: 7,
+  brakeLeast: 3.5,
+  /** The way one goes turns so fast (rad/s): at walking pace or slower, and at a full run. */
+  turnWalk: 11,
+  turnRun: 5.5,
+  /** In a bend of a quarter turn so much of the pace is lost. */
+  bend: 0.3,
+  /**
+   * Whoever still has to turn hard (rad) after so long (s) is circling round
+   * something near: within `tighten` seconds more they slow down to a share
+   * `tight` less and turn twice as fast, so that every spot can be reached.
+   */
+  hard: 0.6,
+  circling: 0.25,
+  tighten: 0.2,
+  tight: 0.5,
+  /** Further round than this (rad) is a turn back: the foot is planted (m/s²), then one pushes off. */
+  back: 2.3,
+  plant: 30,
+  /** Slower than this nobody has a way of their own (m/s). */
+  still: 0.05,
+} as const;
+
+/** Of the speed against a wall so much is left after a step of the physics. */
+const WALL_KEEPS = 0.88;
+const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+
+/**
+ * Speed over the ground with weight in it. The first step comes at once, the
+ * rest is gathered; whoever lets go of the keys brakes on a short way; the way
+ * bends at speed instead of jumping, more slowly the faster one is; straight
+ * back is a planted foot and a push. Pure numbers, nothing allocated.
+ *
+ * @example
+ * const walk = new FreeWalk(1.6, 4.8);
+ * walk.step(1 / 60, 0, -1, 4.8); // north, at a run
+ * walk.vz; // about -1.5: already under way
+ */
+export class FreeWalk {
+  /** Speed along x and z (m/s). */
+  vx = 0;
+  vz = 0;
+  /** Braking on a planted foot to turn back. */
+  planting = false;
+  /** Seconds of turning hard without a break. */
+  private turning = 0;
+
+  constructor(
+    private readonly walk: number,
+    private readonly sprint: number,
+  ) {}
+
+  get speed(): number {
+    return Math.hypot(this.vx, this.vz);
+  }
+
+  /** What is left after a wall, a teleport or a game: this speed, from now on. */
+  set(vx: number, vz: number): void {
+    this.vx = vx;
+    this.vz = vz;
+    this.planting = false;
+    this.turning = 0;
+  }
+
+  /**
+   * `dx`, `dz`: the way the keys ask for, of length 1, or both 0 for none.
+   * `speed`: how fast they ask to go (m/s).
+   */
+  step(dt: number, dx: number, dz: number, speed: number): void {
+    const F = WALK_FEEL;
+    const v = Math.hypot(this.vx, this.vz);
+    if ((dx === 0 && dz === 0) || speed <= 0) {
+      this.planting = false;
+      this.turning = 0;
+      const left = Math.max(0, v - (v * F.brake + F.brakeLeast) * dt);
+      const k = v > 0 ? left / v : 0;
+      this.vx *= k;
+      this.vz *= k;
+      return;
+    }
+    const moving = v > F.still;
+    let hx = moving ? this.vx / v : dx,
+      hz = moving ? this.vz / v : dz;
+    let now = moving ? v : 0;
+    const cos = hx * dx + hz * dz;
+    const angle = Math.atan2(hx * dz - hz * dx, cos);
+    const round = Math.abs(angle);
+    this.turning = now > 0.3 && round > F.hard ? this.turning + dt : 0;
+    const tight = clamp01((this.turning - F.circling) / F.tighten);
+    if (now > 0.3 && (round > F.back || (this.planting && cos < 0))) {
+      // Straight back: the old way is braked away before the new one begins.
+      this.planting = true;
+      now = Math.max(0, now - F.plant * dt);
+    } else {
+      this.planting = false;
+      const pace = clamp01((speed - this.walk) / (this.sprint - this.walk));
+      if (now < 0.3) {
+        hx = dx;
+        hz = dz;
+      } else {
+        const fast = clamp01((now - this.walk) / (this.sprint - this.walk));
+        const most =
+          (F.turnWalk + (F.turnRun - F.turnWalk) * fast) * (1 + tight) * dt;
+        const turn = Math.min(Math.max(angle, -most), most);
+        const c = Math.cos(turn),
+          s = Math.sin(turn);
+        const x = hx * c - hz * s;
+        hz = hz * c + hx * s;
+        hx = x;
+      }
+      const goal =
+        speed *
+        (1 - (F.bend + F.tight * tight) * Math.min(1, round / (Math.PI / 2)));
+      if (now < goal) {
+        const time = F.toWalk + (F.toRun - F.toWalk) * pace;
+        // So much more that the wanted speed is reached, not only approached.
+        const more = (speed * (1 - F.kick)) / (Math.exp(F.eager * time) - 1);
+        now = Math.max(now, Math.min(goal, speed * F.kick));
+        now = Math.min(goal, now + F.eager * (goal - now + more) * dt);
+      } else
+        now = Math.max(
+          goal,
+          now - (F.brake * (now - goal) + F.brakeLeast) * dt,
+        );
+    }
+    this.vx = hx * now;
+    this.vz = hz * now;
+  }
+}
+
+/**
+ * The body turns to the way it goes at most so fast (rad/s), and so eagerly
+ * (1/s); round on a planted foot it is quicker.
+ */
+const FACE_MOST = 10,
+  FACE_EAGER = 14,
+  FACE_PLANTED = 15;
+/**
+ * Where the body looks a moment later, on the short way round to `to`. The
+ * hips follow the way; head and shoulders are ahead of them (the rig does that).
+ */
+export const faceWay = (
+  from: number,
+  to: number,
+  dt: number,
+  planted = false,
+): number => {
+  const off = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  const turn =
+    off * (1 - Math.exp(-(planted ? FACE_EAGER * 2 : FACE_EAGER) * dt));
+  const most = (planted ? FACE_PLANTED : FACE_MOST) * dt;
+  return from + Math.min(Math.max(turn, -most), most);
+};
+
 export class PlayerController {
   readonly config: PlayerConfig;
   readonly collider: RAPIER.Collider;
@@ -75,6 +243,13 @@ export class PlayerController {
   private readonly controller: RAPIER.KinematicCharacterController;
   private verticalSpeed = 0;
   grounded = false;
+  /** Speed over the ground of the free walk. */
+  readonly walk: FreeWalk;
+  /** Way the last step wanted to go (m), and how much of it was made that way. */
+  asked = 0;
+  made = 0;
+  /** Feet before the last step, for the pictures between two steps. */
+  private readonly before: Vec3 = [0, 0, 0];
 
   constructor(
     R: Rapier,
@@ -83,6 +258,10 @@ export class PlayerController {
     config: PlayerConfig = DEFAULT_PLAYER,
   ) {
     this.config = config;
+    this.walk = new FreeWalk(config.walkSpeed, config.sprintSpeed);
+    this.before[0] = feet[0];
+    this.before[1] = feet[1];
+    this.before[2] = feet[2];
     const half = config.height / 2;
     this.body = world.createRigidBody(
       R.RigidBodyDesc.kinematicPositionBased().setTranslation(
@@ -123,6 +302,10 @@ export class PlayerController {
     this.body.setNextKinematicTranslation(p);
     this.verticalSpeed = 0;
     this.grounded = false;
+    this.walk.set(0, 0);
+    this.before[0] = feet[0];
+    this.before[1] = feet[1];
+    this.before[2] = feet[2];
     this.world.step();
   }
 
@@ -130,6 +313,29 @@ export class PlayerController {
   feet(): Vec3 {
     const t = this.body.translation();
     return [t.x, t.y - this.config.height / 2, t.z];
+  }
+
+  /**
+   * Feet for a picture between two steps: `share` of the way from where they
+   * were before the last step (see `FixedStepper.share`). Written into `out`.
+   */
+  feetAt(share: number, out: Vec3): Vec3 {
+    const t = this.body.translation();
+    const b = this.before;
+    const k = share < 0 ? 0 : share > 1 ? 1 : share;
+    out[0] = b[0] + (t.x - b[0]) * k;
+    out[1] = b[1] + (t.y - this.config.height / 2 - b[1]) * k;
+    out[2] = b[2] + (t.z - b[2]) * k;
+    return out;
+  }
+
+  /** No step in this picture (seated, carried): nothing lies between two steps. */
+  rest(): void {
+    const t = this.body.translation();
+    this.before[0] = t.x;
+    this.before[1] = t.y - this.config.height / 2;
+    this.before[2] = t.z;
+    this.walk.set(0, 0);
   }
 
   /** Advance by `dt` seconds. Call with a fixed step (see FixedStepper). */
@@ -142,8 +348,14 @@ export class PlayerController {
     const sin = Math.sin(input.yaw),
       cos = Math.cos(input.yaw);
     // forward = (-sin, 0, -cos), right = (cos, 0, -sin) for a yaw about +Y.
-    const dx = (-sin * f + cos * r) * speed * dt;
-    const dz = (-cos * f - sin * r) * speed * dt;
+    const wx = -sin * f + cos * r,
+      wz = -cos * f - sin * r;
+    const { walk } = this;
+    // A game with its own pace has all of it at once, as it always had.
+    if (input.pace) walk.set(wx * speed, wz * speed);
+    else walk.step(dt, wx, wz, speed);
+    const dx = walk.vx * dt;
+    const dz = walk.vz * dt;
 
     // Upward speed from a jump must survive the first airborne step, during
     // which Rapier may still report the capsule as grounded.
@@ -159,7 +371,17 @@ export class PlayerController {
     const move = this.controller.computedMovement();
     this.grounded = this.controller.computedGrounded();
     if (this.grounded && this.verticalSpeed < 0) this.verticalSpeed = 0;
+    const asked = Math.hypot(dx, dz);
+    this.asked = asked;
+    this.made = asked > 0 ? (move.x * dx + move.z * dz) / asked : 0;
+    // Against a wall the speed wears off; a step of the stairs, met for one
+    // moment, takes almost nothing (and needs the push to be climbed).
+    if (!input.pace && asked > 1e-7 && this.made < asked * 0.3)
+      walk.set(walk.vx * WALL_KEEPS, walk.vz * WALL_KEEPS);
     const t = this.body.translation();
+    this.before[0] = t.x;
+    this.before[1] = t.y - c.height / 2;
+    this.before[2] = t.z;
     this.body.setNextKinematicTranslation({
       x: t.x + move.x,
       y: t.y + move.y,
@@ -177,6 +399,11 @@ export class FixedStepper {
     readonly dt = 1 / 60,
     private readonly maxSteps = 5,
   ) {}
+
+  /** How far the time of this picture is past the last step, 0..1 of a step. */
+  get share(): number {
+    return this.accumulator / this.dt;
+  }
 
   /** Returns how many fixed steps to run for this frame's elapsed time. */
   advance(elapsed: number): number {

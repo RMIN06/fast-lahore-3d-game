@@ -20,10 +20,26 @@ const TWICE = 'This room is open in another tab.';
 const GONE = 'The connection was lost for too long.';
 /** A server that is there answers sooner. */
 const ANSWER_MS = 10_000;
+/**
+ * On the way back: a try that hangs since the net was gone must not hold up the next.
+ * Every second try has the longer time, or a slow net would never get back in.
+ */
+const ANSWER_AGAIN_MS = 5000;
+/**
+ * A web socket says nothing when only the way behind the router is cut: it waits for
+ * minutes. So after a silence the server is asked whether it can be reached, again
+ * after a while as long as it is silent, and one that does not answer is lost.
+ */
+const SILENT_MS = 8000,
+  ASK_AGAIN_MS = 30_000,
+  ASKED_MS = 5000,
+  WATCH_MS = 1000;
 /** A first connection that is cut is tried again: so often, and not after this. */
 const FIRST_RETRIES = 3;
 const FIRST_MS = 15_000;
-const waitMs = (tries: number) => Math.min(8000, 500 * 2 ** tries);
+/** Soon back in the room when the net is there again; not all friends in the same moment. */
+const waitMs = (tries: number) =>
+  Math.min(3000, 500 * 2 ** tries) * (0.85 + 0.15 * Math.random());
 
 export class RoomLine {
   private socket?: WebSocket | undefined;
@@ -37,6 +53,9 @@ export class RoomLine {
   /** Welcomed once: from then on a loss is repaired. */
   private inside = false;
   private over = false;
+  private heardAt = 0;
+  private askedAt = 0;
+  private watch?: ReturnType<typeof setInterval> | undefined;
 
   constructor(
     /** Ways to the same server, with commas between them (docs/MULTIPLAYER.md). */
@@ -49,6 +68,7 @@ export class RoomLine {
     // A dead network closes a socket only after minutes.
     globalThis.addEventListener?.('offline', this.offline);
     globalThis.addEventListener?.('online', this.online);
+    this.watch = setInterval(this.listen, WATCH_MS);
     this.open();
   }
 
@@ -94,7 +114,10 @@ export class RoomLine {
         this.at = (this.at + 1) % this.urls.length;
       this.failed(socket);
     };
-    this.timer = setTimeout(failed, ANSWER_MS);
+    this.timer = setTimeout(
+      failed,
+      this.inside && this.tries % 2 === 0 ? ANSWER_AGAIN_MS : ANSWER_MS,
+    );
     let opened = false;
     socket.onopen = () => {
       opened = true;
@@ -111,6 +134,7 @@ export class RoomLine {
   }
 
   private hear(data: unknown) {
+    this.heardAt = Date.now();
     if (data instanceof ArrayBuffer) {
       if (data.byteLength > 1) this.ears.voice(new Uint8Array(data));
       return;
@@ -146,6 +170,47 @@ export class RoomLine {
     this.tries += 1;
   }
 
+  /** Nothing was heard for a while: is the way to the server still there? */
+  private readonly listen = () => {
+    const now = Date.now();
+    if (!this.ready() || now - this.heardAt < SILENT_MS) return;
+    if (now - this.askedAt < ASK_AGAIN_MS) return;
+    const { socket } = this;
+    this.askedAt = now;
+    const gone = () => {
+      // Something came meanwhile, or it is another line by now.
+      if (socket !== this.socket || this.heardAt >= now || !this.ready())
+        return;
+      this.failed(socket!);
+    };
+    this.ask().then((there) => {
+      if (there) return;
+      // One word may be lost: only two in a row mean something.
+      this.ask().then((still) => {
+        if (!still) gone();
+      }, gone);
+    }, gone);
+  };
+  /** Any answer will do, also that there is no such page. */
+  private async ask(): Promise<boolean> {
+    if (typeof fetch !== 'function') return true;
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), ASKED_MS);
+    try {
+      await fetch(this.urls[this.at]!.replace(/^ws/, 'http'), {
+        mode: 'no-cors',
+        cache: 'no-store',
+        credentials: 'omit',
+        signal: stop.signal,
+      });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   private offline = () => {
     if (this.socket) this.failed(this.socket);
   };
@@ -172,6 +237,7 @@ export class RoomLine {
 
   private stop() {
     this.over = true;
+    clearInterval(this.watch);
     this.drop();
     globalThis.removeEventListener?.('offline', this.offline);
     globalThis.removeEventListener?.('online', this.online);
