@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Group } from 'three';
 import type { Camera, WebGLRenderer } from 'three';
+import { z } from 'zod';
 import { MINIGAMES } from '../../minigames/registry';
 import { MiniGameRunner } from '../../minigames/runner';
 import type { MiniGameId } from '../../minigames/schema';
@@ -35,6 +36,16 @@ import type {
   SharedGame,
   SharedSession,
 } from '../contract';
+import {
+  NEXT,
+  NO_BREAK,
+  ended,
+  expect,
+  keptFor,
+  regroup,
+  useAgainStore,
+} from '../again';
+import type { Kept } from '../again';
 import type { Match, Peer } from '../protocol';
 import {
   choiceOf,
@@ -82,6 +93,16 @@ const FADE_MS = 280;
  */
 const SET = '~set',
   ASK = '~ask';
+
+const keptSchema = z.object({
+  seed: z.number().int().min(0),
+  state: z.unknown(),
+});
+/** What came over the line; the game itself looks at its own part. */
+const keptOf = (raw: unknown): Kept | undefined => {
+  const k = keptSchema.safeParse(raw).data;
+  return k && { seed: k.seed, state: k.state };
+};
 
 /** 'in' the match of the room, 'solo' against the computer, or you only 'watch'. */
 type Part = 'in' | 'solo' | 'watch';
@@ -162,6 +183,10 @@ export class Host {
   private court: Match | undefined;
   private part: Part = 'in';
   private settings: Settings | undefined;
+  /** From the match before, which this one goes on. */
+  private kept: Kept | undefined;
+  /** Since when a friend waits to come in. */
+  private comes = 0;
   /** The grounds and the places beside them; `null` when they could not be fetched. */
   private sides: typeof import('./beside') | null | undefined;
   private looked = 0;
@@ -211,14 +236,26 @@ export class Host {
       if (match.host === useRoomStore.getState().you) this.tellSettings(match);
       return true;
     }
+    if (event.k === NEXT) {
+      if (from === useRoomStore.getState().leader) expect(match.id);
+      return true;
+    }
     if (event.k !== SET) return false;
     const s = 's' in event && settingsSchema.safeParse(event.s).data;
-    if (s && from === match.host) this.settings ??= tidy(from, s);
+    if (s && from === match.host && !this.settings) {
+      this.settings = tidy(from, s);
+      this.kept = 'kept' in event ? keptOf(event.kept) : undefined;
+    }
     return true;
   }
   private tellSettings(match: Match) {
     this.settings ??= this.chosen(match);
-    wire.sendPlay({ k: SET, s: this.settings });
+    this.kept ??= keptFor(match.id);
+    wire.sendPlay({
+      k: SET,
+      s: this.settings,
+      ...(this.kept && { kept: this.kept }),
+    });
   }
   private chosen(match: Match): Settings {
     const { settings } = useSideStore.getState();
@@ -256,7 +293,8 @@ export class Host {
     this.broughtAt = -Infinity;
     this.queue = [];
     this.listener = undefined;
-    this.settings = undefined;
+    this.settings = this.kept = undefined;
+    this.comes = 0;
     this.waits = this.asked = 0;
   }
 
@@ -407,20 +445,24 @@ export class Host {
       if (match?.id !== this.id) {
         const { id, title } = games.active;
         this.stop();
+        // The next match follows at once.
+        const goesOn = useAgainStore.getState().on && !this.left;
         useMiniGameStore.setState({
           active: undefined,
           hud: undefined,
-          last: {
-            id,
-            title,
-            summary:
-              this.part === 'watch'
-                ? 'The game you watched is over.'
-                : you
-                  ? 'The game is over for everybody.'
-                  : 'You are no longer in the room, so the game ended.',
-            finished: !this.left,
-          },
+          last: goesOn
+            ? undefined
+            : {
+                id,
+                title,
+                summary:
+                  this.part === 'watch'
+                    ? 'The game you watched is over.'
+                    : you
+                      ? 'The game is over for everybody.'
+                      : 'You are no longer in the room, so the game ended.',
+                finished: !this.left,
+              },
         });
         return;
       }
@@ -602,16 +644,23 @@ export class Host {
     const look = () => this.look();
     const now = () => this.court;
     const settings = this.settings!;
+    const { kept } = this;
     const watching = this.part === 'watch';
     known.clear();
     remember();
+    let source: Match | undefined;
     let match = first;
     return {
       ...ctx,
       /** With the host and the teams of this moment. */
       get match() {
         look();
-        if (now()?.id === first.id) match = now()!;
+        const next = now();
+        if (next?.id === first.id && next !== source) {
+          source = next;
+          // The toss of the match before still counts.
+          match = kept ? { ...next, seed: kept.seed } : next;
+        }
         return match;
       },
       you,
@@ -645,6 +694,7 @@ export class Host {
         return namesOf(first.host, settings.names);
       },
       watching,
+      ...(kept && { kept: kept.state }),
       onEvent: (fn) => {
         this.listener = fn;
         const waiting = this.queue;
@@ -674,6 +724,8 @@ export class Host {
       });
     const result = session.result();
     if (result) {
+      const { match } = useRoomStore.getState();
+      if (this.part === 'in' && match) ended(match);
       this.stop();
       this.over = true;
       this.finished = performance.now();
@@ -692,6 +744,7 @@ export class Host {
       });
       return;
     }
+    this.letIn(session);
     this.hudTimer += delta;
     // A bar one has to stop must not lag behind.
     const quick =
@@ -705,6 +758,23 @@ export class Host {
     const { you, pick } = useRoomStore.getState();
     if (this.court && you)
       showTurn((session as SharedSession).turnSign?.(), this.court, you, pick);
+  }
+
+  /** The leader's page: friends who wait come in at the next break. */
+  private letIn(session: SharedSession) {
+    const { comers, on } = useAgainStore.getState();
+    const { match, you, leader } = useRoomStore.getState();
+    if (!comers.length || on || this.part !== 'in' || !match) {
+      this.comes = 0;
+      return;
+    }
+    if (you !== leader) return;
+    const now = performance.now();
+    this.comes ||= now;
+    const state = session.carriesOn?.(now - this.comes > NO_BREAK);
+    if (state === undefined) return;
+    const seed = this.kept?.seed ?? match.seed;
+    regroup(match, comers, { seed, state });
   }
 
   /** The world goes, or the player leaves everything. */

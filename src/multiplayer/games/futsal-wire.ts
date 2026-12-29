@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { FutsalEvent as Told, Who } from '../../minigames/futsal/events';
 import type { RestartKind, Team } from '../../minigames/futsal/rules';
 import type { Match } from '../protocol';
+import { callSchema } from './calls';
 
 // What friends on one futsal pitch tell each other, in whole numbers:
 // centimetres, hundredths of a radian and centimetres a second, along and
@@ -213,6 +214,22 @@ export const futsalEvent = z.discriminatedUnion('k', [
   /** A trick with the ball, and who fell for it; a slide, and which way. */
   z.strictObject({ k: z.literal('feint'), c: count, how: motion, past: man }),
   z.strictObject({ k: z.literal('slide'), c: count, yaw: angle }),
+  /**
+   * From the leader, just before he tells of goal number `n`: the foot was so long
+   * before the line (1/100 s; null: no shot), from so far (m). Every computer finds
+   * the moment on its own tape. Pages from before 30 December 2026 do not know
+   * this word nor the next two and leave them out.
+   */
+  z.strictObject({
+    k: z.literal('goal'),
+    n: int(1, 1998),
+    ago: int(0, 1000).nullable(),
+    far: metres,
+  }),
+  /** The replay of goal number `n` may end for me; it does when all say so. */
+  z.strictObject({ k: z.literal('skip'), n: int(1, 1998) }),
+  /** A quick call (calls.ts). */
+  z.strictObject({ k: z.literal('say'), w: callSchema }),
 ]);
 export type FutsalEvent = z.infer<typeof futsalEvent>;
 export type FutsalState = Extract<FutsalEvent, { k: 's' }>;
