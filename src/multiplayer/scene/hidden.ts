@@ -12,7 +12,7 @@ export class Hiding {
     for (const id of ids) hiddenFriends.add(id);
   }
   /** @param here those who play now. @param time of the match (s). */
-  update(here: ReadonlySet<string>, time: number): void {
+  update(here: ReadonlySet<string | undefined>, time: number): void {
     for (const id of this.ids)
       if (here.has(id)) {
         hiddenFriends.add(id);

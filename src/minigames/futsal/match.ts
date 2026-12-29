@@ -402,8 +402,8 @@ export class FutsalMatch implements Session {
   protected readonly entrance: Entrance;
   protected readonly referee: Referee;
   protected readonly replay: MatchTape;
-  /** The slow replay of a goal; only when one plays alone. */
-  private readonly repeat: Replay | undefined;
+  /** The slow replay of a goal. */
+  protected readonly repeat: Replay | undefined;
   private readonly shelters: Shelters;
   private readonly moves: F.Variants;
   private readonly sharpAgain: () => void;
@@ -521,9 +521,9 @@ export class FutsalMatch implements Session {
   private passer: Man | undefined;
   private shotFrom: Man | undefined;
   private shotHow: Kicked = 'laces';
-  private shotFar = 0;
+  protected shotFar = 0;
   /** Seconds since the last shot left the foot. */
-  private shotAgo = 9;
+  protected shotAgo = 9;
   private posted = false;
   private counted = 11;
   /** Feints: until the next one, how many lately, and the run after it. */
@@ -612,7 +612,7 @@ export class FutsalMatch implements Session {
       this.shown,
       this.pitch.goals.flatMap((g) => g.nets),
     );
-    if (ctx.renderer && !ctx.cast)
+    if (ctx.renderer && (!ctx.cast || this.shares))
       this.repeat = new Replay(this.replay, stage, this.shown);
     this.sharpAgain = ctx.renderer ? lighterPicture() : () => {};
     this.pause = new Pause(
@@ -3994,17 +3994,33 @@ export class FutsalMatch implements Session {
     );
   }
   private seenGoals = 0;
+  /** Friends see the replay all together. */
+  protected get shares() {
+    return false;
+  }
   /** What begins the slow replay of the goal that has just been scored. */
-  private onceMore(own: boolean) {
-    const { replay: tape, repeat, stage, ball, goalWord } = this;
-    const line = tape.now;
+  protected onceMore(own: boolean): () => boolean {
+    const line = this.replay.now;
     const shot = !own && this.shotAgo < LONG_AGO;
     const kick = line - (shot ? this.shotAgo : 0.8);
-    const end = stage.a(ball.x, ball.z) > 0 ? 1 : -1;
     const behind = (this.seenGoals += 1) % 2 === 0;
-    const title = shot
-      ? `${goalWord === 'You scored!' ? 'Your goal' : goalWord}, ${Math.round(this.shotFar)} m`
-      : goalWord;
+    const far = shot ? this.shotFar : undefined;
+    return () => this.showGoal({ line, kick, behind, far });
+  }
+  /** `line`, `kick`: moments of the tape; `far`: from how far it was shot (m). */
+  protected showGoal(goal: {
+    line: number;
+    kick: number;
+    behind: boolean;
+    far: number | undefined;
+  }): boolean {
+    const { replay: tape, repeat, stage, ball, goalWord, shares } = this;
+    const { line, kick, behind, far } = goal;
+    const end = stage.a(ball.x, ball.z) > 0 ? 1 : -1;
+    const title =
+      far === undefined
+        ? goalWord
+        : `${goalWord === 'You scored!' ? 'Your goal' : goalWord}, ${Math.round(far)} m`;
     const at = tape.thingAt(kick, 0, new Vector3());
     const cues = [
       {
@@ -4016,18 +4032,12 @@ export class FutsalMatch implements Session {
         play: () => stage.sound('goal-net', ball, { strength: 0.7 }),
       },
     ];
-    return () =>
-      repeat!.begin(
-        title,
-        goalAngles(tape, this.pitch, {
-          end,
-          kick,
-          line,
-          free: this.party!.freeSide,
-          behind,
-        }),
-        { cues },
-      );
+    const { freeSide: free } = this.party!;
+    return repeat!.begin(
+      title,
+      goalAngles(tape, this.pitch, { end, kick, line, free, behind }),
+      { cues, shared: shares },
+    );
   }
   /** Men hug and shake hands with men only. */
   protected manly(m: Man) {

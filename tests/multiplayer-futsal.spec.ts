@@ -441,6 +441,9 @@ function complaints(pages: Page[]) {
   for (const page of pages) {
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
+      // After 8 silent seconds the page asks whether the server is still there
+      // (net/line.ts); its 404 is the answer yes.
+      if (m.location().url === `${ROOMS.replace(/^ws/, 'http')}/`) return;
       if (m.type() === 'error' || /OUT_OF_MEMORY|CONTEXT_LOST/.test(m.text()))
         errors.push(m.text());
     });

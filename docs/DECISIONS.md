@@ -1090,6 +1090,12 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Own picture:** 206 × 256 pixels, drawn anew, so that place and camera are not in it. It has its own key in this browser, is not in the save and is in no message. It is shown on the card and on the first page of the phone.
 - **Lists:** the department list is the browser's own `select` in the look of the card (`appearance: base-select`, Chrome and Edge). Firefox and Safari still show their own list in the card's colours. Scarf and cut are buttons now.
 
+## Futsal and cricket in a room (30 December 2026)
+
+- **Replay for all.** A tape is never sent. In futsal the leader sends one line, `goal`: how long before the line the foot was at the ball. Every page finds on its own tape when the ball crossed the line, so all see the same pictures equally long after the leader. One key alone ends nothing: when all have pressed one (`skip`), it ends for all. If the leader plays again, it ends everywhere. In cricket every page shows its own replay of the same ball; the next ball ends it.
+- **A friend comes in, and one more match** (`src/multiplayer/again.ts`). The room server cannot change the teams of a match. So the leader's page ends it at the next break, offers the same game again, the pages say yes by themselves, and the new match takes over score, half and clock (futsal) or the balls so far (cricket). The waiting friend comes in after 25 seconds at the latest. No new server is needed. A page from before this day does not say yes by itself: after 7 seconds it is an ordinary offer, and the match begins from zero.
+- **Left out:** changing the team during a match. It is possible on the start screen.
+- New messages are new kinds, never new fields of old ones: older pages leave them out.
 ## 30 December 2026: clothes that move a little, and joins between movements
 
 - **Hems swing** (`src/realism/people-cloth.ts`): the free part of a kameez or an apron below the waist, and the loose legs of a shalwar below that hem. They trail behind the legs, swing on after a stop, open a little in a turn and stir in the wind. This replaces "clothes do not swing by themselves" from before.

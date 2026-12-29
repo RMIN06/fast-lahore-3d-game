@@ -12,6 +12,7 @@ import { useTutorialStore } from '../tutorials/store';
 import { keepsKey } from '../ui/arrow-focus';
 import { mayOpen, useFriendsStore } from './open';
 import { isIn } from './games/court';
+import { useAgainStore } from './again';
 import { useSideStore } from './side';
 import { useRoomStore } from './store';
 import { Lobby, SoloScreen } from './ui/Lobby';
@@ -22,6 +23,7 @@ import {
   WatchLine,
   WatchSign,
 } from './ui/Lines';
+import { AgainLine } from './ui/Again';
 import { Panel } from './ui/Panel';
 import { Phrases } from './ui/Phrases';
 import { TurnCard } from './ui/TurnCard';
@@ -166,9 +168,11 @@ export default function MultiplayerHud() {
     return () => window.removeEventListener('keydown', key);
   }, [inside, playing]);
 
+  // The next match begins by itself: no start screen in between.
+  const next = useAgainStore((s) => s.on);
   const words = offer && gameWords(offer.game, offer.mode);
   const start = Boolean(
-    words && you && lobby && !overlay && !playing && view !== 'panel',
+    words && you && lobby && !next && !overlay && !playing && view !== 'panel',
   );
   // The panel, the start card and the start screen for one have these keys too.
   const free = !overlay && (!view || view === 'phrases');
@@ -206,7 +210,10 @@ export default function MultiplayerHud() {
         {inside && <WatchSign />}
         {playing && !overlay && !watching && view !== 'panel' && <TurnCard />}
         {match && <TeamsLine key={match.id} match={match} />}
-        {offer && you && !start && <OfferLine offer={offer} keys={free} />}
+        {inside && !start && <AgainLine keys={free && !overlay} />}
+        {offer && you && !start && !next && (
+          <OfferLine offer={offer} keys={free} />
+        )}
         {inside && !playing && !start && !view && !watching && (
           <WatchLine keys={free} />
         )}

@@ -55,6 +55,8 @@ interface Friend {
   scores: Map<number, string>;
 }
 interface Options {
+  /** From the match before. */
+  kept?: unknown;
   /** Delay of the line, from and to (s). */
   lag?: readonly [number, number];
   seed?: number;
@@ -115,7 +117,7 @@ function hands(f: Friend) {
 
 function room(
   friends: number,
-  { lag = [0.06, 0.06], seed, rows, names, botFirst }: Options = {},
+  { lag = [0.06, 0.06], seed, rows, names, botFirst, kept }: Options = {},
 ) {
   const all: Member[] = Array.from({ length: friends }, (_, i) => ({
     id: `p${i + 1}`,
@@ -195,6 +197,7 @@ function room(
       },
       ...(rows && { choice: (row: string) => rows[row] }),
       ...(names && { teamNames: names }),
+      ...(kept !== undefined && { kept }),
       watching,
     } satisfies SharedContext;
     robot.now = now;
@@ -441,6 +444,45 @@ describe('those who watch', () => {
     const at = r.list.map((f) => f.game.at);
     expect(Math.max(...at) - Math.min(...at)).toBeLessThan(2);
     expect([...differ]).toEqual([]);
+    r.dispose();
+  }, 200_000);
+});
+
+describe('a friend comes in during the match', () => {
+  test('the balls so far count, and all play it to the end together', () => {
+    const before = room(3, { seed: 8 });
+    before.run(60);
+    const g = before.list[0]!.game;
+    const kept = g.carriesOn(true) as { log: string };
+    expect(kept.log.length).toBeGreaterThan(1);
+    before.dispose();
+    const r = room(4, { seed: 8, kept });
+    expect(r.list.map((f) => f.game.log)).toEqual(
+      Array.from({ length: 4 }, () => kept.log),
+    );
+    expect(r.list[0]!.game.at).toBe(kept.log.length);
+    r.run(900);
+    expect(same(r).startsWith(kept.log)).toBe(true);
+    r.dispose();
+  }, 200_000);
+  test('nobody is interrupted in the middle of a ball', () => {
+    const r = room(2, { seed: 8 });
+    let asked = 0;
+    r.run(40, ({ game }) => {
+      if (game.phase !== 'play' && game.phase !== 'runup') return;
+      if (game.log.length > game.at) return;
+      asked += 1;
+      expect(game.carriesOn(false)).toBeUndefined();
+    });
+    expect(asked).toBeGreaterThan(0);
+    r.dispose();
+  }, 200_000);
+  test('a quick call is seen on every screen', () => {
+    const r = room(4, { seed: 8 });
+    r.run(3);
+    r.list[2]!.game['shouts'].press('watch');
+    r.run(0.3);
+    for (const f of r.list) expect(f.game['shouts'].of('p3')).toBe('Careful!');
     r.dispose();
   }, 200_000);
 });

@@ -48,7 +48,9 @@ describe('words of the friends screens', () => {
       howTo('futsal', '3v3', view)!.keys.map(([key]) => key);
     // A game for one before it had another view, and there one changes players.
     showKeysOf('behind');
-    expect(futsal(0)).toEqual(['W A S D', 'J', 'K', 'Space', 'Shift', 'V']);
+    // The last one: the quick calls, only with friends.
+    const own = ['W A S D', 'J', 'K', 'Space', 'Shift', 'V', 'Q R G X'];
+    expect(futsal(0)).toEqual(own);
     expect(futsal(1)).toContain('Hold left mouse');
     expect(futsal(1)).toContain('V');
     expect(futsal(1)).not.toContain('E');
