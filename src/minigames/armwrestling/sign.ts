@@ -65,11 +65,13 @@ export const keyOf = (r: Reading, line: string, name: string) =>
     name,
   ].join('|');
 
-export const GREEN = '#7dff9b',
-  BLUE = '#8fc0ff',
-  RED = '#ff7a6b';
-const PAPER = '#f3eee4',
-  DIM = '#f3eee433';
+// The colours of the campus interface (src/ui/look.css): a canvas has no variables.
+export const GREEN = '#8cf066',
+  BLUE = '#3fdcd2',
+  RED = '#ff7d94';
+const PAPER = '#fff7ea',
+  DIM = '#fff7ea33',
+  DUSK = '#1d1335';
 const DIAL = {
   x: 320,
   y: 212,
@@ -95,10 +97,10 @@ export function drawSign(
   const { w, h } = SIGN;
   c.beginPath();
   c.roundRect(3, 3, w - 6, h - 6, 30);
-  c.fillStyle = '#0c1130d9';
+  c.fillStyle = `${DUSK}d9`;
   c.fill();
   c.lineWidth = 3;
-  c.strokeStyle = r.word === 'PUSH' && r.lit ? GREEN : '#f3eee440';
+  c.strokeStyle = r.word === 'PUSH' && r.lit ? GREEN : '#fff7ea40';
   c.stroke();
 
   // The arc: the part of whoever is ahead is filled from the middle.
@@ -126,7 +128,7 @@ export function drawSign(
   c.fillStyle = PAPER;
   c.fill();
   c.lineWidth = 5;
-  c.strokeStyle = '#0c1130';
+  c.strokeStyle = DUSK;
   c.stroke();
 
   c.textBaseline = 'middle';

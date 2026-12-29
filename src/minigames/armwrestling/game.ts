@@ -21,6 +21,8 @@ import type {
 import { OPPONENTS, Round, ROUNDS_TO_WIN } from './rules';
 import type { Hit, OpponentId } from './rules';
 import { aside, Glasses, lively } from './around';
+import { Banner } from '../board/ending';
+import type { Words } from '../board/ending';
 import { drawSign, keyOf, read, SIGN, WIDE_AT_720 } from './sign';
 import { after, bounce, END, falling, glances, pace } from './strain';
 import type { Situation } from './strain';
@@ -58,9 +60,10 @@ const VIEW: View = {
 /** The most the picture leans to the losing side (rad). */
 const TILT = 0.07;
 /** Where the sign hangs: over the hands, between the two heads. */
-const SIGN_AT = new THREE.Vector3(-0.17, 1.385, 0);
-const RING = 0.17,
-  WIDE = 0.42;
+const SIGN_AT = new THREE.Vector3(-0.17, 1.455, 0);
+/** The ring round the hands, and how much wider the closing one sets out. */
+const RING = 0.15,
+  WIDE = 0.24;
 const WORDS: Record<Hit, string> = {
   perfect: 'Exactly right!',
   good: 'Good push.',
@@ -70,12 +73,12 @@ const WORDS: Record<Hit, string> = {
 /** Under the big word on the sign. */
 const HOW = { PUSH: 'left click · Space', HOLD: 'right button · F' } as const;
 /** Colours on the dark sign: yours, and theirs. */
-const MINE = '#ff9d8a',
+const MINE = '#ffb224',
   THEIRS = { easy: '#8cc4ee', medium: '#d9ae7c', strong: '#a9c4ae' };
-const WHITE = new THREE.Color('#ffffff'),
-  GREEN = new THREE.Color('#7dff9b'),
-  AMBER = new THREE.Color('#ffb347'),
-  RED = new THREE.Color('#ff5a4a');
+const WHITE = new THREE.Color('#fff7ea'),
+  GREEN = new THREE.Color('#8cf066'),
+  AMBER = new THREE.Color('#ffb224'),
+  RED = new THREE.Color('#ff5d7a');
 
 /** Two keys for the whole match: which one is wanted stands over the hands. */
 export const KEYS = [
@@ -113,6 +116,8 @@ export class ArmSession implements Session {
   /** Matches won and played against each opponent. */
   readonly record = { won: 0, played: 0 };
   private best = -1;
+  /** Seconds the question at the end has been open. */
+  private asked = 0;
   /** Protected parts are for friends who play together. */
   protected readonly root = new THREE.Group();
   private readonly marks = new THREE.Group();
@@ -124,6 +129,8 @@ export class ArmSession implements Session {
   private readonly undoBody: () => void;
   private readonly undoCrowd: () => void;
   protected readonly crowd: Watchers;
+  /** The big words at the end of a match. */
+  readonly banner = new Banner();
   private readonly ringShape = new THREE.RingGeometry(0.93, 1, 72);
   private readonly target: THREE.Mesh<
     THREE.RingGeometry,
@@ -336,6 +343,11 @@ export class ArmSession implements Session {
     this.sound(well ? 'ball-catch' : 'ui-error', hit === 'perfect' ? 0.9 : 0.5);
   }
   private keyDown(code: string, again: boolean) {
+    // After a match: the same one again, once its end has been seen.
+    if (code === 'Enter' && this.phase === 'ask') {
+      if (!again && this.banner.title && this.asked > 1.2) this.choose(1);
+      return true;
+    }
     if (code === 'Space' || code === 'Enter') {
       if (!again) this.push();
       return true;
@@ -382,6 +394,13 @@ export class ArmSession implements Session {
     } else if (this.phase === 'play') this.play(dt);
     else if (this.phase === 'down' && this.t > END.next) this.after();
     else if (this.phase === 'ask' && chosen) this.choose(chosen);
+    if (this.phase !== 'ask') {
+      this.asked = 0;
+      if (this.banner.title) this.banner.hide();
+    } else {
+      if (!this.asked) this.banner.show(this.ending());
+      this.asked += dt;
+    }
     this.draw(dt);
     this.film(dt);
   }
@@ -390,6 +409,21 @@ export class ArmSession implements Session {
   protected after() {
     if (Math.max(...this.wins) >= this.toWin) this.phase = 'ask';
     else this.next();
+  }
+
+  /** The words over the table when the match is decided. */
+  protected ending(): Words {
+    const [a, b] = this.wins;
+    return {
+      mood: a > b ? 'win' : 'lose',
+      title: a > b ? 'You won' : `${this.name} won`,
+      line: `${a} : ${b} in rounds`,
+      keys: [
+        ['Enter', 'once more'],
+        ['2', 'the next one'],
+        ['3', 'enough'],
+      ],
+    };
   }
 
   protected play(dt: number) {
@@ -579,6 +613,8 @@ export class ArmSession implements Session {
       ring.scale.setScalar(
         Math.max(0.05, RING + WIDE * (1 - beat.t / beat.at)),
       );
+      // It comes out of nothing, so that no face stands behind a hard circle.
+      ring.material.opacity = 0.2 + 0.8 * Math.min(1, beat.t / beat.at);
       return;
     }
     // The opponent pushes: a full ring that gets smaller while it lasts.
@@ -586,6 +622,7 @@ export class ArmSession implements Session {
     const left = now ? 1 - (beat.t - beat.at) / o.seconds : 1;
     target.material.color.copy(now ? RED : AMBER);
     ring.material.color.copy(this.holding ? GREEN : now ? RED : AMBER);
+    ring.material.opacity = 1;
     ring.visible = true;
     ring.scale.setScalar(
       RING * (1.15 + 0.6 * left) + (now ? 0 : 0.015 * Math.sin(this.time * 18)),
@@ -675,6 +712,7 @@ export class ArmSession implements Session {
   }
 
   dispose() {
+    this.banner.hide();
     this.pointing.dispose();
     this.crowd.dispose();
     this.undoCrowd();
