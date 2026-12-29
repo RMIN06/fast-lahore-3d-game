@@ -124,6 +124,8 @@ export class Rival {
   private chin = 0;
   private t = 0;
   private glance = 0;
+  /** Seconds until he next looks across of his own accord. */
+  private across: number;
   private nodding = 0;
   private sigh = 0;
   private readonly eyes = new Vector3();
@@ -162,6 +164,8 @@ export class Rival {
     this.toTable(this.rest.right, this.hand);
     this.start.copy(this.hand);
     this.since = -9;
+    // Nobody at the same table looks up at the same moment as another.
+    this.across = 4 + side + look.id.length * 0.6;
   }
 
   /** The table's places are given for the far side. */
@@ -312,6 +316,12 @@ export class Rival {
     this.sigh = Math.max(0, this.sigh - dt);
     this.nodding = Math.max(0, this.nodding - dt);
     this.glance = Math.max(0, this.glance - dt);
+    // Now and then a look at you over the board, at uneven gaps.
+    this.across -= dt;
+    if (this.across <= 0) {
+      this.across = 6 + 5 * Math.abs(Math.sin(t * 2.3 + this.side));
+      if (!this.moving) this.glance = Math.max(this.glance, 1.1);
+    }
     const lean =
       this.lean -
       (this.glance > 0 ? 0.04 : 0) +
@@ -327,7 +337,8 @@ export class Rival {
     r.head[0]![1] =
       this.nodding > 0 ? 0.16 * Math.sin(this.nodding * 8.4) ** 2 : 0;
     r.head[0]![2] = sigh * 0.2 * Math.sin(this.sigh * 9);
-    r.head[0]![3] = 0.07 * chin;
+    // The head is never quite still.
+    r.head[0]![3] = 0.07 * chin + 0.035 * Math.sin(t * 0.23 + this.side);
     palm.divideScalar(k);
     r.handR[0]!.splice(1, 3, palm.x, palm.y, palm.z);
     b.copy(thumb).addScaledVector(fingers, 0.45);
@@ -341,7 +352,17 @@ export class Rival {
       -0.6 - 0.4 * chin + 0.35 * this.hold,
       0.35 - 0.3 * chin,
     );
-    r.curl[0]!.splice(1, 2, 0.28, 0.26 + 0.2 * this.hold + 0.5 * chin);
+    // Fingers that wait move: they close a little and open again.
+    const waits = (1 - this.hold) * (1 - chin);
+    r.curl[0]!.splice(
+      1,
+      2,
+      0.28 + 0.12 * Math.max(0, Math.sin(t * 0.9)) ** 3,
+      0.26 +
+        0.2 * this.hold +
+        0.5 * chin +
+        0.18 * waits * Math.max(0, Math.sin(t * 1.35 + 2)) ** 6,
+    );
     this.toTable(this.rest.left, a);
     athlete.local(a, b).divideScalar(k);
     r.handL[0]!.splice(1, 3, b.x, b.y, b.z);

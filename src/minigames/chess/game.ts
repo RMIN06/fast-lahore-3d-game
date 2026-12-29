@@ -964,7 +964,8 @@ export class ChessSession implements Session {
             : thinking
               ? `${this.name}’s move`
               : 'Your move';
-    const number = Math.floor(this.game.moves.length / 2) + 1;
+    const number = Math.floor(this.game.moves.length / 2) + 1,
+      made = Math.ceil(this.game.moves.length / 2);
     const status = !this.seat.root.visible
       ? 'Setting up the board…'
       : this.noticeFor > 0
@@ -972,7 +973,7 @@ export class ChessSession implements Session {
         : this.phase === 'side'
           ? `Against ${this.name}: ${LEVEL_NAMES[this.level]}`
           : this.game.end
-            ? `After ${number === 1 ? 'one move' : `${Math.ceil(this.game.moves.length / 2)} moves`}.`
+            ? `After ${made === 1 ? 'one move' : `${made} moves`}.`
             : `Move ${number}`;
     return {
       score,

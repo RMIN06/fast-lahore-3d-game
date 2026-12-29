@@ -987,7 +987,7 @@ export class CarromSession implements Session {
   private keys(): NonNullable<MiniGameHud['keys']> {
     if (this.phase === 'over')
       return [
-        ['1 / Enter', this.matchOver ? 'new match' : 'next board'],
+        ['1', this.matchOver ? 'new match' : 'next board'],
         ['2', 'leave the table'],
       ];
     if (this.phase === 'charge')

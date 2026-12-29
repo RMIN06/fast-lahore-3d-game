@@ -326,7 +326,8 @@ export class TableLight {
           }
           { IncidentLight tl; tl.visible = true;
             tl.direction = normalize((viewMatrix * vec4(uKeyDir, 0.0)).xyz);
-            tl.color = uKeyColor * tOn.r;
+            // A pool of light: brightest over the game, falling off to the rim.
+            tl.color = uKeyColor * tOn.r * mix(1.04, 0.7, smoothstep(0.2, 0.85, length(vTable.xz)));
             RE_Direct(tl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }`,
         )
         .replace(

@@ -546,7 +546,7 @@ class Guide {
     const strip = new THREE.PlaneGeometry(1, 1)
       .rotateX(-Math.PI / 2)
       .translate(0, 0, -0.5); // runs from 0 along -z
-    const pale = flat('#0b6b70', 0.75);
+    const pale = flat('#0b6b70', 0.92);
     for (let i = 0; i < 2; i += 1) this.legs.push(new THREE.Mesh(strip, pale));
     this.ghost = new THREE.Mesh(
       new THREE.RingGeometry(BOARD.striker - 0.0012, BOARD.striker, 40).rotateX(
@@ -640,7 +640,7 @@ class Guide {
         dx,
         dz,
         l - from - (i === line.points.length - 2 ? BOARD.striker : 0),
-        i === 0 ? 0.0036 : 0.002,
+        i === 0 ? 0.0052 : 0.0028,
       );
     });
     const end = line.points.at(-1)!;
@@ -657,8 +657,8 @@ class Guide {
         end[1] + az * BOARD.striker,
         ax,
         az,
-        0.04,
-        0.0022,
+        0.045,
+        0.0032,
       );
     }
     if (line.coin && !bad) {
@@ -670,7 +670,7 @@ class Guide {
         dx,
         dz,
         run ? Math.max(0.02, run.length - BOARD.coin) : 0.07,
-        0.0042,
+        0.006,
       );
       if (run?.pocket) {
         this.home.visible = true;
