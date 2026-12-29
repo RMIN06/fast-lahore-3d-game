@@ -36,10 +36,13 @@ async function open(
   return errors;
 }
 const replay = (page: Page) => page.getByTestId('replay');
-const shows = (page: Page) =>
-  expect(replay(page)).toHaveAttribute('data-state', 'shows', {
+const shows = async (page: Page) => {
+  await expect(replay(page)).toHaveAttribute('data-state', 'shows', {
     timeout: 40_000,
   });
+  // A key in the first moment still belongs to the match (DEAF): nobody is that fast.
+  await page.waitForTimeout(500);
+};
 const ended = (page: Page, timeout = 5000) =>
   expect(replay(page)).toHaveAttribute('data-state', 'off', { timeout });
 
