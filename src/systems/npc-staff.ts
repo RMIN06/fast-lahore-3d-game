@@ -143,7 +143,11 @@ export function* addStaff(
   const { campus, layouts } = info;
   const { walk, roll, real, gate } = tools;
   const lasting =
-    (name: string, real_: readonly [number, number], fast: readonly [number, number] = WORK_FAST) =>
+    (
+      name: string,
+      real_: readonly [number, number],
+      fast: readonly [number, number] = WORK_FAST,
+    ) =>
     (k: number) => {
       const [least, most] = real ? real_ : fast;
       return least + roll(`${name}:${k}`) * (most - least);
