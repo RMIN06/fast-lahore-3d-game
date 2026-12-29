@@ -66,12 +66,14 @@ node scripts/lobby-load.mjs ws://127.0.0.1:8788 150     # 150 people who talk, a
 
 ## Switching it on
 
+In the folder of the repository, in this order:
+
 1. `npx wrangler@4.177.0 login` and log in in the browser. Use the account that has the rooms, or another one (see "Free plan").
 2. `npx wrangler@4.177.0 deploy --config src/multiplayer/server/lobby.jsonc`. It prints an address like `https://fast-lahore-lobby.<name>.workers.dev`.
-3. On Vercel, project of the game, Settings, Environment Variables, for Production: `VITE_LOBBY_URL` = `wss://fast-lahore-lobby.<name>.workers.dev,wss://fast-lahore-lobby.<name>.workers.dev:8443` (without `/lobby` at the end). Why two: `docs/MULTIPLAYER.md`, "Opening it for players".
-4. Publish the game again. The variable counts only for a new build.
-5. `node scripts/lobby-check.mjs wss://fast-lahore-lobby.<name>.workers.dev` must end with `ALL OK`. Better before step 3: then the players never see a lobby that does not work.
-6. Look: open the game in two browsers, "Online 2" must be there, then a name, a line and an invitation.
+3. `node scripts/lobby-check.mjs wss://fast-lahore-lobby.<name>.workers.dev` must end with `ALL OK`. Until then no player knows of the lobby, so a fault here hurts nobody.
+4. On Vercel, project of the game, Settings, Environment Variables, for Production: `VITE_LOBBY_URL` = `wss://fast-lahore-lobby.<name>.workers.dev,wss://fast-lahore-lobby.<name>.workers.dev:8443` (without `/lobby` at the end). Why two: `docs/MULTIPLAYER.md`, "Opening it for players".
+5. Publish the game again. The variable counts only for a new build.
+6. Look: open the game in two browsers, "Online 2" must be there, then a name, a line, the sign "looks for players" and an invitation.
 
 If the game gets another address, it must also stand in `ALLOWED_ORIGINS` in `lobby.jsonc`, and step 2 again.
 
