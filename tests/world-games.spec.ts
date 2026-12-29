@@ -246,8 +246,8 @@ test('rain dash: from roof to roof to the goal', async ({ page }) => {
   });
   await expect(page.getByText(/pages dry in/)).toBeVisible();
   await expectBack(page, 'raindash', 'finished', before);
-  // Another round from the card.
-  await page.getByTestId('mg-again').click();
+  // Another round: Enter on the result is enough.
+  await page.keyboard.press('Enter');
   await expect(card(page)).toBeVisible({ timeout: 30_000 });
   await leave(page);
   await expectBack(page, 'raindash', 'exited', before);
