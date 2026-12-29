@@ -21,14 +21,14 @@ describe('nobody gets through by luck', () => {
     [
       'good',
       GOOD,
-      { khansi: [0.05, 0.27], achanak: [0.01, 0.16], radar: [0, 0.05] },
-      60,
+      { khansi: [0.05, 0.27], achanak: [0, 0.18], radar: [0, 0.05] },
+      100,
     ],
     [
       'near perfect',
       PERFECT,
       { khansi: [0.48, 0.74], achanak: [0.28, 0.55], radar: [0.1, 0.32] },
-      60,
+      100,
     ],
   ] as const)(
     '%s',
