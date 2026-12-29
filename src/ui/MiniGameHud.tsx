@@ -269,7 +269,7 @@ function BoardPanel({
       data-testid="minigame-hud"
       data-state={board.state}
     >
-      <h2>{title}</h2>
+      {hud.score !== title && <h2>{title}</h2>}
       {board.players.length > 0 && (
         <ul className="board-panel__players">
           {board.players.map((p, i) => (
