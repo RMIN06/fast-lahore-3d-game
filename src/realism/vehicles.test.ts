@@ -83,17 +83,17 @@ describe('near and far lists', () => {
 });
 
 describe('parked vehicles', () => {
-  test('about 70 cars and 195 bikes, 22 of them at Gate-3', () => {
-    expect(cars.length).toBeGreaterThan(60);
-    expect(cars.length).toBeLessThan(85);
-    expect(south.vehicles!.length - cars.length).toBeGreaterThan(160);
+  test('a full car park: about 118 cars and 263 bikes, 22 of them at Gate-3', () => {
+    expect(cars.length).toBeGreaterThan(105);
+    expect(cars.length).toBeLessThan(130);
+    expect(south.vehicles!.length - cars.length).toBeGreaterThan(240);
     const [x, z] = campus.gates.find((g) => g.id === 'G3')!.position;
     expect(
       south.vehicles!.filter(
         (v) => v.kind === 'bike' && Math.hypot(v.x - x, v.z - z) < 25,
       ),
     ).toHaveLength(22);
-    expect(south.vehicles!.length - cars.length).toBeLessThan(210);
+    expect(south.vehicles!.length - cars.length).toBeLessThan(290);
   });
   test('cars do not touch each other', () => {
     const hits: string[] = [];
