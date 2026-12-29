@@ -10,7 +10,12 @@ const SHOTS = process.env.SHOTS_DIR ?? 'test-results';
 /** The goal of the day of this test: the clock of the page is set to a day of it. */
 const DAILY = 'over-20';
 
-async function open(page: Page, game: 'futsal' | 'cricket', mode: string) {
+async function open(
+  page: Page,
+  game: 'futsal' | 'cricket',
+  mode: string,
+  before?: () => Promise<void>,
+) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await startNewGame(page);
@@ -22,6 +27,7 @@ async function open(page: Page, game: 'futsal' | 'cricket', mode: string) {
     (document.activeElement as HTMLElement | null)?.blur(),
   );
   await page.waitForTimeout(1500);
+  await before?.();
   await page.keyboard.press('KeyP');
   const phone = page.getByRole('dialog', { name: 'Phone' });
   await phone.getByRole('tab', { name: 'Games' }).click();
@@ -122,32 +128,33 @@ test('a wicket comes back slowly; the goal of the day stands on the card and cou
 }) => {
   test.setTimeout(300_000);
   // A day with a goal in cricket; time goes on as always.
-  await page.addInitScript((id) => {
+  await page.addInitScript(() => {
     const real = Date.now;
     let ahead = 0;
     Date.now = () => real() + ahead;
     Object.assign(window, { dayOn: (days: number) => (ahead = days * 864e5) });
-    void id;
-  }, DAILY);
-  const errors = await open(page, 'cricket', 'batting');
-  const text = await page.evaluate(async (id) => {
-    const path = '/src/systems/daily.ts';
-    const { dailyGoal } = await import(/* @vite-ignore */ path);
-    const { dayOn } = window as unknown as { dayOn: (d: number) => void };
-    for (let d = 0; d < 60; d += 1) {
-      dayOn(d);
-      if (dailyGoal().id === id) return dailyGoal().text as string;
-    }
-    return '';
-  }, DAILY);
-  expect(text).toBe('20 runs in one over');
-  // The card was opened on the day before: opened anew it has the goal.
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('KeyP');
-  const phone = page.getByRole('dialog', { name: 'Phone' });
-  await expect(phone.getByTestId('daily-phone')).toContainText(text);
-  await phone.getByRole('tab', { name: 'Games' }).click();
-  await phone.getByTestId('play-cricket-batting').click();
+  });
+  const text = '20 runs in one over';
+  const errors = await open(page, 'cricket', 'batting', async () => {
+    const found = await page.evaluate(async (id) => {
+      const path = '/src/systems/daily.ts';
+      const { dailyGoal } = await import(/* @vite-ignore */ path);
+      const { dayOn } = window as unknown as { dayOn: (d: number) => void };
+      for (let d = 0; d < 60; d += 1) {
+        dayOn(d);
+        if (dailyGoal().id === id) return dailyGoal().text as string;
+      }
+      return '';
+    }, DAILY);
+    expect(found).toBe(text);
+    // The phone says it first.
+    await page.keyboard.press('KeyP');
+    const phone = page.getByRole('dialog', { name: 'Phone' });
+    await expect(phone.getByTestId('daily-phone')).toContainText(text);
+    await page.screenshot({ path: `${SHOTS}/daily-phone.png` });
+    await page.keyboard.press('KeyP');
+    await expect(phone).toBeHidden();
+  });
   await expect(page.getByTestId('daily-goal')).toContainText(text);
   await page.screenshot({ path: `${SHOTS}/daily-card.png` });
   await startCricket(page);
@@ -160,15 +167,27 @@ test('a wicket comes back slowly; the goal of the day stands on the card and cou
       const { delivery, batPlane } = await from(
         '/src/minigames/cricket/bowling.ts',
       );
+      const { DEG, SIDES, wayFor } = await from(
+        '/src/minigames/cricket/batting.ts',
+      );
+      const { Play } = await from('/src/minigames/cricket/play.ts');
       const s = sessionRef.current;
       const was = Object.getPrototypeOf(s).newPlay;
+      const short = batPlane(s.ground) - 3;
       s.newPlay = () => {
-        s.next = delivery(s.ground, 'fast', batPlane(s.ground) - 3, 0.02);
+        for (let z = -0.5; z < 0.5; z += 0.02) {
+          s.next = delivery(s.ground, 'fast', short, z);
+          if (six) break;
+          // Past the pads and onto the stumps.
+          const alone = new Play({ ...s.play.setup, delivery: s.next });
+          alone.until(3);
+          if (alone.done?.out === 'bowled') break;
+        }
         const play = was.call(s);
         if (six) {
-          // Nobody stands where it comes down.
-          for (const m of play.men.slice(2)) m.x -= 200;
-          play.swing(play.moment, 0, 'loft');
+          // In the green and to the side that suits the ball: always a six.
+          const [one, two] = SIDES[wayFor(play.plan)];
+          play.swing(play.moment, ((one + two) / 2) * DEG, 'loft');
         }
         delete s.newPlay;
         return play;
@@ -176,7 +195,7 @@ test('a wicket comes back slowly; the goal of the day stands on the card and cou
       s.nextBall();
     }, six);
   await ball(true);
-  await expect(page.getByTestId('cricket-title')).toContainText('6', {
+  await expect(page.getByTestId('cricket-score')).toHaveText('6/0', {
     timeout: 30_000,
   });
   await shows(page);
