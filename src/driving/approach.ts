@@ -25,8 +25,8 @@ const SIDE = 0.4,
   END = 0.45;
 
 /** Seconds the ways in and out take. */
-const IN = { car: 1.35, bike: 1.15 },
-  OUT = { car: 1.15, bike: 0.95 };
+const IN = { car: 1.55, bike: 1.15 },
+  OUT = { car: 1.3, bike: 0.95 };
 export const secondsIn = ({ kind }: VehicleSpec) =>
   kind === 'bike' ? IN.bike : IN.car;
 export const secondsOut = ({ kind }: VehicleSpec) =>
@@ -40,11 +40,14 @@ const smooth = (k: number) => {
 const hump = (k: number, a: number, b: number, c: number, d: number) =>
   smooth((k - a) / (b - a)) * (1 - smooth((k - c) / (d - c)));
 
+/** The driver has pulled the door shut here (0..1 of the way in). */
+export const SHUT = 0.9;
+
 /** Door (1 open) and stand (1 down) while somebody gets in, k from 0 to 1. */
 export const partsIn = ({ kind }: VehicleSpec, k: number) =>
   kind === 'bike'
     ? { door: 0, stand: 1 - smooth((k - 0.78) / 0.22) }
-    : { door: hump(k, 0, 0.16, 0.8, 0.98), stand: 0 };
+    : { door: hump(k, 0, 0.17, 0.72, SHUT), stand: 0 };
 /** And while somebody gets out. */
 export const partsOut = ({ kind }: VehicleSpec, k: number) =>
   kind === 'bike'

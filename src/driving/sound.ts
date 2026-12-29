@@ -32,6 +32,30 @@ const HORN: Record<VehicleKind, string> = {
   bike: 'fx-drive-horn-bike',
 };
 
+/** What the tyres do, for the ears: 0..1 each. */
+export function tyreSound(m: {
+  speed: number;
+  airborne: boolean;
+  slideFront: number;
+  slideBack: number;
+  scrub: number;
+  locked: number;
+  spinning: number;
+}): { sing: number; roar: number } {
+  if (m.airborne) {
+    heard.sing = heard.roar = 0;
+    return heard;
+  }
+  const moves = Math.min(1, m.speed / 3);
+  heard.sing = Math.min(
+    1,
+    Math.max(m.slideBack, 0.75 * m.slideFront) * moves + 0.75 * m.spinning,
+  );
+  heard.roar = Math.min(1, Math.max(m.locked, m.scrub - m.spinning)) * moves;
+  return heard;
+}
+const heard = { sing: 0, roar: 0 };
+
 interface Place {
   x: number;
   y: number;
@@ -46,7 +70,13 @@ export class VehicleSound {
   private idle: FxLoop | undefined;
   private road: FxLoop | undefined;
   private grass: FxLoop | undefined;
+  /** Rubber that sings when it slides sideways, and roars when a wheel is held. */
   private squeal: FxLoop | undefined;
+  private skid: FxLoop | undefined;
+  /** Stones and soil thrown about by a wheel that slides on them. */
+  private gravel: FxLoop | undefined;
+  private wind: FxLoop | undefined;
+  private heard = 0;
   /** Loose tin under a battered bonnet. */
   private rattle: FxLoop | undefined;
   private slowing = 0;
@@ -92,6 +122,9 @@ export class VehicleSound {
     this.road ??= fxLoop('fx-drive-road', { gain: 0, at, ref: 5 });
     this.grass ??= fxLoop('fx-drive-grass', { gain: 0, at, ref: 5 });
     this.squeal ??= fxLoop('fx-drive-squeal', { gain: 0, at, ref: 5 });
+    this.skid ??= fxLoop('fx-drive-skid', { gain: 0, at, ref: 5 });
+    this.gravel ??= fxLoop('fx-drive-gravel', { gain: 0, at, ref: 5 });
+    this.wind ??= fxLoop('fx-drive-wind', { gain: 0, at, ref: 6 });
   }
 
   update(m: Motion, dt: number, inside: boolean, gas: number): void {
@@ -162,11 +195,36 @@ export class VehicleSound {
       gain: soft ? touch * Math.min(1, v / 7) : 0,
       rate: 0.7 + v / 22,
     });
-    const slip = soft ? 0 : Math.max(m.slide, m.scrub * 0.8) * touch;
+    const { sing, roar } = tyreSound(m);
+    // It comes softly and dies away: no switch.
+    this.heard += (sing - this.heard) * Math.min(1, dt * 14);
+    // Behind glass the high tones are gone.
+    const cutoff = inside ? 2600 : 20000;
     this.squeal?.set({
       at,
-      gain: v > 1.4 ? slip * 0.95 : slip * 0.3,
-      rate: 0.86 + 0.012 * v + 0.12 * slip,
+      gain: soft ? 0 : this.heard * (inside ? 0.7 : 0.95),
+      // The harder it slides the higher it sings; a heavy car sings lower.
+      rate: 0.78 + 0.011 * v + 0.22 * this.heard - 0.05 * (m.spec.mass - 1),
+      cutoff,
+    });
+    this.skid?.set({
+      at,
+      gain: soft ? 0 : roar * (inside ? 0.75 : 1),
+      rate: 0.72 + v / 32,
+      cutoff,
+    });
+    this.gravel?.set({
+      at,
+      gain: soft ? Math.max(sing, roar) * 0.95 : 0,
+      rate: 0.8 + v / 26,
+      cutoff,
+    });
+    const air = Math.max(0, (v - 6) / 17);
+    this.wind?.set({
+      at,
+      gain: Math.min(1, air ** 1.6) * (this.kind === 'bike' ? 1.25 : 0.8),
+      rate: 0.8 + 0.4 * air,
+      cutoff: inside ? 1500 : 9000,
     });
   }
 
@@ -201,6 +259,9 @@ export class VehicleSound {
       this.road,
       this.grass,
       this.squeal,
+      this.skid,
+      this.gravel,
+      this.wind,
       this.rattle,
     ])
       l?.stop(0.35);
@@ -209,6 +270,9 @@ export class VehicleSound {
       this.road =
       this.grass =
       this.squeal =
+      this.skid =
+      this.gravel =
+      this.wind =
       this.rattle =
         undefined;
   }
