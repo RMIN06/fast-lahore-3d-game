@@ -449,6 +449,18 @@
     rotate: 1turn;
   }
 }
+.first__late {
+  position: absolute;
+  bottom: 42px;
+  left: 0;
+  height: 190px;
+  filter: brightness(0.5) saturate(1.1);
+  animation: runs-past 12s linear 4.5s infinite both;
+}
+.first__late :is(img, video) {
+  display: block;
+  height: 100%;
+}
 .first__ball {
   position: absolute;
   top: 640px;
@@ -524,11 +536,16 @@
 .evening__campus {
   position: absolute;
   inset: -20px -40px;
-  width: 1680px;
+  width: 1740px;
   height: 940px;
   max-width: none;
   filter: brightness(0.62) saturate(1.15);
   transform: translate(calc(var(--mx) * -8px), calc(var(--my) * -5px));
+}
+/* A step in the menu is a step along the arcade: what is far moves less. */
+.evening__campus {
+  translate: calc(var(--at, 0) * -9px) 0;
+  transition: translate 0.4s cubic-bezier(0.2, 0.9, 0.2, 1);
 }
 .evening__light {
   position: absolute;
@@ -766,6 +783,100 @@
     opacity: 0;
   }
 }
+.air {
+  position: absolute;
+  inset: 0;
+}
+.air i {
+  position: absolute;
+  opacity: 0;
+}
+/* His bag is open: the homework flies past the viewer. */
+.air--papers i {
+  bottom: calc(300px + var(--i) * 9px);
+  left: 210px;
+  width: 34px;
+  height: 44px;
+  border-radius: 2px;
+  background: linear-gradient(#fff7ea 60%, #d9cce0);
+  box-shadow: inset 0 0 0 1px #6d5a8655;
+  animation: paper 1.8s cubic-bezier(0.2, 0.5, 0.7, 1) infinite;
+  animation-delay: calc(var(--i) * -0.41s);
+}
+@keyframes paper {
+  0% {
+    opacity: 0;
+    transform: rotate3d(1, 0.4, 0.2, 0deg) scale(0.4);
+  }
+  12% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(
+        calc(240px + var(--i) * 12px),
+        calc(130px - var(--i) * 42px)
+      )
+      rotate3d(1, 0.4, 0.2, 620deg) scale(1.5);
+  }
+}
+.air--birds i {
+  bottom: calc(330px + (var(--i) * 53px) - (var(--i) * var(--i) * 5px));
+  left: calc(20px + var(--i) * 26px);
+  width: calc(34px - var(--i) * 2px);
+  fill: #3a1530;
+  animation: bird-crosses 6s cubic-bezier(0.3, 0.4, 0.6, 1) infinite;
+  animation-delay: calc(var(--i) * 0.09s);
+}
+.air--birds svg {
+  display: block;
+  animation: wings 0.22s ease-in-out infinite alternate;
+}
+@keyframes bird-crosses {
+  0% {
+    opacity: 0;
+    transform: translate(-40px, 150px) scale(0.6);
+  }
+  5%,
+  40% {
+    opacity: 1;
+  }
+  52%,
+  100% {
+    opacity: 0;
+    transform: translate(420px, -190px) scale(1.5);
+  }
+}
+.air--leaves i {
+  top: -10px;
+  left: calc(10px + var(--i) * 40px);
+  width: 20px;
+  height: 11px;
+  border-radius: 100% 0;
+  background: #ffb224;
+  animation: leaf 4.2s linear infinite;
+  animation-delay: calc(var(--i) * -1.37s);
+}
+@keyframes leaf {
+  0% {
+    opacity: 0;
+    transform: translate(60px, 60px) rotate(0);
+  }
+  12%,
+  85% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(-10px, 330px) rotate(260deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-70px, 620px) rotate(430deg);
+  }
+}
 /* Six: high over the arch and gone. */
 .arch__ball--away {
   bottom: 190px;
@@ -994,11 +1105,35 @@
   height: 336px;
   animation: passes-left 21s linear -8s infinite;
 }
+.gate__passer--c {
+  bottom: 118px;
+  height: 372px;
+  animation: runs-past 13s linear 2.5s infinite both;
+}
+@keyframes runs-past {
+  0% {
+    transform: translateX(-300px);
+  }
+  22%,
+  100% {
+    transform: translateX(1720px);
+  }
+}
+.gate__friend {
+  position: absolute;
+  bottom: 168px;
+  left: 812px;
+  height: 306px;
+}
+.gate__friend :is(img, video) {
+  display: block;
+  height: 100%;
+}
 .gate__guard {
   position: absolute;
-  bottom: 20px;
-  left: 612px;
-  height: 520px;
+  bottom: 58px;
+  left: 648px;
+  height: 496px;
   animation: guard-comes 0.7s var(--e-come) both;
 }
 .gate__guard i,
@@ -1072,6 +1207,21 @@
     0 34px 70px #0b061899,
     0 6px 16px #0b061866;
   color: #2a1c3c;
+}
+/* Everything is filled in: the card is held out. */
+.card--ready {
+  animation: card-ready 0.36s var(--e-come) both;
+}
+@keyframes card-ready {
+  0% {
+    transform: rotate(-3deg);
+  }
+  45% {
+    transform: translate(14px, -12px) rotate(-1deg) scale(1.025);
+  }
+  100% {
+    transform: rotate(-3deg);
+  }
 }
 .card__ribbon {
   top: 172px;
@@ -1376,6 +1526,44 @@
 .is-hour-4 :is(.load__you, .load__passer) {
   filter: brightness(0.45) saturate(0.75);
 }
+/* Sun and moon go round a point under the domes. */
+.orbit {
+  position: absolute;
+  top: 860px;
+  left: 800px;
+  width: 0;
+  height: 0;
+  transition: rotate 0.5s linear;
+}
+.orbit i {
+  position: absolute;
+  top: -770px;
+  border-radius: 50%;
+}
+.orbit__sun {
+  left: -190px;
+  width: 380px;
+  height: 380px;
+  background: radial-gradient(
+    closest-side,
+    #fffbe8 17%,
+    #ffe6a8cc 20%,
+    #ffb35c55 42%,
+    transparent
+  );
+}
+.orbit__moon {
+  left: -36px;
+  width: 72px;
+  height: 72px;
+  background: #fff7ea;
+  box-shadow: 0 0 70px 18px #b7c8ff77;
+}
+.load__passer--c {
+  bottom: 40px;
+  height: 205px;
+  animation: passes-right 2.3s linear -1s infinite;
+}
 .load__passer {
   position: absolute;
   left: 0;
@@ -1515,7 +1703,7 @@
   animation: none;
 }
 .going.first::after,
-.going--over :is(.birds, .first__ball, .first__car) {
+.going--over :is(.birds, .first__ball, .first__car, .first__late) {
   opacity: 0;
 }
 .going--gate .words {
@@ -1612,6 +1800,8 @@
     animation-iteration-count: 1 !important;
   }
   .birds,
+  .air,
+  .first__late,
   .first__ball,
   .first__car,
   .load__passer,

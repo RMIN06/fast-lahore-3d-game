@@ -1,4 +1,8 @@
-import type { Hour } from './HomeSky';
+export type Hour = 0 | 1 | 2 | 3 | 4;
+
+/** A bird from far away, 40 wide, its middle at 0 0. */
+export const BIRD =
+  'M0 2C-5 -5 -11 -8 -19 -7C-12 -5 -6 0 -2 5L0 7L2 5C6 0 12 -5 19 -7C11 -8 5 -5 0 2Z';
 
 // One day passes while the campus loads: 6:00 at the start, 20:00 when the doors open.
 const FROM = 6 * 60,

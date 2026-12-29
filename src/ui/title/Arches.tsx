@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { archPath } from './arch';
+import { BIRD } from './day';
 import { APART, HEIGHT, MIDDLE, SIZE } from './arcade';
+import { prefersStill } from '../motion';
 import { FootballIcon } from './FootballIcon';
 import { SCENES } from './scenes';
 import type { Scene, SceneId } from './scenes';
@@ -84,6 +86,21 @@ function Arch({
 }) {
   // Everything in it begins again together: the kick and the ball it sends.
   const [round, setRound] = useState(0);
+  const frame = useRef<SVGSVGElement>(null);
+  // The ball goes through the arch, not only through a picture of it: it shakes.
+  useEffect(() => {
+    if (!front || !scene.hit || prefersStill()) return;
+    const shake = frame.current?.animate(
+      [
+        { transform: 'none' },
+        { transform: 'scale(1.04) rotate(-0.8deg)' },
+        { transform: 'scale(0.99) rotate(0.4deg)' },
+        { transform: 'none' },
+      ],
+      { delay: scene.hit, duration: 340, easing: 'ease-out' },
+    );
+    return () => shake?.cancel();
+  }, [front, round, scene]);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
   const again = () => {
@@ -92,7 +109,7 @@ function Arch({
   };
   return (
     <div className={`arch ${front ? 'arch--front' : ''}`} style={style}>
-      <svg className="arch__window" viewBox="0 0 420 700">
+      <svg ref={frame} className="arch__window" viewBox="0 0 420 700">
         <path d={FRAME} fill="#120b24" stroke="#120b24" strokeWidth="42" />
         <path
           d={FRAME}
@@ -122,7 +139,8 @@ function Arch({
         </g>
       </svg>
       <div className="arch__people" key={front ? 'on' : 'off'}>
-        {scene.figures.map(({ film, still, x, y, h, loop, passes }) => {
+        {scene.air && front && <Air kind={scene.air} />}
+        {scene.figures.map(({ film, still, x, y, h, loop, passes, far }) => {
           const figure = (
             <div
               key={film}
@@ -136,14 +154,14 @@ function Arch({
                   film={film}
                   still={still}
                   loop={loop ?? false}
-                  {...(loop ? {} : { onEnd: again })}
+                  {...(loop || far ? {} : { onEnd: again })}
                 />
               ) : (
                 <img src={still} alt="" />
               )}
             </div>
           );
-          return passes ? (
+          return passes || far ? (
             <div key={film} className="arch__inside">
               {figure}
             </div>
@@ -157,6 +175,23 @@ function Arch({
           </span>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Papers out of an open bag, birds or leaves: nine of them, each on its own way. */
+function Air({ kind }: { kind: NonNullable<Scene['air']> }) {
+  return (
+    <div className={`air air--${kind}`}>
+      {Array.from({ length: 9 }, (_, i) => (
+        <i key={i} style={{ '--i': i } as CSSProperties}>
+          {kind === 'birds' ? (
+            <svg viewBox="-20 -12 40 24">
+              <path d={BIRD} />
+            </svg>
+          ) : null}
+        </i>
+      ))}
     </div>
   );
 }

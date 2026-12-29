@@ -7,6 +7,8 @@ import { travel, useFarewell } from './travel';
 import { SeeThrough } from './SeeThrough';
 import { FootballIcon } from './FootballIcon';
 import car from './home/car.webp';
+import runner from './film/run1.webm';
+import runnerStill from './film/run1.webp';
 import gang from './home/gang.webm';
 import gangStill from './home/gang.webp';
 
@@ -59,6 +61,9 @@ export function FirstPicture({ onGo }: { onGo: () => void }) {
       <div aria-hidden>
         <HomeSky word="Fast Lahore" hour={light ? 1 : 0} most={1}>
           <img className="first__car" src={car} alt="" />
+          <div className="first__late">
+            <SeeThrough film={runner} still={runnerStill} loop />
+          </div>
           <SeeThrough
             className="first__gang"
             film={gang}

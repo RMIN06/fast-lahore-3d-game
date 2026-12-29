@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { CSSProperties } from 'react';
 import { prefersStill } from '../motion';
 import evening from './arch/evening.webp';
 import passers from './film/pass2.webm';
@@ -21,10 +22,14 @@ const DUST = Array.from({ length: 16 }, (_, i) => {
 });
 
 /** The campus after sunset, out of focus: depth and people behind the menu, no pattern. */
-export function Evening() {
+export function Evening({ at }: { at: number }) {
   const [calm] = useState(prefersStill);
   return (
-    <div className="sheet evening" aria-hidden>
+    <div
+      className="sheet evening"
+      style={{ '--at': at } as CSSProperties}
+      aria-hidden
+    >
       <img className="evening__campus" src={evening} alt="" />
       <i className="evening__light evening__light--a" />
       <i className="evening__light evening__light--b" />

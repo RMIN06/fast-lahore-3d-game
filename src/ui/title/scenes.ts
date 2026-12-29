@@ -6,6 +6,8 @@ import readBack from './arch/bg-read.webp';
 import evening from './arch/evening.webp';
 import arrive from './film/arrive.webm';
 import arriveStill from './film/arrive.webp';
+import crowd from './film/crowd.webm';
+import crowdStill from './film/crowd.webp';
 import kick from './film/kick.webm';
 import kickStill from './film/kick.webp';
 import late from './film/late.webm';
@@ -34,6 +36,8 @@ interface Figure {
   loop?: boolean;
   /** Walks through the window behind the others. */
   passes?: boolean;
+  /** Stands far away inside the window. */
+  far?: boolean;
 }
 export interface Scene {
   back: string;
@@ -42,6 +46,10 @@ export interface Scene {
   ball?: 'at-you' | 'away';
   /** The ground runs under the feet. */
   runs?: boolean;
+  /** What else flies through the air. */
+  air?: 'papers' | 'birds' | 'leaves';
+  /** The whole arch feels this moment of the scene (ms). */
+  hit?: number;
 }
 
 export const SCENES = {
@@ -51,10 +59,12 @@ export const SCENES = {
       { film: late, still: lateStill, x: -34, y: 22, h: 440, loop: true },
     ],
     runs: true,
+    air: 'papers',
   },
   arrive: {
     back: arriveBack,
     figures: [{ film: arrive, still: arriveStill, x: 62, y: 10, h: 500 }],
+    air: 'birds',
   },
   meet: {
     back: meetBack,
@@ -62,19 +72,25 @@ export const SCENES = {
   },
   six: {
     back: readBack,
-    figures: [{ film: six, still: sixStill, x: -10, y: 8, h: 500 }],
+    figures: [
+      { film: crowd, still: crowdStill, x: 60, y: 96, h: 190, far: true },
+      { film: six, still: sixStill, x: -10, y: 8, h: 500 },
+    ],
     ball: 'away',
+    hit: 560,
   },
   kick: {
     back: playBack,
     figures: [{ film: kick, still: kickStill, x: 10, y: 14, h: 480 }],
     ball: 'at-you',
+    hit: 800,
   },
   read: {
     back: meetBack,
     figures: [
       { film: phone, still: phoneStill, x: 70, y: 8, h: 500, loop: true },
     ],
+    air: 'leaves',
   },
   guard: {
     back: lateBack,

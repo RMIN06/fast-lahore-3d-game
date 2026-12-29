@@ -11,6 +11,8 @@ import walk from './title/home/walk.webm';
 import walkStill from './title/home/walk.webp';
 import passers from './title/film/pass2.webm';
 import passersStill from './title/film/pass2.webp';
+import runner from './title/film/run1.webm';
+import runnerStill from './title/film/run1.webp';
 import passer from './title/film/pass1.webm';
 import passerStill from './title/film/pass1.webp';
 
@@ -62,12 +64,15 @@ export function LoadingSide({
     >
       <h2 className="gone">Loading campus…</h2>
       <div aria-hidden>
-        <HomeSky word={name} hour={hour} most={4} filled={share}>
+        <HomeSky word={name} hour={hour} most={4} filled={share} way={share}>
           <div className="load__passer load__passer--a">
             <SeeThrough film={passers} still={passersStill} loop />
           </div>
           <div className="load__passer load__passer--b">
             <SeeThrough film={passer} still={passerStill} loop />
+          </div>
+          <div className="load__passer load__passer--c">
+            <SeeThrough film={runner} still={runnerStill} loop />
           </div>
           <SeeThrough
             className="load__you"

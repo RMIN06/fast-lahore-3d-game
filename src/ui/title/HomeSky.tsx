@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { BIRD } from './day';
+import type { Hour } from './day';
 import { Word } from './Word';
 
 import dawnFront from './home/h0-f.webp';
@@ -20,7 +22,6 @@ const HOURS = [
   [eveningSky, eveningFront],
   [nightSky, nightFront],
 ] as const;
-export type Hour = 0 | 1 | 2 | 3 | 4;
 
 const INK = ['#fffdf6', '#ffe6bf', '#ffbd84'];
 
@@ -33,6 +34,7 @@ export function HomeSky({
   hour,
   most,
   filled,
+  way,
   children,
 }: {
   word: string;
@@ -40,6 +42,8 @@ export function HomeSky({
   most: Hour;
   /** Share of the word that is full of light; without it all of it is. */
   filled?: number;
+  /** Share of the day: the sun goes over the domes, then the moon comes. */
+  way?: number;
   /** Who stands in front of the domes. */
   children?: ReactNode;
 }) {
@@ -53,6 +57,16 @@ export function HomeSky({
           ))}
         </div>
         <div className="domes__glow" />
+        {way !== undefined && (
+          <>
+            <div className="orbit" style={{ rotate: `${way * 215 - 88}deg` }}>
+              <i className="orbit__sun" />
+            </div>
+            <div className="orbit" style={{ rotate: `${way * 215 - 235}deg` }}>
+              <i className="orbit__moon" />
+            </div>
+          </>
+        )}
         <div className="domes__layer domes__middle">
           <div className="domes__word">
             <Word
@@ -124,7 +138,7 @@ function Birds() {
           style={{ left: x, top: y, scale: s, animationDelay: `${wait}s` }}
         >
           <svg viewBox="-20 -12 40 24">
-            <path d="M0 2C-5 -5 -11 -8 -19 -7C-12 -5 -6 0 -2 5L0 7L2 5C6 0 12 -5 19 -7C11 -8 5 -5 0 2Z" />
+            <path d={BIRD} />
           </svg>
         </span>
       ))}

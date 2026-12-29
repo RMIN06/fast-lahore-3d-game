@@ -89,7 +89,7 @@ export function RegisterScreen() {
 
   return (
     <div className="screen start register-screen" ref={page}>
-      <GateScene />
+      <GateScene ready={ready} />
       <div className="start__shade gate__shade" />
       <form className="words register" onSubmit={submit}>
         <h1>
@@ -100,7 +100,7 @@ export function RegisterScreen() {
           <path d="M392 96C392 -40 190 40 118 262S-10 560 -60 660" />
           <path d="M392 96C392 -40 190 40 118 262S-10 560 -60 660" />
         </svg>
-        <div className="card">
+        <div className={`card ${ready ? 'card--ready' : ''}`}>
           <i className="card__slot" />
           <header aria-hidden>
             <b>Student card</b>

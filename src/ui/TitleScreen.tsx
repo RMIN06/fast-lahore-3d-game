@@ -167,7 +167,7 @@ export function TitleScreen() {
       className={`screen start title-screen ${panel ? 'title-screen--reads' : ''}`}
       ref={page}
     >
-      <Evening />
+      <Evening at={at} />
       <div className="sheet sheet--right">
         <Arches items={items} chosen={at} />
       </div>
