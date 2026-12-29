@@ -68,6 +68,13 @@ import {
   writeWear,
 } from './people-wear';
 import type { Wear } from '../systems/wardrobe';
+import {
+  breeze,
+  CLOTH_AT,
+  CLOTH_VERTEX,
+  Drape,
+  markCloth,
+} from './people-cloth';
 import { markScalp, SCALP } from './people-scalp';
 
 // Realistic people (art/people.py). One skinned draw call per person: the three
@@ -321,7 +328,9 @@ export function mergeLevels(
   geometry.setAttribute('skinWeight', new BufferAttribute(skinWeight, 4, true));
   geometry.setIndex(new BufferAttribute(index, 1));
   markScalp(geometry);
-  return markWear({ geometry, ranges });
+  const worn = markWear({ geometry, ranges });
+  markCloth(worn.geometry);
+  return worn;
 }
 
 /** How much denser hair gets with every halving of its picture. */
@@ -364,7 +373,7 @@ export function personSurface(
       )
       .replace(
         '#include <skinning_vertex>',
-        `#include <skinning_vertex>
+        `#include <skinning_vertex>${CLOTH_VERTEX}
         vMask = mask; vCloth = vec3(1.0); vSkinTone = vec3(1.0); vScarf = ${UNDYED};
         #ifdef USE_SKINNING
           vec4 cloth = texelFetch(boneTexture, ivec2(0, 15), 0);
@@ -695,6 +704,7 @@ export class PersonRig {
     given: new Spring(),
   }));
   private readonly fall = new Fall();
+  private readonly drape: Drape;
   private ids = {
     back: 0,
     chest: 0,
@@ -733,6 +743,7 @@ export class PersonRig {
     this.seed = seed || (births * 0.618034) % 1;
     this.nextBlink = 1 + this.seed * 4;
     this.clock = this.seed * 50;
+    this.drape = new Drape(this.seed);
     this.bones.data.fill(1, TINT_AT);
     this.bones.data[TINT_AT + 3] = 0; // see onMat
     this.pending.dt = this.seed * POSE_EVERY[2];
@@ -1189,9 +1200,32 @@ export class PersonRig {
     if (falls) this.fall.settle(this.points, this.root, this.clips!.skeleton);
     else if (near) this.step(p.dt, motion.stands, motion.walks > 0.5);
     this.lead(p.dt);
+    this.hang(p.dt, near && !falls && !this.shoesOff ? motion.stands : 0);
     this.write();
     p.distance = 0;
     p.dt = 0;
+  }
+
+  /** Hems follow the legs and the air; still for whoever sits, prays, lies or is far away. */
+  private hang(dt: number, wanted: number): void {
+    const { points, legs, drape } = this;
+    const { x, z } = breeze;
+    const yaw = this.group.rotation.y;
+    const s = Math.sin(yaw),
+      c = Math.cos(yaw);
+    const wx = x - this.vx,
+      wz = z - this.vz;
+    const [l, r] = legs as [(typeof legs)[number], (typeof legs)[number]];
+    drape.update(
+      dt,
+      points[l[1] * 3 + 2]! - points[l[0] * 3 + 2]!,
+      points[r[1] * 3 + 2]! - points[r[0] * 3 + 2]!,
+      wx * c - wz * s,
+      wx * s + wz * c,
+      this.spin,
+      wanted,
+    );
+    drape.write(this.bones.data, CLOTH_AT);
   }
 
   /** How the body leans against what it does, and where the head goes first. */
@@ -1229,6 +1263,7 @@ export class PersonRig {
     if (strange) {
       mx = mz = this.vx = this.vz = this.spin = 0;
       this.motion!.forget();
+      this.drape.forget();
     }
     const e = 1 - Math.exp(-dt / 0.09);
     const ax = ((mx / dt - this.vx) * e) / dt,

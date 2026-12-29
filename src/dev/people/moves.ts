@@ -5,6 +5,7 @@
  * track  see tracks.ts; grip = how fast speed changes (m/s²)
  * view   side, front, back, three (from the front and aside); far = distance (m), up = height looked at
  * play   run it live instead
+ * still  hems do not swing; wind=x,z blows over the ground (m/s)
  */
 import * as THREE from 'three';
 import { PEOPLE } from '../../realism/people';
@@ -15,6 +16,7 @@ import { Players } from '../../minigames/sports/players';
 import { Athlete } from '../../minigames/sports/athlete';
 import { extra, prepare } from './moves-extra';
 import { Track, TRACKS } from './tracks';
+import { breeze, drapes } from '../../realism/people-cloth';
 
 const params = new URLSearchParams(location.search);
 const num = (key: string, or: number) => Number(params.get(key) ?? or);
@@ -23,6 +25,8 @@ const n = num('n', 16),
   cols = num('cols', 8),
   rows = Math.ceil(n / cols);
 const HZ = num('hz', 60);
+drapes.still = params.has('still');
+[breeze.x = 0, breeze.z = 0] = params.get('wind')?.split(',').map(Number) ?? [];
 
 const renderer = new THREE.WebGLRenderer({
   antialias: true,

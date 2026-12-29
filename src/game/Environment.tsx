@@ -34,6 +34,7 @@ import {
 } from '../state/weather-store';
 import { useWorldStore } from '../state/world-store';
 import { air, installHaze, makeSky } from '../realism/atmosphere';
+import { breeze } from '../realism/people-cloth';
 import { sharedMaterial } from '../realism/world';
 
 // Time of day: sky, sun or moon with shadows, haze, reflections and exposure,
@@ -42,6 +43,8 @@ import { sharedMaterial } from '../realism/world';
 installHaze();
 
 const SHADOW_EXTENT = 55;
+/** Share of the wind that is left between the buildings, as high as a hem. */
+const LOW_WIND = 0.4;
 /** How far a wind of 1 m/s moves the clouds, in cloud widths per second. */
 const DRIFT = 0.0011;
 /**
@@ -145,6 +148,9 @@ export function Environment() {
     const w = weatherLook;
     air.uCloud.value.x -= w.wind[0] * DRIFT * Math.min(delta, 0.25);
     air.uCloud.value.y -= w.wind[1] * DRIFT * Math.min(delta, 0.25);
+    // What stirs the clothes: less near the ground, nothing while one is indoors.
+    breeze.x = w.wind[0] * LOW_WIND * air.uRain.value.w;
+    breeze.z = w.wind[1] * LOW_WIND * air.uRain.value.w;
     s.publish += delta;
     if (s.publish >= 0.25) {
       s.publish = 0;
