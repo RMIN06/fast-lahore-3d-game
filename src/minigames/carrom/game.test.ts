@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { bareContext } from '../board/testing';
-import { aimLine } from './aim';
+import { aimLine, coinRun } from './aim';
 import { CarromSession } from './game';
 import { makeDisc } from './physics';
 import { COINS, leftOf, QUEEN, STRIKER } from './rules';
@@ -143,5 +143,27 @@ describe('the guide line', () => {
     expect(line.points).toHaveLength(3);
     expect(line.coin).toBeUndefined();
     expect(line.points[2]![0]).toBeLessThan(line.points[1]![0]);
+  });
+  test('tells where the coin ends up, and when that is a pocket', () => {
+    const coin = makeDisc(COINS[3]!, 0.2, 0.2);
+    const d = Math.SQRT1_2;
+    const home = coinRun([coin], coin.id, coin.x, coin.z, d, d);
+    expect(home.pocket![0]).toBeGreaterThan(0.3);
+    expect(home.length).toBeCloseTo(Math.hypot(0.14775, 0.14775), 3);
+    // Another coin in the way stops it short of the pocket.
+    const block = makeDisc(COINS[4]!, 0.27, 0.27);
+    expect(
+      coinRun([coin, block], coin.id, coin.x, coin.z, d, d).pocket,
+    ).toBeUndefined();
+    // Straight at a wall: to the frame.
+    expect(coinRun([coin], coin.id, coin.x, 0, 1, 0).length).toBeCloseTo(
+      0.37 - 0.0155 - 0.2,
+      4,
+    );
+  });
+  test('the striker goes on to the side of a coin it meets off centre', () => {
+    const coin = makeDisc(COINS[3]!, 0.02, 0);
+    const [ax] = aimLine([coin], 0, 0.3, 0, -1).after!;
+    expect(ax).toBeLessThan(0);
   });
 });

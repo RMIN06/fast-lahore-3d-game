@@ -20,7 +20,8 @@ import type {
   MiniGameResult,
   Session,
 } from '../types';
-import { aimLine } from './aim';
+import { Banner } from '../board/ending';
+import { aimLine, coinRun } from './aim';
 import { BOARD, POCKETS, resting, Slide } from './physics';
 import type { Disc, Hit } from './physics';
 import { launch, think } from './player';
@@ -133,6 +134,9 @@ export class CarromSession implements Session {
   private readonly loud = { coin: 0, cushion: 0 };
   private readonly where = new THREE.Vector3();
   private strokes = 0;
+  /** The big words over the board: a foul, the queen, who has won. */
+  readonly banner = new Banner();
+  private overFor = 0;
   /** Who sits across; with two players the first one is on the near side. */
   readonly rivals: Rival[];
   readonly friends: Friends;
@@ -274,6 +278,7 @@ export class CarromSession implements Session {
   }
 
   private fresh(white: Side): Board {
+    this.banner.hide();
     this.board = newBoard(white);
     this.discs = setUp((this.ctx.random() * Math.PI) / 3);
     this.slide = new Slide(this.discs);
@@ -423,10 +428,54 @@ export class CarromSession implements Session {
       if (board.over.winner === 0 || !this.level)
         playSound('applause', { strength: 0.5 });
       this.message = this.verdict(me);
+      this.announce();
       return;
     }
     if (outcome.queen === 'covered') playSound('your-turn', { strength: 0.6 });
     this.message = this.tell(me, outcome, queenWas === 'open');
+    this.shout(me, outcome);
+  }
+
+  /** What was special about the stroke, for a moment. */
+  private shout(me: Side, o: Outcome) {
+    const who = this.name(me),
+      good = this.level ? me === 0 : true;
+    const title = o.foul
+      ? 'Foul'
+      : o.queen === 'covered'
+        ? 'Queen won'
+        : o.queen === 'taken'
+          ? 'Queen! Cover her'
+          : o.queen === 'returned'
+            ? 'Queen goes back'
+            : o.own > 1
+              ? `${o.own} coins!`
+              : undefined;
+    if (title)
+      this.banner.show({
+        mood: o.foul || !good ? 'lose' : 'win',
+        title,
+        line: who === 'You' ? 'You' : who,
+        seconds: 1.8,
+      });
+  }
+
+  /** The board is over: who won, and how to go on. */
+  private announce() {
+    const { winner } = this.board.over!,
+      [a, b] = this.score;
+    this.overFor = 0;
+    this.banner.show({
+      mood: this.level && winner !== 0 ? 'lose' : 'win',
+      title: this.headline,
+      line: this.matchOver
+        ? `Match ${a} : ${b}`
+        : `${a} : ${b}, first to ${MATCH} wins the match`,
+      keys: [
+        ['Enter', this.matchOver ? 'new match' : 'next board'],
+        ['2', 'leave the table'],
+      ],
+    });
   }
 
   /** What the others think of this stroke. */
@@ -596,6 +645,11 @@ export class CarromSession implements Session {
 
   private key(code: string): boolean {
     if (AIMING.has(code) || code.startsWith('Shift')) return true;
+    // On at once; not by the press that was still meant for the last stroke.
+    if (code === 'Enter' && this.phase === 'over') {
+      if (this.overFor > 1.2) this.choose(0);
+      return true;
+    }
     if (code === 'Enter') {
       // Exactly the power the bar shows.
       if (this.phase === 'aim' && this.mine) {
@@ -665,11 +719,13 @@ export class CarromSession implements Session {
       )
         this.choose(i);
     const moving = this.hands.update(dt);
+    this.overFor += dt;
+    this.banner.update(dt);
     if (this.phase === 'aim' || this.phase === 'charge') {
       this.steer(dt);
       if (this.phase === 'charge') {
         // Up and down again, so nobody has to hurry.
-        this.charge += dt / 1.15;
+        this.charge += dt / 1.5;
         const t = this.charge % 2;
         this.shot.power = Math.max(0.05, t < 1 ? t : 2 - t);
       }
@@ -829,7 +885,24 @@ export class CarromSession implements Session {
       Math.sin(angle),
       Math.cos(angle) * -Math.sign(z),
     );
-    this.set.aim(line, power, bad, z > 0 ? 1 : -1);
+    // The hard rival leaves you the judging of where it goes.
+    const { coin } = line,
+      run =
+        coin && this.level !== 'hard'
+          ? coinRun(this.discs, coin.id, coin.x, coin.z, coin.dx, coin.dz)
+          : undefined;
+    this.set.aim(line, power, bad, z > 0 ? 1 : -1, run);
+    // Drawn back with the finger, as far as it will be hard.
+    if (this.phase === 'charge') {
+      const p = this.set.pieces.get(STRIKER)!,
+        back = 0.012 * power;
+      p.at.set(
+        x - Math.sin(angle) * back,
+        TOP,
+        z + Math.cos(angle) * Math.sign(z) * back,
+      );
+      this.light.touch();
+    }
     for (const p of this.set.pieces.values())
       p.wantGlow = !bad && this.mine && p.id === line.coin?.id ? 0.7 : 0;
   }
@@ -914,7 +987,7 @@ export class CarromSession implements Session {
   private keys(): NonNullable<MiniGameHud['keys']> {
     if (this.phase === 'over')
       return [
-        ['1', this.matchOver ? 'new match' : 'next board'],
+        ['1 / Enter', this.matchOver ? 'new match' : 'next board'],
         ['2', 'leave the table'],
       ];
     if (this.phase === 'charge')
@@ -1009,6 +1082,7 @@ export class CarromSession implements Session {
   }
 
   dispose() {
+    this.banner.hide();
     this.hands.clear();
     this.held.clear();
     this.friends.dispose();

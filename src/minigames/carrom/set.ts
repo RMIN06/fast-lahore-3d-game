@@ -6,7 +6,7 @@ import { Mesh } from '../board/mesh';
 import type { P } from '../board/mesh';
 import type { Movable } from '../board/motion';
 import { WOOD_GLSL } from '../board/wood';
-import type { AimLine } from './aim';
+import type { AimLine, Run } from './aim';
 import { BOARD, POCKETS } from './physics';
 import { Powder } from './powder';
 import { BASE, COINS, kindOf, STRIKER } from './rules';
@@ -457,8 +457,14 @@ export class CarromSet {
     return this.wood.draw(renderer);
   }
 
-  aim(line: AimLine | undefined, power: number, bad: boolean, side: 1 | -1) {
-    this.guide.show(line, power, bad, side);
+  aim(
+    line: AimLine | undefined,
+    power: number,
+    bad: boolean,
+    side: 1 | -1,
+    run?: Run,
+  ) {
+    this.guide.show(line, power, bad, side, run);
   }
 
   /** Writes positions; true when something changed its place or glow. */
@@ -507,12 +513,16 @@ export class CarromSet {
   }
 }
 
-/** Dotted way of the striker, where it stops, the coin's way, and the power. */
+/** Way of the striker, where it meets, both ways on from there, and the power. */
 class Guide {
   readonly group = new THREE.Group();
   private readonly legs: THREE.Mesh[] = [];
   private readonly ghost: THREE.Mesh;
+  private readonly body: THREE.Mesh;
   private readonly way: THREE.Mesh;
+  private readonly after: THREE.Mesh;
+  private readonly home: THREE.Mesh;
+  private readonly ticks: THREE.Mesh[] = [];
   private readonly bar: THREE.Mesh;
   private readonly back: THREE.Mesh;
   private readonly ring: THREE.Mesh;
@@ -544,7 +554,22 @@ class Guide {
       ),
       pale,
     );
+    // Where the striker will be at the meeting: a shadow of itself.
+    this.body = new THREE.Mesh(
+      new THREE.CircleGeometry(BOARD.striker, 40).rotateX(-Math.PI / 2),
+      flat('#0b6b70', 0.22),
+    );
     this.way = new THREE.Mesh(strip, flat('#c4521a', 0.9));
+    this.after = new THREE.Mesh(strip, flat('#0b6b70', 0.45));
+    // Around the pocket the coin is heading for.
+    this.home = new THREE.Mesh(
+      new THREE.RingGeometry(
+        BOARD.pocket + 0.001,
+        BOARD.pocket + 0.0085,
+        44,
+      ).rotateX(-Math.PI / 2),
+      flat('#ffb224', 0.95),
+    );
     this.ring = new THREE.Mesh(
       new THREE.RingGeometry(
         BOARD.striker + 0.0015,
@@ -555,13 +580,19 @@ class Guide {
     );
     this.back = new THREE.Mesh(strip, flat('#14100c', 0.6));
     this.bar = new THREE.Mesh(strip, this.level);
+    for (let i = 0; i < 3; i += 1)
+      this.ticks.push(new THREE.Mesh(strip, flat('#fff7ea', 0.85)));
     this.group.add(
       ...this.legs,
+      this.body,
       this.ghost,
+      this.after,
       this.way,
+      this.home,
       this.ring,
       this.back,
       this.bar,
+      ...this.ticks,
     );
     this.group.children.forEach((m, i) => (m.renderOrder = 5 + i));
     this.group.visible = false;
@@ -583,7 +614,13 @@ class Guide {
     m.scale.set(wide, 1, Math.max(0.0005, length));
   }
 
-  show(line: AimLine | undefined, power: number, bad: boolean, side: 1 | -1) {
+  show(
+    line: AimLine | undefined,
+    power: number,
+    bad: boolean,
+    side: 1 | -1,
+    run?: Run,
+  ) {
     this.group.visible = Boolean(line);
     if (!line) return;
     const [start] = line.points as [[number, number]];
@@ -603,13 +640,27 @@ class Guide {
         dx,
         dz,
         l - from - (i === line.points.length - 2 ? BOARD.striker : 0),
-        i === 0 ? 0.0022 : 0.0014,
+        i === 0 ? 0.0036 : 0.002,
       );
     });
     const end = line.points.at(-1)!;
     this.ghost.visible = !bad;
     this.ghost.position.set(end[0], TOP + 0.001, end[1]);
-    this.way.visible = false;
+    this.body.visible = Boolean(line.coin) && !bad;
+    this.body.position.set(end[0], TOP + 0.0007, end[1]);
+    this.way.visible = this.after.visible = this.home.visible = false;
+    if (line.coin && line.after && !bad) {
+      const [ax, az] = line.after;
+      this.lay(
+        this.after,
+        end[0] + ax * BOARD.striker,
+        end[1] + az * BOARD.striker,
+        ax,
+        az,
+        0.04,
+        0.0022,
+      );
+    }
     if (line.coin && !bad) {
       const { x, z, dx, dz } = line.coin;
       this.lay(
@@ -618,9 +669,13 @@ class Guide {
         z + dz * BOARD.coin,
         dx,
         dz,
-        0.07,
-        0.0026,
+        run ? Math.max(0.02, run.length - BOARD.coin) : 0.07,
+        0.0042,
       );
+      if (run?.pocket) {
+        this.home.visible = true;
+        this.home.position.set(run.pocket[0], TOP + 0.0012, run.pocket[1]);
+      }
     }
     this.ring.position.set(start[0], TOP + 0.001, start[1]);
     (this.ring.material as THREE.MeshBasicMaterial).color.set(
@@ -630,7 +685,7 @@ class Guide {
     const long = 0.3,
       z = side * 0.3945,
       y = RAIL + 0.0008;
-    this.lay(this.back, side * -long * 0.5, z, side, 0, long, 0.0125, y);
+    this.lay(this.back, side * -long * 0.5, z, side, 0, long, 0.019, y);
     this.lay(
       this.bar,
       side * (-long * 0.5 + 0.002),
@@ -638,8 +693,20 @@ class Guide {
       side,
       0,
       (long - 0.004) * power,
-      0.0085,
+      0.014,
       y + 0.0004,
+    );
+    this.ticks.forEach((tick, i) =>
+      this.lay(
+        tick,
+        side * long * ((i + 1) / 4 - 0.5),
+        z,
+        side,
+        0,
+        0.0016,
+        0.019,
+        y + 0.0008,
+      ),
     );
     this.level.color.setHSL(0.33 - 0.33 * power, 0.85, 0.5);
   }
