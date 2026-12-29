@@ -9,7 +9,9 @@ export type Step =
   | 'count'
   | 'show'
   | 'again'
-  | 'ruins';
+  | 'ruins'
+  /** Out of time, or caught too often. */
+  | 'lost';
 
 /** Boxes for the block: one at each corner. */
 export const NEED = 4;
@@ -38,7 +40,11 @@ export const mayRide = (step: Step, film: boolean): boolean =>
   !film && (step === 'find' || step === 'out');
 /** Films and black: nobody is hurt then. */
 export const isFilm = (step: Step): boolean =>
-  step === 'dark' || step === 'count' || step === 'show' || step === 'again';
+  step === 'dark' ||
+  step === 'count' ||
+  step === 'show' ||
+  step === 'again' ||
+  step === 'lost';
 /** So near a box E means the box, not a car beside it (m). */
 export const BOX_FIRST = 3;
 

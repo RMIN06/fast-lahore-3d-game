@@ -47,6 +47,9 @@ const PATIENCE = 45,
 const OFTEN = 0.2,
   SELDOM = 1,
   WALKS = 1 / 7;
+/** The host says what the clock shows, and so long the others wait for it (s). */
+const CLOCK = 1,
+  SILENT = 3;
 
 const m = z.number().min(-5000).max(5000);
 const spot = z.tuple([m, m, m]);
@@ -74,6 +77,12 @@ const words = z.union([
     g: z
       .array(z.tuple([m, m, m, z.number(), z.enum(['r', 'b', 'p', 't', 'a'])]))
       .max(9),
+  }),
+  // The one clock for all (a room with an older game does not know this word).
+  z.strictObject({
+    k: z.literal('clock'),
+    step: z.enum(['find', 'plant']),
+    left: z.number().min(0).max(3600),
   }),
 ]);
 type Me = Omit<Extract<z.infer<typeof words>, { k: 'me' }>, 'k'>;
@@ -261,6 +270,8 @@ export class SharedBomb extends BombGame {
   private readonly was: [number, number] = [0, 0];
   private speed = 0;
   private hinted = false;
+  private ticked = 0;
+  private silent = 0;
 
   constructor(private readonly room: SharedContext) {
     super(room);
@@ -283,6 +294,38 @@ export class SharedBomb extends BombGame {
   }
   protected override held() {
     return 0;
+  }
+  /** Friends have won different numbers of evenings: all play the first one. */
+  protected override evenings() {
+    return 0;
+  }
+  /** Whoever is caught comes back; only the clock ends it. */
+  protected override get patience() {
+    return Infinity;
+  }
+  protected override get searched() {
+    return false;
+  }
+  /** The host says when it is over; without a word from him the own clock counts. */
+  protected override over(dt: number) {
+    if (!this.fuse?.out) {
+      this.silent = 0;
+      return false;
+    }
+    this.silent += dt;
+    return this.room.isHost() || this.silent > SILENT;
+  }
+  protected override lose(why: 'time' | 'caught') {
+    const { step } = this;
+    if (this.room.isHost() && (step === 'find' || step === 'plant'))
+      this.room.send({ k: 'clock', step, left: 0 });
+    super.lose(why);
+  }
+  protected override advice() {
+    return [
+      'Split up: everybody looks for another box.',
+      'One talks to the guard while another puts the box down.',
+    ];
   }
   /** The bombs of the own bag stay there: these four were found together. */
   protected override spend() {}
@@ -458,6 +501,12 @@ export class SharedBomb extends BombGame {
         });
       return;
     }
+    if (w.k === 'clock') {
+      if (from !== this.room.match.host || w.step !== this.step) return;
+      this.fuse?.follow(w.left);
+      if (w.left <= 0) this.lose('time');
+      return;
+    }
     if (!this.room.match.teams.flat().some((o) => 'id' in o && o.id === from))
       return;
     const before = this.friends.get(from);
@@ -519,7 +568,19 @@ export class SharedBomb extends BombGame {
       mine.c = [...this.ready4];
       room.send({ k: 'me', ...mine });
     }
-    if (!this.guards.length || !room.isHost()) return;
+    if (!room.isHost()) return;
+    this.ticked += dt;
+    if (this.fuse && (this.step === 'find' || this.step === 'plant')) {
+      if (this.ticked >= CLOCK) {
+        this.ticked = 0;
+        room.send({
+          k: 'clock',
+          step: this.step,
+          left: round(this.fuse.left),
+        });
+      }
+    }
+    if (!this.guards.length) return;
     this.quiet4 += dt;
     if (this.quiet4 < WALKS) return;
     this.quiet4 = 0;
@@ -628,7 +689,7 @@ export class SharedBomb extends BombGame {
       mine.caught + this.others().reduce((sum, f) => sum + f.caught, 0);
     const names = this.room.match.teams.flat().map(this.room.nameOf);
     this.finish({
-      summary: `F Block is gone. ${named(names)} did it together, and one cup of chai survived.`,
+      summary: `F Block is gone. ${named(names)} did it together and one cup of chai survived.`,
       score: { points: 50, caught: seen },
       details: [
         'Four boxes, four corners, one button.',
@@ -672,7 +733,8 @@ export class SharedBomb extends BombGame {
     return super.goal();
   }
   protected override status(): string {
-    if (this.step === 'find') return 'boxes found together';
+    if (this.step === 'find')
+      return `${this.boxes.size} of ${NEED} boxes found together`;
     return super.status();
   }
   protected override help() {
