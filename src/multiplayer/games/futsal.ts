@@ -159,6 +159,8 @@ const MOST_AHEAD = 0.6;
 const SOFT = 8;
 const SOFT_MOST = 12;
 const PUT = 5;
+/** Only along the ground: a ball that was high in the air is seen to come down. */
+const elsewhere = (off: Vector3) => Math.hypot(off.x, off.z) > PUT;
 /** A dive ends beside the place where it began. Not at the same moment on every computer (s). */
 const RISING = 0.35;
 const RISEN = 0.45;
@@ -974,7 +976,7 @@ export class SharedFutsal extends FutsalMatch {
     this.off.add(q.set(ball.x - m.x, ball.y - m.y, ball.z - m.z));
     this.putBall(m);
     ball.rolling = rolling === 1;
-    if (this.off.length() > PUT) this.off.set(0, 0, 0);
+    if (elsewhere(this.off)) this.off.set(0, 0, 0);
   }
   private putBall(m: Mark) {
     const { ball, pitch } = this;
@@ -1026,7 +1028,7 @@ export class SharedFutsal extends FutsalMatch {
       this.drawn = 'guessed';
       this.guess = from;
     }
-    if (off.length() > PUT) off.set(0, 0, 0);
+    if (elsewhere(off)) off.set(0, 0, 0);
   }
   /** So much later, without a sound. */
   private runOn(time: number) {
