@@ -20,7 +20,7 @@ export const SEAT_MENU = [
     id: 'sneakphone',
     mode: 'day',
     title: "Don't get caught",
-    text: 'A silent class, a phone, and steps behind you',
+    text: 'Very hard. A silent class, a phone, and steps behind you',
   },
   {
     id: 'paperthrow',
@@ -53,16 +53,17 @@ export const sneakphone = lazyGame(
   "Don't get caught",
   [
     { id: 'day', label: 'My class' },
-    { id: 'khansi', label: 'Sir Khamosh' },
-    { id: 'achanak', label: "Ma'am Saaya" },
-    { id: 'radar', label: 'Sir Nazar (hard)' },
+    { id: 'khansi', label: 'Sir Khamosh (hard)' },
+    { id: 'achanak', label: "Ma'am Saaya (harder)" },
+    { id: 'radar', label: 'Sir Nazar (nearly impossible)' },
   ],
   () => import('./sneak').then((m) => m.startSneak),
   {
     card: {
-      goal: 'Save five courses on your phone before the bell. Listen: every look is heard first. Seen twice, you go to the office.',
+      goal: 'Save five courses on your phone before the bell. Every look is heard first, but the teacher bluffs and learns your habits. Seen twice: the office.',
       keys: [
         ['Hold Space', 'phone out: it saves'],
+        ['Arrows', 'answer the page (or WASD)'],
         ['Let go', 'hide the phone'],
         ['Mouse', 'look around, also behind you'],
         ['E', 'silence a call'],

@@ -1003,3 +1003,12 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **The page of the player decides when news is needed**, because it knows what the others guess. So there is less data, and a kick or a stop is still told sooner. The messages, the server and the pages from before stay as they are.
 - **Waves, nods and looks are made on every page** from what it knows already. No handshake: for that two must want it, and only men with men or women with women.
 - **The server is asked by a plain request after a silence**, because it has no word for "are you there" and is not changed. It costs one request in 30 s of silence for each player.
+## Next level: "Don't get caught" is very hard — 2026-12-29
+
+- **The owner wants it extremely tough; the rule is that every catch is the player's own fault.** Whatever can see the phone has a sound at least 0.45 s before, hiding takes 0.26 s, and only eyes can catch: light, a wrong arrow, the CR and a caught friend stop at 0.88 of the suspicion. A unit test plays somebody with 220 ms who misses no sound: never seen by any teacher.
+- **Two sounds, one of them honest:** the marker stops before every look and also for a bluff; a shoe turns 0.12 s later only when a look follows. Beginners hide every time and lose time, listeners stay on the phone.
+- **The teacher learns:** three times out at the same moment (0.2 s) after turning back, and the next look falls just after that moment. Second and third looks, half turns that reach the class, walks with their own speed and stops.
+- **The page needs attention:** five courses, eleven arrows. A held key alone saves nothing; wrong or late throws the bar back one mark and buzzes.
+- **Suspicion hardly falls** (0.012 per s, before 0.13) and starts at 0.2 after the first catch. The room gets darker and quieter with it. After a catch a card says what was heard, when the hand let go and what had been noticed before.
+- **Measured, not guessed:** `sneak-players.ts` plays the real game with three kinds of players; `ODDS=150 npx vitest run src/minigames/classroom/sneak-odds.test.ts` writes the table to `reference/out/odds.txt`. All numbers of the difficulty are in `strict.ts` and `courses.ts`. With 200 games each, first / second / last teacher: careless 0 / 0 / 0 %, good 22 / 10 / 2 %, near perfect 59 / 50 / 19 %. The players are models: how real people do is not known yet.
+- **"Easy" is gone:** 100 s for all three. The first teacher only has no false stiffening of the class and two looks without tricks at the beginning.

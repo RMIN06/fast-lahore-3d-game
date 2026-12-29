@@ -129,12 +129,16 @@ export const newWatch = (): Watch => ({
   wanted: false,
 });
 
-/** One step of time. True at the moment the player is caught. */
+/**
+ * One step of time. True at the moment the player is caught. `forget`: how fast
+ * suspicion falls (per s).
+ */
 export function tickWatch(
   w: Watch,
   dt: number,
   seen: number,
   eyes: number,
+  forget = FORGET,
 ): boolean {
   const go = dt / HIDE_SECONDS;
   w.phone = w.wanted ? Math.min(1, w.phone + go) : Math.max(0, w.phone - go);
@@ -148,7 +152,7 @@ export function tickWatch(
     // Eyes on an honest face calm down quicker than a back does.
     w.suspicion = Math.max(
       0,
-      w.suspicion - FORGET * (seen > 0.3 ? 1.5 : 1) * dt,
+      w.suspicion - forget * (seen > 0.3 ? 1.5 : 1) * dt,
     );
   return false;
 }
