@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useGuideStore, walkRef } from '../../state/guide-store';
 import { usePlayerStore } from '../../state/player-store';
 import type { Point } from '../../systems/guide';
@@ -15,6 +16,19 @@ export interface WayTo {
 }
 
 const MOST = 6;
+
+/** The walking map comes some seconds after the campus: true as soon as ways can be asked. */
+export function useWaysKnown(): boolean {
+  const [known, setKnown] = useState(() => Boolean(walkRef.find));
+  useEffect(() => {
+    if (known) return;
+    const timer = setInterval(() => {
+      if (walkRef.find) setKnown(true);
+    }, 250);
+    return () => clearInterval(timer);
+  }, [known]);
+  return known;
+}
 
 /** The first spot of a place one can walk to; undefined when there is no way at all. */
 export function wayTo(place: Place): WayTo | undefined {

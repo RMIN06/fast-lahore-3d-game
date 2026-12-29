@@ -1283,6 +1283,10 @@ input[type='range']::-moz-range-thumb {
 .hud-clock--back ~ .controls-hint {
   opacity: 0;
 }
+/* Both stand at the lower edge: the way to the waypoint goes above the first help. */
+:root:has(.controls-hint) .guide-card:not(.lobby-door) {
+  bottom: 78px;
+}
 .controls-hint > span {
   display: flex;
   align-items: center;

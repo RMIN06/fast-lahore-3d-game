@@ -182,6 +182,36 @@
   }
 }
 
+/* A card with several ways to play is the longest one: Leave stays in the picture. */
+@media (max-height: 800px) {
+  .start-card__plate:has(.start-card__ways) {
+    padding-top: 16px;
+    padding-bottom: 12px;
+  }
+  .start-card__plate:has(.start-card__ways) .start-card__keys {
+    gap: 5px 12px;
+    margin-top: 10px;
+  }
+  .start-card__plate:has(.start-card__ways) > .tutorial-button {
+    margin-top: 8px;
+  }
+  .start-card__plate .start-card__ways {
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .start-card__plate .start-card__ways button {
+    min-height: 38px;
+    font-size: 18px;
+  }
+  .start-card__plate .start-card__ways .primary {
+    min-height: 44px;
+    font-size: 21px;
+  }
+  .start-card__plate .start-card__go.is-only-leave {
+    margin-top: 4px;
+  }
+}
+
 /* The smallest window: every way out of the menu stays in the picture. */
 @media (max-height: 600px) {
   .start-card--menu .start-card__plate {

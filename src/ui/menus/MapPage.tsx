@@ -28,7 +28,7 @@ import {
 import type { Place, View } from './places';
 import { cameFrom, goBack, useMenuStore } from './store';
 import { useBack } from './use-back';
-import { lengthOf, setWaypoint, wayTo } from './way-to';
+import { lengthOf, setWaypoint, useWaysKnown, wayTo } from './way-to';
 import type { WayTo } from './way-to';
 import { whereNow } from './where';
 import './menus.css';
@@ -133,10 +133,14 @@ export function MapPage() {
     return () => watch.disconnect();
   }, []);
 
-  const found = useMemo(() => (chosen ? wayTo(chosen) : undefined), [chosen]);
+  const known = useWaysKnown();
+  const found = useMemo(
+    () => (chosen && known ? wayTo(chosen) : undefined),
+    [chosen, known],
+  );
   const led = useMemo(
     () =>
-      goal
+      goal && known
         ? wayTo({
             id: 'goal',
             kind: 'task',
@@ -145,7 +149,7 @@ export function MapPage() {
             doors: [[goal.position[0], goal.position[2]]],
           })
         : undefined,
-    [goal],
+    [goal, known],
   );
   const isGoal = Boolean(chosen && goal && goal.title === chosen.name);
 
@@ -178,7 +182,8 @@ export function MapPage() {
     if (goal && goal.title === place.name) {
       useGuideStore.getState().stop();
       setMessage('Waypoint gone.');
-    } else if (setWaypoint(place))
+    } else if (!known) setMessage('One moment, the ways are still loading.');
+    else if (setWaypoint(place))
       setMessage('Waypoint set. The rose line leads you.');
     else setMessage('There is no way to it from here.');
   };
@@ -259,7 +264,8 @@ export function MapPage() {
       doors: [at],
     };
     choose(own, false);
-    if (!setWaypoint(own)) setMessage('There is no way to it from here.');
+    if (!known) setMessage('One moment, the ways are still loading.');
+    else if (!setWaypoint(own)) setMessage('There is no way to it from here.');
     else setMessage('Waypoint set. The rose line leads you.');
   };
 
@@ -388,7 +394,9 @@ export function MapPage() {
             <p>
               {found
                 ? `${metresText(lengthOf(found.way))}, ${minutesText(lengthOf(found.way))}`
-                : 'No way on foot from here'}
+                : known
+                  ? 'No way on foot from here'
+                  : 'Looking for the way …'}
             </p>
             <button
               className={isGoal ? '' : 'primary'}
