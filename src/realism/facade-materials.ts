@@ -370,6 +370,10 @@ export function facadeMaterial(
           } else {
             pattern(pKind, vMetre, vData.b, pc, pm, ppx, fRough);
             diffuseColor.rgb = mix(pc, pm, smoothstep(0.3, 0.9, ppx)) * vData.g;
+            // Blinds with a light behind them (cloth() in art/facade.py), brightest at the top.
+            float bLit = fract(vData.b / 0.44 + 0.04);
+            if (pKind > 9.5 && pKind < 10.5 && bLit > 0.15 && bLit < 0.5)
+              gGlow = pc * vec3(1.0, 0.8, 0.5) * (1.0 - smoothstep(0.05, 0.6, uDay)) * (0.5 + 0.5 * nHash(floor(vW.xz * 0.4)));
           }`,
         );
         s.fragmentShader = s.fragmentShader.replace(
@@ -437,10 +441,29 @@ export function facadeMaterial(
           '#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>
           {
-            vec2 lRoom = floor(vec2((vW.x + vW.z) / 5.2, (vW.y - 0.65) / 3.9));
-            float lHow = nHash(lRoom + 3.5), lUp = fract((vW.y - 0.65) / 3.9);
+            // Behind every lit pane lies a plain room, found by following the view ray: ceiling with lamps,
+            // walls with a darker lower part, floor, and something that stands at the back.
+            const vec3 L = vec3(5.2, 3.9, 5.0);
+            vec3 lN = inverseTransformDirection(normalize(vNormal), viewMatrix), lT = normalize(vec3(-lN.z, 0.0, lN.x) + 1e-5);
+            vec3 lD = normalize(vW - cameraPosition), lAt = vec3(dot(vW, lT), vW.y - 0.65, 0.0);
+            vec2 lRoom = floor(lAt.xy / L.xy);
+            lAt.xy -= lRoom * L.xy;
+            lD = vec3(dot(lD, lT), lD.y, max(-dot(lD, lN), 0.04));
+            lD.xy += vec2(lD.x < 0.0 ? -1e-4 : 1e-4, lD.y < 0.0 ? -1e-4 : 1e-4);
+            vec3 lTo = (step(0.0, lD) * L - lAt) / lD;
+            float lNear = min(lTo.x, min(lTo.y, lTo.z));
+            vec3 lHit = lAt + lD * lNear;
+            float lHow = nHash(lRoom + 3.5), lSeen = 0.5 + 0.28 * lHit.y / L.y;
+            if (lNear == lTo.y) {
+              vec2 lGrid = abs(fract(lHit.xz / vec2(1.73, 1.66)) - 0.5);
+              lSeen = lD.y > 0.0 ? mix(0.62, 2.3, step(lGrid.x, 0.36) * step(lGrid.y, 0.13)) : 0.3;
+            } else {
+              lSeen *= mix(0.6, 1.0, smoothstep(1.15, 1.2, lHit.y)) * (lNear == lTo.x ? 0.82 : 1.0);
+              float lShelf = floor(lHit.x / 1.04);
+              if (lNear == lTo.z && lHit.y < 2.2 * nHash(vec2(lShelf, lRoom.x + 5.5))) lSeen *= 0.42;
+            }
             totalEmissiveRadiance *= mix(vec3(1.05, 1.0, 0.95), vec3(0.72, 1.1, 2.1), step(0.62, nHash(lRoom + 9.5)))
-              * (lHow < 0.2 ? 0.06 : 0.35 + 0.85 * lHow) * (0.45 + 0.75 * lUp);
+              * (lHow < 0.12 ? 0.08 : 0.5 + 0.75 * lHow) * lSeen;
           }`,
         );
         powered(s);

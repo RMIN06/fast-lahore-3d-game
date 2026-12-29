@@ -371,6 +371,11 @@ def pane(w, pts, y, lit=LIT, mat="glass"):
     put("glass_lit" if RNG.random() < lit else mat, w.m, [(x, y, z) for x, z in pts], (0, -1, 0))
 
 
+def cloth(v, on):
+    """Colour of the blinds (0, 0.5 or 1) and whether a light burns behind them at night, in one number for the shader."""
+    return v * 0.88 + (0.12 if on else 0.0)
+
+
 def frame_bar(w, x0, x1, z0, z1, y, dark):
     """Piece of a window frame: brown aluminium, or nearly black where the photos show that."""
     w.front("paint" if dark else "window", x0, x1, z0, z1, y, tint("frame") if dark else 1.0)
@@ -380,8 +385,9 @@ def rect_window(w, cx, sill, W, head, y, blinds=0.4, dark=False):
     """Glass (some with blinds) in an aluminium frame: a fixed light above two sliding ones."""
     x0, x1, mid = cx - W / 2, cx + W / 2, sill + (head - sill) * 0.7
     if RNG.random() < blinds:
-        w.tiles(BLIND, x0, x1, sill, mid, y, var=RNG.choice((0.0, 0.0, 0.5, 1.0)))
-        pane(w, rect(cx, mid, W, head - mid), y)
+        v, on = RNG.choice((0.0, 0.0, 0.5, 1.0)), RNG.random() < LIT
+        w.tiles(BLIND, x0, x1, sill, mid, y, var=cloth(v, on))
+        pane(w, rect(cx, mid, W, head - mid), y, 2.0 if on else -1.0)
     else:
         pane(w, rect(cx, sill, W, head - sill), y)
     f = y - 0.03
@@ -394,8 +400,9 @@ def rect_window(w, cx, sill, W, head, y, blinds=0.4, dark=False):
 def arch_window(w, pts, sill, y, blinds=0.35, bars=True, dark=False):
     r, cx, zs = (pts[0][0] - pts[-1][0]) / 2, (pts[0][0] + pts[-1][0]) / 2, pts[0][1]
     if RNG.random() < blinds:
-        w.tiles(BLIND, cx - r, cx + r, sill, zs, y, var=RNG.choice((0.5, 0.5, 1.0, 0.0)))
-        pane(w, pts, y)
+        v, on = RNG.choice((0.5, 0.5, 1.0, 0.0)), RNG.random() < LIT
+        w.tiles(BLIND, cx - r, cx + r, sill, zs, y, var=cloth(v, on))
+        pane(w, pts, y, 2.0 if on else -1.0)
     else:
         pane(w, [(cx - r, sill), (cx + r, sill), *pts], y)
     f = y - 0.03
@@ -821,7 +828,7 @@ def urn(w, x, y, z):
     """White marble urn on a foot."""
     g = smooth_group()
     prof = [(0.2, 0), (0.2, 0.07), (0.09, 0.13), (0.08, 0.2), (0.2, 0.32), (0.29, 0.5), (0.31, 0.72), (0.36, 0.8), (0.36, 0.84), (0.28, 0.84), (0.26, 0.76)]
-    lathe(w.at(x, y, z), "paint", prof, 12, tint("white", 0.9), g)
+    lathe(w.at(x, y, z), "marble", prof, 12, 0.92, g)
 
 
 def lathe(w, mat, prof, n, col, g):

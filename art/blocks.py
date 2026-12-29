@@ -226,7 +226,7 @@ def hall_portal(w, p, st, edge, block):
         for s in (-1, 1):
             urn(w, s * 2.75, y0 - 0.5, F)
             x, z = w.world(s * 2.75, y0 - 0.5)
-            MAN["plants"].append({"kind": "ladypalm", "x": round(x, 2), "z": round(z, 2), "y": F + 0.74, "s": 0.55})
+            MAN["plants"].append({"kind": "ladypalm", "x": round(x, 2), "z": round(z, 2), "y": F + 0.7, "s": 0.78})
             MAN["solids"].append(solid(x, z, 0.7, 0.7, 1.2, 0, F))
 
 
