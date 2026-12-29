@@ -1015,7 +1015,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 
 ## Cars and bikes, second round — 2026-12-29
 
-- **Tyres let go softly from about walking pace on:** front and back axle have a hold of their own, weight moves to the front when braking and to the back with gas. The handbrake frees the back axle. Below that the car simply follows its wheels, so parking is easy. The numbers are chosen by feel, not measured on a real car.
+- **Tyres let go softly from jogging pace on (2.6 to 5.2 m/s):** front and back axle have a hold of their own, weight moves to the front when braking and to the back with gas. The handbrake frees the back axle. Below that the car simply follows its wheels, so parking is easy. The numbers are chosen by feel, not measured on a real car.
 - **The back axle of a slow car follows its nose.** Only so do the lines of the reversing view lie where the car really goes (within 20 cm in the test, for every kind of car).
 - **The two head lamps use the light of the torch,** so no new lamp is counted in the picture. A broken lamp gives no light on its side.
 - **In a pause the lamps of car and instruments stay as they were.**
