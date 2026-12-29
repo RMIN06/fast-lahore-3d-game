@@ -241,8 +241,10 @@ test("don't get caught: twice is the end of the class, and the way to the office
     async ([phase, , , , , , caught, , scene]) => {
       seen.add(`${phase}${caught}`);
       if (scene) seen.add(scene);
-      if (phase === 'class')
-        goals.add((await page.getByTestId('goal-line').textContent()) ?? '');
+      if (phase !== 'class') return;
+      const goal = (await page.getByTestId('goal-line').textContent()) ?? '';
+      // The catch may come between the two readings.
+      if ((await state(page))[0] === 'class') goals.add(goal);
     },
     'sneakphone',
   );
