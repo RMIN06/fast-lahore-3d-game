@@ -95,7 +95,7 @@ export function ahead(
         ((gap + before) / 2);
   }
   if (Math.abs(bend) > CORNER) bend = 0;
-  // The chord points where he went in the middle of the last piece.
+  // The straight line from b to c points where he went in the middle of the last piece.
   const angle = bend * (gap / 2 + t / 2);
   const cos = Math.cos(angle),
     sin = Math.sin(angle);
