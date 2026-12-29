@@ -28,7 +28,12 @@ const focus = (page: Page) =>
         : e.matches('.card__lines :is(input, select)') &&
             getComputedStyle(e).boxShadow !== 'none'
           ? parseFloat(getComputedStyle(e).borderBottomWidth)
-          : 0;
+          : // The cards of the games fill the chosen button, or put a bar beside it.
+            e.matches('.cards-page .choice__way.is-on') ||
+              (e.closest('.cards-page') &&
+                getComputedStyle(e).backgroundColor === 'rgb(255, 178, 36)')
+            ? 3
+            : 0;
     // The pause menu has one frame for all buttons: it counts where it really lies.
     const frame = el
       .closest('[role=dialog]')
@@ -361,7 +366,7 @@ test('pause, settings, time, controls and a talk', async ({ page }) => {
       details: ['A test.'],
     };
     await store(page, ...GAMES, { last });
-    await opens(page, 'Play again', 'result');
+    await opens(page, /^Play again/i, 'result');
     await press(page, 'ArrowRight');
     await at(page, 'Another game');
     await press(page, 'ArrowRight');
@@ -370,7 +375,7 @@ test('pause, settings, time, controls and a talk', async ({ page }) => {
     await expect(page.getByTestId('mg-result')).toBeHidden();
     // Who walks on is not held up by it.
     await store(page, ...GAMES, { last });
-    await opens(page, 'Play again');
+    await opens(page, /^Play again/i);
     await press(page, 'KeyW');
     await at(page, /^$/);
     await press(page, 'ArrowRight', 'Space');
@@ -378,7 +383,7 @@ test('pause, settings, time, controls and a talk', async ({ page }) => {
     await expect(page.getByTestId('mg-result')).toBeVisible();
     await store(page, ...GAMES, { last: undefined });
     await store(page, ...GAMES, { last });
-    await opens(page, 'Play again');
+    await opens(page, /^Play again/i);
     await press(page, 'Enter');
     await strict(running(page)).toHaveText('futsal:penalties');
   });

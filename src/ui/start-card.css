@@ -139,7 +139,7 @@
 }
 
 /* What the game shows itself waits behind its card. */
-:root:has(.start-card) :is(.board-panel, .minigame-hud) {
+:root:has(.start-card:not(.leaving)) :is(.board-panel, .minigame-hud) {
   visibility: hidden;
 }
 
