@@ -1,5 +1,6 @@
 """Make the web textures: python art/textures.py <CC0 source dir> [names]. Brick and paving are drawn here from scratch.
 With names (e.g. zigzag_pavers) only those drawn sets are made again.
+With --fit alone the finished pictures that are bigger than they need to be are made smaller.
 
 Writes public/world/tex/<set>-{c,n,m}.webp : colour, normal, and AO/roughness/metal.
 """
@@ -9,6 +10,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 SRC = pathlib.Path(sys.argv[1])
+FIT = sys.argv[1] == "--fit"
 OUT = pathlib.Path(__file__).resolve().parents[1] / "public/world/tex"
 OUT.mkdir(parents=True, exist_ok=True)
 # Surfaces seen close up keep more detail.
@@ -16,13 +18,40 @@ SIZE = {"red_brick_03": 2048, "leafy_grass": 1024, "brick_pavement_02": 2048}
 USED = ["brick_pavement_02", "leafy_grass", "marble_01", "white_plaster_02",
         "concrete_pavers_02", "forrest_ground_01", "bark_brown_02"]
 
+# Gloss changes slowly over a surface, and so do the bumps of earth, bark, plaster and marble: half the size shows no difference.
+SOFT = ("white_plaster_02", "forrest_ground_01", "bark_brown_02", "marble_01")
+
+
+def limit(name, key):
+    """The widest a picture of a set needs to be."""
+    if key == "m" or (key == "n" and name in SOFT):
+        return 512
+    return SIZE.get(name, 1024) if key == "c" else 1024
+
+
+def fit():
+    before = after = 0
+    for path in sorted(OUT.glob("*-[nm].webp")):
+        name, key = path.stem.rsplit("-", 1)
+        before += path.stat().st_size
+        im = Image.open(path).convert("RGB")
+        if name != "leaf" and im.width > limit(name, key):
+            im = im.resize((limit(name, key),) * 2, Image.LANCZOS)
+            if key == "n":  # directions keep their length
+                v = np.asarray(im, np.float32) / 127.5 - 1
+                v /= np.linalg.norm(v, axis=2, keepdims=True)
+                im = Image.fromarray(np.uint8(np.round((v + 1) * 127.5)))
+            im.save(path, quality=86 if key == "n" else 80, method=6)
+        after += path.stat().st_size
+    print(f"bumps and gloss: {before / 1e6:.2f} -> {after / 1e6:.2f} MB")
+
 
 def job(item):
     name, file, key, quality = item
     src = SRC / name / file
     if not src.exists():
         return f"missing {src}"
-    size = SIZE.get(name, 1024) if key == "c" else min(1024, SIZE.get(name, 1024))
+    size = limit(name, key)
     im = Image.open(src).convert("RGB").resize((size, size), Image.LANCZOS)
     im.save(OUT / f"{name}-{key}.webp", quality=quality, method=5)
 
@@ -36,7 +65,7 @@ def save(name, col, height, face, bump=2.2, rough=(0.93, -0.12), sizes=(2048, 10
     nor /= np.linalg.norm(nor, axis=2, keepdims=True)
     arm = np.dstack([0.55 + 0.45 * face, np.clip(rough[0] + rough[1] * face, 0, 1), np.zeros_like(face)])
     for key, arr, q in (("c", np.clip(col, 0, 255), 80), ("n", (nor * 0.5 + 0.5) * 255, 84), ("m", arm * 255, 78)):
-        Image.fromarray(arr.astype(np.uint8)).resize((sizes[key != "c"],) * 2, Image.LANCZOS).save(OUT / f"{name}-{key}.webp", quality=q, method=5)
+        Image.fromarray(arr.astype(np.uint8)).resize((min(sizes[key != "c"], 512 if key == "m" else 4096),) * 2, Image.LANCZOS).save(OUT / f"{name}-{key}.webp", quality=q, method=5)
 
 
 def noises(rng, n, *cells):
@@ -179,6 +208,9 @@ def path_blocks(n=1536):
     save("path_blocks", joint * (1 - face[..., None]) + col * face[..., None], face * 0.5 + fine * 0.12 + mid * 0.2, face, 1.8, sizes=(1024, 512))
 
 
+if FIT:
+    fit()
+    sys.exit()
 for make in (campus_brick, herringbone, path_tiles, zigzag_pavers, brick_rows, path_blocks):
     if len(sys.argv) < 3 or make.__name__ in sys.argv[2:]:
         make()
