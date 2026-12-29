@@ -476,7 +476,7 @@ export class PersonMotion {
       this.speed += Math.min(Math.max(change, -most), most);
       // Whoever sets off hard is through the speeds between in a moment; the arms are not.
       const jog = between(this.speed / this.scale, JOG_FROM, JOG_FULL);
-      const step = this.style.drive > 0 ? dt / CHANGES : 1;
+      const step = dt / CHANGES;
       this.jogs += Math.min(Math.max(jog - this.jogs, -step), step);
     }
     this.halted = distance > 1e-4 ? 0 : this.halted + dt;
