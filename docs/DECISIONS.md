@@ -946,3 +946,12 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **An engine has two sounds:** one that turns over at rest and one that pulls. The second was recorded at changing speed and brought to one speed.
 - **Kept as computed sounds:** birds other than the crow, the cricket close by, tyres that squeal, table tennis, the ring and net of basketball, room tones, everything with a rhythm. No recording was found that is free, fits Lahore and is clearly better.
 - **The crowd gives way to the commentators** while they speak. In futsal the people round the court now react.
+## Feel: one front from the title to play — 2026-12-29
+
+- **One form everywhere: "the side".** The blue of the ground games' start screen with its stitched red seam stands at the left edge of every page: title, registration, loading, pause, settings, map, time, start card and Esc menu. A page that follows a page only changes its words; the blue stays. Tiles, arches, signs on chains and enamel plates in the menus are gone. The key signs of the single games keep their own materials, because they belong to those games.
+- **Yellow means one thing: the next step.** At most one action is yellow, and it comes first. What cannot be used yet is not shown (Continue without a save).
+- **Times:** a press 0.05 s, a change 0.14 s, a page 0.28 s. A page that leaves is a copy without focus or names (`src/ui/side.ts`), so the next page and play never wait for it. With reduced motion there is none.
+- **The picture behind the menus is one camera** that walks nearer from page to page and is not built anew.
+- **Colours, times and slabs are variables** at the head of `src/app/styles.css`. The old names point to the new ones, so that signs in other areas fit without a change there.
+- **The first keys come in three steps** (look and walk, then E and V, then phone and Esc), and the display steps back while a page is open.
+- **The last night, second cut:** the same story and texts, about ten seconds shorter. The camera has a weight (a spring without swinging) and is in the movement right after a cut. The messages are on a phone. The film ends in the eyes of the player and its bars open into play, without black.

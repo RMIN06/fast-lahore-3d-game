@@ -4,6 +4,8 @@ import { controlsTable, loadingShare, settling, TIPS } from './release-helpers';
 import { secondsLeft, shareArrived } from '../world/downloads';
 import { keepFirstView } from '../state/first-look';
 import { useAppStore } from '../state/app-store';
+import { LoadingSide } from './LoadingSide';
+import { useSide } from './side';
 import { useNpcStore } from '../state/npc-store';
 import { usePlayerStore } from '../state/player-store';
 import { useSceneStore } from '../state/scene-store';
@@ -20,8 +22,9 @@ const TABLES = {
 
 export function ControlsPanel({ onClose }: { onClose: () => void }) {
   const arrowsTurn = useAppStore((s) => s.settings.arrowKeysTurn ?? false);
+  const side = useSide<HTMLElement>();
   return (
-    <section className="panel" role="dialog" aria-label="Controls">
+    <section ref={side} className="panel" role="dialog" aria-label="Controls">
       <h2>Controls</h2>
       {(['explore', 'drive', 'minigame'] as const).map((context) => (
         <table key={context} className="controls-table">
@@ -52,8 +55,14 @@ export function ControlsPanel({ onClose }: { onClose: () => void }) {
 }
 
 export function CreditsPanel({ onClose }: { onClose: () => void }) {
+  const side = useSide<HTMLElement>();
   return (
-    <section className="panel credits" role="dialog" aria-label="Credits">
+    <section
+      ref={side}
+      className="panel credits"
+      role="dialog"
+      aria-label="Credits"
+    >
       <h2>Credits</h2>
       <p>
         <strong>FAST Lahore Campus</strong>: a fan-made, single-player
@@ -219,8 +228,8 @@ function useSettled(ready: boolean) {
 const LOOK_EVERY_MS = 250,
   TIP_EVERY_MS = 6000;
 
-/** How far the campus is, and a tip to read meanwhile. */
-function Progress({ world, ground }: { world: boolean; ground: boolean }) {
+/** How far the campus is (0 to 1), and a tip to read meanwhile. */
+function useProgress(world: boolean, ground: boolean) {
   const [share, setShare] = useState(0);
   const [tip, setTip] = useState(() => Math.floor(Math.random() * TIPS.length));
   useEffect(() => {
@@ -237,25 +246,7 @@ function Progress({ world, ground }: { world: boolean; ground: boolean }) {
     const timer = setInterval(() => setTip((t) => t + 1), TIP_EVERY_MS);
     return () => clearInterval(timer);
   }, []);
-  const percent = Math.round(share * 100);
-  return (
-    <>
-      <div
-        className="loading-bar"
-        role="progressbar"
-        aria-label="Campus loaded"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        data-testid="loading-bar"
-      >
-        <i style={{ transform: `scaleX(${share})` }} />
-      </div>
-      <p className="loading-tip">
-        <span>{percent}%</span> {TIPS[tip % TIPS.length]}
-      </p>
-    </>
-  );
+  return { share, tip: TIPS[tip % TIPS.length] };
 }
 
 /** The people may come this much after the campus (ms); then play begins without them. */
@@ -286,6 +277,7 @@ export function LoadingScreen() {
     return () => clearTimeout(timer);
   }, [campus]);
   const done = useSettled(campus && (people || waited));
+  const progress = useProgress(world, ready);
   useEffect(() => {
     if (done) keepFirstView();
   }, [done]);
@@ -307,22 +299,5 @@ export function LoadingScreen() {
     ['Ground and doors', ready],
     ['People and their day', people],
   ] as const;
-  return (
-    <section
-      className="loading-screen"
-      role="status"
-      aria-label="Loading"
-      data-testid="loading"
-    >
-      <h2>Loading campus…</h2>
-      <Progress world={world} ground={ready} />
-      <ul>
-        {steps.map(([label, ok]) => (
-          <li key={label} className={ok ? 'done' : ''}>
-            {ok ? '✓' : '…'} {label}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+  return <LoadingSide {...progress} steps={steps} testId="loading" />;
 }

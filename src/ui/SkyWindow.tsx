@@ -1,13 +1,9 @@
 import { useId } from 'react';
 import { skyPicture } from './sky-colors';
 
-/** The campus arch, as a path in a 120 by 140 box. */
-const ARCH =
-  'M14 133 V60 C14 44 27 34 41 26 C50 21 56 15 60 8 C64 15 70 21 79 26 C93 34 106 44 106 60 V133 Z';
-
 /**
- * A pointed window of Block B that shows the sky of the given game time: sun or moon
- * on its way, dusk colours, stars and lit lamps behind the domes.
+ * The sky of the given game time behind the domes of Block B: sun or moon on its way,
+ * dusk colours, stars and lit lamps behind the domes.
  */
 export function SkyWindow({ minutes }: { minutes: number }) {
   const id = useId();
@@ -16,11 +12,8 @@ export function SkyWindow({ minutes }: { minutes: number }) {
     y = 96 - sky.disc.y * 58;
   return (
     <span className="sky-window" aria-hidden>
-      <svg viewBox="0 0 120 140">
+      <svg viewBox="0 0 120 140" preserveAspectRatio="xMidYMax slice">
         <defs>
-          <clipPath id={`${id}a`}>
-            <path d={ARCH} />
-          </clipPath>
           <linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor={sky.zenith} />
             <stop offset="0.5" stopColor={sky.middle} />
@@ -39,7 +32,7 @@ export function SkyWindow({ minutes }: { minutes: number }) {
             <stop offset="1" stopColor="#ffd88a" stopOpacity="0" />
           </radialGradient>
         </defs>
-        <g clipPath={`url(#${id}a)`}>
+        <g>
           <rect width="120" height="140" fill={`url(#${id}s)`} />
           {sky.stars > 0.1 && (
             <g fill="#fff" opacity={sky.stars} transform="translate(10 0)">

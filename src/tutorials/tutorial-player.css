@@ -1,6 +1,7 @@
 /*
- * The tutorial: a lit screen in the enamel frame of the campus signs. Its colours
- * come from the game (--back, --main, --accent).
+ * The tutorial: a film, and the blue of the menus under it with the words, the keys
+ * and the next step (src/app/styles.css). The colours of the film come from the game
+ * (--back, --main, --accent).
  */
 .tutorial {
   --back: #1b2560;
@@ -14,16 +15,10 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background:
-    radial-gradient(
-      70% 80% at 50% 40%,
-      color-mix(in srgb, var(--main) 34%, #0c1130f2),
-      #080b22f7 85%
-    ),
-    #080b22;
-  color: var(--marble, #f3eee4);
+  background: #070c1af2;
+  color: var(--chalk, #f7f6f1);
   outline: none;
-  animation: tutorial-in 0.22s ease-out;
+  animation: tutorial-in 0.14s ease-out;
   zoom: var(--ui, 1);
 }
 @keyframes tutorial-in {
@@ -36,20 +31,19 @@
     calc(var(--screen-w, 100vw) - 32px),
     calc((var(--screen-h, 100vh) - var(--bar) - 44px) * 16 / 9 + 16px)
   );
-  padding: 8px;
-  border-radius: 14px;
-  background: linear-gradient(#1f2a6c, #111842);
-  box-shadow:
-    inset 0 1px 0 #ffffff4d,
-    inset 0 0 0 1.5px #f3eee466,
-    0 5px 0 #070b26,
-    0 30px 70px #000a;
+  background: var(--kit, #17409c);
+  animation: tutorial-comes 0.26s var(--out, ease-out);
+}
+@keyframes tutorial-comes {
+  from {
+    transform: translateY(40px);
+  }
 }
 .tutorial__stage {
   position: relative;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  border-radius: 8px;
+  border-bottom: 8px solid var(--leather, #a91f2c);
   background: var(--back);
 }
 .tutorial__stage canvas {
@@ -70,7 +64,7 @@
   align-items: center;
   gap: 24px;
   height: var(--bar);
-  padding: 4px 12px 0 14px;
+  padding: 4px 22px 0 24px;
 }
 .tutorial__bar button {
   border: 0;
@@ -83,19 +77,20 @@
 /* ---- words */
 .tutorial__kicker {
   margin: 0 0 3px;
-  color: var(--accent);
+  color: var(--pale, #c9d7ff);
   font: 600 15px/1.2 var(--sign, sans-serif);
 }
 .tutorial__kicker span {
   color: var(--marble-dim, #b9bfdc);
 }
 .tutorial__says {
-  animation: tutorial-says 0.3s ease-out;
+  animation: tutorial-says 0.16s ease-out;
 }
 .tutorial__says h2 {
   margin: 0;
   color: #fff;
-  font: 700 29px/1.1 var(--sign, sans-serif);
+  font: 700 34px/1.05 var(--sign, sans-serif);
+  font-stretch: 80%;
 }
 .tutorial__says p:not(.gone) {
   margin: 5px 0 0;
@@ -107,7 +102,7 @@
 @keyframes tutorial-says {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateX(-16px);
   }
 }
 
@@ -122,9 +117,9 @@
 }
 .tutorial__key {
   --held: 0;
-  --cap: #f6f0e3;
-  --side: #6f79a6;
-  --letter: #141b40;
+  --cap: #f7f6f1;
+  --side: #8b97b8;
+  --letter: #101a33;
   display: grid;
   justify-items: center;
   gap: 7px;
@@ -133,11 +128,7 @@
   --size: 62px;
   margin-bottom: 7px;
   padding-inline: 14px;
-  box-shadow:
-    inset 0 0 0 1px #0000001f,
-    inset 0 2px 0 #ffffffb3,
-    0 7px 0 var(--side),
-    0 10px 12px #0007;
+  box-shadow: 0 7px 0 var(--side);
   font-size: 29px;
 }
 .tutorial .cap.is-word {
@@ -145,10 +136,8 @@
   font-size: 25px;
 }
 .tutorial .cap[data-down] {
-  box-shadow:
-    inset 0 0 0 1px #00000029,
-    0 1px 0 var(--side),
-    0 0 24px 3px var(--accent);
+  background: var(--lamp, #ffd23f);
+  box-shadow: 0 1px 0 var(--side);
   transform: translateY(6px);
 }
 .tutorial .cap-cross {
@@ -158,13 +147,10 @@
   --size: 41px;
   margin-bottom: 5px;
   padding-inline: 4px;
-  box-shadow:
-    inset 0 1px 0 #ffffffb3,
-    0 4px 0 var(--side);
+  box-shadow: 0 4px 0 var(--side);
   font-size: 20px;
 }
 .tutorial .cap-cross .cap[data-down] {
-  box-shadow: 0 0 14px 1px var(--accent);
   transform: translateY(4px);
 }
 .tutorial .cap-mouse {
@@ -208,8 +194,7 @@
   bottom: 0;
   left: 0;
   height: 5px;
-  border-radius: 3px;
-  background: var(--accent);
+  background: var(--lamp, #ffd23f);
   opacity: 0;
   transform: scaleX(var(--held));
   transform-origin: 0 50%;
@@ -240,10 +225,9 @@
   gap: 8px;
   height: 48px;
   padding: 0 14px;
-  border-radius: 10px;
 }
 .tutorial__go button:hover:enabled {
-  background: #ffffff1f;
+  color: #fff;
 }
 .tutorial__go button:disabled {
   opacity: 0.35;
@@ -251,18 +235,26 @@
 }
 .tutorial__go .is-main,
 .tutorial__go .is-main:hover:enabled {
-  min-width: 148px;
-  background: var(--accent);
-  box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 55%, #000);
-  color: #131a3c;
-  font-size: 21px;
+  min-width: 168px;
+  border: 0 solid transparent;
+  border-width: 0 6px;
+  border-image: var(--slab-lamp) 0 100 fill / 0 6px;
+  color: var(--ink, #101a33);
+  font-size: 23px;
+  font-weight: 700;
 }
-.tutorial__go .is-main:hover {
-  filter: brightness(1.08);
+.tutorial__go .is-main:hover:enabled {
+  border-image-source: var(--slab-chalk);
 }
-.tutorial__go .is-main:active {
+.tutorial__go button:active:enabled {
+  transform: translateY(2px) scale(0.985);
+}
+.tutorial__go kbd {
+  min-width: 0;
+  padding: 0;
+  background: none;
   box-shadow: none;
-  transform: translateY(4px);
+  color: inherit;
 }
 .tutorial__film {
   display: flex;
@@ -275,7 +267,6 @@
   place-items: center;
   width: 32px;
   height: 30px;
-  border-radius: 7px;
 }
 .tutorial__film > button:hover {
   background: #ffffff1f;
@@ -301,8 +292,8 @@
   width: 11px;
   height: 9px;
   overflow: hidden;
-  border-radius: 5px;
   background: #ffffff47;
+  transform: skewX(var(--slant, -6deg));
 }
 .tutorial__dots button:hover i {
   background: #ffffff8f;
@@ -313,12 +304,12 @@
 .tutorial__dots b {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--lamp, #ffd23f);
   transform: scaleX(0);
   transform-origin: 0 50%;
 }
 .tutorial button:focus-visible {
-  outline: 3px solid #fff;
+  outline: 3px solid var(--lamp, #ffd23f);
   outline-offset: 2px;
 }
 .tutorial__close {
@@ -328,14 +319,13 @@
   z-index: 1;
   padding: 8px 10px;
   border: 0;
-  border-radius: 8px;
-  background: #0b1033b3;
-  color: var(--marble, #f3eee4);
+  background: #070c1ad1;
+  color: var(--chalk, #f7f6f1);
   font: 600 16px/1 var(--sign, sans-serif);
   cursor: pointer;
 }
 .tutorial__close:hover {
-  background: #26326f;
+  background: var(--kit-light, #2c5cc4);
 }
 .tutorial__close kbd {
   margin-left: 6px;
@@ -379,6 +369,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .tutorial,
+  .tutorial__sheet,
   .tutorial__says,
   .tutorial .cap-mouse[data-down].is-move g {
     animation: none;

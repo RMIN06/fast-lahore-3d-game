@@ -8,6 +8,7 @@ import type { WeatherName } from '../systems/weather';
 import { DAYS, SPEEDS, formatTime, parseTime } from '../systems/time';
 import { ClockChoice } from './ClockChoice';
 import { SkyWindow } from './SkyWindow';
+import { useSide } from './side';
 
 /** Minutes of a half-typed time, or undefined. */
 const minutesOf = (text: string) => {
@@ -69,6 +70,7 @@ function TimePanelBody() {
   const [time, setTimeText] = useState(() => formatTime(gameClock.minutes));
   const [day, setDay] = useState(() => gameClock.day);
   const [error, setError] = useState('');
+  const side = useSide<HTMLElement>();
 
   const apply = (event: FormEvent) => {
     event.preventDefault();
@@ -81,7 +83,12 @@ function TimePanelBody() {
   };
 
   return (
-    <section className="time-panel" role="dialog" aria-label="Time panel">
+    <section
+      ref={side}
+      className="time-panel"
+      role="dialog"
+      aria-label="Time panel"
+    >
       {/* The window shows the sky of the time you are choosing. */}
       <SkyWindow
         minutes={

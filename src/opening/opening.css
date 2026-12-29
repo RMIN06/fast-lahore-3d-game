@@ -23,97 +23,210 @@
   transform: none;
 }
 
-/* The phone in the dark: each message hits, and throws the one before it back. */
+/* The bars after the film: they belong to nobody any more and only open. */
+.opening-goes {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 41;
+  height: 11.5vh;
+  background: #000;
+  pointer-events: none;
+}
+.opening-goes.is-low {
+  inset: auto 0 0;
+}
+
+/* The phone in the dark. Only opacity and transform move here: then the browser moves
+   them by itself, also while the page is busy with the campus. */
 .opening-phone {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: #000;
+  overflow: hidden;
+  perspective: 160vh;
+  background: #04060c;
 }
-.opening-hits {
+/* What its light reaches: a hand, a jacket, rain. In the end it is red. */
+.opening-phone::before,
+.opening-glow {
+  content: '';
   position: absolute;
   inset: 0;
+  background: radial-gradient(
+    ellipse 62% 74% at 50% 54%,
+    #2f5fb0,
+    #12264d 45%,
+    #0000
+  );
+  opacity: 0.6;
+}
+.opening-glow {
+  background: radial-gradient(
+    ellipse 70% 84% at 50% 58%,
+    #c0301f,
+    #4d0f0b 46%,
+    #0000
+  );
+  opacity: 0;
+  animation: opening-red 1.75s 3.95s ease-out forwards;
+}
+.opening-set {
+  position: absolute;
+  top: 7vh;
+  left: 50%;
+  width: 66vh;
+  height: 122vh;
+  margin-left: -33vh;
+  animation: opening-lift 0.5s var(--out) backwards;
+}
+.opening-set__body {
+  height: 100%;
+  padding: 3.2vh 3vh;
+  border: 1.1vh solid #10131d;
+  border-radius: 8vh;
+  background: linear-gradient(#0d2c73, #081a46 60vh);
+  box-shadow:
+    0 0 0 0.35vh #59627c,
+    0 0 16vh #3c74d94d;
+  transform: rotateX(9deg) rotateY(-7deg) rotateZ(1.5deg);
+}
+/* Nearer and nearer until the last message is there. */
+.is-chat .opening-set__body {
+  animation:
+    opening-nearer 5.7s linear both,
+    opening-shakes 0.42s var(--vow);
+}
+.opening-set__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 1.4vh;
+  font: 600 2.7vh/1 var(--sign);
+}
+.opening-set__bar svg {
+  height: 2.5vh;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.2;
+}
+.opening-set__bar .is-low {
+  fill: #ff5a45;
+  stroke: none;
+}
+.opening-chat {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 1.8vh;
+  align-items: center;
+  margin: 3vh 0 2.4vh;
+  padding-bottom: 2vh;
+  border-bottom: 1px solid #c9d7ff33;
+}
+.opening-chat b {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 7.4vh;
+  height: 7.4vh;
+  border-radius: 50%;
+  background: #f7f6f1;
+  color: #17409c;
+  font: 700 4.2vh/1 var(--sign);
+}
+.opening-chat strong {
+  font: 700 3.6vh/1.1 var(--sign);
+}
+.opening-chat span {
+  color: #a9c4ff;
+  font-size: 2.1vh;
+}
+.opening-hits {
+  display: grid;
+  gap: 1.7vh;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-/* Only opacity and transform move here, and never by a share of the own size: then the
-   browser moves them by itself, also while the page is busy with the campus. */
 .opening-hits li {
-  position: absolute;
-  inset: 0 7vw;
+  position: relative;
   display: grid;
-  align-content: center;
-  font: 700 clamp(38px, 5.4vw, 104px) / 1.04 var(--sign);
+  justify-items: start;
+}
+.opening-hits p {
+  max-width: 47vh;
+  margin: 0;
+  padding: 1.5vh 2.3vh 1.7vh;
+  border-radius: 3vh 3vh 3vh 0.6vh;
+  background: #26478f;
+  color: #fff;
+  font: 700 3.7vh/1.14 var(--sign);
   text-wrap: balance;
-  transform-origin: left;
-  animation:
-    opening-come 0.12s var(--at) backwards,
-    opening-back 0.32s var(--next) var(--out) forwards,
-    opening-far 0.32s var(--later) var(--out) forwards,
-    opening-gone 0.2s var(--vow) forwards;
+  transform-origin: 0 100%;
+  /* `both`: OpeningHud.tsx reads the time from the first one, also when it is over. */
+  animation: opening-come 0.3s var(--at) cubic-bezier(0.2, 1.3, 0.4, 1) both;
 }
-.opening-hits li.is-mine {
-  color: #7fe0c8;
-  text-align: right;
-  transform-origin: right;
+.opening-hits .is-mine {
+  justify-items: end;
 }
-.opening-hits span {
-  display: block;
-  animation: opening-hit 0.42s var(--at) cubic-bezier(0.1, 0.9, 0.2, 1)
-    backwards;
+.opening-hits .is-mine p {
+  border-radius: 3vh 3vh 0.6vh;
+  background: #f7f6f1;
+  color: #101a33;
+  transform-origin: 100% 100%;
 }
 .opening-hits small {
   display: block;
-  margin-top: 0.5em;
-  font: 400 clamp(17px, 1.5vw, 28px) / 1.2 var(--sign);
-  color: #ffffffb8;
-  animation: opening-in 0.3s calc(var(--at) + 0.16s) backwards;
+  margin-top: 0.7vh;
+  font:
+    400 2.35vh/1.25 'Segoe UI',
+    system-ui,
+    sans-serif;
+  opacity: 0.8;
 }
-/* The light of the phone in a face that is not there. */
-.opening-hits i {
+.opening-hits .is-vow p {
+  max-width: none;
+  background: #a91f2c;
+  font-size: 5.6vh;
+  line-height: 1.02;
+}
+.opening-hits .is-vow small {
+  opacity: 0.95;
+}
+/* Three points: the other one is writing. */
+.opening-types {
   position: absolute;
-  inset: -10vh -17vw;
-  z-index: -1;
-  background: radial-gradient(
-    ellipse at 50% 66%,
-    #2b567d,
-    #0a1826 38%,
-    #0000 64%
-  );
-  animation: opening-light 1.5s var(--at) ease-out both;
-}
-.opening-hits li.is-vow {
-  font-size: clamp(56px, 9vw, 176px);
-  line-height: 0.96;
-  text-align: center;
-  transform-origin: center;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 0.9vh;
+  padding: 2.1vh 2.3vh;
+  border-radius: 3vh 3vh 3vh 0.6vh;
+  background: #26478f;
+  opacity: 0;
   animation:
-    opening-come 0.12s var(--at) backwards,
-    opening-near 2.2s var(--at) linear forwards;
+    opening-in 0.15s var(--types) forwards,
+    opening-gone 0.08s var(--at) forwards;
 }
-.opening-hits .is-vow span {
-  color: #ff4b36;
-  animation-duration: 0.5s;
+.opening-types i {
+  width: 1.3vh;
+  height: 1.3vh;
+  border-radius: 50%;
+  background: #c9d7ff;
+  animation: opening-point 0.7s infinite alternate;
 }
-.opening-hits .is-vow i {
-  background: radial-gradient(
-    ellipse at 50% 56%,
-    #6d1409,
-    #1d0503 40%,
-    #0000 66%
-  );
+.opening-types i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.opening-types i:nth-child(3) {
+  animation-delay: 0.4s;
 }
 
 .opening-call {
-  position: absolute;
-  inset: 0;
   display: grid;
-  align-content: center;
   justify-items: center;
+  padding-top: 8vh;
   text-align: center;
-  background: radial-gradient(circle at 50% 40%, #12283a, #000 58%);
-  animation: opening-in 0.35s both;
+  animation: opening-in 0.25s both;
 }
 .opening-call__ring {
   position: relative;
@@ -131,7 +244,7 @@
 .opening-call__ring > i {
   position: absolute;
   inset: 0;
-  border: 2px solid #7fe0c8;
+  border: 2px solid #ffd23f;
   border-radius: 50%;
   animation: opening-wave 2.6s linear infinite;
 }
@@ -148,29 +261,31 @@
   transform: rotate(-90deg);
 }
 .opening-call circle {
-  fill: #0d1c28;
+  fill: #17409c;
   stroke: #ffffff2e;
   stroke-width: 2.4;
 }
 .opening-call circle + circle {
   fill: none;
-  stroke: #7fe0c8;
+  stroke: #ffd23f;
   stroke-dasharray: 1;
   transition: stroke-dashoffset 1.2s var(--out);
 }
 .opening-call h2 {
-  margin: 6vh 0 1.4vh;
-  font: 600 clamp(30px, 3.4vw, 64px) / 1 var(--sign);
+  margin: 7vh 0 1.6vh;
+  font: 700 5.4vh/1 var(--sign);
+  font-stretch: 85%;
 }
 .opening-call p {
   min-height: 3.4em;
   margin: 0;
-  font-size: clamp(18px, 1.7vw, 30px);
+  font-size: 3vh;
   animation: opening-in 0.3s both;
 }
 .opening-call footer {
-  font-size: 14px;
-  color: #ffffff94;
+  margin-top: 1vh;
+  font-size: 2.1vh;
+  color: #a9c4ff;
 }
 .opening-call small,
 .opening-line small {
@@ -215,7 +330,8 @@
   display: grid;
   align-content: center;
   margin: 0;
-  font: 600 clamp(38px, 5vw, 92px) / 1.05 var(--sign);
+  font: 700 clamp(48px, 6.6vw, 122px) / 1 var(--sign);
+  font-stretch: 75%;
   text-align: center;
   animation: opening-title 4s linear both;
 }
@@ -231,20 +347,22 @@
 }
 .opening-title.is-place {
   inset: auto auto 16vh 5vw;
-  font-size: clamp(24px, 2.4vw, 44px);
+  font-size: clamp(38px, 4.2vw, 80px);
   text-align: left;
   text-shadow: 0 2px 14px #000;
 }
 .opening-title.is-place small {
-  font-size: 0.62em;
+  margin-top: 0.3em;
+  font-size: 0.4em;
 }
 .opening-title.is-game {
-  font-size: clamp(64px, 10.5vw, 200px);
-  letter-spacing: 0.05em;
+  font-size: clamp(80px, 13.5vw, 260px);
+  animation-duration: 2.7s;
   text-shadow: 0 4px 40px #0007;
 }
 .opening-title.is-game small {
-  font-size: 0.2em;
+  margin-top: 0.3em;
+  font-size: 0.17em;
   color: #fff;
 }
 
@@ -266,7 +384,8 @@
   font: 600 13px/1.35 var(--sign);
   color: #111;
   background: #ffffff8c;
-  border-radius: 5px;
+  border-radius: 4px;
+  box-shadow: none;
 }
 .opening-next.is-sure {
   font-size: 18px;
@@ -288,42 +407,10 @@
     transform: translateY(6px);
   }
 }
-@keyframes opening-hit {
-  from {
-    opacity: 0;
-    transform: scale(1.7);
-  }
-  45% {
-    opacity: 1;
-    transform: translate(-7px, 4px) scale(0.985);
-  }
-  60% {
-    transform: translate(6px, -3px);
-  }
-  78% {
-    transform: translate(-3px, 1px);
-  }
-}
-@keyframes opening-near {
-  to {
-    transform: scale(1.06);
-  }
-}
 @keyframes opening-come {
   from {
     opacity: 0;
-  }
-}
-@keyframes opening-back {
-  to {
-    opacity: 0.38;
-    transform: translateY(-25vh) scale(0.58);
-  }
-}
-@keyframes opening-far {
-  to {
-    opacity: 0;
-    transform: translateY(-42vh) scale(0.4);
+    transform: translateY(5vh) scale(0.8);
   }
 }
 @keyframes opening-gone {
@@ -331,15 +418,45 @@
     opacity: 0;
   }
 }
-@keyframes opening-light {
+@keyframes opening-point {
   from {
-    opacity: 0;
+    opacity: 0.3;
   }
-  12% {
+}
+@keyframes opening-red {
+  14% {
     opacity: 1;
   }
   to {
-    opacity: 0.35;
+    opacity: 0.55;
+  }
+}
+@keyframes opening-lift {
+  from {
+    opacity: 0;
+    transform: translateY(40vh);
+  }
+}
+@keyframes opening-nearer {
+  from {
+    transform: rotateX(9deg) rotateY(-7deg) rotateZ(1.5deg);
+  }
+  to {
+    transform: translate3d(0, -3vh, 14vh) rotateX(5deg) rotateY(3deg)
+      rotateZ(-0.5deg);
+  }
+}
+/* On top of the way nearer (translate, not transform). */
+@keyframes opening-shakes {
+  12%,
+  42%,
+  72% {
+    translate: -1.1vh 0.4vh;
+  }
+  27%,
+  57%,
+  87% {
+    translate: 1.1vh -0.4vh;
   }
 }
 @keyframes opening-ring {
@@ -386,8 +503,8 @@
   .opening-title {
     transition: none;
   }
-  .opening-hits span,
-  .opening-hits .is-vow span,
+  .is-chat .opening-set__body,
+  .opening-types,
   .opening-call__ring,
   .opening-call__ring > i {
     animation: none;

@@ -5,6 +5,7 @@ import {
   otherBlock,
   rounded,
   soft,
+  spring,
   vertigo,
   VOW,
   WAITING,
@@ -53,6 +54,18 @@ describe('the block they talk about', () => {
 });
 
 describe('how the film moves', () => {
+  it('the camera has a weight: it starts slowly, never swings over and arrives', () => {
+    let at = 1,
+      speed = 0;
+    const way = [at];
+    for (let i = 0; i < 90; i += 1) {
+      [at, speed] = spring(at, speed, 5, 1 / 60);
+      way.push(at);
+    }
+    expect(way[0]! - way[1]!).toBeLessThan(way[5]! - way[6]!);
+    expect(Math.min(...way)).toBeGreaterThanOrEqual(0);
+    expect(at).toBeLessThan(0.01);
+  });
   it('a runner turns a corner in small steps', () => {
     const way = rounded([
       [0, 0, 0],

@@ -21,7 +21,6 @@ const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 /** Marks round the compass drum, one every 15 degrees. */
 const MARKS = Array.from({ length: 24 }, (_, i) => i * 15);
 const NOTICE_MS = 4500;
-const HINT_MS = 14_000;
 
 /** Compass bearing (degrees) the camera faces, from its yaw. */
 const bearingOf = (yaw: number) =>
@@ -82,14 +81,27 @@ function Notice() {
   );
 }
 
-const KEYS = [
-  ['W A S D', 'or arrows to walk'],
-  ['Shift', 'run'],
-  ['E', 'use'],
-  ['P', 'phone'],
-  ['M', 'map'],
-  ['Esc', 'menu'],
+/** One thing at a time: first look and walk, then use things, then the phone. */
+const STEPS = [
+  [
+    ['', 'Click to look around'],
+    ['W A S D', 'or arrows to walk'],
+    ['Shift', 'run'],
+  ],
+  [
+    ['E', 'use what is in front of you'],
+    ['V', 'see yourself'],
+  ],
+  [
+    ['P', 'your phone: tasks, games, map'],
+    ['Esc', 'menu'],
+  ],
 ] as const;
+/** So long a step stays at least, and after it was done (ms). */
+const STEP_MS = 7000,
+  DONE_MS = 1600;
+/** So far one has walked when one knows how (m). */
+const WALKED = 5;
 
 /** The controls, shown for the first seconds only; Esc lists them again. */
 function ControlsHint() {
@@ -101,31 +113,42 @@ function ControlsHint() {
   const ready = standing && world && people;
   const playing = useMiniGameStore((s) => Boolean(s.active));
   const driving = useDriveStore((s) => s.on);
-  const [shown, setShown] = useState(true);
+  const [step, setStep] = useState(0);
+  const last = step >= STEPS.length;
   useEffect(() => {
-    if (!ready) return;
-    const timer = setTimeout(() => setShown(false), HINT_MS);
-    return () => clearTimeout(timer);
-  }, [ready]);
+    if (!ready || last) return;
+    const next = () => setStep((n) => n + 1);
+    const timers = [setTimeout(next, step ? STEP_MS : 2 * STEP_MS)];
+    // Whoever does it already need not read it to the end.
+    const [x, , z] = usePlayerStore.getState().position;
+    const stop =
+      step === 0
+        ? usePlayerStore.subscribe(({ position: p }) => {
+            if (timers.length > 1 || Math.hypot(p[0] - x, p[2] - z) < WALKED)
+              return;
+            timers.push(setTimeout(next, DONE_MS));
+          })
+        : undefined;
+    return () => {
+      stop?.();
+      timers.forEach(clearTimeout);
+    };
+  }, [ready, last, step]);
   // A game tells its own keys, and so does a vehicle.
-  if (!shown || !ready || playing || driving) return null;
+  if (last || !ready || playing || driving) return null;
   return (
-    <p className="controls-hint" data-testid="controls-hint">
-      {mode === 'free' ? (
-        'Drag to orbit · scroll to zoom · right-drag to pan'
-      ) : (
-        <>
-          <span className="controls-hint__look">Click to look around</span>
-          {KEYS.map(([keys, does]) => (
-            <span key={keys}>
-              {keys.split(' ').map((k) => (
-                <kbd key={k}>{k}</kbd>
-              ))}{' '}
+    <p className="controls-hint" data-testid="controls-hint" key={step}>
+      {mode === 'free'
+        ? 'Drag to orbit · scroll to zoom · right-drag to pan'
+        : STEPS[step]!.map(([keys, does]) => (
+            <span
+              key={does}
+              className={keys ? undefined : 'controls-hint__look'}
+            >
+              {keys && keys.split(' ').map((k) => <kbd key={k}>{k}</kbd>)}{' '}
               {does}
             </span>
           ))}
-        </>
-      )}
     </p>
   );
 }
@@ -165,7 +188,7 @@ function Compass() {
   );
 }
 
-/** The blue enamel sign of the place you are in. It swings when you walk on. */
+/** The place you are in. The next one pushes in when you walk on. */
 function PlaceSign() {
   const location = useWorldStore((s) => s.location);
   // The selector returns text, so this redraws only when the place changes.
@@ -204,7 +227,7 @@ export function Hud() {
   return (
     <>
       <div
-        className={`hud-clock${overlay && overlay !== 'time' ? ' hud-clock--back' : ''}`}
+        className={`hud-clock${overlay ? ' hud-clock--back' : ''}`}
         aria-label="Game time"
       >
         <div className="hud-time">

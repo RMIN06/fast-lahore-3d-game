@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { prefersStill } from '../motion';
+import { backdrop } from './backdrop-zoom';
 import { createDepthView } from './depth-view-gl';
 import type { DepthView } from './depth-view-gl';
 import depth from './depth.webp';
@@ -10,8 +11,6 @@ const DOOR = [0.683, 0.4] as const;
 const FRAME_MS = 1000 / 31;
 /** How long the camera needs to walk to a new distance (seconds). */
 const WALK = 1.6;
-/** Remembered between screens, so registration starts where the title stopped. */
-let lastZoom = 1.05;
 
 /**
  * Block B at blue hour, behind the title and registration: a picture made by the
@@ -35,8 +34,10 @@ export function Backdrop({ zoom = 1.05 }: { zoom?: number }) {
     let frame = 0,
       last = 0,
       live = true;
-    const from = lastZoom;
+    let from = backdrop.zoom,
+      to = target.current;
     const start = performance.now();
+    let since = start;
     const mouse = { x: 0, y: 0 },
       eye = { x: 0, y: 0 };
     const size = () => {
@@ -49,16 +50,22 @@ export function Backdrop({ zoom = 1.05 }: { zoom?: number }) {
     };
     const paint = (now: number) => {
       const seconds = (now - start) / 1000;
-      const k = Math.min(1, seconds / WALK);
+      // Each page asks for its own distance: the walk goes on from where it is.
+      if (to !== target.current) {
+        from = backdrop.zoom;
+        to = target.current;
+        since = now;
+      }
+      const k = Math.min(1, (now - since) / 1000 / WALK);
       const eased = still ? 1 : 1 - Math.pow(1 - k, 3);
-      lastZoom = from + (target.current - from) * eased;
+      backdrop.zoom = from + (to - from) * eased;
       eye.x += (mouse.x - eye.x) * 0.06;
       eye.y += (mouse.y - eye.y) * 0.06;
       const sway = still ? 0 : 1;
       scene?.draw({
         x: eye.x * 0.02 + Math.sin(seconds * 0.23) * 0.007 * sway,
         y: eye.y * 0.01 + Math.sin(seconds * 0.31) * 0.003 * sway,
-        zoom: lastZoom,
+        zoom: backdrop.zoom,
         aim: DOOR,
         time: still ? 0 : seconds,
       });

@@ -113,7 +113,10 @@ const passed = new WeakSet<Element>();
 function openPanel(): HTMLElement | undefined {
   const open = [...document.querySelectorAll<HTMLElement>(PANELS)]
     .reverse()
-    .filter((el) => !passed.has(el) && el.checkVisibility());
+    .filter(
+      (el) =>
+        !passed.has(el) && !el.closest('.leaving') && el.checkVisibility(),
+    );
   // Back in the chair after a game its result comes first, then the next offer.
   return open.find((el) => !el.matches(SEAT)) ?? open[0];
 }
