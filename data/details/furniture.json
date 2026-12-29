@@ -183,8 +183,8 @@
     "F": { "class": "tablet" }
   },
   "lod": {
-    "near": 6.5,
-    "nearLarge": 10,
+    "near": 9,
+    "nearLarge": 14,
     "nearVehicle": 15,
     "far": 45,
     "farVehicle": 70,

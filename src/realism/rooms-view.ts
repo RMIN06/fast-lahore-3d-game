@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { floorAt, inRect, toLocal } from '../systems/interior';
 import type { FloorLayout, InteriorLayout } from '../systems/interior';
 import { atOnce } from '../systems/slices';
+import type { Outlook } from './outlook';
 import { balusterGeometry, buildFloor } from './rooms-build';
 import type { FloorModel, Part } from './rooms-build';
+import type { CellRanges } from './rooms-cull/ranges';
 import { roomMaterials } from './rooms-materials';
 import { planFloor } from './rooms-plan';
 import { signSheet } from './rooms-signs';
@@ -26,6 +28,8 @@ interface FloorView {
   posts?: THREE.InstancedMesh;
   /** Floors and ceilings: they face one way only, so from the wrong side nothing of them shows. */
   flat: { mesh: THREE.Mesh; up: boolean; y: number }[];
+  /** Every mesh of the floor and the stretch of it that each room fills. */
+  pieces: { mesh: THREE.Mesh; ranges: CellRanges }[];
 }
 
 /** Whether every corner of a mesh faces up (true) or down (false), and the height it starts to show at. */
@@ -48,6 +52,10 @@ export function flatOf(
   return down === p.count ? { up: false, y: high } : undefined;
 }
 
+/** Furniture comes before both (`FURNITURE_ORDER` in furniture.ts), people and the campus after them. */
+const WALLS_ORDER = -2,
+  FLATS_ORDER = -1;
+const PARTS = ['core', 'rooms', 'upper', 'link'] as const;
 /** Work on a floor nobody sees yet, for each frame (ms); one room can take longer. */
 const SLICE = 3;
 
@@ -202,8 +210,9 @@ export class BlockView {
       upper: new THREE.Group(),
       link: new THREE.Group(),
     };
-    const flat: FloorView['flat'] = [];
-    for (const { part, material, geometry } of model.pieces) {
+    const flat: FloorView['flat'] = [],
+      pieces: FloorView['pieces'] = [];
+    for (const { part, material, geometry, ranges } of model.pieces) {
       const [kind, style] = material.split(':') as [string, string | undefined];
       const mesh = new THREE.Mesh(
         geometry,
@@ -225,16 +234,21 @@ export class BlockView {
                 ],
       );
       mesh.name = `${floor.floorId}:${part}:${material}`;
+      // Walls before the campus behind an open door, floors and ceilings after what stands
+      // before them: what is hidden by then costs next to nothing.
+      mesh.renderOrder =
+        kind === 'floor' || kind === 'ceiling' ? FLATS_ORDER : WALLS_ORDER;
       // Glass last, so the room behind it is already there.
       if (kind === 'glass') mesh.renderOrder = 2;
       if (kind === 'shade') mesh.renderOrder = 1;
       mesh.matrixAutoUpdate = false;
       parts[part].add(mesh);
+      pieces.push({ mesh, ranges });
       const side =
         kind === 'floor' || kind === 'ceiling' ? flatOf(geometry) : undefined;
       if (side) flat.push({ mesh, ...side });
     }
-    const view: FloorView = { model, parts, flat };
+    const view: FloorView = { model, parts, flat, pieces };
     const n = model.balusters.length / 6;
     if (n) {
       this.posts ??= balusterGeometry(blockStyle(this.layout.buildingId).wood);
@@ -294,6 +308,50 @@ export class BlockView {
     }
     if (inside && !built) this.lookAhead(eye.y);
   }
+
+  /**
+   * Leaves out of this one picture the rooms that `own` does not see, on every floor.
+   * `hide` keeps what it hides until the picture is drawn; `whole` brings the rest back.
+   */
+  narrow(own: Outlook, hide: (o: THREE.Object3D) => void): void {
+    const { buildingId } = this.layout;
+    for (const [floorId, view] of this.floors) {
+      const first = own.firstOf(buildingId, floorId);
+      if (first < 0) continue;
+      this.own = own;
+      this.first = first;
+      let any = false;
+      for (let i = view.model.cells - 1; i >= 0 && !any; i -= 1)
+        any = own.seenAt(first + i);
+      if (!any) {
+        for (const name of PARTS) hide(view.parts[name]);
+        continue;
+      }
+      for (let i = 0; i < view.pieces.length; i += 1) {
+        const { mesh, ranges } = view.pieces[i]!;
+        if (!mesh.visible || !mesh.parent!.visible) continue;
+        if (ranges.pick(this.shows))
+          mesh.geometry.setDrawRange(ranges.from, ranges.count);
+        else hide(mesh);
+      }
+    }
+    this.narrowed = true;
+  }
+
+  /** Every room is drawn again, for mirrors and photographs. */
+  whole(): void {
+    if (!this.narrowed) return;
+    this.narrowed = false;
+    for (const { pieces } of this.floors.values())
+      for (let i = 0; i < pieces.length; i += 1)
+        pieces[i]!.mesh.geometry.setDrawRange(0, Infinity);
+  }
+
+  private narrowed = false;
+  private own?: Outlook;
+  private first = 0;
+  private readonly shows = (cell: number) =>
+    this.own!.seenAt(this.first + cell);
 
   /**
    * Builds the other floors of the block, the nearest first, so that the next stairs find

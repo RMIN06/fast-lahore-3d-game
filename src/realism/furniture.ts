@@ -4,7 +4,9 @@ import details from '../../data/details/furniture.json';
 import { ROOM_STYLES } from './rooms-style';
 import type { FurnitureItem, FurnitureKind } from '../systems/fixtures';
 import { loadOnce } from '../systems/load-once';
+import type { Around } from './rooms-cull/around';
 import type { GlassLook } from './rooms-doors';
+import { roomUniforms } from './rooms-materials';
 import { gltfLoader } from './world';
 import { loadFile } from '../world/downloads';
 
@@ -319,10 +321,18 @@ const shared = {
 /** Seconds, for ceiling fans. */
 export const furnitureClock = shared.uClock;
 
+/** Light in the middle of a usual room of this campus (see rooms-light.ts): there furniture looks as the scene lights it. */
+export const USUAL = { lamp: 0.85, day: 0.2 };
+
 const VERTEX_HEAD = /* glsl */ `
 #include <common>
 attribute vec4 surf;
+// Lamp light and daylight of the place it stands at; at which distance it changes to (-) or from (+) the full model.
+attribute vec3 aRoom;
 uniform float uClock;
+uniform vec3 uPanel, uDayL;
+varying vec3 vRoom;
+varying float vFade;
 varying vec2 vFuv;
 flat varying vec4 vSurf;
 flat varying float vSeed;
@@ -344,10 +354,27 @@ vColor = color;
 vFuv = uv; vSurf = surf; vSeed = fSeed();
 #ifdef USE_INSTANCING_COLOR
   vColor *= mix(vec3(0.93 + 0.14 * vSeed), instanceColor.xyz, surf.w);
+#endif
+vRoom = vec3(1.0); vFade = 0.0;
+#ifdef USE_INSTANCING
+  if (aRoom.x + aRoom.y > 0.0) {
+    // Against the same light in the middle of a usual room, whose strength the lamps of the scene already have.
+    vec3 usual = uPanel * ${USUAL.lamp.toFixed(2)} + uDayL * ${USUAL.day.toFixed(2)};
+    vRoom = clamp((uPanel * aRoom.x + uDayL * aRoom.y) / max(dot(usual, vec3(0.333)), 1e-4), 0.35, 1.7);
+    // Less light comes down between the legs of tables and chairs.
+    vRoom *= mix(0.72, 1.0, position.y < 0.0 ? 1.0 : smoothstep(-0.02, 0.55, position.y));
+  }
+  if (aRoom.z != 0.0) {
+    float away = distance(cameraPosition.xz, (modelMatrix * instanceMatrix[3]).xz);
+    vFade = clamp(away - abs(aRoom.z) + 1.0, 0.0, 1.0);
+    vFade = aRoom.z > 0.0 ? vFade : vFade - 1.0;
+  }
 #endif`;
 
 const FRAGMENT_HEAD = /* glsl */ `
 #include <common>
+varying vec3 vRoom;
+varying float vFade;
 uniform sampler2D uDetail;
 uniform float uSeen;
 varying vec2 vFuv;
@@ -369,6 +396,11 @@ float fHash(float n) { return fract(sin(n * 91.345) * 47453.545); }`;
 
 const FRAGMENT_DETAIL = /* glsl */ `
 #include <color_fragment>
+if (vFade != 0.0) {
+  // The full model goes in the same points in which the simple one comes.
+  float grid = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  if (vFade > 0.0 ? grid < vFade : grid >= vFade + 1.0) discard;
+}
 float fRough = vSurf.x;
 vec3 fGlow = vec3(0.0);
 {
@@ -481,7 +513,11 @@ export function furnitureMaterials(
     const base = THREE.Material.prototype.onBeforeCompile;
     m.onBeforeCompile = (s, renderer) => {
       base.call(m, s, renderer);
-      Object.assign(s.uniforms, shared, { uSeen: seen });
+      Object.assign(s.uniforms, shared, {
+        uSeen: seen,
+        uPanel: roomUniforms.uPanel,
+        uDayL: roomUniforms.uDayL,
+      });
       s.vertexShader = s.vertexShader
         .replace('#include <common>', VERTEX_HEAD)
         .replace('#include <color_vertex>', VERTEX_COLOR)
@@ -511,7 +547,7 @@ export function furnitureMaterials(
         )
         .replace(
           '#include <opaque_fragment>',
-          'outgoingLight *= uSeen;\n#include <opaque_fragment>',
+          'outgoingLight = ((outgoingLight - totalEmissiveRadiance) * vRoom + totalEmissiveRadiance) * uSeen;\n#include <opaque_fragment>',
         );
     };
     m.customProgramCacheKey = () => 'furniture';
@@ -521,6 +557,11 @@ export function furnitureMaterials(
   return { list, seen, dispose: () => list.forEach((m) => m.dispose()) };
 }
 
+/** Soft shadows on the floor end here, and fade before that (m). */
+const SHADOW_REACH = 18;
+/** So far the soft shade reaches past the thing itself (m). */
+const SHADOW_RIM = 0.5;
+
 function shadowMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     name: 'furniture-shadow',
@@ -529,12 +570,16 @@ function shadowMaterial(): THREE.ShaderMaterial {
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
-    vertexShader: `varying vec2 vP; varying vec2 vS;
-      void main() { vP = position.xz * 2.0; vS = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));
+    vertexShader: `varying vec2 vP; varying vec2 vS; varying float vK;
+      void main() { vec4 at = modelMatrix * instanceMatrix[3];
+        vK = 1.0 - smoothstep(${SHADOW_REACH - 5}.0, ${SHADOW_REACH - 1}.0, distance(at.xz, cameraPosition.xz)); vP = position.xz * 2.0; vS = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));
         gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `varying vec2 vP; varying vec2 vS;
-      void main() { vec2 e = (1.0 - abs(vP)) * vS * 0.5; vec2 k = smoothstep(vec2(0.0), vec2(0.34), e);
-        gl_FragColor = vec4(0.03, 0.025, 0.02, k.x * k.y * 0.5); }`,
+    fragmentShader: `varying vec2 vP; varying vec2 vS; varying float vK;
+      void main() { vec2 e = (1.0 - abs(vP)) * vS * 0.5;
+        // Dark right under it, and around it a soft wide shade: the light a table takes from the floor.
+        vec2 k = smoothstep(vec2(${(SHADOW_RIM - 0.17).toFixed(2)}), vec2(${(SHADOW_RIM + 0.17).toFixed(2)}), e), w = smoothstep(vec2(0.0), vec2(${(SHADOW_RIM * 1.7).toFixed(2)}), e);
+        float a = 1.0 - (1.0 - k.x * k.y * 0.46) * (1.0 - w.x * w.y * 0.26);
+        gl_FragColor = vec4(0.03, 0.025, 0.02, a * vK); }`,
   });
 }
 
@@ -563,6 +608,8 @@ const OUTDOOR = 'outdoor';
 const BELOW = new Set<FurnitureKind>(['table_cafe', 'chair_cafe']);
 /** Further away the floor hides it (m). */
 const BELOW_FAR = 25;
+/** Drawn before walls and floors: what a table hides of them is not worked out. */
+const FURNITURE_ORDER = -3;
 const LARGE = new Set<FurnitureKind>([
   'bookshelf',
   'counter_library',
@@ -597,7 +644,6 @@ const NO_SHADOW = new Set<FurnitureKind>([
   'stall_wood',
   'panel_office',
 ]);
-const SHADOW_REACH = 16;
 const {
   near: NEAR,
   nearLarge: NEAR_LARGE,
@@ -606,6 +652,26 @@ const {
   farVehicle: FAR_VEHICLE,
   door: DOOR,
 } = details.lod;
+
+/** Seen through a door, the full model is only worth it close by (m). */
+const NEAR_OTHER = 7;
+/** Furniture of other floors and of the next block is drawn up to here (m). */
+const OTHER_FLOOR = 28;
+const nearOf = (kind: FurnitureKind) =>
+  isVehicle(kind) ? NEAR_VEHICLE : LARGE.has(kind) ? NEAR_LARGE : NEAR;
+
+/** What FurnitureField has to know about the rooms its pieces stand in (`roomsOf` in rooms-cull/places.ts). */
+export interface RoomsOf {
+  /** Number of the cell in `planFloor`, or -1. */
+  cellOf(item: FurnitureItem): number;
+  /** Lamp light and daylight at a piece of furniture, written to `out[at]` and `out[at + 1]`. */
+  lightAt(
+    item: FurnitureItem,
+    cell: number,
+    out: Float32Array,
+    at: number,
+  ): void;
+}
 
 interface Gap {
   kind: FurnitureKind;
@@ -636,7 +702,11 @@ interface Pool {
   meshes: THREE.InstancedMesh[];
   matrix: THREE.InstancedBufferAttribute;
   color: THREE.InstancedBufferAttribute;
+  /** Light of the room where it stands, and the distance of the change between the two models. */
+  room: THREE.InstancedBufferAttribute;
   used: number;
+  /** So many of them are drawn with the other model as well, while one goes over into the other. */
+  twice: number;
   /** Radius of the model round its own origin, and the ball round all that is drawn of it. */
   reach: number;
   ball: THREE.Sphere;
@@ -652,7 +722,20 @@ const FEW = 4;
 export class FurnitureField {
   readonly group = new THREE.Group();
   private readonly pools = new Map<FurnitureKind, Record<Lod, Pool>>();
-  private readonly scopes = new Map<string, { from: number; to: number }>();
+  private readonly scopes = new Map<
+    string,
+    {
+      from: number;
+      to: number;
+      buildingId?: string;
+      floorId?: string;
+      lit: boolean;
+    }
+  >();
+  /** Cell of its floor in which each piece stands, -1 = none. */
+  private readonly cells: Int16Array;
+  /** Lamp light and daylight there; filled when a floor is drawn first. */
+  private readonly light: Float32Array;
   private readonly items: FurnitureItem[];
   private readonly matrices: Float32Array;
   private readonly colors: Float32Array;
@@ -675,6 +758,7 @@ export class FurnitureField {
     doors: readonly RoomDoor[],
     private readonly indoor: FurnitureMaterials,
     private readonly outdoor: FurnitureMaterials,
+    private readonly rooms?: RoomsOf,
   ) {
     this.group.name = 'furniture';
     this.doors = new Map(doors.map((d) => [d.spaceId, d]));
@@ -685,6 +769,8 @@ export class FurnitureField {
       .sort((a, b) => scopeOf(a).localeCompare(scopeOf(b)));
     const n = this.items.length;
     this.matrices = new Float32Array(n * 16);
+    this.light = new Float32Array(n * 2);
+    this.cells = new Int16Array(n).fill(-1);
     this.drawnIn = new Uint32Array(n);
     this.items.forEach((item, i) => this.indexOf.set(item, i));
     this.colors = new Float32Array(n * 3).fill(1);
@@ -702,7 +788,14 @@ export class FurnitureField {
       const scope = this.scopes.get(key);
       if (scope) scope.to = i + 1;
       else {
-        this.scopes.set(key, { from: i, to: i + 1 });
+        this.scopes.set(key, {
+          from: i,
+          to: i + 1,
+          lit: false,
+          ...(item.buildingId && item.floorId
+            ? { buildingId: item.buildingId, floorId: item.floorId }
+            : {}),
+        });
         count = new Map();
       }
       count.set(item.model, (count.get(item.model) ?? 0) + 1);
@@ -712,6 +805,7 @@ export class FurnitureField {
       );
       q.setFromAxisAngle(up, item.yaw);
       m.compose(p.set(...item.position), q, s).toArray(this.matrices, i * 16);
+      if (rooms && item.buildingId) this.cells[i] = rooms.cellOf(item);
       // A little lighter or darker each, so rows do not look copied.
       const tone =
         0.92 + 0.16 * (Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1);
@@ -729,20 +823,21 @@ export class FurnitureField {
           item.position[1] + 0.022,
           item.position[2] - cx * sin + cz * cos,
         );
-        m.compose(p, q, new THREE.Vector3(w + 0.34, 1, d + 0.34)).toArray(
-          this.shadowMatrices,
-          i * 16,
-        );
+        m.compose(
+          p,
+          q,
+          new THREE.Vector3(w + SHADOW_RIM * 2, 1, d + SHADOW_RIM * 2),
+        ).toArray(this.shadowMatrices, i * 16);
       }
     });
     for (const [kind, max] of most) {
       const outside =
         kind === 'bench_park' || kind === 'rack_bike' || kind === 'mat_prayer';
       const material = outside ? this.outdoor : this.indoor;
-      // Two buildings can be in view from outside, hence the head room.
+      // Two floors or two buildings can be in view, hence the head room.
       this.pools.set(kind, {
         near: this.pool(kind, 'near', Math.min(max + 8, 220), material),
-        far: this.pool(kind, 'far', max + Math.min(max, 60), material),
+        far: this.pool(kind, 'far', max + Math.min(max, 160), material),
       });
     }
     this.shadows = new THREE.InstancedMesh(
@@ -766,32 +861,43 @@ export class FurnitureField {
         new Float32Array(size * 16),
         16,
       ),
-      color = new THREE.InstancedBufferAttribute(new Float32Array(size * 3), 3);
+      color = new THREE.InstancedBufferAttribute(new Float32Array(size * 3), 3),
+      room = new THREE.InstancedBufferAttribute(new Float32Array(size * 3), 3);
+    room.setUsage(THREE.DynamicDrawUsage);
     matrix.setUsage(THREE.DynamicDrawUsage);
     color.setUsage(THREE.DynamicDrawUsage);
     const outside = material === this.outdoor,
       ball = new THREE.Sphere();
     let reach = 0;
-    const meshes = furnitureParts(kind, lod).map(({ geometry, leaf }) => {
-      const mesh = new THREE.InstancedMesh(
-        geometry,
-        material.list[leaf ? 1 : 0],
-        0,
-      );
-      mesh.instanceMatrix = matrix;
-      mesh.instanceColor = color;
-      mesh.name = `furniture:${kind}:${lod}`;
-      mesh.boundingSphere = ball; // kept by `update`
-      geometry.computeBoundingSphere();
-      const { center, radius } = geometry.boundingSphere!;
-      reach = Math.max(reach, center.length() + radius);
-      mesh.receiveShadow = true;
-      mesh.castShadow = outside && kind !== 'mat_prayer';
-      mesh.visible = false;
-      this.group.add(mesh);
-      return mesh;
-    });
-    return { meshes, matrix, color, used: 0, reach, ball };
+    const meshes = furnitureParts(kind, lod).map(
+      ({ geometry: model, leaf }) => {
+        // The model itself is used elsewhere too; this is the same one with a light for each piece.
+        const geometry = new THREE.BufferGeometry();
+        for (const [name, a] of Object.entries(model.attributes))
+          geometry.setAttribute(name, a);
+        geometry.setIndex(model.index);
+        geometry.setAttribute('aRoom', room);
+        const mesh = new THREE.InstancedMesh(
+          geometry,
+          material.list[leaf ? 1 : 0],
+          0,
+        );
+        mesh.instanceMatrix = matrix;
+        mesh.instanceColor = color;
+        mesh.name = `furniture:${kind}:${lod}`;
+        mesh.renderOrder = FURNITURE_ORDER;
+        mesh.boundingSphere = ball; // kept by `update`
+        geometry.computeBoundingSphere();
+        const { center, radius } = geometry.boundingSphere!;
+        reach = Math.max(reach, center.length() + radius);
+        mesh.receiveShadow = true;
+        mesh.castShadow = outside && kind !== 'mat_prayer';
+        mesh.visible = false;
+        this.group.add(mesh);
+        return mesh;
+      },
+    );
+    return { meshes, matrix, color, room, used: 0, twice: 0, reach, ball };
   }
 
   /** Round everything the pool draws, so that what is behind the viewer costs nothing. */
@@ -821,6 +927,7 @@ export class FurnitureField {
       !near.used ||
       !far.used ||
       far.used > FEW ||
+      far.twice ||
       near.used + far.used > near.matrix.count
     )
       return;
@@ -828,6 +935,7 @@ export class FurnitureField {
     for (const [to, from, size] of [
       [near.matrix.array, far.matrix.array, 16],
       [near.color.array, far.color.array, 3],
+      [near.room.array, far.room.array, 3],
     ] as const)
       for (let k = 0; k < used * size; k += 1)
         to[near.used * size + k] = from[k]!;
@@ -849,11 +957,18 @@ export class FurnitureField {
     return i !== undefined && this.drawnIn[i] === this.updates;
   }
 
-  private push(i: number, lod: Lod): boolean {
+  /** `turn`: the distance at which it changes from one model to the other, 0 = never. */
+  private push(i: number, lod: Lod, turn = 0): boolean {
     const pool = this.pools.get(this.items[i]!.model)![lod];
     if (pool.used >= pool.matrix.count) return false;
     const m = pool.matrix.array,
-      c = pool.color.array;
+      c = pool.color.array,
+      r = pool.room.array,
+      e = pool.used * 3;
+    r[e] = this.light[i * 2]!;
+    r[e + 1] = this.light[i * 2 + 1]!;
+    r[e + 2] = lod === 'near' ? turn : -turn;
+    if (turn) pool.twice += 1;
     for (let k = 0, a = pool.used * 16, b = i * 16; k < 16; k += 1)
       m[a + k] = this.matrices[b + k]!;
     for (let k = 0, a = pool.used * 3, b = i * 3; k < 3; k += 1)
@@ -873,7 +988,7 @@ export class FurnitureField {
   ): void {
     const scope = this.scopes.get(key);
     if (!scope) return;
-    const shade = this.shadows.instanceMatrix.array;
+    this.lightUp(scope);
     for (let i = scope.from; i < scope.to; i += 1) {
       const item = this.items[i]!;
       if (this.hidden.has(item.model)) continue;
@@ -890,11 +1005,7 @@ export class FurnitureField {
       }
       const own = item.spaceId === view.spaceId;
       const vehicle = isVehicle(item.model);
-      let near = vehicle
-        ? NEAR_VEHICLE
-        : LARGE.has(item.model)
-          ? NEAR_LARGE
-          : NEAR;
+      let near = nearOf(item.model);
       if (key === OUTDOOR) {
         if (d > FAR) continue;
       } else if (own) {
@@ -911,22 +1022,75 @@ export class FurnitureField {
         const reach = view.spaceId || beyond ? DOOR / 2 : DOOR;
         if (!door || Math.hypot(door.x - view.x, door.z - view.z) > reach)
           continue;
-        near = Math.min(near, 5);
+        near = Math.min(near, NEAR_OTHER);
       } else {
         // Hall or corridor, looked at from a room.
         if (d > (indoors && view.spaceId ? DOOR : FAR)) continue;
       }
-      if (!(d < near && this.push(i, 'near'))) this.push(i, 'far');
-      if (
-        d < SHADOW_REACH &&
-        this.shadows.count < this.shadows.instanceMatrix.count &&
-        this.shadowMatrices[i * 16 + 15]
-      ) {
-        for (let k = 0, a = this.shadows.count * 16, b = i * 16; k < 16; k += 1)
-          shade[a + k] = this.shadowMatrices[b + k]!;
-        this.shadows.count += 1;
+      this.place(i, d, near);
+    }
+  }
+
+  /** The same for somebody inside: what stands in the rooms that show from there, on every floor. */
+  private scanSeen(view: Viewpoint, around: Around): void {
+    for (const [, scope] of this.scopes) {
+      const { buildingId, floorId } = scope;
+      if (!buildingId || !floorId || !around.floorShows(buildingId, floorId))
+        continue;
+      this.lightUp(scope);
+      const here = buildingId === view.buildingId && floorId === view.floorId;
+      for (let i = scope.from; i < scope.to; i += 1) {
+        const cell = this.cells[i]!;
+        if (cell >= 0 && !around.shows(buildingId, floorId, cell)) continue;
+        const item = this.items[i]!;
+        if (this.hidden.has(item.model)) continue;
+        if (gaps.size && isAway(item)) continue;
+        const d = Math.hypot(
+          item.position[0] - view.x,
+          item.position[2] - view.z,
+        );
+        const long = isVehicle(item.model) || item.model === 'bay_lines';
+        if (d > (!here ? OTHER_FLOOR : long ? FAR_VEHICLE : FAR)) continue;
+        const near = nearOf(item.model);
+        this.place(
+          i,
+          d,
+          here && item.spaceId === view.spaceId
+            ? near
+            : Math.min(near, NEAR_OTHER),
+        );
       }
     }
+  }
+
+  /** The full model near by, the simple one further away, both where one goes over into the other. */
+  private place(i: number, d: number, near: number): void {
+    // The list stays as it is for half a metre of walking, hence the spare.
+    if (d > near + 0.6) this.push(i, 'far');
+    else if (d < near - 1.6) {
+      if (!this.push(i, 'near')) this.push(i, 'far');
+    } else if (this.push(i, 'near', near)) this.push(i, 'far', near);
+    else this.push(i, 'far');
+    if (
+      d >= SHADOW_REACH ||
+      this.shadows.count >= this.shadows.instanceMatrix.count ||
+      !this.shadowMatrices[i * 16 + 15]
+    )
+      return;
+    const shade = this.shadows.instanceMatrix.array;
+    for (let k = 0, a = this.shadows.count * 16, b = i * 16; k < 16; k += 1)
+      shade[a + k] = this.shadowMatrices[b + k]!;
+    this.shadows.count += 1;
+  }
+
+  /** Works out once how bright it is where each piece of a floor stands. */
+  private lightUp(scope: { from: number; to: number; lit: boolean }): void {
+    if (scope.lit) return;
+    scope.lit = true;
+    if (!this.rooms) return;
+    for (let i = scope.from; i < scope.to; i += 1)
+      if (this.cells[i]! >= 0)
+        this.rooms.lightAt(this.items[i]!, this.cells[i]!, this.light, i * 2);
   }
 
   /** Call every frame; does nothing until the viewer has moved half a metre or changed room. */
@@ -934,6 +1098,9 @@ export class FurnitureField {
     view: Viewpoint,
     nearby: readonly string[],
     through: readonly string[] = [],
+    /** What shows from there; `changed` when other rooms do than at the last call. */
+    around?: Around,
+    changed = false,
   ): void {
     const key = view.buildingId
       ? `${view.buildingId}:${view.floorId}:${view.spaceId ?? ''}:${view.below ?? ''}:${through[0] ?? ''}`
@@ -941,6 +1108,7 @@ export class FurnitureField {
     const { last } = this;
     if (
       !this.dirty &&
+      !changed &&
       this.gapChanges === gapChanges &&
       key === last.key &&
       Math.abs(view.x - last.x) +
@@ -952,10 +1120,12 @@ export class FurnitureField {
     this.dirty = false;
     this.gapChanges = gapChanges;
     Object.assign(last, { x: view.x, y: view.y, z: view.z, key });
-    for (const pool of this.pools.values()) pool.near.used = pool.far.used = 0;
+    for (const { near, far } of this.pools.values())
+      near.used = far.used = near.twice = far.twice = 0;
     this.shadows.count = 0;
     this.updates += 1;
-    if (view.buildingId) {
+    if (view.buildingId && around?.own) this.scanSeen(view, around);
+    else if (view.buildingId) {
       this.scan(`${view.buildingId}:${view.floorId}`, view, true);
       if (view.below) this.scan(view.below, view, true, true);
       for (const scope of through) this.scan(scope, view, true, false, true);
@@ -988,6 +1158,9 @@ export class FurnitureField {
         pool.color.clearUpdateRanges();
         pool.color.addUpdateRange(0, pool.used * 3);
         pool.color.needsUpdate = true;
+        pool.room.clearUpdateRanges();
+        pool.room.addUpdateRange(0, pool.used * 3);
+        pool.room.needsUpdate = true;
       }
     }
   }
@@ -995,7 +1168,11 @@ export class FurnitureField {
   dispose(): void {
     this.shadows.geometry.dispose();
     (this.shadows.material as THREE.Material).dispose();
-    this.group.traverse((o) => o instanceof THREE.InstancedMesh && o.dispose());
+    this.group.traverse((o) => {
+      if (!(o instanceof THREE.InstancedMesh)) return;
+      o.geometry.dispose();
+      o.dispose();
+    });
   }
 }
 
@@ -1263,6 +1440,7 @@ export class DoorField {
         120,
       );
       mesh.name = `doors:${lod}`;
+      mesh.renderOrder = FURNITURE_ORDER;
       mesh.count = 0;
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
@@ -1347,6 +1525,8 @@ export class DoorField {
     nearby: readonly string[],
     openOf: (id: string) => number,
     through: readonly string[] = [],
+    around?: Around,
+    changed = false,
   ): void {
     const { last, shown } = this;
     const key = view.buildingId
@@ -1354,21 +1534,27 @@ export class DoorField {
       : nearby.join();
     let dirty = false;
     if (
+      changed ||
       key !== last.key ||
       Math.abs(view.x - last.x) + Math.abs(view.z - last.z) > 1
     ) {
       Object.assign(last, { x: view.x, z: view.z, key });
       shown.length = 0;
       for (const d of this.doors) {
+        const own =
+          d.buildingId === view.buildingId && d.floorId === view.floorId;
         const here = view.buildingId
-          ? (d.buildingId === view.buildingId && d.floorId === view.floorId) ||
-            (through.length > 0 &&
-              through.includes(`${d.buildingId}:${d.floorId}`))
+          ? own ||
+            (around?.own
+              ? around.floorShows(d.buildingId, d.floorId)
+              : through.length > 0 &&
+                through.includes(`${d.buildingId}:${d.floorId}`))
           : nearby.includes(`${d.buildingId}:${d.floorId}`);
         if (
           here &&
           shown.length < 60 &&
-          Math.hypot(d.position[0] - view.x, d.position[2] - view.z) < FAR
+          Math.hypot(d.position[0] - view.x, d.position[2] - view.z) <
+            (own || !around?.own ? FAR : OTHER_FLOOR)
         )
           shown.push(d);
       }

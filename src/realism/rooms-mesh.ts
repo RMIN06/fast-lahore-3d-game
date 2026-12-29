@@ -32,6 +32,11 @@ export class RoomMesh {
     return this.index.length / 3;
   }
 
+  /** Corners in the list of triangles so far. */
+  get corners(): number {
+    return this.index.length;
+  }
+
   vertex(
     p: V3,
     n: V3,

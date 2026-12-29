@@ -56,6 +56,7 @@ import {
   structureOf,
   zoneRects,
 } from './rooms-structure';
+import { CellRanges } from './rooms-cull/ranges';
 import {
   blockStyle,
   cellStyleOf,
@@ -79,10 +80,14 @@ export interface Piece {
   part: Part;
   material: string;
   geometry: THREE.BufferGeometry;
+  /** Which corners belong to which cell of the floor (its number in `planFloor`). */
+  ranges: CellRanges;
 }
 /** x, y, z, height, lamp light, daylight of every baluster. */
 export interface FloorModel {
   floorId: string;
+  /** How many cells `planFloor` made of it. */
+  cells: number;
   pieces: Piece[];
   balusters: Float32Array;
   triangles: number;
@@ -113,6 +118,7 @@ const hash = (n: number) => {
 
 export class Builder {
   private readonly meshes = new Map<string, RoomMesh>();
+  private readonly ranges = new Map<RoomMesh, CellRanges>();
   readonly balusters: number[] = [];
   readonly frieze: boolean;
   readonly wood: Finish;
@@ -144,6 +150,18 @@ export class Builder {
     if (!m) this.meshes.set(key, (m = new RoomMesh()));
     return m;
   }
+  /** Notes that everything built by `work` belongs to this cell. */
+  cell(number: number, work: () => void): void {
+    const before = new Map(
+      [...this.meshes.values()].map((m) => [m, m.corners]),
+    );
+    work();
+    for (const m of this.meshes.values()) {
+      let r = this.ranges.get(m);
+      if (!r) this.ranges.set(m, (r = new CellRanges()));
+      r.add(number, before.get(m) ?? 0, m.corners);
+    }
+  }
   /** One turned post; lit by the average from above and all round. */
   baluster(x: number, y: number, z: number, h: number, light: RoomLight): void {
     let lamp = 0,
@@ -163,10 +181,12 @@ export class Builder {
       if (!geometry) continue;
       const [part, material] = key.split('|') as [Part, string];
       triangles += m.triangles;
-      pieces.push({ part, material, geometry });
+      const ranges = (this.ranges.get(m) ?? new CellRanges()).close(m.corners);
+      pieces.push({ part, material, geometry, ranges });
     }
     return {
       floorId: this.floor.floorId,
+      cells: this.cells.length,
       pieces,
       balusters: new Float32Array(this.balusters),
       triangles,
@@ -315,6 +335,12 @@ function wallParts(
   return out;
 }
 
+/** Rooms in the order they lie along the corridor, both sides in turn: who sees two sees those between. */
+const inRows = (cells: readonly Cell[]): Cell[] => {
+  const middle = ({ rect: r }: Cell) => r.u0 + r.u1;
+  return [...cells].sort((a, b) => middle(a) - middle(b));
+};
+
 export function* buildFloor(
   layout: InteriorLayout,
   floor: FloorLayout,
@@ -322,21 +348,27 @@ export function* buildFloor(
 ): Generator<undefined, FloorModel> {
   const cells = planFloor(layout, floor);
   const b = new Builder(layout, floor, sheet, cells, lightGroups(cells));
-  for (const cell of cells) {
+  for (const cell of inRows(cells)) {
     yield;
-    floorOf(b, cell);
-    if (cell.style.dome) domeCeiling(b, cell);
-    else ceilingOf(b, cell);
-    for (const name of SIDES) sideOf(b, cell, cell.sides[name]);
-    if (cell.kind === 'hall' && layout.grand) stairHallOf(b, cell);
-    if (cell.kind === 'hall' && layout.curve?.floorId === floor.floorId)
-      curvedStairOf(b, b.lights.get(cell)!);
-    if (cell.kind === 'hall') receptionOf(b, cell);
-    lockersOf(b, cell);
-    for (const name of SIDES) picturesOf(b, cell, name);
-    airCon(b, cell);
+    b.cell(cells.indexOf(cell), () => {
+      floorOf(b, cell);
+      if (cell.style.dome) domeCeiling(b, cell);
+      else ceilingOf(b, cell);
+      for (const name of SIDES) sideOf(b, cell, cell.sides[name]);
+      if (cell.kind === 'hall') receptionOf(b, cell);
+      lockersOf(b, cell);
+      for (const name of SIDES) picturesOf(b, cell, name);
+      airCon(b, cell);
+    });
   }
   yield;
+  // From here on: what belongs to no single cell, such as stairs that lead through a floor.
+  for (const cell of cells) {
+    if (cell.kind !== 'hall') continue;
+    if (layout.grand) stairHallOf(b, cell);
+    if (layout.curve?.floorId === floor.floorId)
+      curvedStairOf(b, b.lights.get(cell)!);
+  }
   holesOf(b);
   const look = hallLook(b);
   if (look) structureOf(b, look);

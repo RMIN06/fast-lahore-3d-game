@@ -276,8 +276,8 @@ export function Interiors() {
 
   useEffect(() => () => doorways.dispose(), [doorways]);
   useEffect(
-    () => leaveOutUnseen(gl, scene, camera, outlooksOf(layouts)),
-    [gl, scene, camera, layouts],
+    () => leaveOutUnseen(gl, scene, camera, outlooksOf(layouts), views),
+    [gl, scene, camera, layouts, views],
   );
   // Blocks close to the player are in memory, others are freed.
   useEffect(() => {

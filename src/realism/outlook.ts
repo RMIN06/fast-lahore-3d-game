@@ -1,6 +1,7 @@
 import { Box3, Frustum, Vector3 } from 'three';
-import { toWorld } from '../systems/interior';
+import { DOOR_LEAF_HEIGHT, toWorld } from '../systems/interior';
 import type { InteriorLayout, Rect } from '../systems/interior';
+import { glassDoors, leaves } from './rooms-doors';
 import { planFloor, SIDES } from './rooms-plan';
 import type { Cell, SideName } from './rooms-plan';
 
@@ -23,6 +24,8 @@ import type { Cell, SideName } from './rooms-plan';
 const SPARE = 0.12;
 /** So close to an opening one looks through it in every direction. */
 const AT = 0.45;
+/** The leaf of a door ends here; over it is a pane (m above the floor). */
+const LEAF_TOP = DOOR_LEAF_HEIGHT - 0.05;
 /** Half a turn, all round. */
 const ROUND = Math.PI;
 /** So many views out are kept apart; with more, everything outside counts as seen. */
@@ -38,11 +41,14 @@ interface Way {
   box: Box3;
   /** -1 down through a floor, 1 up, 0 level. */
   climb: number;
+  /** The door with a wooden leaf that hangs in it. */
+  door?: string;
 }
 interface Space {
   id: string;
   /** Its block; passages lead into the spaces of the next one. */
   layout: InteriorLayout;
+  floorId: string;
   kind: string;
   rect: Rect;
   y0: number;
@@ -98,11 +104,17 @@ function holds(s: Space, x: number, y: number, z: number, spare: number) {
   );
 }
 
-/** The spaces of all these blocks; ways count through the whole list. */
+/** The spaces of all these blocks, floor by floor as `planFloor` gives them; ways count through the whole list. */
 function spacesOf(layouts: readonly InteriorLayout[]): Space[] {
   const plans = layouts.map((layout) => {
-    const cells = layout.floors.flatMap((f) => planFloor(layout, f));
-    return { layout, cells, spaces: plainSpaces(layout, cells) };
+    const floors = layout.floors.map((f) => planFloor(layout, f));
+    return {
+      layout,
+      cells: floors.flat(),
+      spaces: floors.flatMap((cells, i) =>
+        plainSpaces(layout, layout.floors[i]!.floorId, cells),
+      ),
+    };
   });
   const all = plans.flatMap((p) => p.spaces);
   let first = 0;
@@ -113,10 +125,15 @@ function spacesOf(layouts: readonly InteriorLayout[]): Space[] {
   return all;
 }
 
-const plainSpaces = (layout: InteriorLayout, cells: readonly Cell[]) =>
+const plainSpaces = (
+  layout: InteriorLayout,
+  floorId: string,
+  cells: readonly Cell[],
+) =>
   cells.map(({ id, kind, rect, y0, y1 }): Space => ({
     id,
     layout,
+    floorId,
     kind,
     rect,
     y0,
@@ -132,6 +149,7 @@ function connect(
   first: number,
   all: readonly Space[],
 ): void {
+  const glass = glassDoors([layout]);
   cells.forEach((c, i) => {
     const add = (to: number, r: Rect, y0: number, y1: number, climb = 0) =>
       spaces[i]!.ways.push(wayOf(layout, to, r, y0, y1, climb));
@@ -149,10 +167,21 @@ function connect(
         continue;
       }
       const gaps = side.open
-        ? [{ a: side.from, b: side.to, y0: c.y0, y1: c.y1 }]
+        ? [{ a: side.from, b: side.to, y0: c.y0, y1: c.y1, door: undefined }]
         : side.openings
             .filter((o) => o.kind !== 'window')
-            .map((o) => ({ a: o.a, b: o.b, y0: c.y0 + o.y0, y1: c.y0 + o.y1 }));
+            .map((o) => ({
+              a: o.a,
+              b: o.b,
+              y0: c.y0 + o.y0,
+              y1: c.y0 + o.y1,
+              door:
+                o.kind === 'door' &&
+                o.room &&
+                !glass.has(`door:${o.room.spaceId}`)
+                  ? `door:${o.room.spaceId}`
+                  : undefined,
+            }));
       for (const g of gaps) {
         /** Parts of the gap that have a cell behind them. */
         const known: [number, number][] = [];
@@ -173,6 +202,7 @@ function connect(
             return;
           known.push([a, b]);
           add(first + j, strip(a, b), g.y0, g.y1);
+          if (g.door) spaces[i]!.ways.at(-1)!.door = g.door;
         });
         // A passage goes on in the next block.
         const middle = (g.a + g.b) / 2,
@@ -226,6 +256,7 @@ export class Outlook {
   private readonly all: readonly Space[];
   private readonly seen: Uint8Array;
   private readonly onWay: Uint8Array;
+  private readonly firsts = new Map<string, Map<string, number>>();
   /** Directions in which the outside shows: middle and half width, in turn. */
   private readonly out = new Float64Array(VIEWS * 2);
   private outs = 0;
@@ -235,12 +266,16 @@ export class Outlook {
   private x = 0;
   private z = 0;
   private view: Frustum | undefined;
+  /** The eye is over the leaves of the doors and looks down through the panes above them. */
+  private high = false;
 
   constructor(
     readonly layout: InteriorLayout,
-    beside: readonly InteriorLayout[] = [],
+    readonly beside: readonly InteriorLayout[] = [],
+    /** Another one for the same blocks, whose spaces this one takes over. */
+    like?: Outlook,
   ) {
-    this.all = spacesOf([layout, ...beside]);
+    this.all = like?.all ?? spacesOf([layout, ...beside]);
     this.spaces = this.all.filter((s) => s.layout === layout);
     this.seen = new Uint8Array(this.all.length);
     this.onWay = new Uint8Array(this.all.length);
@@ -255,6 +290,52 @@ export class Outlook {
         ]),
       );
     this.origin = layout.frame.origin;
+  }
+
+  /** Number of the first space on this floor, or -1; the others follow in the order of `planFloor`. */
+  firstOf(buildingId: string, floorId: string): number {
+    let floors = this.firsts.get(buildingId);
+    if (!floors) this.firsts.set(buildingId, (floors = new Map()));
+    let first = floors.get(floorId);
+    if (first === undefined) {
+      first = this.all.findIndex(
+        (s) => s.layout.buildingId === buildingId && s.floorId === floorId,
+      );
+      floors.set(floorId, first);
+    }
+    return first;
+  }
+
+  /** Does space number `i` show? */
+  seenAt(i: number): boolean {
+    return this.seen[i] !== 0;
+  }
+
+  /** What shows, room by room: 1, or 2 where a shut door leaves only the pane over it. True when `to` was different. */
+  copy(to: Uint8Array): boolean {
+    let other = false;
+    for (let i = 0; i < to.length; i += 1) {
+      const now = this.seen[i] ?? 0;
+      other ||= to[i] !== now;
+      to[i] = now;
+    }
+    return other;
+  }
+
+  get size(): number {
+    return this.all.length;
+  }
+
+  /** How many spaces lie on the floor that begins with this one. */
+  cellsOf(first: number): number {
+    const { layout, floorId } = this.all[first]!;
+    let n = 0;
+    for (let i = first; i < this.all.length; i += 1) {
+      const s = this.all[i]!;
+      if (s.layout !== layout || s.floorId !== floorId) break;
+      n += 1;
+    }
+    return n;
   }
 
   /** Can the eye be in this block at all? A quick question before `look`. */
@@ -274,7 +355,8 @@ export class Outlook {
     for (let i = 0; i < this.spaces.length; i += 1)
       if (holds(this.spaces[i]!, eye.x, eye.y, eye.z, 0.16)) {
         this.inside = true;
-        this.follow(i, 0, ROUND, 0);
+        this.high = eye.y > this.spaces[i]!.y0 + LEAF_TOP;
+        this.follow(i, 0, ROUND, 0, 1);
       }
     if (!this.inside) this.outside = true;
   }
@@ -285,7 +367,7 @@ export class Outlook {
     let known = false;
     for (let i = 0; i < this.all.length; i += 1)
       if (holds(this.all[i]!, x, y, z, spare)) {
-        if (this.seen[i]) return true;
+        if (this.seen[i] === 1) return true;
         known = true;
       }
     // On the stairs or between the rooms: only the view out as a whole counts.
@@ -346,8 +428,14 @@ export class Outlook {
   }
 
   /** Goes on through the openings of a space that lie within `half` of the direction `mid`. */
-  private follow(index: number, mid: number, half: number, climb: number) {
-    this.seen[index] = 1;
+  private follow(
+    index: number,
+    mid: number,
+    half: number,
+    climb: number,
+    how: number,
+  ) {
+    if (this.seen[index] !== 1) this.seen[index] = how;
     this.onWay[index] = 1;
     const { ways } = this.all[index]!;
     for (let k = 0; k < ways.length; k += 1) {
@@ -390,7 +478,14 @@ export class Outlook {
         }
       }
       if (w.to < 0) this.addView(m, h);
-      else this.follow(w.to, m, h, climb || w.climb);
+      else
+        this.follow(
+          w.to,
+          m,
+          h,
+          climb || w.climb,
+          w.door && !this.high && leaves.shut(w.door) ? 2 : how,
+        );
     }
     this.onWay[index] = 0;
   }

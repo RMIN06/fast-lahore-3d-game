@@ -16,7 +16,10 @@ import {
   loadFurniture,
 } from '../realism/furniture';
 import type { DoorSpot, Viewpoint } from '../realism/furniture';
-import { glassDoors, halls } from '../realism/rooms-doors';
+import { outlooksOf } from '../realism/outlook';
+import { Around } from '../realism/rooms-cull/around';
+import { roomsOf } from '../realism/rooms-cull/places';
+import { glassDoors, halls, leaves } from '../realism/rooms-doors';
 import { CharacterRig } from '../world/character-mesh';
 import { loadedCampus } from '../world/campus';
 import { markerGeometry } from '../world/fixture-meshes';
@@ -70,6 +73,7 @@ function makeFields(gl: Parameters<typeof roomLight>[0]) {
     })),
     indoor,
     outdoor,
+    roomsOf(layouts),
   );
   const doorways = new DoorField(
     doors,
@@ -95,6 +99,7 @@ function makeFields(gl: Parameters<typeof roomLight>[0]) {
   return {
     furniture,
     doorways,
+    around: new Around(outlooksOf(layouts)),
     below,
     materials: [...indoor.list, ...outdoor.list],
     /** "building:ground floor" of each block, drawn from outside. */
@@ -206,6 +211,13 @@ export function Fixtures() {
     [],
   );
 
+  useEffect(() => {
+    leaves.shut = (id) => openOf(id) === 0;
+    return () => {
+      leaves.shut = () => false;
+    };
+  }, [openOf]);
+
   useFrame(({ camera }, delta) => {
     clock.current += delta;
     furnitureClock.value = clock.current;
@@ -238,8 +250,18 @@ export function Fixtures() {
         'table_tennis',
         useMiniGameStore.getState().active?.id === 'tabletennis',
       );
-      fields.furniture.update(v, near.keys, halls.through);
-      fields.doorways.update(v, near.keys, openOf, halls.through);
+      const { around } = fields;
+      if (!location.buildingId) around.leave();
+      const other = location.buildingId ? around.look(camera.position) : false;
+      fields.furniture.update(v, near.keys, halls.through, around, other);
+      fields.doorways.update(
+        v,
+        near.keys,
+        openOf,
+        halls.through,
+        around,
+        other,
+      );
     }
 
     // Markers: nearest targets of the current step (4 Hz), bobbing.
