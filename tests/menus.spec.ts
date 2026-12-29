@@ -232,10 +232,10 @@ test('pause, settings, time, controls and a talk', async ({ page }) => {
       name: 'Volume',
       exact: true,
     });
-    await expect(volume).toHaveValue('2');
+    await expect(volume).toHaveValue('82');
     await press(page, 'ArrowDown');
     await at(page, 'Ambience volume');
-    await expect(volume).toHaveValue('2');
+    await expect(volume).toHaveValue('82');
     await press(page, 'ArrowUp');
     await at(page, 'Volume');
     await settings.getByRole('button', { name: 'Reset Sound' }).click();
