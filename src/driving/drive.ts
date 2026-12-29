@@ -28,6 +28,7 @@ import {
   DoorWalk,
   partsIn,
   partsOut,
+  SHUT,
   secondsIn,
   secondsOut,
   Walk,
@@ -35,11 +36,13 @@ import {
 } from './approach';
 import { Around } from './around';
 import { HURRY_OUT, isBurning, isDead } from './burn';
+import { Backing, HEARS } from './backing';
+import { beamOff, beamRests, headBeam } from './beam';
 import { bushes } from './bushes';
 import { RideCamera, wrap } from './camera';
 import type { RideNow } from './camera';
 import { damage } from './damage';
-import { dashOff } from './dash';
+import { dashOff, dashRests } from './dash';
 import { bump, kept, onFoot } from './bump';
 import { Crowd, safeSpeed } from './dodge';
 import type { Walker } from './dodge';
@@ -88,6 +91,7 @@ const LINES = [
 export class Drive {
   readonly garage = new Garage();
   readonly effects = new DriveEffects();
+  private readonly backing = new Backing();
   private readonly world: World;
   private readonly fleet: Fleet;
   private readonly around: Around;
@@ -125,6 +129,7 @@ export class Drive {
     phase: 'drive',
     feet: this.seat.at,
     rider: undefined,
+    drives: true,
   };
   /** The feet on the way to the door and away from it. */
   private walk = new Walk(this.seat.at, 0);
@@ -133,9 +138,9 @@ export class Drive {
   /** The door one gets in or out of: that of the driver, or the one on the other side. */
   private doorSpec: VehicleSpec | undefined;
   private publish = 0;
+  private pulled = false;
   private seconds = 0;
   private readonly eye = new Vector3();
-  private readonly aim = new Vector3();
   private shouted = 0;
   private inGame = false;
   private hintLeft = 0;
@@ -189,7 +194,7 @@ export class Drive {
     this.garage.root.add(this.signs.root);
     this.people.free = (x, y, z, fx, fz) => this.canLand(x, y, z, fx, fz);
     this.people.onShout = (id, x, y, z) => this.shout(id, x, y, z);
-    this.garage.root.add(this.effects.root);
+    this.garage.root.add(this.effects.root, this.backing.mesh);
     driver.near = (feet) => this.near(feet);
     driver.drop = () => this.drop();
     driver.dodge = (id) => this.people.of(id);
@@ -538,7 +543,8 @@ export class Drive {
     driver.seat = undefined;
     this.seat.out = undefined;
     dashOff();
-    air.uTorch.value.set(0, -1000, 0, 0);
+    beamOff();
+    this.backing.hide();
     const { mode, setMode } = usePlayerStore.getState();
     if (this.viewBefore && mode !== 'free') setMode(this.viewBefore);
     this.viewBefore = undefined;
@@ -576,6 +582,11 @@ export class Drive {
     if (this.vehicle && !this.allowed()) this.leave(true);
 
     this.around.wet = Math.min(1, air.uWeather.value.z);
+    // In a pause everything stays as it was.
+    if (dt > 0) {
+      beamRests();
+      dashRests();
+    }
     this.signs.root.visible = usePlayerStore.getState().position[1] < -1;
     this.gather();
     if (dt > 0) {
@@ -674,8 +685,11 @@ export class Drive {
         fxPlay('fx-drive-door-open', { at: [m.x, m.y + 0.8, m.z] });
       // It gives a little on its springs under the driver.
       if (this.crossed(sits, dt / long, 0.55) && !bike) m.shove(0.22, -0.04);
-      if (this.crossed(sits, dt / long, 0.95) && !bike)
+      if (this.crossed(sits, dt / long, SHUT) && !bike) {
         fxPlay('fx-drive-door-shut', { at: [m.x, m.y + 0.8, m.z] });
+        // One feels the door in the whole car.
+        m.shove(0.03, 0.09);
+      }
       if (this.crossed(sits, dt / long, 0.9) && bike)
         fxPlay('fx-drive-stand', { at: [m.x, m.y + 0.2, m.z] });
       if (bike) v.stand = parts.stand;
@@ -692,6 +706,8 @@ export class Drive {
         v.engine = true;
         sound.runs(m);
         shake(0.006, 0.25, 40);
+        // The engine shakes itself awake.
+        m.shove(0.05, bike ? 0 : 0.12);
         if (this.shutIn(v, 1) && !this.shutIn(v, -1))
           this.hint('Something is in front of you. S goes back.', 3.2);
       }
@@ -793,7 +809,20 @@ export class Drive {
       for (let i = 0; i < pieces; i += 1)
         m.step(dt / pieces, keys, this.around);
       this.meet(v);
+      this.bumps(v, dt);
     } else m.rest(dt);
+    if (keys.hand !== this.pulled) {
+      this.pulled = keys.hand;
+      if (keys.hand && this.phase === 'drive' && v.engine && !bike)
+        fxPlay('fx-drive-ratchet', { at: [m.x, m.y + 0.6, m.z], gain: 0.8 });
+    }
+    this.effects.held = keys.hand;
+    this.backing.update(
+      m,
+      this.phase === 'drive' && v.engine && m.reversing && m.ahead < 0.1,
+      dt,
+      this.freeBehind,
+    );
     this.knocks.driven(v, dt, this.keys.gas + this.keys.brake);
 
     if (listens && this.phase === 'drive')
@@ -887,6 +916,27 @@ export class Drive {
     });
   }
 
+  /** Knocks from the ground, felt by the body, the eyes and the ears. */
+  private bumps(v: Vehicle, dt: number): void {
+    const m = v.motion;
+    this.quietFor -= dt;
+    const power = m.jolt;
+    m.jolt = 0;
+    if (power < 0.22 || m.speed < 1.2) return;
+    this.eyes.kick(power);
+    this.effects.thump(m, power);
+    if (this.quietFor > 0) return;
+    this.quietFor = 0.07;
+    fxPlay('fx-drive-kerb', {
+      at: [m.x, m.y + 0.2, m.z],
+      gain: Math.min(1.1, 0.25 + 0.75 * power),
+      rate: v.spec.kind === 'bike' ? 1.25 : v.spec.kind === 'suv' ? 0.88 : 1,
+    });
+  }
+  private quietFor = 0;
+  private readonly freeBehind = () =>
+    this.vehicle ? this.around.behind(this.vehicle.motion, HEARS) : HEARS;
+
   private crossed(k: number, step: number, at: number): boolean {
     return k >= at && k - step < at;
   }
@@ -925,8 +975,8 @@ export class Drive {
     lamps.back = v.engine && m.reversing && m.ahead < 0.05 ? 1 : 0;
     lamps.blink = 0;
     model?.set(m, lamps, v.stand, v.door);
-    if (lit && model?.shine) model.shine();
-    else dashOff();
+    // Getting in and out the lamp in the roof would be on: the dials do it here.
+    if (sits > 0.3 && !isDead(m)) model?.shine?.(lit);
     const rider = this.rider;
     const first = usePlayerStore.getState().mode === 'first';
     if (rider && model) {
@@ -953,19 +1003,8 @@ export class Drive {
     }
     if (!model) return;
     // Light of the lamps: real in front (every surface knows a torch), a glow at the glass.
-    if (lit) {
-      const x = spec.half[0] + 0.15,
-        y = spec.kind === 'bike' ? 0.95 : 0.8;
-      this.eye.set(x, y, 0).applyMatrix4(model.body.matrixWorld);
-      this.aim.set(1, -0.075, 0).transformDirection(model.body.matrixWorld);
-      air.uTorch.value.set(
-        this.eye.x,
-        this.eye.y,
-        this.eye.z,
-        spec.kind === 'bike' ? 2.6 : 4.2,
-      );
-      air.uTorchDir.value.set(this.aim.x, this.aim.y, this.aim.z, 0.87);
-    } else if (air.uTorch.value.w > 0) air.uTorch.value.set(0, -1000, 0, 0);
+    if (lit) headBeam(spec, model.body);
+    else beamOff();
     const dark = 1 - 0.7 * air.uDay.value;
     const half = model.lenses.length / 2;
     model.lenses.forEach((lens, i) => {
@@ -1107,6 +1146,7 @@ export class Drive {
     this.rider?.dispose();
     this.fleet.dispose(this.alive());
     this.effects.dispose();
+    this.backing.dispose();
     this.signs.dispose();
     this.garage.dispose();
   }

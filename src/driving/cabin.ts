@@ -5,7 +5,7 @@ import { BUILD } from './cut';
 import type { VehicleSpec } from './specs';
 
 // Inside a car: floor, dashboard, seats, mirror and the wheel one steers with.
-// Plain shapes of our own, no make and no badge.
+// Plain shapes of our own, no make and no badge. What glows is in dash.ts.
 
 const DARK = 0x1b1b1d,
   SOFT = 0x2a2a2d,
@@ -67,8 +67,8 @@ export function makeCabin(spec: VehicleSpec): THREE.BufferGeometry {
     [[0.06, 0.24, 0.26], [back - 0.005, top - 0.19, 0], DARK, 0.02],
     [[0.02, 0.05, 0.2], [back - 0.035, top - 0.1, 0], 0x0a0a0b, 0.006],
     [[0.02, 0.09, 0.17], [back - 0.035, top - 0.2, 0], 0x101114, 0.006],
-    [[0.03, 0.05, 0.05], [back - 0.04, top - 0.285, -0.06], METAL, 0.012],
-    [[0.03, 0.05, 0.05], [back - 0.04, top - 0.285, 0.06], METAL, 0.012],
+    [[0.03, 0.03, 0.03], [back - 0.05, top - 0.218, -0.061], METAL, 0.012],
+    [[0.03, 0.03, 0.03], [back - 0.05, top - 0.218, 0.061], METAL, 0.012],
     [[0.02, 0.05, 0.15], [back - 0.008, top - 0.1, sz + 0.13], 0x0a0a0b, 0.006],
     [[0.02, 0.05, 0.15], [back - 0.008, top - 0.1, -sz - 0.1], 0x0a0a0b, 0.006],
     // Glove box, gear lever, handbrake.

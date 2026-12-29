@@ -209,6 +209,23 @@ export const TORCH_GLSL = /* glsl */ `
         }
       }
       vec3 torchLight = vec3(0.92, 0.97, 1.0) * uTorch.w * torchCone * max(mix(dot(lampN, torchL) * 0.9 + 0.1, 1.0, max(-uTorchShade, 0.0)), 0.0) / (1.0 + torchD2 * 0.028);
+      if (uTorchShade < -1.5) {
+        // The head lamps of a vehicle (src/driving/beam.ts), -2 - uTorchShade metres beside its middle.
+        vec3 beamR = normalize(vec3(-uTorchDir.z, 0.0, uTorchDir.x)), beamU = cross(beamR, uTorchDir.xyz);
+        float beam = 0.0;
+        for (int i = 0; i < 2; i++) {
+          vec3 ray = -toTorch + beamR * (float(i * 2 - 1) * (2.0 + uTorchShade));
+          float deep = dot(ray, uTorchDir.xyz);
+          if (deep <= 0.05) continue;
+          vec2 at = vec2(dot(ray, beamR), dot(ray, beamU)) / deep;
+          float wide = at.x * at.x, low = at.y + 0.055;
+          // Under a straight edge: a wide soft carpet and a bright spot in it. Above it nearly nothing.
+          float cut = 0.05 + 0.95 * smoothstep(0.022, -0.012, at.y);
+          beam += cut * (0.3 * exp(-wide * 1.9) * exp(-max(-low, 0.0) * 1.3) + 0.8 * exp(-wide * 13.0 - low * low * 90.0))
+            * (dot(lampN, -ray) / length(ray) * 0.85 + 0.15) / (1.0 + dot(ray, ray) * 0.012);
+        }
+        torchLight = vec3(1.0, 0.95, 0.84) * uTorch.w * max(beam, 0.0) * 0.6;
+      }
 `;
 
 let installed = false;

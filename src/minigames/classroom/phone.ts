@@ -9,8 +9,9 @@ import {
   SRGBColorSpace,
   Shape,
 } from 'three';
-import { COURSES } from './courses';
-import type { Registration } from './courses';
+import { ASKS, COURSES, WAKE } from './courses';
+import type { Arrow, Registration } from './courses';
+import { BRIGHT } from './exposure';
 import type { ClassStage } from './stage';
 
 // The phone in the player's hand and the page of the course registration on
@@ -26,11 +27,20 @@ const INK = '#12202c',
   GREEN = '#0f8a5f',
   RED = '#b3261e';
 
+const TURN: Record<Arrow, number> = {
+  up: 0,
+  right: Math.PI / 2,
+  down: Math.PI,
+  left: -Math.PI / 2,
+};
+
 export interface PhoneNews {
   /** Seconds until the page closes. */
   left: number;
   /** The thumb is on the screen. */
   holding: boolean;
+  /** How bright the phone makes the desk, 0..1: at 1 it is seen. */
+  light: number;
   /** Somebody calls. */
   calling: string | undefined;
 }
@@ -40,6 +50,7 @@ export class PhoneProp {
   private readonly g: CanvasRenderingContext2D | undefined;
   private readonly texture: CanvasTexture | undefined;
   private flash = 0;
+  private shock = 0;
   private clock = 0;
   private since = 1;
 
@@ -99,6 +110,10 @@ export class PhoneProp {
     this.root.name = 'phone';
   }
 
+  /** A wrong arrow: the page shakes. */
+  wrong() {
+    this.shock = 1;
+  }
   /** A course is safe: the page lights up. */
   saved() {
     this.flash = 1;
@@ -108,20 +123,25 @@ export class PhoneProp {
     this.clock += dt;
     this.since += dt;
     this.flash = Math.max(0, this.flash - dt * 1.6);
+    this.shock = Math.max(0, this.shock - dt * 2.2);
     const { g } = this;
     // Twenty pictures a second are enough for a page with a bar.
     if (!g || this.since < 0.05) return;
     this.since = 0;
     g.fillStyle = this.flash > 0 ? '#d9f7e6' : '#eef3f4';
     g.fillRect(0, 0, W, H);
-    this.head(g, news.left);
+    g.save();
+    if (this.shock) g.translate(Math.sin(this.clock * 70) * 9 * this.shock, 0);
+    this.head(g, news.left, news.light);
     COURSES.forEach((name, i) => this.row(g, page, name, i));
-    this.foot(g, page, news.holding);
+    if (page.ask) this.ask(g, page.ask.arrow, page.ask.left);
+    else this.foot(g, page, news.holding);
+    g.restore();
     if (news.calling) this.call(g, news.calling);
     this.texture!.needsUpdate = true;
   }
 
-  private head(g: CanvasRenderingContext2D, left: number) {
+  private head(g: CanvasRenderingContext2D, left: number, light: number) {
     g.fillStyle = INK;
     g.fillRect(0, 0, W, 92);
     g.textAlign = 'left';
@@ -130,7 +150,14 @@ export class PhoneProp {
     g.fillText('Registration', 16, 38);
     g.fillStyle = '#9fb4c0';
     g.font = `600 17px ${SIGN}`;
-    g.fillText('closes with the bell', 16, 66);
+    // How much of its light is on the wall: full means seen.
+    g.fillText('Light', 16, 70);
+    g.fillStyle = '#33485a';
+    g.fillRect(62, 56, 136, 16);
+    g.fillStyle = light > BRIGHT ? '#ff8a7e' : '#ffd27a';
+    g.fillRect(62, 56, 136 * Math.min(1, light), 16);
+    g.fillStyle = '#ffffff';
+    g.fillRect(62 + 136 * BRIGHT, 52, 3, 24);
     const late = left < 15;
     g.textAlign = 'right';
     g.fillStyle = late ? '#ff8a7e' : '#ffffff';
@@ -161,6 +188,10 @@ export class PhoneProp {
         g.roundRect(12, y + 2, (W - 24) * page.part, 50, 8);
         g.fill();
       }
+      // Here the page will ask for an arrow.
+      g.fillStyle = INK;
+      for (let n = 0; n < ASKS[i]!; n += 1)
+        g.fillRect(10 + (W - 24) * page.notch(n), y + 38, 4, 16);
     }
     g.textAlign = 'left';
     g.fillStyle = safe ? GREEN : now ? INK : '#8a9aa3';
@@ -193,12 +224,40 @@ export class PhoneProp {
     g.fillText(
       page.complete
         ? 'All five saved'
-        : holding
-          ? 'Saving' + '.'.repeat(1 + (Math.floor(this.clock * 3) % 3))
-          : 'Hold to save',
+        : holding && page.open < WAKE
+          ? 'Opening'
+          : holding
+            ? 'Saving' + '.'.repeat(1 + (Math.floor(this.clock * 3) % 3))
+            : 'Hold to save',
       W / 2,
       y + 47,
     );
+  }
+
+  /** The page waits for this arrow. */
+  private ask(g: CanvasRenderingContext2D, arrow: Arrow, left: number) {
+    const x = W / 2,
+      y = 488;
+    g.fillStyle = INK;
+    g.beginPath();
+    g.roundRect(6, 422, W - 12, 146, 12);
+    g.fill();
+    g.fillStyle = left < 0.35 ? '#ff8a7e' : '#ffd27a';
+    g.fillRect(18, 550, (W - 36) * Math.max(0, left), 10);
+    g.save();
+    g.translate(x, y);
+    g.rotate(TURN[arrow]);
+    g.beginPath();
+    g.moveTo(0, -54);
+    g.lineTo(52, 4);
+    g.lineTo(21, 4);
+    g.lineTo(21, 52);
+    g.lineTo(-21, 52);
+    g.lineTo(-21, 4);
+    g.lineTo(-52, 4);
+    g.closePath();
+    g.fill();
+    g.restore();
   }
 
   private call(g: CanvasRenderingContext2D, who: string) {

@@ -3,6 +3,7 @@ import type { PersonAsset, PersonId } from './people';
 import type { ClipSet } from './people-clips';
 import { installStandIns, openBodies, realClips } from './people-fixture';
 import { Walker } from './run-fixture';
+import { FreeWalk } from '../systems/player-controller';
 import type { PersonStyle } from './people-motion';
 
 // Running like a healthy person: no crouch, no bouncing, no sliding feet
@@ -70,6 +71,26 @@ describe.each(BODIES)('%s', (id) => {
       expect(legs.bounce).toBeLessThan(0.07);
       expect(legs.duty).toBeGreaterThan(0.5);
     }
+  });
+
+  test('a player who sets off and brakes hard: arms and legs change over, they do not jump', () => {
+    const who = walker(id, { drive: 1 });
+    const walk = new FreeWalk(1.6, 4.8);
+    who.go(0, 1);
+    const HZ = 60;
+    const hand = () => who.joint('hand_r').sub(who.joint('spine_03'));
+    let was = hand();
+    let most = 0;
+    for (const on of [1, 0, 1, 0])
+      for (let f = 0; f < 1.3 * HZ; f += 1) {
+        walk.step(1 / HZ, 0, -on, 4.8 * on);
+        who.step(walk.speed, 1 / HZ);
+        const now = hand();
+        most = Math.max(most, now.distanceTo(was) * HZ);
+        was = now;
+      }
+    // Without a time of its own for the change it was 7 m/s setting off and 15 m/s braking.
+    expect(most).toBeLessThan(5.5);
   });
 
   test('from standing to a sprint and back nothing jumps', () => {

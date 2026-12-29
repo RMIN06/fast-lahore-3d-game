@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { leaveCricket, startNewGame } from './helpers';
 
-// The phone: home screen and apps, the Games app with "Take me there", the
+// The phone: home screen and apps, the Games app with the way to a game, the
 // games on the phone, camera and album, class group, duff.
 
 test.use({ viewport: { width: 1280, height: 720 } });
@@ -88,7 +88,24 @@ test('home screen: tiles, time, and the way back', async ({ page }) => {
   await page.keyboard.press('KeyP');
   await expect(phone).toBeHidden();
   await openPhone(page);
+  // The app of the last time has the focus, and 1 to 4 open the lower row.
+  await expect(phone.getByRole('tab', { name: 'Tasks' })).toBeFocused();
+  await page.keyboard.press('Digit4');
+  await expect(phone.getByTestId('app-games')).toBeVisible();
+  await page.keyboard.press('Backspace');
   await expect(phone.getByRole('tab', { name: 'Games' })).toBeVisible();
+
+  // Out of the pause menu, Esc leads back into it.
+  await closePhone(page);
+  await page.keyboard.press('Escape');
+  await page.getByTestId('tile-photos').click();
+  await expect(phone.getByTestId('app-camera')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Pause menu' })).toBeVisible();
+  await expect(page.getByTestId('tile-photos')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await openPhone(page);
+  await page.keyboard.press('Home');
 
   // A low window: every tile can still be reached.
   await page.setViewportSize({ width: 800, height: 450 });
@@ -112,7 +129,6 @@ test('Games app: show the way, go now, and E to play', async ({ page }) => {
   ).toBeInViewport();
 
   // Show the way: a card with the distance that gets shorter as one walks.
-  await phone.getByTestId('go-futsal').click();
   await phone.getByTestId('way-futsal').click();
   await expect(phone).toBeHidden();
   const guide = page.getByTestId('guide');
@@ -127,7 +143,6 @@ test('Games app: show the way, go now, and E to play', async ({ page }) => {
 
   // Go now: there after a short fade, and E starts it.
   phone = await openApp(page, 'games');
-  await phone.getByTestId('go-futsal').click();
   await phone.getByTestId('now-futsal').click();
   const prompt = page.getByTestId('play-prompt');
   await expect(prompt).toContainText('Futsal', { timeout: 15_000 });
@@ -152,7 +167,6 @@ test('Games app: show the way, go now, and E to play', async ({ page }) => {
 
   // A room inside a building.
   phone = await openApp(page, 'games');
-  await phone.getByTestId('go-tabletennis').click();
   await phone.getByTestId('now-tabletennis').click();
   await expect(prompt).toContainText('Table tennis', { timeout: 15_000 });
   await expect(result).toBeHidden(); // the old result did not travel along

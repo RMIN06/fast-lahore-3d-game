@@ -8,7 +8,7 @@
   --ink: var(--marble);
   --soft: var(--marble-dim);
   --line: #f3eee424;
-  --card: #0a0f33b3;
+  --card: #120b24b3;
   --leaf: #8fd3b8;
   --arabic: 27px;
   --words: 15px;
@@ -27,7 +27,7 @@
 }
 .faith small {
   color: var(--leaf);
-  font-size: 13px;
+  font-size: 14px;
 }
 .faith strong {
   font: 600 17px/1.25 var(--sign);
@@ -419,13 +419,13 @@
   gap: 14px;
 }
 .qibla circle {
-  fill: #0a0f33;
+  fill: #120b24;
   stroke: var(--line);
   stroke-width: 2;
 }
 .qibla text {
   fill: var(--soft);
-  font: 600 11px var(--sign);
+  font: 600 14px var(--sign);
   text-anchor: middle;
   dominant-baseline: central;
 }
@@ -453,5 +453,5 @@
 .faith .dua-note {
   padding-left: 10px;
   border-left: 3px solid var(--sun);
-  font-size: 13px;
+  font-size: 14px;
 }

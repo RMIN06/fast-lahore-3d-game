@@ -1,0 +1,146 @@
+/* Over a replay: sign, keys, the band between match and replay. Colours of tv.css. */
+.replay {
+  --chalk: #f7f6f1;
+  --ink: #101a33;
+  --lamp: #ffd23f;
+  --kit: #17409c;
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--chalk);
+  font-family: var(--sign, sans-serif);
+}
+.replay[hidden],
+.replay [hidden] {
+  display: none;
+}
+.replay__old,
+.replay__dark,
+.replay__flash {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.replay__flash {
+  background: #fff;
+}
+.replay__dark {
+  background: #0b1020;
+}
+/* Wide enough to cover the picture although it leans. */
+.replay__band {
+  position: absolute;
+  inset: 0 -14vw;
+  opacity: 0;
+  background: linear-gradient(
+    100deg,
+    var(--lamp) 0 5%,
+    var(--kit) 5% 95%,
+    var(--lamp) 95%
+  );
+}
+.replay__sign,
+.replay__keys,
+.replay__said {
+  position: absolute;
+  margin: 0;
+  zoom: var(--ui, 1);
+  opacity: 0;
+  transition: opacity 180ms;
+}
+.replay[data-state='shows'] > :is(.replay__sign, .replay__keys, .replay__said) {
+  opacity: 1;
+}
+.replay__sign {
+  top: 26px;
+  left: 30px;
+  padding-bottom: 8px;
+  filter: drop-shadow(0 4px 10px #0008);
+}
+.replay__word {
+  display: inline-block;
+  padding: 5px 18px 6px;
+  background: var(--lamp);
+  color: var(--ink);
+  font: 700 24px/1.2 var(--sign, sans-serif);
+  transform: skewX(-10deg);
+}
+.replay__title {
+  display: inline-block;
+  padding: 6px 20px 7px 16px;
+  background: #101a33e0;
+  font: 600 22px/1.2 var(--sign, sans-serif);
+  transform: skewX(-10deg);
+}
+.replay__title:empty {
+  display: none;
+}
+.replay__line {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--chalk);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.replay__keys {
+  right: 30px;
+  bottom: 26px;
+  display: flex;
+  gap: 20px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  background: #101a33d9;
+  font-size: 16px;
+}
+/* Above the long strip of the cricket score. */
+:root:has(.cricket-screen) .replay__keys {
+  bottom: 92px;
+}
+.replay__keys kbd {
+  display: inline-block;
+  min-width: 26px;
+  margin-right: 7px;
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--chalk);
+  color: var(--ink);
+  font: 600 15px/1.35 var(--sign, sans-serif);
+  text-align: center;
+}
+.replay__said {
+  top: 86px;
+  left: 30px;
+  padding: 7px 16px;
+  background: #101a33e0;
+  font-size: 17px;
+}
+
+/* The match says nothing meanwhile; score and commentators stay. */
+.has-replay
+  :is(
+    .tv-big,
+    .tv-low,
+    .tv-call,
+    .tv-again,
+    .tv-tag,
+    .tv-keys,
+    .tv-plan,
+    .futsal-arrow,
+    .futsal-power,
+    .keys-bar,
+    .hud-clock,
+    .hud-meters,
+    .notices,
+    .feed,
+    .mini-map
+  ) {
+  visibility: hidden;
+}

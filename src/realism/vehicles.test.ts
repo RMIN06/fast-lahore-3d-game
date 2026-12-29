@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import type { Manifest, Solid, VehicleKind, VehicleSpot } from './manifest';
-import { splitByDistance } from './vehicles';
+import { splitByDistance, thinSeams } from './vehicles';
 
 const south = JSON.parse(
   readFileSync('public/world/south.json', 'utf8'),
@@ -144,4 +145,34 @@ describe('parked vehicles', () => {
     ]);
     expect(hits).toEqual([]);
   });
+});
+
+test('a gap between two panels becomes a fine line in the colour of the car', () => {
+  // A strip 1 m long and 11 mm wide, and a black part that is no gap.
+  const strip = [0, 0, 0, 0.011, 0, 0, 0, 1, 0, 0.011, 1, 0];
+  const g = new THREE.BufferGeometry();
+  const set = (n: string, a: number[]) =>
+    g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3));
+  const four = (a: number[]) => [...a, ...a, ...a, ...a];
+  set('position', [...strip, ...strip]);
+  set('color', [
+    ...four([0.012, 0.012, 0.012]),
+    ...four([0.016, 0.016, 0.018]),
+  ]);
+  set('aLook', [...four([0.8, 0, 0]), ...four([0.5, 0, 0])]);
+  g.setIndex([0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6]);
+  thinSeams(g);
+  const p = g.getAttribute('position'),
+    look = g.getAttribute('aLook');
+  for (const [a, b] of [
+    [0, 1],
+    [2, 3],
+  ] as const) {
+    expect(p.getX(b) - p.getX(a)).toBeCloseTo(0.006, 5);
+    expect((p.getX(b) + p.getX(a)) / 2).toBeCloseTo(0.0055, 5);
+    expect(look.getZ(a)).toBeGreaterThan(0.5);
+  }
+  expect(p.getY(2)).toBe(1);
+  expect(p.getX(5)).toBeCloseTo(0.011, 5);
+  expect(look.getZ(5)).toBe(0);
 });

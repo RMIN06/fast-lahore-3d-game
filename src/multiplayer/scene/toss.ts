@@ -10,7 +10,7 @@ import { useTaskStore } from '../../state/task-store';
 import { knockAt, newMoment, planKnock } from '../../systems/bodies/knock';
 import type { Knock, KnockMoment, KnockPlan } from '../../systems/bodies/knock';
 import type { CharacterRig } from '../../world/character-mesh';
-import { DELAY_MS } from '../net/track';
+import { FIRST_DELAY_MS } from '../net/track';
 import type { Note } from '../net/notes';
 import { useRoomStore, wire } from '../store';
 
@@ -177,13 +177,20 @@ export class Tosses {
     private readonly bodies: () => Iterable<Body>,
     private readonly placeOf: (id: string) => Readonly<Point> | undefined,
     private readonly own3d: () => Object3D | undefined,
+    /** So much later than its news a friend is drawn here (ms). */
+    private readonly delayOf: (id: string) => number | undefined = () =>
+      undefined,
   ) {
     onFoot.list = () => this.near();
     onFoot.hit = (id, push) => this.hit(id, push);
     this.stop = wire.onNote((from, note) => {
       // The vehicle of the driver is drawn so much later here.
       if (note.k === 'toss')
-        this.waiting.push({ at: performance.now() + DELAY_MS, note, from });
+        this.waiting.push({
+          at: performance.now() + (this.delayOf(from) ?? FIRST_DELAY_MS),
+          note,
+          from,
+        });
     });
   }
 

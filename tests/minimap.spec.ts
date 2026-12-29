@@ -4,8 +4,8 @@ import type { Fleet } from '../src/driving/fleet';
 import type { Around } from '../src/driving/around';
 import { goToPlace, startNewGame } from './helpers';
 
-// The round mini-map: it is there while one walks or drives, it goes where a
-// panel has the corner, and no two parts of the screen lie on each other.
+// The small map in the lower left corner: it is there while one walks or drives, it
+// goes where a panel has the corner, and no two parts of the screen lie on each other.
 
 const SIZES = [
   [1280, 720],
@@ -19,6 +19,12 @@ const SIZES = [
 const PARTS = [
   '.mini-map',
   '.conduct',
+  '.meter',
+  '.notices',
+  '.feed__line',
+  '.guide-card',
+  '.interact-prompt',
+  '.controls-hint',
   '.hud-time',
   '.hud-heading',
   '.hud-compass',
@@ -51,7 +57,13 @@ const clashes = (page: Page) =>
     );
     const out: string[] = [];
     const map = boxes.find((b) => b.name === '.mini-map');
-    if (map && (map.r.right > innerWidth || map.r.top < 0))
+    if (
+      map &&
+      (map.r.left < 0 ||
+        map.r.bottom > innerHeight ||
+        map.r.right > innerWidth ||
+        map.r.top < 0)
+    )
       out.push('map off the screen');
     boxes.forEach((a, i) => {
       for (const b of boxes.slice(i + 1)) {

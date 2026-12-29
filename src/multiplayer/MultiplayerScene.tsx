@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { SharedGameHost } from './games/SharedGameHost';
 import { shareClock } from './scene/clock';
 import { Friends } from './scene/friends';
+import { mapFriends } from '../ui/menus/map-friends';
 import { useRoomStore } from './store';
 import { useVoiceStore } from './voice/store';
 
@@ -37,8 +38,19 @@ function Together() {
     const made = new Friends(scene, speaking);
     friends.current = made;
     if (import.meta.env.DEV) window.__friends = () => made.seen();
+    // Friends stand on the large map too.
+    mapFriends.read = () => {
+      const { peers } = useRoomStore.getState();
+      return made.seen().flatMap(({ id, position: [x, , z] }) => {
+        const name = peers.find((p) => p.id === id)?.name;
+        return name && x !== undefined && z !== undefined
+          ? [{ id, name, at: [x, z] as const }]
+          : [];
+      });
+    };
     return () => {
       friends.current = undefined;
+      mapFriends.read = undefined;
       if (import.meta.env.DEV) delete window.__friends;
       made.dispose();
       ownClock();

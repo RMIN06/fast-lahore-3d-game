@@ -9,14 +9,15 @@ import { useAppStore } from '../state/app-store';
 import { sessionRef, useMiniGameStore } from '../state/minigame-store';
 import { freeMouse } from '../state/mouse-lock';
 import { TutorialButton } from '../tutorials/TutorialButton';
+import { DailyLine } from './DailyGoal';
 import { useTutorialStore } from '../tutorials/store';
 import { CapRow } from './Keycaps';
 import { rowsOf } from './keys-parse';
 import { useSide } from './side';
 import './start-card.css';
 
-// Everything a small game says before and around the play stands on the one side
-// of the game (side.ts): the start card and the Esc menu. The line that says what to
+// Everything a small game says before and around the play stands on one glass card at
+// the left (side.ts): the start card and the Esc menu. The line that says what to
 // do now stands at the top of the picture.
 
 const TutorialPlayer = lazy(() => import('../tutorials/TutorialPlayer'));
@@ -132,6 +133,7 @@ function Card() {
     <Sign title={name} label={name} testId="start-card">
       {card.picture && <Picture src={card.picture} />}
       <p data-testid={ways.length ? 'mg-question' : undefined}>{card.goal}</p>
+      <DailyLine game={id} />
       <Keys keys={card.keys} />
       {id && <TutorialButton id={id} />}
       {ways.length > 1 && (
