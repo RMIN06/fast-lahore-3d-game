@@ -16,7 +16,7 @@
   gap: 24px;
   height: 62px;
   padding: 0 calc(var(--hud-edge) + 4px);
-  background: #0e081df2;
+  background: #0e081d;
 }
 .page .map-bar h2 {
   font-size: 34px;
@@ -193,6 +193,7 @@
 .map-place button {
   width: 100%;
   min-height: 46px;
+  padding: 0 8px;
   margin-top: 12px;
 }
 .map-place button kbd {

@@ -45,7 +45,8 @@
   padding: 0;
   overflow: hidden;
   border-radius: 14px;
-  background: var(--dusk);
+  /* Until its picture is there. */
+  background: linear-gradient(140deg, #4a2350, #8c3a2c);
   text-align: left;
   outline: none;
 }

@@ -2,17 +2,12 @@ import type { JSX } from 'react';
 import { useAppStore } from '../../state/app-store';
 import { gameClock } from '../../state/clock-store';
 import { CampusMap } from '../CampusMap';
-import { skyPicture } from '../sky-colors';
+import { SkyDrawing } from './SkyDrawing';
+import { cardFor } from './tile-cards';
 import type { TileId } from './tiles';
 
 // The pictures of the pause tiles: the map is the real one, three come from the start
 // cards of the games (taken in the game itself), the others are drawn here.
-
-const CARDS: Partial<Record<TileId, string>> = {
-  games: 'attendance',
-  friends: 'farewell',
-  photos: 'mystery',
-};
 
 export function TileArt({ id }: { id: TileId }) {
   const woman = useAppStore((s) => s.profile?.avatar.body === 'female');
@@ -22,18 +17,9 @@ export function TileArt({ id }: { id: TileId }) {
         <CampusMap />
       </span>
     );
-  const card = CARDS[id];
-  if (card) {
-    const name = id === 'friends' && woman ? `${card}-women` : card;
-    return (
-      <img
-        className="tile-art"
-        src={`/games/cards/${name}.webp`}
-        alt=""
-        draggable={false}
-      />
-    );
-  }
+  const card = cardFor(id, woman);
+  if (card)
+    return <img className="tile-art" src={card} alt="" draggable={false} />;
   const Drawn = DRAWN[id];
   return Drawn ? (
     <svg
@@ -121,49 +107,7 @@ function SettingsArt() {
 }
 
 /** The sky of this hour over the roofs. */
-function TimeArt() {
-  const sky = skyPicture(gameClock.minutes);
-  return (
-    <>
-      <defs>
-        <linearGradient id="tile-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={sky.zenith} />
-          <stop offset="0.6" stopColor={sky.middle} />
-          <stop offset="1" stopColor={sky.horizon} />
-        </linearGradient>
-      </defs>
-      <rect width="280" height="160" fill="url(#tile-sky)" />
-      {sky.stars > 0.1 &&
-        [30, 74, 118, 160, 204, 246].map((x, i) => (
-          <circle
-            key={x}
-            cx={x}
-            cy={18 + ((i * 37) % 60)}
-            r="1.500"
-            fill="#fff"
-            opacity={sky.stars}
-          />
-        ))}
-      <circle
-        cx={40 + sky.disc.x * 200}
-        cy={118 - sky.disc.y * 84}
-        r="30"
-        fill="#ffe2a0"
-        opacity="0.25"
-      />
-      <circle
-        cx={40 + sky.disc.x * 200}
-        cy={118 - sky.disc.y * 84}
-        r="15"
-        fill={sky.disc.moon ? '#eef2ff' : '#fff3cf'}
-      />
-      <path
-        d="M0 160 V118 h64 v-9 h22 v9 h28 c0 -26 14 -34 26 -40 c12 6 26 14 26 40 h28 v-9 h22 v9 h64 v42 Z"
-        fill="#2a1420"
-      />
-    </>
-  );
-}
+const TimeArt = () => <SkyDrawing minutes={gameClock.minutes} />;
 
 function TasksArt() {
   return (

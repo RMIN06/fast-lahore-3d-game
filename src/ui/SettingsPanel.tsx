@@ -22,7 +22,7 @@ const MIX = [
 ] as const;
 
 const QUALITY_LABELS: Record<Settings['graphics'], string> = {
-  auto: 'Automatic (recommended)',
+  auto: 'Automatic',
   smooth: 'Smooth',
   low: 'Low',
   medium: 'Medium',
@@ -206,7 +206,9 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
     jumped.current = performance.now();
     keep(id);
     list.current.scrollTop = to.offsetTop - list.current.offsetTop;
-    rowsOf(to)[0]?.focus({ preventScroll: true });
+    rowsOf(to)
+      .find((el) => !el.matches('.reset'))
+      ?.focus({ preventScroll: true });
   };
   // Open again where it was left.
   const [begin] = useState(part);
@@ -246,7 +248,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             <button
               className="reset"
               aria-label={`Reset ${title}`}
-              data-say={`Back to how ${title.toLowerCase()} was in the beginning.`}
+              data-say="Puts this part back as it was in the beginning."
               onClick={() => setSettings(fresh(keys))}
             >
               Reset
@@ -301,7 +303,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             <Choice
               title="Picture quality"
               name="graphics"
-              say="Automatic measures your computer and keeps the best picture that runs smoothly. The others stay fixed."
+              say="Automatic is best for most: it keeps the finest picture that runs smoothly here. The others stay fixed."
               of={GRAPHICS.map((g) => [g, QUALITY_LABELS[g]] as const)}
               value={settings.graphics}
               pick={(graphics) => setSettings({ graphics })}

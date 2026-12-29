@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { gameClock, useClockStore } from '../../state/clock-store';
 import { useChatStore } from '../../state/chat-store';
@@ -114,6 +114,13 @@ export function HomeScreen() {
   const label = useClockStore((s) => s.label); // the wallpaper follows the hour
   const unread = useChatStore((s) => s.unread);
   const friends = useUnanswered();
+  // The app of the last time has the focus: Enter opens it again.
+  const home = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    home.current
+      ?.querySelector<HTMLElement>('[data-arrows="start"]')
+      ?.focus({ preventScroll: true });
+  }, []);
   // 1 to 4 open the dock, wherever the focus is.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -134,7 +141,13 @@ export function HomeScreen() {
       </Tile>
     ));
   return (
-    <div role="tablist" aria-label="Apps" className="home" data-clock={label}>
+    <div
+      ref={home}
+      role="tablist"
+      aria-label="Apps"
+      className="home"
+      data-clock={label}
+    >
       <Wallpaper />
       <Today />
       <div className="home__apps" role="presentation">

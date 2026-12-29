@@ -1016,10 +1016,10 @@
 .phone-setting input[type='range'] {
   width: 100%;
 }
-.phone-setting--check {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.phone label.phone-setting.check {
+  min-height: 34px;
+  margin: 0;
+  font-size: 16px;
 }
 
 /* --- Album ---------------------------------------------------------------- */

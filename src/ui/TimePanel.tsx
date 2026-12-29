@@ -7,9 +7,9 @@ import { WEATHERS } from '../systems/weather';
 import type { WeatherName } from '../systems/weather';
 import { DAYS, SPEEDS, formatTime, parseTime, sunTimes } from '../systems/time';
 import { ClockChoice } from './ClockChoice';
+import { SkyDrawing } from './menus/SkyDrawing';
 import { cameFrom, goBack } from './menus/store';
 import { useBack } from './menus/use-back';
-import { SkyWindow } from './SkyWindow';
 import { useSide } from './side';
 
 /** Minutes of a half-typed time, or undefined. */
@@ -100,11 +100,18 @@ function TimePanelBody() {
       aria-label="Time panel"
     >
       {/* The window shows the sky of the time you are choosing. */}
-      <SkyWindow
-        minutes={
-          live ? gameClock.minutes : (minutesOf(time) ?? gameClock.minutes)
-        }
-      />
+      <svg
+        className="time-panel__sky"
+        viewBox="0 26 280 106"
+        preserveAspectRatio="xMidYMax slice"
+        aria-hidden
+      >
+        <SkyDrawing
+          minutes={
+            live ? gameClock.minutes : (minutesOf(time) ?? gameClock.minutes)
+          }
+        />
+      </svg>
       <div className="time-panel__controls">
         <h2>
           Time <span className="gone">· </span>

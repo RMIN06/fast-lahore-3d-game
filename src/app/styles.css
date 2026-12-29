@@ -557,7 +557,7 @@ input[type='range']::-moz-range-thumb {
 .panel h2 + h3 {
   margin-top: 16px;
 }
-:is(.panel, .page) label.check {
+:is(.panel, .page, .phone) label.check {
   display: flex;
   flex-direction: row-reverse;
   align-items: center;
@@ -1314,11 +1314,10 @@ input[type='range']::-moz-range-thumb {
 }
 
 /* --- Time ------------------------------------------------------------------- */
-.time-panel > .sky-window {
-  width: 100%;
-  height: 118px;
-  margin: 0 0 16px;
-  border-radius: var(--round);
+.time-panel__sky {
+  width: calc(100% + 52px);
+  height: 104px;
+  margin: -24px -26px 14px;
 }
 .time-panel h2 {
   margin-bottom: 10px;
@@ -1353,7 +1352,7 @@ input[type='range']::-moz-range-thumb {
   min-height: 44px;
 }
 @media (max-height: 700px) {
-  .time-panel > .sky-window {
+  .time-panel__sky {
     display: none;
   }
 }

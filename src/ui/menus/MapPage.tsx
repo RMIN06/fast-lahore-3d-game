@@ -268,7 +268,7 @@ export function MapPage() {
     width: width * fit,
     height: height * fit,
     transform: `translate(${size.w / 2 - (view.x - left) * scale}px, ${size.h / 2 - (view.z - top) * scale}px) scale(${view.scale})`,
-    ['--shrink' as string]: String(1 / Math.sqrt(view.scale)),
+    ['--shrink' as string]: String(Math.min(1, 1.45 / Math.sqrt(view.scale))),
   };
   return (
     <section
@@ -396,7 +396,7 @@ export function MapPage() {
               data-testid="map-waypoint"
               onClick={() => mark()}
             >
-              {isGoal ? 'Take the waypoint away' : 'Set waypoint'}{' '}
+              {isGoal ? 'Remove waypoint' : 'Set waypoint'}{' '}
               <kbd aria-hidden>Enter</kbd>
             </button>
           </>
@@ -419,7 +419,7 @@ export function MapPage() {
         </span>
         {goal && (
           <span>
-            <kbd>X</kbd> take it away
+            <kbd>X</kbd> remove it
           </span>
         )}
         <span>Wheel: closer. Drag: move.</span>
