@@ -1,0 +1,79 @@
+/* The goal of the day: on the card of a game, on the phone, and when it is reached. */
+.daily {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 10px 0;
+  padding: 9px 14px 10px;
+  border-left: 4px solid var(--marigold, #ffb224);
+  background: #00000038;
+  font-size: 17px;
+  line-height: 1.35;
+}
+.daily b {
+  color: var(--marigold, #ffb224);
+  font-size: 15px;
+  font-weight: 600;
+}
+.daily span {
+  font-weight: 600;
+}
+.daily small {
+  font-size: 14px;
+}
+.daily.is-done {
+  border-color: var(--leaf, #7ed957);
+}
+.daily.is-done b {
+  color: var(--leaf, #7ed957);
+}
+.daily-phone {
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.daily-won {
+  position: fixed;
+  z-index: 9;
+  top: 24px;
+  left: 50%;
+  display: grid;
+  margin: 0;
+  padding: 10px 24px 12px;
+  border-radius: var(--round, 10px);
+  background: var(--dusk-glass, #1d1335c7);
+  color: var(--paper-white, #fff7ea);
+  text-align: center;
+  pointer-events: none;
+  zoom: var(--ui, 1);
+  transform: translateX(-50%);
+  animation:
+    daily-come var(--t-come, 180ms) var(--e-come, ease-out),
+    daily-go var(--t-go, 400ms) 3.2s var(--e-go, ease-in) forwards;
+}
+.daily-won b {
+  color: var(--leaf, #7ed957);
+  font-size: 22px;
+}
+.daily-won span {
+  font-size: 17px;
+}
+@keyframes daily-come {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+@keyframes daily-go {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes daily-come {
+    from {
+      opacity: 0;
+    }
+  }
+}

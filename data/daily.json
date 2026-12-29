@@ -1,0 +1,101 @@
+{
+  "note": "One goal a day for a game that exists. src/systems/daily.ts picks it from the date in Pakistan, the same for everybody, and notes the best result of the day in this browser. No points, no streaks. `metric` says what is counted: see METRICS in daily.ts.",
+  "goals": [
+    {
+      "id": "over-20",
+      "game": "cricket",
+      "metric": "over",
+      "target": 20,
+      "text": "20 runs in one over",
+      "unit": ["run", "runs"]
+    },
+    {
+      "id": "far-goal",
+      "game": "futsal",
+      "metric": "far",
+      "target": 9,
+      "text": "Score from 9 metres or more",
+      "unit": ["metre", "metres"]
+    },
+    {
+      "id": "free-throws",
+      "game": "basketball",
+      "metric": "made",
+      "target": 7,
+      "text": "7 free throws of 10",
+      "unit": ["free throw", "free throws"]
+    },
+    {
+      "id": "three-sixes",
+      "game": "cricket",
+      "metric": "sixes",
+      "target": 3,
+      "text": "3 sixes in one match",
+      "unit": ["six", "sixes"]
+    },
+    {
+      "id": "table-tennis-lead",
+      "game": "tabletennis",
+      "metric": "ahead",
+      "target": 4,
+      "text": "Win at table tennis by 4 points",
+      "unit": ["point ahead", "points ahead"]
+    },
+    {
+      "id": "hat-trick",
+      "game": "futsal",
+      "metric": "goals",
+      "target": 3,
+      "text": "3 goals of your own in one match",
+      "unit": ["goal", "goals"]
+    },
+    {
+      "id": "three-wickets",
+      "game": "cricket",
+      "metric": "wickets",
+      "target": 3,
+      "text": "Take 3 wickets in one match",
+      "unit": ["wicket", "wickets"]
+    },
+    {
+      "id": "shootout",
+      "game": "basketball",
+      "metric": "points",
+      "target": 12,
+      "text": "12 points in the shootout",
+      "unit": ["point", "points"]
+    },
+    {
+      "id": "pass-goal",
+      "game": "futsal",
+      "metric": "assists",
+      "target": 2,
+      "text": "2 passes that become goals",
+      "unit": ["pass", "passes"]
+    },
+    {
+      "id": "badminton-lead",
+      "game": "badminton",
+      "metric": "ahead",
+      "target": 4,
+      "text": "Win at badminton by 4 points",
+      "unit": ["point ahead", "points ahead"]
+    },
+    {
+      "id": "five-fours",
+      "game": "cricket",
+      "metric": "fours",
+      "target": 5,
+      "text": "5 fours in one match",
+      "unit": ["four", "fours"]
+    },
+    {
+      "id": "futsal-lead",
+      "game": "futsal",
+      "metric": "ahead",
+      "target": 2,
+      "text": "Win at futsal by 2 goals",
+      "unit": ["goal ahead", "goals ahead"]
+    }
+  ]
+}

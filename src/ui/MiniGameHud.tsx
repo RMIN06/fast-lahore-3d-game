@@ -8,6 +8,7 @@ import { useConductStore } from '../state/conduct-store';
 import { useMiniGameStore } from '../state/minigame-store';
 import { useTaskStore } from '../state/task-store';
 import { keepsBest } from '../systems/best-results';
+import { DailyLine } from './DailyGoal';
 import { KeysBar } from './KeysBar';
 import { MatchBoard } from './MatchBoard';
 import { useSide } from './side';
@@ -161,6 +162,7 @@ function Result({
           {last.best.best.text}
         </p>
       )}
+      <DailyLine game={last.finished ? last.id : undefined} />
       {last.details?.map((line) => (
         <p key={line}>{line}</p>
       ))}

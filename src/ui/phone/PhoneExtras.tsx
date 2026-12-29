@@ -16,6 +16,7 @@ import { duckDuff, holdDuff, stopDuff } from '../../systems/duff-control';
 import { PRAYERS, prayerTimes } from '../../systems/prayer-times';
 import { placeName } from '../../world/places';
 import { inPrayerPlace } from '../../state/quiet';
+import { DailyNews } from '../DailyGoal';
 import { CameraView } from './CameraView';
 import { FAITH_APPS } from './built-in';
 
@@ -159,6 +160,7 @@ export function PhoneExtras() {
   return (
     <>
       <Buzz />
+      <DailyNews />
       <CameraView />
     </>
   );
