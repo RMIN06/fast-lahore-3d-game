@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { startNewGame } from './helpers';
+import { goToPlace, startNewGame, startRally } from './helpers';
 
 // The mouse wheel zooms on foot and in a game that leads the camera itself, and
 // is remembered. The case of the paper bridge leads to its table upstairs.
@@ -33,6 +33,7 @@ test('the wheel zooms on foot and at badminton, each on its own, and is kept', a
   await startNewGame(page);
   const picture = (name: string) =>
     page.screenshot({ path: info.outputPath(`${name}.png`) });
+  await goToPlace(page, 'area:badminton');
   await page.mouse.move(400, 260);
   await page.evaluate(async () => {
     const path = '/src/state/player-store.ts';
@@ -58,12 +59,10 @@ test('the wheel zooms on foot and at badminton, each on its own, and is kept', a
   await page.keyboard.press('KeyP');
   const phone = page.getByRole('dialog', { name: 'Phone' });
   await phone.getByRole('tab', { name: 'Games' }).click();
-  await phone
-    .getByTestId(/^play-badminton/)
-    .first()
-    .click();
-  await page.getByTestId('card-start').click();
-  await expect(page.getByTestId('card-start')).toHaveCount(0);
+  await phone.getByTestId('play-badminton-quick').click();
+  await expect(page.getByTestId('mg-id')).toHaveText('badminton:quick');
+  await startRally(page);
+  await expect(page.getByTestId('mg-status')).not.toHaveText('Starting…');
   await page.waitForTimeout(5000);
   await page.mouse.move(400, 260);
   expect(await zoom(page, 'badminton')).toBe(1);
@@ -72,6 +71,14 @@ test('the wheel zooms on foot and at badminton, each on its own, and is kept', a
   await expect.poll(() => zoom(page, 'badminton')).toBeGreaterThan(1.3);
   await page.waitForTimeout(800);
   await picture('badminton-far');
+  // Only the lens is wider; the game's camera stays where the game wants it.
+  const lens = await page.evaluate(async () => {
+    const path = '/src/state/minigame-store.ts';
+    const { sessionRef } = await import(/* @vite-ignore */ path);
+    const s = sessionRef.current;
+    return (s?.inner ?? s?.real ?? s).ctx.camera.zoom as number;
+  });
+  expect(lens).toBeLessThan(0.8);
   expect(await zoom(page, 'walk')).toBeGreaterThan(1.5);
   expect(errors).toEqual([]);
 });
@@ -102,19 +109,24 @@ test('the paper bridge: the way leads up to the empty table', async ({
   await page.screenshot({ path: info.outputPath('led.png') });
 
   // Before the table, as if one had walked.
-  await page.evaluate(async () => {
-    const load = (path: string) => import(/* @vite-ignore */ path);
-    const { CASES } = await load('/src/mystery/data.ts');
-    const { spotAt } = await load('/src/mystery/spots.ts');
-    const { usePlayerStore } = await load('/src/state/player-store.ts');
-    const s = spotAt(CASES[0].facts[0].at);
-    const x = s.position[0] - Math.sin(s.yaw) * 1.5,
-      z = s.position[2] - Math.cos(s.yaw) * 1.5;
-    usePlayerStore.getState().requestTeleport({
-      position: [x, s.floor, z],
-      yaw: s.yaw + Math.PI,
-    });
-  });
+  const before = (metres: number) =>
+    page.evaluate(async (far) => {
+      const load = (path: string) => import(/* @vite-ignore */ path);
+      const { CASES } = await load('/src/mystery/data.ts');
+      const { spotAt } = await load('/src/mystery/spots.ts');
+      const { usePlayerStore } = await load('/src/state/player-store.ts');
+      const s = spotAt(CASES[0].facts[0].at);
+      const x = s.position[0] - Math.sin(s.yaw) * far,
+        z = s.position[2] - Math.cos(s.yaw) * far;
+      usePlayerStore.getState().requestTeleport({
+        position: [x, s.floor, z],
+        yaw: s.yaw + Math.PI,
+      });
+    }, metres);
+  await before(4.2);
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: info.outputPath('table-far.png') });
+  await before(1.5);
   const prompt = page.getByTestId('interact-prompt');
   await expect(prompt).toContainText('The empty table', { timeout: 30_000 });
   await page.waitForTimeout(1500);
