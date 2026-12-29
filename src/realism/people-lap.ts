@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import { smooth } from '../systems/bodies/spring';
 import type { Clip, Skeleton59 } from './people-clips';
 
 // The clips of sitting were made for someone in jeans: hands lie right on the
@@ -19,6 +20,11 @@ const MOST = 0.12;
 /** Hands further above the thigh than this are not lying there (m). */
 const RESTING = 0.16;
 
+/** Thighs count as a lap from here on, and wholly there (their upper side, 1 is level). */
+const LEVEL = [0.35, 0.75] as const;
+/** While sitting down and getting up a hand comes up so many pictures ahead. */
+const AHEAD = 4;
+
 const at = (list: ArrayLike<number>, i: number) =>
   new Vector3(list[i * 3], list[i * 3 + 1], list[i * 3 + 2]);
 const X = new Vector3(1, 0, 0);
@@ -37,6 +43,17 @@ function cover({ joints, surface }: LapBody, knee: number, hip: number) {
       )
         out = Math.max(out, p.z - surface[i + 2]!);
     return out;
+  });
+}
+
+/** Up in good time and without a corner: the highest nearby, then the mean. */
+function eased(list: Float32Array): Float32Array {
+  const near = (from: Float32Array, f: number) =>
+    from.subarray(Math.max(f - AHEAD, 0), f + AHEAD + 1);
+  const high = list.map((_, f) => Math.max(...near(list, f)));
+  return high.map((_, f) => {
+    const part = near(high, f);
+    return part.reduce((a, b) => a + b, 0) / part.length;
   });
 }
 
@@ -61,21 +78,28 @@ export function onLap(clip: Clip, skeleton: Skeleton59, body: LapBody): Clip {
       points[b]!.copy(points[p]!).add(step.applyQuaternion(turns[p]!));
     }
   };
+  const armOf = (side: string) =>
+    [
+      `upperarm_${side}`,
+      `lowerarm_${side}`,
+      `hand_${side}`,
+      `thigh_${side}`,
+      `calf_${side}`,
+      `middle_02_${side}`,
+    ].map(id) as [number, number, number, number, number, number];
+  const arms = [armOf('l'), armOf('r')];
+  const lifts = arms.map(() => new Float32Array(clip.frames));
+  const upOf = (hip: number, knee: number) => {
+    const along = points[hip]!.clone().sub(points[knee]!);
+    const up = X.clone().cross(along).normalize();
+    return up.y < 0 ? up.negate() : up;
+  };
   for (let f = 0; f < clip.frames; f += 1) {
     pose(f);
-    for (const side of ['l', 'r']) {
-      const [arm, fore, hand, hip, knee, tip] = [
-        `upperarm_${side}`,
-        `lowerarm_${side}`,
-        `hand_${side}`,
-        `thigh_${side}`,
-        `calf_${side}`,
-        `middle_02_${side}`,
-      ].map(id) as [number, number, number, number, number, number];
+    arms.forEach(([, , hand, hip, knee, tip], i) => {
       const a = points[knee]!,
         along = points[hip]!.clone().sub(a);
-      const up = X.clone().cross(along).normalize();
-      if (up.y < 0) up.negate();
+      const up = upOf(hip, knee);
       let lift = 0;
       for (const joint of [hand, tip]) {
         const p = points[joint]!.clone().sub(a);
@@ -84,7 +108,16 @@ export function onLap(clip: Clip, skeleton: Skeleton59, body: LapBody): Clip {
         if (share < 0 || share > 1 || high > RESTING) continue;
         lift = Math.max(lift, thick[Math.round(share * 10)]! + HAND - high);
       }
-      lift = Math.min(lift, MOST);
+      if (!clip.loop) lift *= smooth((up.y - LEVEL[0]) / (LEVEL[1] - LEVEL[0]));
+      lifts[i]![f] = Math.min(lift, MOST);
+    });
+  }
+  if (!clip.loop) for (const list of lifts) list.set(eased(list));
+  for (let f = 0; f < clip.frames; f += 1) {
+    pose(f);
+    for (const [i, [arm, fore, hand, hip, knee]] of arms.entries()) {
+      const up = upOf(hip, knee);
+      const lift = lifts[i]![f]!;
       if (lift < 0.005) continue;
       changed = true;
       // The elbow bends and the shoulder gives way until the wrist is that much higher.

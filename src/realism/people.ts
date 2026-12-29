@@ -157,7 +157,10 @@ export interface PersonAsset {
   /** Acts whose hands meet a table or the mouth, bent for this body when first played. */
   acts?: Map<string, Clip>;
   /** Sitting with the hands on top of these clothes, made for the first who has this body. */
-  seated?: Pick<ClipSet['clips'], 'SitIdle' | 'SitTalk'>;
+  seated?: Pick<
+    ClipSet['clips'],
+    'SitIdle' | 'SitTalk' | 'SitDown' | 'StandUp'
+  >;
   /** The same body in socks, made when somebody first takes the shoes off. */
   barefoot?: Body;
 }
@@ -792,6 +795,8 @@ export class PersonRig {
     asset.seated ??= {
       SitIdle: onLap(set.clips.SitIdle, set.skeleton, lap),
       SitTalk: onLap(set.clips.SitTalk, set.skeleton, lap),
+      SitDown: onLap(set.clips.SitDown, set.skeleton, lap),
+      StandUp: onLap(set.clips.StandUp, set.skeleton, lap),
     };
     const clips = { ...set, clips: { ...set.clips, ...asset.seated } };
     const n = names.length;

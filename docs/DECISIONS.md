@@ -1083,3 +1083,13 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Rooms:** the server and older players know six colours and refuse anything else. They still get the nearest of the six; the real clothes follow in a note between the players, which older pages drop.
 - **Own picture:** 206 × 256 pixels, drawn anew, so that place and camera are not in it. It has its own key in this browser, is not in the save and is in no message. It is shown on the card and on the first page of the phone.
 - **Lists:** the department list is the browser's own `select` in the look of the card (`appearance: base-select`, Chrome and Edge). Firefox and Safari still show their own list in the card's colours. Scarf and cut are buttons now.
+
+## 30 December 2026: clothes that move a little, and joins between movements
+
+- **Hems swing** (`src/realism/people-cloth.ts`): the free part of a kameez or an apron below the waist, and the loose legs of a shalwar below that hem. They trail behind the legs, swing on after a stop, open a little in a turn and stir in the wind. This replaces "clothes do not swing by themselves" from before.
+- **Cloth only goes away from the body and level with the ground,** at most 6 cm, never towards the body and never up. How far is told by the place on the resting body, so all layers of one place go together. That is why nothing underneath can come through, which was the fault of the first try with springs. It costs no draw call, no attribute and no picture: two free numbers of `wear` and two free texels behind the bones.
+- **Still on purpose:** the head scarf in every pose, short shirts, jeans and the uniform (they hang too short or too tight), and everybody who sits, prays, falls or is further away than 22 m. No man has hair long enough to swing and no woman shows any. There is no jacket and no loose dupatta end in the bodies. Players in the ground games have a body of their own and stay as they were.
+- **A knee never folds backwards** (`reachArm`): down the stairs it did for one picture at some steps.
+- **Down the stairs the body follows the foot on its way to the step;** before, it dropped when the foot was already there.
+- **A foot that is let go sets off from rest** (`people-feet.ts`), so the first step no longer snaps to the front.
+- **Whoever sits down puts the feet to the chair one after the other,** and the hands stay on top of the cloth on the way down and up (`people-lap.ts`).

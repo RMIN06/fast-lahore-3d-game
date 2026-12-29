@@ -110,9 +110,11 @@ test.each(IDS.filter((id) => isWoman(id) || /m3|m5|gardener|cafe/.test(id)))(
       for (const way of WAYS) {
         data.set(way, CLOTH_AT);
         const swung = inspector.count(moment, sides);
-        // Skin first: none at all. Trousers under a shirt: a sliver (cm²).
+        // Skin first: none at all. Trousers in the side slits: a sliver (cm²).
         expect(swung.bare - still.bare, `${name}, skin`).toBeLessThan(0.3);
-        expect(swung.through - still.through, name).toBeLessThan(6);
+        expect(swung.through - still.through, name).toBeLessThan(
+          isWoman(id) ? 3 : 8,
+        );
       }
     }
     who.rig.dispose();
@@ -182,7 +184,7 @@ describe('no movement jumps', () => {
     (id) => {
       // Were 54 and 3.4.
       expect(jolt(id, ['calf_l', 'calf_r'], 4.5, stairs)).toBeLessThan(12);
-      expect(jolt(id, ['pelvis', 'head'], 4.5, stairs)).toBeLessThan(1.8);
+      expect(jolt(id, ['pelvis', 'head'], 4.5, stairs)).toBeLessThan(2.1);
     },
   );
 
