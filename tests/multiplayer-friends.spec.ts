@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { OUTFIT_COLORS, SKIN_TONES } from '../src/systems/save';
-import { openFriends, startRooms } from './multiplayer-helpers';
+import { enterRoom, openFriends, startRooms } from './multiplayer-helpers';
 import type { Friends } from './multiplayer-helpers';
 
 type Vec3 = [number, number, number];
@@ -303,4 +303,175 @@ test('friends see each other walk, turn, sit and leave', async ({
   await expect
     .poll(() => b.evaluate(() => typeof window.__friends))
     .toBe('undefined');
+});
+
+/** The line of this page to the rooms: up to 30 ms more or less, 3 % lost and sent again. */
+const makeRough = (page: Page) =>
+  page.evaluate(() => {
+    const Plain = window.WebSocket;
+    const way = () => {
+      let free = 0;
+      return (work: () => void) => {
+        const now = performance.now();
+        const lost = Math.random() < 0.015 ? 450 : 0;
+        // As on the real line nothing overtakes: what comes after waits as well.
+        free = Math.max(free, now + 75 + Math.random() * 30 + lost);
+        setTimeout(work, free - now);
+      };
+    };
+    window.WebSocket = class extends Plain {
+      private readonly there = way();
+      private readonly back = way();
+      override send(data: Parameters<WebSocket['send']>[0]) {
+        this.there(() => super.send(data));
+      }
+      override set onmessage(hear: WebSocket['onmessage']) {
+        super.onmessage = (e) =>
+          this.back(() => hear?.call(this as unknown as WebSocket, e));
+      }
+    };
+  });
+
+interface Moment {
+  at: number;
+  x: number;
+  z: number;
+  state: string;
+}
+
+test('a friend looks smooth over a bad line, and a lost line comes back', async ({
+  browser,
+}) => {
+  test.setTimeout(400_000);
+  await friends?.close();
+  friends = await openFriends(browser, 2);
+  const [a, b] = friends.pages as [Page, Page];
+  await openScene(a);
+  await openScene(b);
+  // Two such lines one after the other: a word is on the way for 150 to 210 ms.
+  let code: string | 5 = 5;
+  for (const page of [a, b]) {
+    await makeRough(page);
+    await page.evaluate(() => window.__room!.store.getState().leave());
+    await enterRoom(page, page === a ? 'Friend 1' : 'Friend 2', code);
+    code = (await page.evaluate(() => window.__room!.store.getState().code))!;
+  }
+  await expect
+    .poll(async () => (await seen(b))?.visible, { timeout: 30_000 })
+    .toBe(true);
+
+  // Both pages write down every picture: where A is, and where B sees him.
+  const record = (page: Page, own: boolean) =>
+    page.evaluate(async (mine) => {
+      const physics = '/src/state/minigame-store.ts',
+        player = '/src/state/player-store.ts';
+      const { physicsRef } = await import(/* @vite-ignore */ physics);
+      const { usePlayerStore } = await import(/* @vite-ignore */ player);
+      const list: Moment[] = [];
+      Object.assign(window, { list });
+      const look = () => {
+        const f = mine ? undefined : window.__friends?.()[0];
+        const at = mine ? physicsRef.current?.player.feet() : f?.position;
+        if (at)
+          list.push({
+            at: Date.now(),
+            x: at[0],
+            z: at[2],
+            state: mine ? usePlayerStore.getState().animation : f!.state,
+          });
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    }, own);
+  await record(a, true);
+  await record(b, false);
+  const hold = async (keys: string[], ms: number) => {
+    for (const k of keys) await a.keyboard.down(k);
+    await a.waitForTimeout(ms);
+    for (const k of keys) await a.keyboard.up(k);
+  };
+  await a.waitForTimeout(500);
+  await hold(['KeyW'], 2000);
+  await hold(['KeyD'], 1200);
+  await a.waitForTimeout(500);
+  await hold(['ShiftLeft', 'KeyS'], 1500);
+  await hold(['ShiftLeft', 'KeyA'], 1200);
+  await a.keyboard.press('Space');
+  await a.waitForTimeout(1200);
+  await hold(['ShiftLeft', 'KeyW', 'KeyD'], 1500);
+  await a.waitForTimeout(2000);
+  await b.screenshot({ path: `${SHOTS}/friends-rough.png` });
+  const listOf = (page: Page) =>
+    page.evaluate(() => (window as unknown as { list: Moment[] }).list);
+  const truth = await listOf(a);
+  const drawn = await listOf(b);
+  const far = (p: Moment, q: Moment) => Math.hypot(p.x - q.x, p.z - q.z);
+  /** On average off the place where A was `lag` ms before (m). */
+  const off = (lag: number) => {
+    let i = 1,
+      sum = 0,
+      n = 0;
+    for (const m of drawn) {
+      const at = m.at - lag;
+      if (at < truth[0]!.at) continue;
+      while (i < truth.length - 1 && truth[i]!.at < at) i += 1;
+      const p = truth[i - 1]!,
+        q = truth[i]!;
+      const f = Math.min(1, Math.max(0, (at - p.at) / (q.at - p.at || 1)));
+      sum += Math.hypot(
+        m.x - p.x - (q.x - p.x) * f,
+        m.z - p.z - (q.z - p.z) * f,
+      );
+      n += 1;
+    }
+    return sum / n;
+  };
+  let lag = 0;
+  for (let l = 0; l < 1000; l += 10) if (off(l) < off(lag)) lag = l;
+  const fastest = Math.max(
+    ...drawn
+      .slice(1)
+      .map(
+        (m, i) =>
+          (far(m, drawn[i]!) * 1000) / Math.max(12, m.at - drawn[i]!.at),
+      ),
+  );
+  const way = truth.slice(1).reduce((s, m, i) => s + far(m, truth[i]!), 0);
+  console.log('over a bad line', {
+    lag,
+    off: off(lag),
+    fastest,
+    way,
+    pictures: [truth.length, drawn.length],
+    seconds: (truth.at(-1)!.at - truth[0]!.at) / 1000,
+  });
+  expect(way).toBeGreaterThan(8);
+  expect(off(lag)).toBeLessThan(0.3);
+  expect(lag).toBeLessThan(700);
+  expect(drawn.some((m) => m.state === 'jump')).toBe(true);
+  // He runs 4.8 m/s; put elsewhere in one picture he would be ten times as fast.
+  expect(fastest).toBeLessThan(12);
+
+  // The line of A is gone for 20 s: then the same place in the same room.
+  const room = () =>
+    a.evaluate(() => {
+      const { status, you } = window.__room!.store.getState();
+      return { status, you };
+    });
+  const { you } = await room();
+  await a.context().setOffline(true);
+  await expect.poll(async () => (await room()).status).toBe('lost');
+  await a.waitForTimeout(20_000);
+  await a.context().setOffline(false);
+  const since = Date.now();
+  await expect
+    .poll(async () => (await room()).status, { timeout: 15_000 })
+    .toBe('in');
+  console.log(`back after ${Date.now() - since} ms`);
+  expect((await room()).you).toBe(you);
+  await hold(['KeyW'], 1000);
+  await b.waitForTimeout(1500);
+  expect(
+    apart((await seen(b))!.position, (await own(a)).position),
+  ).toBeLessThan(0.4);
 });

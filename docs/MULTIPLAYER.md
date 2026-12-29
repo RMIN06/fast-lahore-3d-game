@@ -34,6 +34,31 @@ A room for 5 or 8 friends on the same campus, by code or invite link. One of the
 - **Keys C and Z** belong to two things. In a room C opens the phrases and Z talks, as before; a fight then starts with R only. While a fight goes on, C kicks and Z jumps aside, and there is no talking by key (`friends` in `fight/hook.ts`). At the wheel C is the view, so there are no phrases there. Outside a room nothing changes.
 - **Vehicles:** the pose of a friend says bike or kind of car; `scene/ride.ts` draws it. The parked car he took goes away for the others too, and stands where he leaves it (`takeAlong` and `standsHere` in `driving/drive.ts`).
 
+## Smooth on a bad line
+
+The server passes on what the page of a friend says about him, about four times a second. Everything between that is made here (`net/`):
+
+- **Saying** (`bundle.ts`): your place is looked at 20 times a second, but a straight way needs only its ends. A start, a stop, a kick, a jump, a seat or a new way goes out at once (100 ms after the last news at the earliest, and only some of them in a row). Your page knows what the others guess (`ahead.ts`) and speaks up when they would be wrong by more than 16 cm (40 cm at the wheel). Standing still sends nothing.
+- **Showing** (`track.ts`): friends are drawn a little in the past, as short as the line allows: 130 to 600 ms, found out from the last 32 bundles. Between two places the way is a curve without corners. When news is late, the friend goes on for 0.3 s with his speed, his curve and his brakes, then slows down. What the guess got wrong is taken back softly, at most 0.6 m/s and a third of his own speed faster than he goes. Farther than 4 m off he is put there at once.
+- **Acts** happen at their moment on the way of the friend; a kick or a jump whose news came too late is still seen.
+- **The words did not change.** Pages from before see newer friends as well as they saw the old ones, and the other way round.
+- **A lost line** (`line.ts`): tries every 0.5 to 3 s for 45 s, with the same place, room and match. The browser often does not notice when only the way behind the router is cut. So after 8 s of silence the server is asked once by a plain request, and again every 30 s of silence; when it does not answer twice, the line is made anew. The match goes on meanwhile with another host.
+- **Alive** (`scene/alive.ts`): a ready phrase comes with a wave, a hand on the heart or a nod, friends look at whoever talks, and at you when you stand beside them. Every page makes this itself, nothing is sent.
+
+`net/bench.ts` is a line that delays, drops and mixes, and a friend whose true way is known. `net/bench.test.ts` measures. 150 ms one way, up to 60 ms more, 3 % lost:
+
+| On foot                                                 | before     | now       |
+| ------------------------------------------------------- | ---------- | --------- |
+| Behind the truth in all                                 | 570 ms     | 400 ms    |
+| The same on a good line (40 ms)                         | 450 ms     | 250 ms    |
+| Fastest picture beyond his own speed                    | 78 m/s     | 2.8 m/s   |
+| Pictures in a minute that are clearly too fast          | 5.9        | 1.7       |
+| A kick or jump late, beyond the time above, at the worst | 116 ms     | 42 ms     |
+| Bytes in a second for each player                       | 272        | 234       |
+| Messages in a second (hardest way, with many corners)   | 3.2        | 3.7       |
+
+What it cannot do: when the line hangs in the very moment somebody turns, he is drawn up to half a metre wrong for a moment.
+
 ## The start screen with friends
 
 The offer of the room server is the start screen (`ui/Lobby.tsx`, rules in `ui/lobby-rules.ts`). It looks like the blue screen of the game for one and uses its parts (`Rows` and `KeysBoard` of `src/ui/GroundMenu.tsx`).
