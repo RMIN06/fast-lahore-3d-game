@@ -49,7 +49,7 @@ export const LATER = 4;
  * @example rankOf('world/courtyard.glb', new Set(['courtyard'])); // 1
  */
 export function rankOf(file: string, parts: ReadonlySet<string>): number {
-  if (/^draco\/|^world\/[\w-]+\.json$/.test(file)) return 0;
+  if (/^world\/[\w-]+\.json$/.test(file)) return 0;
   if (/^world\/(tex\/small\/|block-.-far\.|courtyard\.|gate-)/.test(file))
     return 1;
   const part = /^world\/([\w-]+)\.glb$/.exec(file)?.[1] ?? '';

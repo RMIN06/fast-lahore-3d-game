@@ -17,6 +17,11 @@ interface Library {
 const LIBRARIES: Library[] = [
   { at: 'three' },
   {
+    at: 'meshoptimizer',
+    file: 'meshoptimizer/LICENSE.md',
+    note: 'Unpacks the models; the copy that comes with three.',
+  },
+  {
     at: '@react-three/fiber',
     file: 'its-fine/LICENSE',
     pick: (text) =>
@@ -123,11 +128,6 @@ export function licencesText(): string {
   return `\uFEFF${[
     'FAST Lahore Campus: licences of the libraries in the game',
     ...chapters,
-    chapter(
-      'Draco decoder (Apache-2.0)',
-      read('public/draco/LICENSE.txt'),
-      `Copyright The Draco Authors, https://github.com/google/draco. The files in /draco/, unchanged as they come with three ${about('three').version}.`,
-    ),
     chapter(
       'Recorded sounds (CC BY 4.0, CC BY 3.0 and CC0 1.0)',
       soundCredits()

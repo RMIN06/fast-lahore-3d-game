@@ -1,6 +1,4 @@
 import * as THREE from 'three';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { makeBirds } from './birds';
 import { makeCat } from './cat';
 import type { Manifest } from './manifest';
@@ -13,6 +11,7 @@ import { joinPlain } from './plain';
 import { breathe } from '../systems/slices';
 import { razed } from '../state/razed';
 import { loadFile } from '../world/downloads';
+import { modelLoader } from '../world/models';
 import { growModels, makeGrass, makePlants, type PlantField } from './plants';
 import { leafSheets } from './plants-material';
 import { makeVehicles } from './vehicles';
@@ -21,9 +20,7 @@ import { makePools, type Pools } from './water';
 /** Every outdoor part, each built by a Blender script in art/. Missing ones are skipped. */
 export { PARTS };
 
-export const gltfLoader = new GLTFLoader().setDRACOLoader(
-  new DRACOLoader().setDecoderPath('/draco/'),
-);
+export const gltfLoader = modelLoader;
 
 /** Flat things, and 5 cm window frames right on their wall, that never throw a visible shadow. */
 const NO_SHADOW = new Set([

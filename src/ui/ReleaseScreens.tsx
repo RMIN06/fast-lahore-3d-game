@@ -133,7 +133,7 @@ export function CreditsPanel({ onClose }: { onClose: () => void }) {
           Footsteps: recordings from OpenGameArt by Fantozzi and Raassh (CC0)
         </li>
         <li>Salam voices: friends of the team, used with their permission</li>
-        <li>Model compression: Draco (Apache-2.0)</li>
+        <li>Model compression: meshoptimizer (MIT)</li>
       </ul>
       <button onClick={onClose}>Back</button>
     </section>

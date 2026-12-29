@@ -1,8 +1,7 @@
 import * as THREE from 'three';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { patch } from './materials';
 import { loadFile } from '../world/downloads';
+import { modelLoader } from '../world/models';
 import {
   VEHICLE_KINDS,
   type VehicleColour,
@@ -206,23 +205,19 @@ function packLook(g: THREE.BufferGeometry): THREE.BufferGeometry {
  * InstancedMesh.setColorAt.
  */
 export async function loadVehicle(kind: VehicleKind) {
-  const draco = new DRACOLoader().setDecoderPath('/draco/');
-  try {
-    const { scene } = await new GLTFLoader()
-      .setDRACOLoader(draco)
-      .parseAsync(await loadFile('world/vehicles.glb'), '');
-    const source = scene.getObjectByName(kind);
-    let mine: THREE.BufferGeometry | undefined;
-    scene.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      if (o === source) mine = packLook(o.geometry as THREE.BufferGeometry);
-      else (o.geometry as THREE.BufferGeometry).dispose();
-    });
-    if (!mine) throw new Error(`vehicles.glb has no mesh "${kind}"`);
-    return { geometry: mine, material: bodyMaterial() };
-  } finally {
-    draco.dispose();
-  }
+  const { scene } = await modelLoader.parseAsync(
+    await loadFile('world/vehicles.glb'),
+    '',
+  );
+  const source = scene.getObjectByName(kind);
+  let mine: THREE.BufferGeometry | undefined;
+  scene.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    if (o === source) mine = packLook(o.geometry as THREE.BufferGeometry);
+    else (o.geometry as THREE.BufferGeometry).dispose();
+  });
+  if (!mine) throw new Error(`vehicles.glb has no mesh "${kind}"`);
+  return { geometry: mine, material: bodyMaterial() };
 }
 
 interface Row {
@@ -413,9 +408,8 @@ export function makeVehicles(
     }
   };
 
-  const draco = new DRACOLoader().setDecoderPath('/draco/');
   const ready = loadFile('world/vehicles.glb')
-    .then((data) => new GLTFLoader().setDRACOLoader(draco).parseAsync(data, ''))
+    .then((data) => modelLoader.parseAsync(data, ''))
     .then((gltf) => {
       const material = bodyMaterial();
       material.userData.aniso = aniso; // no textures here; kept so quality changes can see what was asked for
@@ -480,7 +474,6 @@ export function makeVehicles(
         rows.push(row);
       }
       last.x = 1e9;
-      draco.dispose();
     });
   ready.catch((e: unknown) => console.warn('Vehicles are not available', e));
   const write = (index: number, m: THREE.Matrix4) => {

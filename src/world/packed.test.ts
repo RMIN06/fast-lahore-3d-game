@@ -47,9 +47,6 @@ test('online every address carries the mark of its content, so old and new files
   vi.stubEnv('PROD', true);
   expect(north('glb')).toBe('/world/north.glb.gz?v=aa11');
   expect(north('json')).toBe('/world/north.json?v=bb22');
-  expect(fileUrl('draco/draco_decoder.wasm', marks)).toBe(
-    '/draco/draco_decoder.wasm',
-  );
 });
 
 test('no code writes the address of a campus file by itself', () => {

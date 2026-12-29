@@ -186,7 +186,7 @@ More to read: [architecture](docs/ARCHITECTURE.md), [gameplay](docs/GAMEPLAY_SPE
 - **People:** MakeHuman and MPFB (CC0). **Movement:** Quaternius, Universal Animation Library (CC0).
 - **Photo textures of ground, wood and stone:** Poly Haven (CC0).
 - **Sign lettering:** Inter by The Inter Project Authors (SIL Open Font License 1.1).
-- **Code libraries:** three.js, React Three Fiber, drei, React, Zustand, Zod, Vite and recast-navigation (MIT), Rapier and Draco (Apache 2.0).
+- **Code libraries:** three.js, React Three Fiber, drei, React, Zustand, Zod, Vite, recast-navigation and meshoptimizer (MIT), Rapier (Apache 2.0).
 - **Buildings, gardens, vehicles, furniture and sounds:** made for this game, except the footsteps (CC0 recordings) and the salam voices (recorded for this game).
 
 The full list with sources and licences is in [docs/ASSET_LICENSES.md](docs/ASSET_LICENSES.md).

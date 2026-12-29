@@ -1,270 +1,379 @@
-// Packs the campus models again, tighter: Blender's exporter uses about
-// half as many bytes again as it needs. Same points, same rounding, same triangles: every number that comes out of
-// the new file is the number that came out of the old one, and the script checks that.
-// Run it after an export from art/:  node scripts/pack-models.mjs [name …]
-// draco3d comes with @react-three/drei (three-stdlib).
+// Packs the finished models for the game: whole numbers instead of Draco (glTF's
+// EXT_meshopt_compression with KHR_mesh_quantization). They open about fifteen times faster,
+// without a decoder of their own to download, and take a third less memory on the graphics chip.
+// Run it after an export from art/:  node scripts/pack-models.mjs [name …]   (people/teacher)
+//
+// - Places are whole numbers of 1/1024 m (finer for small things), counted from the same zero in
+//   every model: corners that met before still meet, so no crack can open at a seam. They reach
+//   the game as ordinary numbers in metres, and nothing in it has to know how they were packed.
+// - Normals: three bytes. Colours: 16 bits, or 8 where they are only a soft shade.
+// The script reads every file it made again and compares triangle by triangle.
+// meshoptimizer comes with three-stdlib, draco3d with @react-three/drei.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import draco3d from 'draco3d';
+import { MeshoptEncoder } from 'meshoptimizer/meshopt_encoder.module.js';
+import { DRACO, KINDS, MESHOPT, openModel } from './model-file.mjs';
 
 const FOLDER = 'public/world/';
-/** The cat and the people have bones: their files stay as Blender wrote them. */
-const MODELS = /^(?!cat\.).+\.glb$/;
-const EXTENSION = 'KHR_draco_mesh_compression';
+await MeshoptEncoder.ready;
 
-const D = await draco3d.createDecoderModule({});
-const E = await draco3d.createEncoderModule({});
+/** Small things seen from near: a finer grid. */
+const SMALL = /^(people\/|cat|furniture|vehicles|gate-)/;
+/** Vertex colour is only shade there (src/realism/facade-materials.ts): 256 steps are enough. */
+const SHADE = new Set(['block_brick', 'brick_f']);
 
-/** glTF component types: how to read them from Draco, and how to give them back. */
-const TYPES = {
-  5121: [D.DT_UINT8, Uint8Array, 'AddUInt8Attribute'],
-  5123: [D.DT_UINT16, Uint16Array, 'AddUInt16Attribute'],
-  5126: [D.DT_FLOAT32, Float32Array, 'AddFloatAttribute'],
-  5125: [D.DT_UINT32, Uint32Array],
-};
-const WHOLE = 5125;
-const kindOf = (M, name) =>
-  name === 'POSITION'
-    ? M.POSITION
-    : name === 'NORMAL'
-      ? M.NORMAL
-      : name.startsWith('TEXCOORD')
-        ? M.TEX_COORD
-        : name.startsWith('COLOR')
-          ? M.COLOR
-          : M.GENERIC;
+/**
+ * Values on a grid of `2 ** power`, written as numbers of 32 bits that all share one exponent:
+ * they pack like whole numbers and unpack as ordinary ones.
+ */
+const grid = (power) => ({
+  Values: Int32Array,
+  type: 5126,
+  filter: 'EXPONENTIAL',
+  bytes: 4,
+  power,
+  into: (v) => {
+    const n = Math.round(v * 2 ** -power);
+    if (Math.abs(n) >= 2 ** 23)
+      throw new Error(`${v} does not fit a grid of 2^${power}`);
+    return (power << 24) | (n & 0xffffff);
+  },
+});
+const whole = (Values, type, full, step = 1) => ({
+  Values,
+  type,
+  filter: 'NONE',
+  bytes: Values.BYTES_PER_ELEMENT,
+  normalized: full > 1,
+  into: (v) =>
+    Math.min(full > 1 ? full : Infinity, Math.round((v * full) / step) * step),
+});
 
-/** Opens one packed mesh. With `raw` the whole numbers in the file, before they are turned into metres. */
-function open(data, raw) {
-  const decoder = new D.Decoder(),
-    buffer = new D.DecoderBuffer(),
-    mesh = new D.Mesh();
-  buffer.Init(new Int8Array(data), data.length);
-  if (raw)
-    for (const kind of [D.POSITION, D.NORMAL, D.TEX_COORD, D.COLOR, D.GENERIC])
-      decoder.SkipAttributeTransform(kind);
-  const status = decoder.DecodeBufferToMesh(buffer, mesh);
-  if (!status.ok()) throw new Error(status.error_msg());
-  const close = () => [mesh, buffer, decoder].forEach((o) => D.destroy(o));
-  return { decoder, mesh, close };
-}
-
-function indicesOf({ decoder, mesh }) {
-  const bytes = mesh.num_faces() * 12,
-    at = D._malloc(bytes);
-  decoder.GetTrianglesUInt32Array(mesh, bytes, at);
-  const out = new Uint32Array(D.HEAPU32.buffer, at, bytes / 4).slice();
-  D._free(at);
-  return out;
-}
-
-function valuesOf({ decoder, mesh }, id, type) {
-  const [kind, Values] = TYPES[type],
-    attribute = decoder.GetAttributeByUniqueId(mesh, id),
-    size = attribute.num_components(),
-    count = mesh.num_points() * size,
-    bytes = count * Values.BYTES_PER_ELEMENT,
-    at = D._malloc(bytes);
-  decoder.GetAttributeDataArrayForAllPoints(mesh, attribute, kind, bytes, at);
-  const values = new Values(D.HEAPU8.buffer, at, count).slice();
-  D._free(at);
-  return { values, size };
-}
-
-/** How the file rounds an attribute, so that the new one rounds in the same places. */
-function roundingOf({ decoder, mesh }, id, name) {
-  const attribute = decoder.GetAttributeByUniqueId(mesh, id);
-  const normal = name === 'NORMAL';
-  const t = normal
-    ? new D.AttributeOctahedronTransform()
-    : new D.AttributeQuantizationTransform();
-  try {
-    if (!t.InitFromAttribute(attribute)) return undefined; // whole numbers already
-    const bits = t.quantization_bits();
-    if (normal) return { bits };
-    const from = Array.from({ length: attribute.num_components() }, (_, i) =>
-      t.min_value(i),
-    );
-    return { bits, from, range: t.range() };
-  } finally {
-    D.destroy(t);
+/** How an attribute is stored; `stride` is a multiple of four bytes, as graphics chips want it. */
+function storeOf(name, { values, size }, material, small) {
+  if (name === 'POSITION')
+    return { ...grid(small ? -14 : -10), size, stride: 12 };
+  if (name.startsWith('TEXCOORD')) {
+    // Pictures of a whole thing: a small part of a pixel. Tiles counted in metres: a millimetre.
+    const far = values.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    return { ...grid(far <= 4 ? -14 : -10), size, stride: 8 };
   }
-}
-
-/** The largest turn of a normal that rounding once more may cause (about half a degree). */
-const TURN = 0.01;
-
-/** Every triangle by the whole numbers of its corners in the file, with the directions of its normals. */
-function triangles(data, attributes, types) {
-  const file = open(data),
-    raw = open(data, true),
-    index = indicesOf(file),
-    all = Object.entries(attributes).map(([name, id]) => ({
-      name,
-      ...(name !== 'NORMAL' && roundingOf(raw, id, name)
-        ? valuesOf(raw, id, WHOLE)
-        : valuesOf(file, id, types[name])),
-    }));
-  file.close();
-  raw.close();
-  const exact = all.filter((a) => a.name !== 'NORMAL'),
-    normal = all.find((a) => a.name === 'NORMAL'),
-    place = all.find((a) => a.name === 'POSITION');
-  const at = ({ values, size }, v) => [
-    ...values.subarray(v * size, v * size + size),
-  ];
-  const found = new Map();
-  for (let i = 0; i < index.length; i += 3) {
-    const three = [index[i], index[i + 1], index[i + 2]];
-    // Two corners in one place: nothing to see, and the packing leaves it out.
-    const places = three.map((v) => at(place, v).join(' '));
-    if (new Set(places).size < 3) continue;
-    const keys = three.map((v) =>
-      exact.map((a) => at(a, v).join(' ')).join('|'),
-    );
-    // The same way round, whichever corner comes first.
-    const [key, order] = [
-      [0, 1, 2],
-      [1, 2, 0],
-      [2, 0, 1],
-    ]
-      .map((o) => [o.map((k) => keys[k]).join('  '), o])
-      .reduce((a, b) => (b[0] < a[0] ? b : a));
-    if (!found.has(key)) found.set(key, []);
-    found
-      .get(key)
-      .push(normal ? order.flatMap((k) => at(normal, three[k])) : []);
+  if (name === 'NORMAL')
+    return { normal: true, type: 5120, size: 3, stride: 4 };
+  if (name.startsWith('COLOR')) {
+    // Three numbers of 16 bits would not fill four bytes; those few keep whole numbers of 32.
+    if (size === 3) return { ...grid(-12), size, stride: 12 };
+    return SHADE.has(material) || small === 'people'
+      ? { ...whole(Uint8Array, 5121, 255), size, stride: 4 }
+      : { ...whole(Uint16Array, 5123, 65535, 64), size, stride: 8 };
   }
-  return found;
+  if (name.startsWith('JOINTS'))
+    return { ...whole(Uint8Array, 5121, 1), size, stride: 4 };
+  if (name.startsWith('WEIGHTS'))
+    return { ...whole(Uint8Array, 5121, 255), size, stride: 4 };
+  throw new Error(`no way to pack ${name}`);
 }
 
-/** Throws unless both files draw the same triangles. */
-function compare(before, after) {
-  if (before.size !== after.size) throw new Error('triangles are missing');
-  for (const [key, normals] of before) {
-    const mine = [...(after.get(key) ?? [])];
-    if (mine.length !== normals.length)
-      throw new Error(
-        `a triangle changed: ${normals.length} -> ${mine.length} ${key}`,
-      );
-    for (const n of normals) {
-      const i = mine.findIndex((m) =>
-        m.every((v, k) => Math.abs(v - n[k]) <= TURN),
-      );
-      if (i < 0) throw new Error('a normal turned');
-      mine.splice(i, 1);
+/** The bytes of one attribute, one row of `stride` for every corner. */
+function rowsOf({ values, size }, store, weights) {
+  const count = values.length / size;
+  if (store.normal) {
+    // Directions on an octahedron, as the unpacker wants them, a byte for each side.
+    const four = new Float32Array(count * 4);
+    for (let i = 0; i < count; i += 1) {
+      const [x, y, z] = values.subarray(i * 3, i * 3 + 3),
+        long = Math.hypot(x, y, z) || 1;
+      four.set([x / long, long ? y / long : 1, z / long, 0], i * 4);
     }
+    return new Uint8Array(MeshoptEncoder.encodeFilterOct(four, count, 4, 8));
   }
+  const step = store.stride / store.bytes,
+    rows = new store.Values(count * step);
+  for (let i = 0; i < count; i += 1) {
+    for (let k = 0; k < size; k += 1)
+      rows[i * step + k] = store.into(values[i * size + k]);
+    if (!weights) continue;
+    // Rounded weights must still add up to one.
+    const four = rows.subarray(i * step, i * step + size),
+      heaviest = four.indexOf(Math.max(...four));
+    four[heaviest] += 255 - four.reduce((a, b) => a + b, 0);
+  }
+  return new Uint8Array(rows.buffer);
 }
 
-/** Throws unless the whole numbers of both files stand for the same metres, to a hundredth of a millimetre. */
-function sameRounding(old, attributes, made) {
-  const [a, b] = [open(old, true), open(made.data, true)];
-  for (const [name, id] of Object.entries(attributes)) {
-    const x = roundingOf(a, id, name),
-      y = roundingOf(b, made.attributes[name], name);
-    const numbers = (r) => (r ? [r.bits, ...(r.from ?? []), r.range ?? 0] : []);
-    const [was, is] = [numbers(x), numbers(y)];
-    if (
-      was.length !== is.length ||
-      was.some((v, i) => Math.abs(v - is[i]) > 1e-5)
-    )
-      throw new Error(`${name} is rounded in another way: ${was} -> ${is}`);
+/** Joins corners that have become the same, leaves out triangles without a surface, and puts both in the order that packs best. */
+function weld(index, columns, count) {
+  const same = new Map(),
+    first = [],
+    to = new Uint32Array(count);
+  const words = columns.map(({ rows, stride }) => ({
+    list: new Uint32Array(rows.buffer, rows.byteOffset, rows.byteLength / 4),
+    wide: stride / 4,
+  }));
+  for (let i = 0; i < count; i += 1) {
+    let key = '';
+    for (const { list, wide } of words)
+      for (let k = 0; k < wide; k += 1)
+        key += `${list[i * wide + k].toString(36)} `;
+    let at = same.get(key);
+    if (at === undefined) {
+      same.set(key, (at = first.length));
+      first.push(i);
+    }
+    to[i] = at;
   }
-  a.close();
-  b.close();
+  const place = words[0]; // POSITION
+  const spot = (v) =>
+    [0, 1, 2].map((k) => place.list[first[v] * place.wide + k]).join(' ');
+  const kept = [];
+  for (let i = 0; i < index.length; i += 3) {
+    const three = [to[index[i]], to[index[i + 1]], to[index[i + 2]]];
+    if (new Set(three.map(spot)).size === 3) kept.push(...three);
+  }
+  const list = Uint32Array.from(kept),
+    [turn, used] = MeshoptEncoder.reorderMesh(list, true, true);
+  for (const column of columns) {
+    const rows = new Uint8Array(used * column.stride);
+    first.forEach((from, v) => {
+      if (turn[v] === 0xffffffff) return;
+      const start = from * column.stride;
+      rows.set(
+        column.rows.subarray(start, start + column.stride),
+        turn[v] * column.stride,
+      );
+    });
+    column.rows = rows;
+  }
+  return { index: list, count: used, lost: index.length - list.length };
 }
 
-function packMesh(data, attributes, types) {
-  const file = open(data),
-    raw = open(data, true),
-    index = indicesOf(file),
-    points = file.mesh.num_points();
-  const builder = new E.MeshBuilder(),
-    mesh = new E.Mesh();
-  builder.AddFacesToMesh(mesh, index.length / 3, index);
-  const ids = {},
-    roundings = [];
-  for (const [name, id] of Object.entries(attributes)) {
-    const { values, size } = valuesOf(file, id, types[name]);
-    const kind = kindOf(E, name);
-    ids[name] = builder[TYPES[types[name]][2]](
-      mesh,
-      kind,
-      points,
-      size,
-      values,
-    );
-    roundings.push([ids[name], size, roundingOf(raw, id, name)]);
+/** Every triangle as text, whichever of its corners comes first. */
+function trianglesOf({ index, attributes }) {
+  const names = Object.keys(attributes).sort();
+  const corner = (i) =>
+    names
+      .map((n) => {
+        const { values, size } = attributes[n];
+        return [...values.subarray(i * size, i * size + size)]
+          .map((v) => v.toFixed(5))
+          .join(' ');
+      })
+      .join('|');
+  const all = [];
+  for (let i = 0; i < index.length; i += 3) {
+    const [a, b, c] = [
+      corner(index[i]),
+      corner(index[i + 1]),
+      corner(index[i + 2]),
+    ];
+    all.push([`${a};${b};${c}`, `${b};${c};${a}`, `${c};${a};${b}`].sort()[0]);
   }
-  const own = new E.ExpertEncoder(mesh);
-  for (const [id, size, rounding] of roundings) {
-    if (!rounding) continue;
-    const { bits, from, range } = rounding;
-    if (from) own.SetAttributeExplicitQuantization(id, bits, size, from, range);
-    else own.SetAttributeQuantization(id, bits);
-  }
-  own.SetSpeedOptions(0, 0);
-  own.SetEncodingMethod(E.MESH_EDGEBREAKER_ENCODING);
-  // `true` joins points that share a place: Blender's file cuts the surface at every
-  // edge of a texture or a normal, which is where its bytes go.
-  const packed = new E.DracoInt8Array(),
-    length = own.EncodeToDracoBuffer(true, packed);
-  if (!length) throw new Error('not packed');
-  const out = Buffer.alloc(length);
-  for (let i = 0; i < length; i += 1) out[i] = packed.GetValue(i);
-  [packed, own, builder, mesh].forEach((o) => E.destroy(o));
-  file.close();
-  raw.close();
-  return { data: out, attributes: ids };
+  return all.sort();
 }
 
-function packModel(file) {
-  const jsonLength = file.readUInt32LE(12),
-    json = JSON.parse(file.subarray(20, 20 + jsonLength).toString()),
-    bin = file.subarray(28 + jsonLength);
-  const pieces = json.bufferViews.map((v) =>
-    bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength),
-  );
-  const done = new Set();
+async function packModel(bytes, name) {
+  const model = await openModel(bytes),
+    { json } = model;
+  if (json.extensionsUsed?.includes(MESHOPT)) return undefined;
+  const small = name.startsWith('people/') ? 'people' : SMALL.test(name);
+  /** One view for each kind of row of the whole file: long ones pack better than many short ones. */
+  const views = new Map();
+  const viewFor = (key, about) => {
+    if (!views.has(key)) views.set(key, { ...about, parts: [], length: 0 });
+    return views.get(key);
+  };
+  const accessors = [],
+    done = new Map();
+  const add = (view, rows, accessor) => {
+    const at = view.length;
+    view.parts.push(rows);
+    view.length += rows.byteLength;
+    accessors.push({ view, byteOffset: at, ...accessor });
+    return accessors.length - 1;
+  };
+  // Pictures, bones and movements go over as they are.
+  const keep = new Map();
+  const kept = (i) => {
+    if (!keep.has(i))
+      keep.set(i, {
+        plain: Buffer.from(model.view(i)),
+        stride: json.bufferViews[i].byteStride,
+      });
+    return keep.get(i);
+  };
+  const movedAccessor = new Map();
+  const move = (i) => {
+    if (!movedAccessor.has(i)) {
+      const { bufferView, ...rest } = json.accessors[i];
+      accessors.push({ ...rest, view: kept(bufferView) });
+      movedAccessor.set(i, accessors.length - 1);
+    }
+    return movedAccessor.get(i);
+  };
+  const wanted = [];
+  let lost = 0,
+    corners = 0;
   for (const primitive of json.meshes.flatMap((m) => m.primitives)) {
-    const packed = primitive.extensions?.[EXTENSION];
-    if (!packed || done.has(packed.bufferView)) continue;
-    done.add(packed.bufferView);
-    const types = Object.fromEntries(
-      Object.entries(primitive.attributes).map(([name, accessor]) => [
-        name,
-        json.accessors[accessor].componentType,
-      ]),
+    const key = JSON.stringify([primitive.attributes, primitive.indices]);
+    const known = done.get(key);
+    if (known) {
+      Object.assign(primitive, structuredClone(known));
+      delete primitive.extensions?.[DRACO];
+      continue;
+    }
+    const { index, attributes } = model.mesh(primitive),
+      material = json.materials?.[primitive.material]?.name;
+    const names = Object.keys(attributes).sort(
+      (a, b) => (b === 'POSITION') - (a === 'POSITION'),
     );
-    const old = pieces[packed.bufferView];
-    const made = packMesh(old, packed.attributes, types);
-    if (made.data.length >= old.length) continue;
-    sameRounding(old, packed.attributes, made);
-    compare(
-      triangles(old, packed.attributes, types),
-      triangles(made.data, made.attributes, types),
+    const columns = names.map((n) => {
+      const store = storeOf(n, attributes[n], material, small);
+      return {
+        name: n,
+        ...store,
+        rows: rowsOf(attributes[n], store, n.startsWith('WEIGHTS')),
+      };
+    });
+    const mesh = weld(index, columns, attributes.POSITION.values.length / 3);
+    lost += mesh.lost / 3;
+    corners += mesh.count;
+    const out = {};
+    for (const c of columns) {
+      const box = {};
+      if (c.name === 'POSITION') {
+        const list = new Int32Array(c.rows.buffer);
+        const of = (k, pick) => {
+          let best;
+          for (let i = k; i < list.length; i += 3) {
+            const v = ((list[i] << 8) >> 8) * 2 ** c.power;
+            best = best === undefined ? v : pick(best, v);
+          }
+          return best;
+        };
+        box.min = [0, 1, 2].map((k) => of(k, Math.min));
+        box.max = [0, 1, 2].map((k) => of(k, Math.max));
+      }
+      out[c.name] = add(
+        viewFor(`${c.name} ${c.stride} ${c.type}`, {
+          stride: c.stride,
+          mode: 'ATTRIBUTES',
+          filter: c.normal ? 'OCTAHEDRAL' : c.filter,
+          target: 34962,
+        }),
+        c.rows,
+        {
+          componentType: c.type,
+          count: mesh.count,
+          type: `VEC${c.size}`,
+          ...(c.normal || c.normalized ? { normalized: true } : {}),
+          ...box,
+        },
+      );
+    }
+    const wide = mesh.count > 65535,
+      list = wide ? mesh.index : Uint16Array.from(mesh.index);
+    primitive.indices = add(
+      viewFor(`index ${wide}`, {
+        stride: wide ? 4 : 2,
+        mode: 'TRIANGLES',
+        filter: 'NONE',
+        target: 34963,
+      }),
+      new Uint8Array(list.buffer),
+      { componentType: wide ? 5125 : 5123, count: list.length, type: 'SCALAR' },
     );
-    pieces[packed.bufferView] = made.data;
-    packed.attributes = made.attributes;
-    const now = open(made.data);
-    for (const accessor of Object.values(primitive.attributes))
-      json.accessors[accessor].count = now.mesh.num_points();
-    now.close();
+    primitive.attributes = out;
+    delete primitive.extensions?.[DRACO];
+    if (primitive.extensions && !Object.keys(primitive.extensions).length)
+      delete primitive.extensions;
+    done.set(key, { attributes: out, indices: primitive.indices });
+    wanted.push([primitive, columns, mesh.index]);
   }
-  let at = 0;
-  const parts = [];
-  json.bufferViews.forEach((view, i) => {
-    view.byteOffset = at;
-    view.byteLength = pieces[i].length;
-    const gap = -pieces[i].length & 3;
-    parts.push(pieces[i], Buffer.alloc(gap));
-    at += pieces[i].length + gap;
+  for (const skin of json.skins ?? [])
+    if (skin.inverseBindMatrices !== undefined)
+      skin.inverseBindMatrices = move(skin.inverseBindMatrices);
+  for (const { samplers } of json.animations ?? [])
+    for (const s of samplers)
+      [s.input, s.output] = [move(s.input), move(s.output)];
+  for (const image of json.images ?? [])
+    if (image.bufferView !== undefined) image.view = kept(image.bufferView);
+
+  // Everything one after the other. The second buffer is not in the file: it only tells how long the unpacked rows are.
+  const pieces = [];
+  let at = 0,
+    unpacked = 0;
+  const lay = (data) => {
+    const from = at,
+      gap = -data.length & 3;
+    pieces.push(data, Buffer.alloc(gap));
+    at += data.length + gap;
+    return from;
+  };
+  const all = [...views.values(), ...keep.values()];
+  json.bufferViews = all.map((v) => {
+    if (v.plain)
+      return {
+        buffer: 0,
+        byteOffset: lay(v.plain),
+        byteLength: v.plain.length,
+        ...(v.stride ? { byteStride: v.stride } : {}),
+      };
+    const rows = new Uint8Array(v.length);
+    v.parts.reduce((o, p) => (rows.set(p, o), o + p.length), 0);
+    const count = rows.length / v.stride,
+      data = Buffer.from(
+        MeshoptEncoder.encodeGltfBuffer(rows, count, v.stride, v.mode),
+      ),
+      byteOffset = unpacked;
+    unpacked += (rows.length + 3) & ~3;
+    return {
+      buffer: 1,
+      byteOffset,
+      byteLength: rows.length,
+      ...(v.mode === 'ATTRIBUTES' ? { byteStride: v.stride } : {}),
+      target: v.target,
+      extensions: {
+        [MESHOPT]: {
+          buffer: 0,
+          byteOffset: lay(data),
+          byteLength: data.length,
+          byteStride: v.stride,
+          count,
+          mode: v.mode,
+          ...(v.filter === 'NONE' ? {} : { filter: v.filter }),
+        },
+      },
+    };
   });
-  json.buffers[0].byteLength = at;
+  json.accessors = accessors.map(({ view, byteOffset, ...rest }) => ({
+    bufferView: all.indexOf(view),
+    ...(byteOffset ? { byteOffset } : {}),
+    ...rest,
+  }));
+  for (const image of json.images ?? []) {
+    if (!image.view) continue;
+    image.bufferView = all.indexOf(image.view);
+    delete image.view;
+  }
+  json.buffers = [
+    { byteLength: at },
+    { byteLength: unpacked, extensions: { [MESHOPT]: { fallback: true } } },
+  ];
+  const others = (list) => (list ?? []).filter((e) => e !== DRACO);
+  json.extensionsUsed = [
+    ...others(json.extensionsUsed),
+    MESHOPT,
+    'KHR_mesh_quantization',
+  ];
+  json.extensionsRequired = [
+    ...others(json.extensionsRequired),
+    MESHOPT,
+    'KHR_mesh_quantization',
+  ];
+
   const text = Buffer.from(JSON.stringify(json)),
-    head = Buffer.concat([text, Buffer.alloc(-text.length & 3, ' ')]);
-  const start = Buffer.alloc(20),
+    head = Buffer.concat([text, Buffer.alloc(-text.length & 3, ' ')]),
+    start = Buffer.alloc(20),
     middle = Buffer.alloc(8);
   start.write('glTF', 0);
   start.writeUInt32LE(2, 4);
@@ -273,21 +382,62 @@ function packModel(file) {
   start.write('JSON', 16);
   middle.writeUInt32LE(at, 0);
   middle.write('BIN\0', 4);
-  return Buffer.concat([start, head, middle, ...parts]);
+  const file = Buffer.concat([start, head, middle, ...pieces]);
+
+  // Read it again: the same triangles, on the grid.
+  const again = await openModel(file);
+  for (const [primitive, columns, index] of wanted) {
+    const attributes = Object.fromEntries(
+      columns
+        .filter((c) => !c.normal)
+        .map((c) => {
+          const rows = new KINDS[c.power ? 5122 + 3 : c.type](c.rows.buffer),
+            step = c.stride / (c.power ? 4 : c.bytes),
+            count = c.rows.length / c.stride,
+            values = new Float32Array(count * c.size);
+          for (let i = 0; i < count; i += 1)
+            for (let k = 0; k < c.size; k += 1) {
+              const v = rows[i * step + k];
+              values[i * c.size + k] = c.power
+                ? (((v | 0) << 8) >> 8) * 2 ** c.power
+                : v / (c.normalized ? { 5121: 255, 5123: 65535 }[c.type] : 1);
+            }
+          return [c.name, { values, size: c.size }];
+        }),
+    );
+    const mine = again.mesh(primitive);
+    delete mine.attributes.NORMAL;
+    const [a, b] = [trianglesOf({ index, attributes }), trianglesOf(mine)];
+    if (a.length !== b.length || a.some((t, i) => t !== b[i]))
+      throw new Error(`${name}: a triangle changed`);
+  }
+  return { file, lost, corners };
 }
 
 const names = process.argv.slice(2).map((n) => `${n}.glb`);
+const all = readdirSync(FOLDER, { recursive: true })
+  .map((f) => String(f).replaceAll('\\', '/'))
+  // Movements have no shape.
+  .filter((f) => f.endsWith('.glb') && !/people\/(acts-|clips|socks)/.test(f));
 const size = (file) => gzipSync(file, { level: 9 }).length;
 let from = 0,
   to = 0;
-for (const name of readdirSync(FOLDER).filter((f) =>
-  names.length ? names.includes(f) : MODELS.test(f),
-)) {
+for (const name of names.length ? names : all) {
   const old = readFileSync(FOLDER + name),
-    file = packModel(old);
+    made = await packModel(old, name);
+  if (!made) {
+    console.log(name, 'is packed already');
+    continue;
+  }
   from += size(old);
-  to += Math.min(size(old), size(file));
-  console.log(name, size(old), '->', size(file));
-  if (size(file) < size(old)) writeFileSync(FOLDER + name, file);
+  to += size(made.file);
+  console.log(
+    name.padEnd(24),
+    String(size(old)).padStart(8),
+    '->',
+    String(size(made.file)).padStart(8),
+    `${made.corners} corners${made.lost ? `, ${made.lost} triangles without a surface left out` : ''}`,
+  );
+  if (!process.env.TRY) writeFileSync(FOLDER + name, made.file);
 }
-console.log('packed, as downloaded:', from, '->', to);
+console.log('as downloaded:', from, '->', to);

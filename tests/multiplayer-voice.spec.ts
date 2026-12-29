@@ -73,7 +73,7 @@ const errors: string[] = [];
 async function player(browser: Browser, name: string, room: 5 | string) {
   const page = await (await browser.newContext()).newPage();
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('/draco/LICENSE.txt');
+  await page.goto('/licences.txt');
   await page.evaluate(async () => {
     const load = (address: string) => import(/* @vite-ignore */ address);
     const { useAppStore } = await load('/src/state/app-store.ts');

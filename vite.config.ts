@@ -15,13 +15,10 @@ import { stripNotes } from './scripts/strip-notes';
 import { PACKED } from './src/world/packed';
 
 /** What the game loads from public/, for src/world/warm-up.ts, which src/world/start-files.ts puts in order. */
-const gameFiles = ['draco', 'world', 'navmesh'].flatMap((folder) =>
+const gameFiles = ['world', 'navmesh'].flatMap((folder) =>
   readdirSync(`public/${folder}`, { recursive: true, withFileTypes: true })
     .filter(
-      (f) =>
-        f.isFile() &&
-        // The licence, the decoder for old browsers and the bake's record.
-        !['LICENSE.txt', 'draco_decoder.js', 'campus.json'].includes(f.name),
+      (f) => f.isFile() && f.name !== 'campus.json', // the bake's record
     )
     .map((f) =>
       `${f.parentPath}/${f.name}`
@@ -30,16 +27,14 @@ const gameFiles = ['draco', 'world', 'navmesh'].flatMap((folder) =>
     ),
 );
 
-/** A mark of each file's content for its address (src/world/packed.ts). The decoder never changes and is loaded by its plain name. */
+/** A mark of each file's content for its address (src/world/packed.ts). */
 const marks = Object.fromEntries(
   gameFiles.map((file) => [
     file,
-    file.startsWith('draco/')
-      ? ''
-      : createHash('sha256')
-          .update(readFileSync(`public/${file}`))
-          .digest('hex')
-          .slice(0, 8),
+    createHash('sha256')
+      .update(readFileSync(`public/${file}`))
+      .digest('hex')
+      .slice(0, 8),
   ]),
 );
 

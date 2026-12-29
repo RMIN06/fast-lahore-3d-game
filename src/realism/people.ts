@@ -18,8 +18,6 @@ import {
   Vector3,
 } from 'three';
 import type { Camera, Object3D } from 'three';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { patch } from './materials';
 import { createPose, parseClips } from './people-clips';
 import type { Clip, ClipSet, PoseBuffer } from './people-clips';
@@ -50,6 +48,7 @@ import { ArmReach, TABLE_TOP } from './people-reach';
 import { SEAT, SeatFit } from './people-seat';
 import { parseSocks, withoutShoes } from './people-socks';
 import type { Body, SockSet } from './people-socks';
+import { modelLoader } from '../world/models';
 import { loadFile } from '../world/packed';
 import manifest from './people.json';
 import {
@@ -149,18 +148,13 @@ export interface PersonAsset {
 
 // ---------------------------------------------------------------- loading
 
-const base = import.meta.env.BASE_URL;
-let loader: GLTFLoader | undefined;
 const files = {
   clips: async (): Promise<ClipSet> => {
     return parseClips(await loadFile('world/people/clips.glb'));
   },
   /** Comes back only with the head covered (people-covered.ts). */
   person: async (id: PersonId, clips: ClipSet): Promise<PersonAsset> => {
-    loader ??= new GLTFLoader().setDRACOLoader(
-      new DRACOLoader().setDecoderPath(`${base}draco/`),
-    );
-    const { scene } = await loader.parseAsync(
+    const { scene } = await modelLoader.parseAsync(
       await loadFile(`world/people/${id}.glb`),
       '',
     );

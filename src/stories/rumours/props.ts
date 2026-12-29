@@ -20,8 +20,6 @@ import {
   Vector3,
 } from 'three';
 import type { Material, Object3D } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { look } from '../../minigames/sports/look';
 import {
@@ -34,6 +32,7 @@ import {
 } from '../../minigames/sports/props';
 import { CatBody } from '../../realism/cat';
 import type { CatMind } from '../../realism/cat-mind';
+import { modelLoader } from '../../world/models';
 import { loadFile } from '../../world/packed';
 import { SIGN } from '../kit/props';
 import { PropShop as Shop } from '../live/shop';
@@ -63,15 +62,10 @@ export class PropShop extends Shop {
   /** The cat of the campus, sitting; nose to +x, like the model. */
   async cat(parent: Object3D): Promise<CatDoll | undefined> {
     if (typeof document === 'undefined') return undefined;
-    const draco = new DRACOLoader().setDecoderPath(
-      `${import.meta.env.BASE_URL}draco/`,
-    );
-    const loader = new GLTFLoader().setDRACOLoader(draco);
-    const { scene } = await loader.parseAsync(
+    const { scene } = await modelLoader.parseAsync(
       await loadFile('world/cat.glb'),
       '',
     );
-    draco.dispose();
     let source: SkinnedMesh | undefined;
     scene.traverse((o) => {
       if (o instanceof SkinnedMesh) source = o;

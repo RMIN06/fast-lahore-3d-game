@@ -24,7 +24,7 @@ No backend for playing alone, except `api/weather.ts` (the current weather) and 
 /data/            campus.seed.json, campus.json (generated/curated), tasks.json, npcs.json, dialogue/*.json
 /docs/            these documents
 /reference/       private study material (gitignored except maps/student-map.png)
-/public/          shipped assets only: models/, textures/, audio/, draco/
+/public/          shipped assets only: models/, textures/, audio/, world/, navmesh/
 /scripts/         validate-campus.ts, build-navmesh.ts, bake tools, tour-recon (see TOUR_RECON.md)
 /src/
   app/            App shell, routes: Title, Register, Game
@@ -55,7 +55,7 @@ Gameplay data (`tasks.json`, `npcs.json`, `dialogue/`) references campus IDs (an
 - Day/night: `timeOfDay` (0-24) drives sun/moon angle and color, sky shader, fog, exposure, street/interior lights, window emissives.
 - Shadows: sun shadows with 2 cascades near the player, interiors use cheap contact shadows or baked AO.
 - Baked AO/lightmaps are added in the realism milestone for hero spaces only.
-- Materials: shared PBR atlas materials (brick, marble, tiles, paint, glass). KTX2/Basis textures, Draco/meshopt for models.
+- Materials: shared PBR atlas materials (brick, marble, tiles, paint, glass). WebP textures, meshopt with whole numbers for models (scripts/pack-models.mjs).
 - LOD: far buildings use simplified meshes; far props culled; NPCs have 3 LOD levels.
 
 ## 6. Core systems

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
-import draco3d from 'draco3d';
 import { BufferAttribute, BufferGeometry, MeshStandardMaterial } from 'three';
 import { mergeLevels, peopleSource } from './people';
 import type { PersonAsset, PersonId } from './people';
-import { parseClips, readGlb } from './people-clips';
+import { modelsReady, readModel } from '../../scripts/model-file.mjs';
+import { parseClips } from './people-clips';
 import type { ClipSet } from './people-clips';
 import { covered, markCovered } from './people-covered';
 import { parseSocks } from './people-socks';
@@ -85,39 +85,14 @@ export async function openBodies(
 export async function openFiles(
   clips: ClipSet,
 ): Promise<(id: PersonId) => PersonAsset> {
-  const draco = await draco3d.createDecoderModule({});
+  await modelsReady();
   return (id) => {
-    const file = personFile(id);
-    const { json, bin } = readGlb(file);
-    const gltf = json as {
-      nodes: { name: string; translation?: number[]; children?: number[] }[];
-      skins: { joints: number[] }[];
-      meshes: {
-        name: string;
-        primitives: {
-          extensions: {
-            KHR_draco_mesh_compression: {
-              bufferView: number;
-              attributes: Record<string, number>;
-            };
-          };
-        }[];
-      }[];
-      bufferViews: { byteOffset?: number; byteLength: number }[];
-    };
-    const decoder = new draco.Decoder();
+    const model = readModel(personFile(id)),
+      gltf = model.json;
     const parts = [...gltf.meshes]
       .sort((a, b) => a.name.localeCompare(b.name))
       .map(({ primitives }) => {
-        const packed = primitives[0]!.extensions.KHR_draco_mesh_compression;
-        const view = gltf.bufferViews[packed.bufferView]!;
-        const buffer = new draco.DecoderBuffer();
-        buffer.Init(
-          new Int8Array(file, bin + (view.byteOffset ?? 0), view.byteLength),
-          view.byteLength,
-        );
-        const mesh = new draco.Mesh();
-        decoder.DecodeBufferToMesh(buffer, mesh);
+        const { index, attributes } = model.mesh(primitives[0]!);
         const g = new BufferGeometry();
         for (const [from, to] of [
           ['POSITION', 'position'],
@@ -127,31 +102,10 @@ export async function openFiles(
           ['JOINTS_0', 'skinIndex'],
           ['WEIGHTS_0', 'skinWeight'],
         ] as const) {
-          const a = decoder.GetAttributeByUniqueId(
-            mesh,
-            packed.attributes[from]!,
-          );
-          const values = new draco.DracoFloat32Array();
-          decoder.GetAttributeFloatForAllPoints(mesh, a, values);
-          const array = Float32Array.from(
-            { length: mesh.num_points() * a.num_components() },
-            (_, i) => values.GetValue(i),
-          );
-          // Whole numbers of a normalized attribute, as three.js reads them.
-          const most = array.reduce((m, v) => Math.max(m, v), 0);
-          if (to === 'color' && most > 1)
-            array.forEach(
-              (v, i) => (array[i] = v / (most > 255 ? 65535 : 255)),
-            );
-          g.setAttribute(to, new BufferAttribute(array, a.num_components()));
+          const { values, size } = attributes[from]!;
+          g.setAttribute(to, new BufferAttribute(values, size));
         }
-        const index: number[] = [];
-        const face = new draco.DracoInt32Array();
-        for (let f = 0; f < mesh.num_faces(); f += 1) {
-          decoder.GetFaceFromMesh(mesh, f, face);
-          index.push(face.GetValue(0), face.GetValue(1), face.GetValue(2));
-        }
-        g.setIndex(index);
+        g.setIndex(new BufferAttribute(index, 1));
         return g;
       });
     const { names } = clips.skeleton;
@@ -167,7 +121,7 @@ export async function openFiles(
         y + translation[1]!,
         z + translation[2]!,
       ];
-      const i = names.indexOf(name);
+      const i = names.indexOf(name ?? '');
       if (i >= 0) joints.set(at, i * 3);
       for (const c of children) visit(c, at[0]!, at[1]!, at[2]!);
     };
@@ -178,7 +132,9 @@ export async function openFiles(
     return {
       ...mergeLevels(
         parts,
-        gltf.skins[0]!.joints.map((j) => names.indexOf(gltf.nodes[j]!.name)),
+        gltf.skins![0]!.joints.map((j) =>
+          names.indexOf(gltf.nodes[j]!.name ?? ''),
+        ),
       ),
       material: new MeshStandardMaterial(),
       joints,
