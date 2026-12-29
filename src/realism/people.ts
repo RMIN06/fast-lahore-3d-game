@@ -36,7 +36,7 @@ import type { MeetSpec } from './people-meet';
 import { angle, Plant } from './people-feet';
 import type { Ground, Stand } from './people-feet';
 import { Fall } from './people-fall';
-import { Spring } from '../systems/bodies/spring';
+import { smooth, Spring } from '../systems/bodies/spring';
 import type { Knock, KnockPlan } from '../systems/bodies/knock';
 import { PersonMotion, PLAIN_STYLE } from './people-motion';
 import type { MotionInput, PersonStyle } from './people-motion';
@@ -534,6 +534,8 @@ const AHEAD = 0.2,
 const LEG = 0.9985;
 /** So much a knee is drawn to the front (m): it decides when the leg is straight. */
 const KNEE = 0.03;
+/** A foot this high above its place begins to take the body down with it (m). */
+const LANDS = 0.1;
 /** The hips follow the feet this far when the body turns over them, the chest less. */
 const HIPS_LAG = 0.5,
   CHEST_LAG = 0.3;
@@ -680,7 +682,7 @@ export class PersonRig {
   private armEnds: [number, number] = [0, 0];
   private legs: readonly (readonly [number, number, number, number])[] = [];
   private readonly balls = new Float32Array(6);
-  private drop = 0;
+  private readonly drop = new Spring();
   private rise = 0;
   /** Steps are this much shorter on stairs and slopes. */
   private short = 1;
@@ -1360,7 +1362,10 @@ export class PersonRig {
     this.rise +=
       (Math.min(plant.raised, 0.2) * stand.weight - this.rise) *
       (1 - Math.exp(-dt / 0.06));
-    if (!work && this.drop < 0.001 && this.rise < 0.001) return;
+    if (!work && this.drop.x < 0.001 && this.rise < 0.001) {
+      this.drop.set(0);
+      return;
+    }
     // How far down the hips have to come.
     let low = 0;
     for (let i = 0; i < 2; i += 1) {
@@ -1384,13 +1389,18 @@ export class PersonRig {
         dz = soles[o + 2]! - points[thigh * 3 + 2]!;
       const high = Math.sqrt(Math.max(long * long - dx * dx - dz * dz, 0.04));
       const short = points[thigh * 3 + 1]! + this.rise - soles[o + 1]! - high;
-      if (short > low && (plant.down[i] || !walks)) low = short;
+      // Down a stair the body follows the foot on its way to the step, not when it is there.
+      const lands =
+        plant.down[i] || !walks
+          ? 1
+          : this.short < 0.97
+            ? smooth(1 - balls[o + 1]! / LANDS)
+            : 0;
+      low = Math.max(low, short * lands);
     }
     low = Math.min(low, 0.3);
-    this.drop +=
-      (low - this.drop) *
-      (1 - Math.exp((-Math.LN2 * dt) / (low > this.drop ? 0.025 : 0.09)));
-    const up = this.rise - this.drop;
+    this.drop.to(low, low > this.drop.x ? 0.03 : 0.07, dt);
+    const up = this.rise - this.drop.x;
     if (Math.abs(up) > 0.0005)
       for (let i = 4; i < points.length; i += 3) points[i]! += up;
     for (let i = 0; i < 2; i += 1) {
