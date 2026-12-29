@@ -43,11 +43,12 @@ export function makeLampGlow(
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       uLampLight: lampLight,
+      uBakedOn: air.uBakedOn,
       uPower: air.uPower,
     },
     vertexShader: /* glsl */ `
 attribute vec4 spot; // place; height of the lamp over its pool, 0 for a globe
-uniform vec4 uLampLight; uniform vec4 uPower[4]; uniform float fogDensity;
+uniform vec4 uLampLight; uniform vec4 uPower[4]; uniform float fogDensity, uBakedOn;
 varying vec2 vAt; varying float vHigh; varying float vLight;
 void main() {
   float d = distance(cameraPosition.xz, spot.xz);
@@ -63,7 +64,8 @@ void main() {
   vec4 p;
   if (spot.w > 0.0) {
     // The pool comes up as the real light of this lamp fades out.
-    vLight *= smoothstep(uLampLight.y, uLampLight.z, d);
+    // Baked light (baked-light.ts) brings these pools itself, on walls and people as well.
+    vLight *= smoothstep(uLampLight.y, uLampLight.z, d) * (1.0 - uBakedOn);
     vAt *= 9.0;
     p = viewMatrix * vec4(spot.x + vAt.x, spot.y, spot.z + vAt.y, 1.0);
   } else {

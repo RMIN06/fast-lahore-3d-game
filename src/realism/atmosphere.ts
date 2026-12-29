@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LATTICE, LATTICE_DATA } from '../fx/water-shape';
+import { BAKED_GLSL, BAKED_PARS_GLSL, bakedLight } from './baked-light';
 import { gradeColours } from './grade';
 import { grainPicture } from './grain';
 import { installShadowReads } from './shadow-reads';
@@ -125,6 +126,7 @@ export const air = {
    * so that no other shader has to grow for it.
    */
   uFlood: { value: new THREE.Vector4(0, 0, 0, 0) },
+  ...bakedLight,
   /** Parts of the campus with their own fuse box: x, z, power 0..1, in use. */
   uPower: {
     value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1, 0)),
@@ -252,11 +254,12 @@ export function installHaze(): void {
   uniform vec4 uWeather;
 ${FAST_NOISE_GLSL}
 ${WET_PARS_GLSL}
-#endif`;
+${BAKED_PARS_GLSL}#endif`;
   // Rain darkens what faces the sky and leaves a film of water, with puddles where the ground is low (wet.ts).
   THREE.ShaderChunk.lights_physical_fragment =
     WET_GLSL + THREE.ShaderChunk.lights_physical_fragment;
-  THREE.ShaderChunk.lights_fragment_maps += MIRROR_GLSL;
+  // Baked shade first (baked-light.ts), so that puddles mirror over it.
+  THREE.ShaderChunk.lights_fragment_maps += BAKED_GLSL + MIRROR_GLSL;
   // Walls, paving and leaves throw warm light into the shade, so it is far less
   // blue than the sky itself; reflections keep the blue.
   THREE.ShaderChunk.envmap_physical_pars_fragment =

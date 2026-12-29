@@ -7,7 +7,10 @@ import type { WebGLProgramParametersWithUniforms } from 'three';
  */
 export function powered(s: WebGLProgramParametersWithUniforms): void {
   s.fragmentShader = s.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform vec4 uPower[4];')
+    .replace(
+      '#include <common>',
+      '#include <common>\n#define HAS_POWER\nuniform vec4 uPower[4];',
+    )
     .replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>

@@ -3,6 +3,7 @@ import { makeBirds } from './birds';
 import { makeCat } from './cat';
 import type { Manifest } from './manifest';
 import { PARTS } from './parts';
+import { loadBakedLight } from './baked-light';
 import { makeLampGlow } from './lamp-glow';
 import { mergeLamps, type LampPoint } from './lamps';
 import { worldMaterial } from './materials';
@@ -378,6 +379,7 @@ export async function loadWorld(
     .filter((p) => p.name !== 'cafe')
     .flatMap((p) => p.manifest.lamps ?? []);
   group.add(makeLampGlow(outside, mergeLamps(outside)));
+  loadBakedLight();
   // Light models are drawn together, except for a building whose full one is not here yet.
   const farBlocks = joinFar(
     new Map(loaded.flatMap((p) => (p.lod ? [[p.name, p.lod.far]] : []))),
