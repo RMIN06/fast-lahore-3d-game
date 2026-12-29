@@ -570,6 +570,56 @@ describe('one pitch, several computers', () => {
     expect(got).toBeGreaterThanOrEqual(all - 2);
   });
 
+  test('on an uneven line every man is nearly where he is for the host', () => {
+    const far: number[] = [];
+    for (const start of [8, 15, 22, 30]) {
+      const r = room(2, {
+        mode: '5v5',
+        view: 'side',
+        lag: 0.02,
+        uneven: 0.08,
+        fps: 30,
+      });
+      const [host, guest] = r.list as [Friend, Friend];
+      const keys = ['KeyW', 'KeyA', 'KeyS', 'KeyD'];
+      let t = 0,
+        was = 0;
+      r.run(start + 12, (dt) => {
+        t += dt;
+        for (const f of r.list) {
+          const { phase, restart } = f.game.match;
+          if (phase !== 'restart' || !restart!.ready || restart!.left > 2)
+            continue;
+          if (f.game['taker'] === own(f)) tap(f, 'KeyJ');
+        }
+        if (t < start) return;
+        const k = Math.floor(t / 1.5) % 4;
+        if (k !== was) {
+          host.input.up(keys[was]!);
+          guest.input.up(keys[(was + 3) % 4]!);
+          host.input.down(keys[k]!);
+          guest.input.down(keys[(k + 3) % 4]!);
+          was = k;
+        }
+        if (r.list.some((f) => f.game.match.phase !== 'play')) return;
+        guest.game.men.forEach(({ who }, i) => {
+          const { at } = host.game.men[i]!.who;
+          far.push(Math.hypot(who.at.x - at.x, who.at.z - at.z));
+        });
+      });
+      r.list.forEach((f) => f.game.dispose());
+    }
+    far.sort((a, b) => a - b);
+    const at = (share: number) => far[Math.floor(far.length * share)]!;
+    console.log(
+      `uneven line: half under ${at(0.5).toFixed(2)} m, 95% under ${at(0.95).toFixed(2)} m`,
+    );
+    expect(far.length).toBeGreaterThan(10_000);
+    // Without the way ahead: 0.54 and 0.78 m.
+    expect(at(0.5)).toBeLessThan(0.4);
+    expect(at(0.95)).toBeLessThan(0.72);
+  }, 60_000);
+
   test('a guest takes the ball away with F', () => {
     const r = room(2);
     r.run(2);
@@ -807,7 +857,9 @@ describe('one pitch, several computers', () => {
         ] as const)
           for (const m of f.game.men) {
             const { motion, t, waiting } = m.who;
-            if (!motion || motion.seconds < 0.5 || waiting || t < 0.2) continue;
+            if (!motion || motion.seconds < 0.5 || waiting) continue;
+            // A touch that a kick cuts off is a little shorter for the others.
+            if (f === host && t < 0.2) continue;
             // What begins at the very end is still on its way.
             if (m.n === own(guest!).n || (f === host && r.now() > 74)) continue;
             all.add(`${m.n} ${MOTION_NAMES.get(motion) ?? '?'}`);

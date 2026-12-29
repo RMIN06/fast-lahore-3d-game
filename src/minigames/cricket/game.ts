@@ -132,6 +132,7 @@ import {
   situation,
   target,
   thisOver,
+  toGo,
   verdict,
 } from './match';
 import type { Match, Side } from './match';
@@ -2349,9 +2350,6 @@ export class Cricket implements Session {
     }
     const i = now(m);
     const goal = target(m);
-    const left = ballsLeft(m),
-      runs = needed(m);
-    const count = `${left} ball${left === 1 ? '' : 's'}`;
     screen.board({
       team: this.teams
         ? `${this.teams[i.side]} bat`
@@ -2362,11 +2360,7 @@ export class Cricket implements Session {
       runs: i.runs,
       wickets: i.wickets,
       over: `${overs(i.balls)} of ${m.rules.overs}`,
-      need: i.freeHit
-        ? ['Free hit', count]
-        : runs === undefined
-          ? [String(left), left === 1 ? 'ball left' : 'balls left']
-          : [`Need ${runs}`, `from ${count}`],
+      need: toGo(m),
       marks: thisOver(i),
       pair: [i.striker, i.other].map((n) => {
         const { name, runs, balls } = i.batters[n]!;

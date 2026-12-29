@@ -227,6 +227,19 @@ export function situation(m: Match): string {
     : `${n} needed from ${s(left, 'ball')}`;
 }
 
+/** The yellow end of the strip: what is still needed, in two short lines. */
+export function toGo(m: Match): readonly [big: string, small: string] {
+  if (matchOver(m)) return ['Result', 'match over'];
+  if (inningsOver(m)) return ['Break', 'innings over'];
+  const left = ballsLeft(m),
+    runs = needed(m);
+  const balls = `${left} ball${left === 1 ? '' : 's'}`;
+  if (now(m).freeHit) return ['Free hit', balls];
+  return runs === undefined
+    ? [String(left), left === 1 ? 'ball left' : 'balls left']
+    : [`Need ${runs}`, `from ${balls}`];
+}
+
 /** `names`: what the two teams are called, when they have names. */
 export function verdict(
   m: Match,

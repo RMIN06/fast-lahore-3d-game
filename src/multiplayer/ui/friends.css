@@ -383,7 +383,8 @@ html:is([data-photo], [data-camera]) .friends-side {
 
 /* --- During a game ---------------------------------------------------------------
    One row of small things at the left edge: under the clock, or under the score of
-   the games that have it there, and over everything that stands at the bottom. */
+   the games that have it there, and over everything that stands at the bottom. What
+   friends say stands under it, or where the game leaves room (use-free-place.ts). */
 .friends-side[data-playing='true'] {
   top: 140px;
 }
@@ -398,9 +399,6 @@ html:has(.tv) .friends-side[data-playing='true'] {
 @media (max-width: 1000px) {
   html:has(.tv) .friends-side[data-playing='true'] {
     top: 240px;
-  }
-  html:has(.tv) .friends-side[data-playing='true'] > .talk {
-    width: 225px;
   }
 }
 /* Beside the open panel: under the keys of the game at the right. */
@@ -433,16 +431,6 @@ html:has(.friends-side > .talk[data-open='true'])
     .talk[data-open='false']
     .friends-line:nth-last-child(n + 2) {
     display: none;
-  }
-  /* The left edge is full there, however long the signs of the keys and the line are:
-     what is said stands at the top, between the clock and the confidence. */
-  html:has(.keys-bar.at-left)
-    .friends-side[data-playing='true']
-    > .talk[data-open='false'] {
-    position: fixed;
-    top: 14px;
-    left: 232px;
-    width: min(330px, calc(100vw / var(--ui) - 620px));
   }
   /* While one writes there is room for the line or for who is next. */
   html:has(.keys-bar.at-left)
@@ -495,7 +483,13 @@ html:has(.class-hud__slip dl > :nth-child(4))
   .friends-side[data-playing='true'] {
   --lines: 4;
 }
-html:has(.class-hud__slip) .friends-side > :not(.friends-card) {
+/* A game outside has its box there; how high it is, is measured (use-free-place.ts). */
+html:has(.world-plate) .friends-side[data-playing='true'] {
+  --below: calc(var(--plate, 230px) + 8px);
+  top: var(--below);
+  max-height: calc(100vh / var(--ui) - var(--below) - 12px);
+}
+html:has(.class-hud__slip, .world-plate) .friends-side > :not(.friends-card) {
   flex: none;
 }
 

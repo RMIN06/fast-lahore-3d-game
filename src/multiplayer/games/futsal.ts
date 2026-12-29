@@ -32,7 +32,7 @@ import type { SharedContext } from '../contract';
 import { hiddenFriends } from '../scene/hidden';
 import { useSideStore } from '../side';
 import { CLICK, MouseAsk } from './futsal-mouse';
-import { Line, Track, newMark, stride } from './futsal-smooth';
+import { Line, Track, ahead, newMark, stride } from './futsal-smooth';
 import type { Mark } from './futsal-smooth';
 import {
   KINDS,
@@ -72,6 +72,8 @@ const OWN_KICK = 0.45;
 /** A friend's kick that cannot be played at once is tried for so long (s). */
 const OWED = 0.3;
 type FriendKick = Extract<FutsalEvent, { k: 'shot' | 'pass' | 'tackle' }>;
+/** How softly a man comes ahead of what was told, and back (1/s). */
+const SOFT_LEAD = 9;
 /** Farther off than this is another place, not a small mistake (m). */
 const JUMP = 3;
 /** A friend asks for the ball for so long, as the game for one has it (s). */
@@ -213,6 +215,8 @@ export class SharedFutsal extends FutsalMatch {
   /** Where every man is on the screen just now, as his computer told it. */
   private readonly places: Mark[];
   private readonly tracks: Track[];
+  /** So far each man is drawn ahead of what was told (m). */
+  private readonly leads: { x: number; z: number }[];
   /** Until when each of them gets up from a dive. */
   private readonly rose: number[] = [];
   /** Places and speeds before the bodies are pushed apart. */
@@ -281,6 +285,7 @@ export class SharedFutsal extends FutsalMatch {
     this.crew = drivers(room.match);
     this.places = this.men.map(() => newMark());
     this.tracks = this.men.map(() => new Track());
+    this.leads = this.men.map(() => ({ x: 0, z: 0 }));
     this.acted = this.men.map(() => ({ motion: 0, began: 0 }));
     this.hidden = this.crew.flatMap((id) => (id && id !== room.you ? id : []));
     this.hidden.forEach((id) => hiddenFriends.add(id));
@@ -1112,6 +1117,7 @@ export class SharedFutsal extends FutsalMatch {
       this.tracks[i]!.keep(this.c);
       const { x, z } = at;
       Object.assign(this.places[i]!, { x, z, yaw, vx: 0, vz: 0, motion: 0 });
+      this.leads[i]!.x = this.leads[i]!.z = 0;
     });
   }
 
@@ -1377,14 +1383,29 @@ export class SharedFutsal extends FutsalMatch {
     const { who } = this.men[i]!;
     const mark = this.places[i]!;
     const { ball } = this;
-    this.tracks[i]!.read(mark);
-    const x = mark.x - who.at.x,
-      z = mark.z - who.at.z;
+    const track = this.tracks[i]!;
+    track.read(mark);
+    // The leader needs what his friends said; the others see the run in time.
+    const soon =
+      this.leading || mark.motion
+        ? 0
+        : ahead(
+            track.line?.behind ?? 0,
+            Math.hypot(mark.x - ball.x, mark.z - ball.z),
+            Math.max(0, (track.line?.at ?? 0) - (track.newest?.at ?? 0)),
+          );
+    // It comes and goes softly: at a turn, at a kick and near the ball.
+    const lead = this.leads[i]!;
+    const k = 1 - Math.exp(-SOFT_LEAD * dt);
+    lead.x += (mark.vx * soon - lead.x) * k;
+    lead.z += (mark.vz * soon - lead.z) * k;
+    const x = mark.x + lead.x - who.at.x,
+      z = mark.z + lead.z - who.at.z;
     const gap = Math.hypot(x, z);
     if (gap > RISEN && (this.rose[i] ?? 0) > this.time) step.x = step.z = 0;
     // The leader lets nobody jump; the others show what he says.
     else if (this.leading || gap < JUMP)
-      stride(x, z, dt, Math.hypot(mark.vx, mark.vz), step);
+      stride(x, z, dt, Math.hypot(mark.vx, mark.vz), step, track.line?.paused);
     else {
       step.x = x;
       step.z = z;

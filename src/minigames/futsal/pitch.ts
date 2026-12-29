@@ -245,8 +245,11 @@ export class Pitch {
     );
   }
 
-  /** Moves a place that is nearer than `room` to the fence, or behind it, inside. */
-  keepInside(at: Vector3, room: number) {
+  /**
+   * Moves a place that is nearer than `room` to the fence, or behind it, inside:
+   * at most by `step`, so a keeper who stands in his goal is not thrown out of it.
+   */
+  keepInside(at: Vector3, room: number, step = Infinity) {
     const { edge, center } = this.stage.court;
     for (let i = 0; i < edge.length; i += 1) {
       const e = edge[i]!,
@@ -260,8 +263,9 @@ export class Pitch {
       }
       const d = (at.x - e[0]) * nx + (at.z - e[1]) * nz;
       if (d >= room) continue;
-      at.x += nx * (room - d);
-      at.z += nz * (room - d);
+      const way = Math.min(step, room - d);
+      at.x += nx * way;
+      at.z += nz * way;
     }
   }
 
