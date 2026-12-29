@@ -41,7 +41,7 @@ import { CHEER, EASY } from '../../sports/motion';
 import { Players } from '../../sports/players';
 import { Workshop } from '../../sports/props';
 import type { MiniGameContext, MiniGameHud, Vec3, WorldHud } from '../../types';
-import { clockText, noteBest, stars } from '../best';
+import { clockText, noteBest, stars, bestLine } from '../best';
 import { placeAt, worldGames } from '../data';
 import { WorldGame } from '../flow';
 import { Beacon } from '../marks';
@@ -139,6 +139,7 @@ export class AfterDark extends WorldGame {
   private talk: { key: number; who?: string; text: string; until: number }[] =
     [];
   private key = 0;
+  private readonly kept = bestLine(KEY, (v) => clockText(v, false));
   protected goal = 'Enjoy the quiet evening.';
   protected todo = 'watch';
   /** Hand on the plate of a box: right of the middle, and height. */
@@ -1775,6 +1776,7 @@ export class AfterDark extends WorldGame {
     const { goesTo } = this;
     const box = this.boxes[goesTo];
     return {
+      ...this.kept,
       captions: this.talk.map(({ key, who, text }) => ({
         key,
         text,

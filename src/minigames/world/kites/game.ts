@@ -7,7 +7,7 @@ import { sunTimes } from '../../../systems/time';
 import { WEATHERS } from '../../../systems/weather';
 import { loadedCampus } from '../../../world/campus';
 import type { MiniGameContext, MiniGameHud, WorldHud } from '../../types';
-import { bestOf, noteBest, stars } from '../best';
+import { bestOf, noteBest, stars, bestLine } from '../best';
 import { placeAt, worldGames } from '../data';
 import { WorldGame } from '../flow';
 import { Somebody } from '../people';
@@ -95,12 +95,11 @@ export class KiteDuel extends WorldGame {
   ) {
     const best = bestOf(`kites:${mode}`);
     super(ctx, {
-      goal: 'Basant on the F-Block ground: cut the kites of three rivals.',
+      goal: 'Basant: cut the kites of three rivals.',
       steps: [
-        'Turn the nose, then pull: the kite shoots where its nose points.',
-        'Give line and it turns quickly, floats back and rests the line.',
-        'Fly across the rival’s line. While the lines touch, pull hard or give fast: the line that runs cuts.',
-        'Give until the spool is nearly empty, then pull back: a line that stands still gets cut. Too hard a pull in a gust snaps it.',
+        'Pull: the kite shoots where its nose points. Give: it turns fast.',
+        'Cross his line. Then pull hard or give fast: a still line is cut.',
+        'Do not pull too hard in a gust, the line snaps.',
       ],
       keys: [
         ['A D', 'turn the nose'],
@@ -425,6 +424,7 @@ export class KiteDuel extends WorldGame {
     this.lens.up.set(0, 1, 0);
     this.lens.lookAt(this.target);
   }
+  private kept?: { best?: string };
   private readonly still =
     globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ??
     false;
@@ -482,6 +482,11 @@ export class KiteDuel extends WorldGame {
     const tone = (x: number) => (x > 0.6 ? 'good' : x > 0.3 ? 'warn' : 'bad');
     return {
       low: true,
+      ...(this.kept ??= bestLine(this.key, (v) => `${v} points`)),
+      // The last kite: the line "Against ..." warns.
+      ...(this.lives === 1 && this.phase === 'play'
+        ? { urgent: 'status' as const }
+        : {}),
       meters: [
         {
           label: 'Pull on the line',

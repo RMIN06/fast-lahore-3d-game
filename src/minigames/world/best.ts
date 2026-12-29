@@ -18,6 +18,22 @@ export function noteBest(key: string, value: number, low = false): boolean {
   return true;
 }
 
+/** Notes a result and says it: "New best: 34 runs" or "Your best: 41 runs". */
+export function ownBest(key: string, value: number, unit: string): string {
+  return value > 0 && noteBest(key, value)
+    ? `New best: ${value} ${unit}`
+    : `Your best: ${bestOf(key) ?? 0} ${unit}`;
+}
+
+/** The line of the score card: "Best: 230 points"; nothing before the first result. */
+export function bestLine(
+  key: string,
+  words: (value: number) => string,
+): { best?: string } {
+  const value = bestOf(key);
+  return value === undefined ? {} : { best: `Best: ${words(value)}` };
+}
+
 /** 83.4 -> "1:23.4" */
 export function clockText(seconds: number, tenths = true): string {
   const total = tenths

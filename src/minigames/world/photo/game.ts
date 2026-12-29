@@ -3,7 +3,7 @@ import { playSound } from '../../../systems/audio-events';
 import { WEATHERS } from '../../../systems/weather';
 import { loadedCampus } from '../../../world/campus';
 import type { MiniGameContext, MiniGameHud } from '../../types';
-import { bestOf, noteBest, stars } from '../best';
+import { bestOf, noteBest, stars, bestLine } from '../best';
 import { WorldGame } from '../flow';
 import {
   chooseSpots,
@@ -48,16 +48,16 @@ class PhotoHunt extends WorldGame {
   /** The pictures as all friends have them, and your good photographs for the others. */
   private readonly album: readonly Spot[];
   private readonly facts: number[] = [];
+  private readonly kept = bestLine(KEY, (v) => `${v} points`);
 
   constructor(ctx: MiniGameContext) {
     const best = bestOf(KEY);
     super(ctx, {
-      goal: `Find the place of every picture and take the same photograph. ${PICTURES} pictures.`,
+      goal: `Take the same photo. ${PICTURES} pictures to find.`,
       steps: [
-        'The picture is at the top right. Where on the campus is that?',
-        'Cold, warm, hot: the plate at the left tells how near you are.',
-        'Stand on the same spot, look the same way, zoom until it fits the frame.',
-        `You have ${TRIES} tries for each picture; the best one counts.`,
+        'The photo is top right. Walk to where it was taken.',
+        'Cold, warm, hot: the card at the left says how near.',
+        `Frame it the same and click. ${TRIES} tries, the best counts.`,
       ],
       keys: [
         ['W A S D', 'walk (Shift: run)'],
@@ -253,6 +253,9 @@ class PhotoHunt extends WorldGame {
     // Direction and zoom would only confuse somebody at the wrong end of the campus.
     const here = match.distance < HERE;
     return {
+      ...this.kept,
+      // The last try for this picture.
+      ...(round.tries === TRIES - 1 ? { urgent: 'status' as const } : {}),
       ...(spot
         ? {
             photo: {
