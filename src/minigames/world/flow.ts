@@ -156,9 +156,11 @@ export abstract class WorldGame implements Session {
   protected finish(result: MiniGameResult) {
     if (this.phase === 'over') return;
     this.phase = 'over';
-    this.outcome = result.details
-      ? { ...result, details: [...result.details, AGAIN_HINT] }
-      : result;
+    // With friends (their games carry a crew) Enter is for talking: no hint there.
+    this.outcome =
+      result.details && !('crew' in this)
+        ? { ...result, details: [...result.details, AGAIN_HINT] }
+        : result;
   }
   protected toward(target: readonly number[]): number {
     const { player } = this.ctx;
