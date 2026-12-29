@@ -1424,7 +1424,7 @@ export class Planes implements Club {
       summary:
         place === 0
           ? `Champion of the quiz papers: ${you.toFixed(1)} m. The teacher wants the quiz back.`
-          : `${you.toFixed(1)} m, place ${place + 1} of 3. Two out of ten was not the plane's fault.`,
+          : `${you.toFixed(1)} m · place ${place + 1} of 3. Two out of ten was not the plane's fault.`,
       score: {
         metres: Math.round(you * 10) / 10,
         fold: Math.round(this.craft.clean * 100),

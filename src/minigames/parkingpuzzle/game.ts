@@ -780,7 +780,7 @@ export class ParkingSession implements Session {
       ([k, m]) => m <= LEVELS[k]!.moves,
     ).length;
     return {
-      summary: `You freed the bike ${n === 1 ? 'once' : `from ${n} yards`}${perfect ? `, ${perfect === n ? 'always' : `${perfect} times`} in the fewest moves` : ''}`,
+      summary: `You freed the bike ${n === 1 ? 'once' : `from ${n} yards`}${perfect ? ` · ${perfect === n ? 'always' : `${perfect} times`} in the fewest moves` : ''}`,
       score: { solved: n, perfect },
     };
   }

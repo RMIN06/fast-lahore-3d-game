@@ -1736,7 +1736,7 @@ export class RushSession implements Session {
     const w = this.week;
     return {
       summary: w.served
-        ? `${verdict(w, this.mode === 'week' ? DAYS.length : 1)}: ${w.served} served, Rs ${w.total}, best row ${w.bestRow}`
+        ? `${verdict(w, this.mode === 'week' ? DAYS.length : 1)}: ${w.served} served · Rs ${w.total} · best row ${w.bestRow}`
         : 'The counter stays shut today.',
       score: {
         rupees: w.total,

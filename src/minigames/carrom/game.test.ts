@@ -59,7 +59,7 @@ describe('carrom session', () => {
     s.letGo();
     expect(keys()).not.toContain('Enter');
     s.phase = 'over';
-    expect(keys()).toEqual(['1', '2']);
+    expect(keys()).toEqual([]);
     s.dispose();
   });
 
@@ -112,20 +112,23 @@ describe('carrom session', () => {
     s.dispose();
   }, 30_000);
 
-  test('after a board one goes on or leaves with the score', () => {
+  test('ends by itself after the last coin, with a card and no comma in its line', () => {
     const s = new CarromSession(bareContext(5), undefined);
     ready(s);
     s.board.over = { winner: 0, points: 7, why: 'cleared' };
     s.score = [7, 0];
     s.phase = 'over';
-    expect(s.hud().question!.options).toHaveLength(2);
-    s.choose(0);
-    expect(s.board.over).toBeUndefined();
-    expect(s.score).toEqual([7, 0]);
-    s.phase = 'over';
-    s.board.over = { winner: 0, points: 7, why: 'cleared' };
-    s.choose(1);
-    expect(s.result()!.score).toMatchObject({ you: 7, other: 0 });
+    s.update(1);
+    // First a look at the board, and nothing to choose.
+    expect(s.result()).toBeUndefined();
+    expect(s.hud().question).toBeUndefined();
+    for (let i = 0; i < 5; i += 1) s.update(1);
+    const r = s.result()!;
+    expect(r.score).toMatchObject({ you: 7, other: 0 });
+    expect(r.summary).toMatch(/won the board 7 : 0$/);
+    expect(r.summary).not.toContain(',');
+    // With details the card offers another one.
+    expect(r.details).toBeDefined();
     s.dispose();
   });
 });
