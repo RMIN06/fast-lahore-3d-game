@@ -87,3 +87,25 @@ test.each(STUDENTS)('%s keeps both hands above the lap', (id) => {
   );
   who.rig.dispose();
 });
+
+test('the hands stay on top while somebody sits down and gets up', () => {
+  const who = new Mannequin('student_m3', open('student_m3'), clips);
+  const at = (name: string) => {
+    const out = new Vector3();
+    who.rig.joint(name, out);
+    return out;
+  };
+  for (const clip of ['SitDown', 'StandUp'] as const)
+    for (let t = 0; t <= 1; t += 0.05) {
+      who.pose({ name: '', clip, at: t });
+      const knee = at('calf_r');
+      const thigh = at('thigh_r').sub(knee);
+      const up = new Vector3(1, 0, 0).cross(thigh).normalize();
+      if (up.y < 0) up.negate();
+      // Only where the thighs are a lap; his kameez lies about 10 cm over the bone.
+      if (up.y < 0.85) continue;
+      const high = at('hand_r').sub(knee).dot(up);
+      expect(high, `${clip} ${t.toFixed(2)}`).toBeGreaterThan(0.09);
+    }
+  who.rig.dispose();
+});

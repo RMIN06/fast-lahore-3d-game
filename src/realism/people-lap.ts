@@ -100,16 +100,20 @@ export function onLap(clip: Clip, skeleton: Skeleton59, body: LapBody): Clip {
       const a = points[knee]!,
         along = points[hip]!.clone().sub(a);
       const up = upOf(hip, knee);
-      let lift = 0;
+      let lift = 0,
+        lowest = RESTING;
       for (const joint of [hand, tip]) {
         const p = points[joint]!.clone().sub(a);
         const share = p.dot(along) / along.lengthSq();
         const high = p.dot(up);
         if (share < 0 || share > 1 || high > RESTING) continue;
+        lowest = Math.min(lowest, high);
         lift = Math.max(lift, thick[Math.round(share * 10)]! + HAND - high);
       }
       if (!clip.loop) lift *= smooth((up.y - LEVEL[0]) / (LEVEL[1] - LEVEL[0]));
-      lifts[i]![f] = Math.min(lift, MOST);
+      // In the deep bow of getting up the clip has the hands far down between the thighs.
+      const most = clip.loop ? MOST : Math.max(MOST, RESTING - lowest);
+      lifts[i]![f] = Math.min(lift, most);
     });
   }
   if (!clip.loop) for (const list of lifts) list.set(eased(list));
