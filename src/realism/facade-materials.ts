@@ -91,9 +91,9 @@ void pattern(float kind, vec2 p, float var, out vec3 col, out vec3 mean, out flo
     mean = vec3(0.52, 0.62, 0.57);
   } else if (kind < 2.5) {     // brick-red dots in grey-teal stars on mauve brown; from afar a warm grey, darker than the brick
     float star = max(a.x + a.y, max(a.x, a.y) * 1.35);
-    col = mix(vec3(0.34, 0.09, 0.07), vec3(0.10, 0.13, 0.14) * (0.8 + 0.4 * h), smoothstep(0.24, 0.24 + f, star));
-    col = mix(col, vec3(0.105, 0.08, 0.09), smoothstep(0.42, 0.42 + f, star));
-    mean = vec3(0.130, 0.092, 0.099);
+    col = mix(vec3(0.36, 0.10, 0.06), vec3(0.135, 0.145, 0.125) * (0.8 + 0.4 * h), smoothstep(0.24, 0.24 + f, star));
+    col = mix(col, vec3(0.15, 0.105, 0.085), smoothstep(0.42, 0.42 + f, star));
+    mean = vec3(0.168, 0.116, 0.092);
   } else if (kind < 3.5) {     // turquoise octagons and navy four-petal stars, set like a chess board
     float oct = max(max(a.x, a.y), (a.x + a.y) * 0.72);
     vec3 glaze = mix(vec3(0.012, 0.25, 0.38), vec3(0.006, 0.15, 0.27), nHash(id + 3.0));

@@ -180,8 +180,8 @@ const EXTRA: Record<string, string> = {
   tile_path: `
     vec2 pt = vec2(vMapUv.x + vMapUv.y, vMapUv.x - vMapUv.y) * 5.0;
     vec2 pi = floor(pt), pe = 0.5 - abs(fract(pt) - 0.5); float ph = nHash(pi + 0.5), pk = nHash(pi + 7.5);
-    vec3 pc = mix(vec3(0.42, 0.275, 0.182), vec3(0.52, 0.365, 0.25), ph);
-    pc = mix(pc, vec3(0.37, 0.235, 0.15), smoothstep(0.72, 1.0, pk) * 0.8);
+    vec3 pc = mix(vec3(0.45, 0.285, 0.155), vec3(0.55, 0.375, 0.215), ph);
+    pc = mix(pc, vec3(0.39, 0.24, 0.13), smoothstep(0.72, 1.0, pk) * 0.8);
     pc *= 0.84 + 0.3 * nFbm(vW.xz * 5.0) + 0.05 * (nHash(floor(vW.xz * 130.0)) - 0.5);
     float pw = max(fwidth(pt.x), fwidth(pt.y));
     diffuseColor.rgb = pc * mix(1.0, mix(1.1, 1.0, smoothstep(0.006, 0.022 + pw, min(pe.x, pe.y))), smoothstep(0.5, 0.06, pw));`,
