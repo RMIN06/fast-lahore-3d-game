@@ -1,0 +1,118 @@
+/* The tasks of the day: a list at the left, the chosen one with its place at the right. */
+.lamp {
+  flex: none;
+  width: 16px;
+  height: 22px;
+  fill: #fff7ea14;
+  stroke: #fff7ea80;
+  stroke-width: 1.6;
+}
+.lamp.is-lit {
+  fill: var(--marigold);
+  stroke: var(--marigold);
+}
+.tasks-page__day {
+  margin-bottom: 20px;
+}
+.tasks-page__day p {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  color: var(--paper-white);
+  font-size: 19px;
+  font-weight: 600;
+}
+.tasks-page__day p b {
+  font: 400 40px/1 var(--letters);
+}
+.tasks-page__day p span {
+  margin-left: auto;
+  color: var(--marigold);
+}
+.tasks-page__day > div {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+.tasks-page .page__list button {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 14px;
+  width: 100%;
+  min-height: 54px;
+  padding: 6px 12px;
+}
+.tasks-page .page__list button > span {
+  display: grid;
+  gap: 1px;
+}
+.tasks-page .page__list small {
+  overflow: hidden;
+  color: var(--paper-dim);
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tasks-page .page__list em {
+  color: var(--marigold);
+  font-size: 15px;
+}
+.tasks-page
+  .page__list
+  button:is([data-state='later'], [data-state='another']) {
+  color: var(--paper-dim);
+}
+.tasks-page
+  .page__list
+  button:is([data-state='later'], [data-state='another'])
+  em {
+  color: inherit;
+}
+.tasks-page .page__list button[aria-current='true'],
+.tasks-page .page__list button[aria-current='true'] :is(small, em) {
+  color: var(--dusk-deep);
+}
+.tasks-page .page__list button[aria-current='true'] .lamp:not(.is-lit) {
+  stroke: #120b2480;
+}
+.tasks-page .page__list .tasks-page__day button {
+  background: #fff7ea14;
+}
+.tasks-page .page__list .tasks-page__day button:focus-visible {
+  background: var(--paper-white);
+  color: var(--dusk-deep);
+}
+.tasks-page__day button:focus-visible small {
+  color: inherit;
+}
+.tasks-page__day button b {
+  font-weight: 600;
+}
+.tasks-page .games-page__place {
+  border-radius: 14px;
+}
+.tasks-page .games-page__place[data-many] .campus-map {
+  top: 50%;
+  width: 380px;
+}
+.tasks-page .games-page__card > div:last-child {
+  padding: 18px 4px 8px;
+}
+.tasks-page__step b {
+  display: block;
+  color: var(--marigold);
+  font-size: 15px;
+}
+.page .tasks-page__worth {
+  font-weight: 600;
+}
+.tasks-page__worth b {
+  color: var(--marigold);
+  font: 400 26px/1 var(--letters);
+}
+/* There are no parts beside the list. */
+.games-page.tasks-page .page__body {
+  grid-template-columns: minmax(0, 1fr);
+}

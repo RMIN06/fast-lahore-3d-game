@@ -300,7 +300,7 @@
   background:
     linear-gradient(90deg, var(--rose), var(--marigold), var(--tile-blue)) top /
       100% 4px no-repeat,
-    #1d1335f2;
+    #120b24f2;
   box-shadow: 0 18px 60px #120b24b3;
   transform: translate(-50%, -50%);
   animation: world-page var(--t-page) var(--e-come);
@@ -433,7 +433,7 @@
   padding: 18px 22px;
   border: 1px solid #fff7ea2e;
   border-radius: 16px;
-  background: #1d1335f2;
+  background: #120b24f2;
   box-shadow: 0 16px 50px #120b24aa;
   transform: translate(-50%, -50%);
 }

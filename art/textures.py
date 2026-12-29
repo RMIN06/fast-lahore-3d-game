@@ -72,7 +72,7 @@ def campus_brick(n=2048, cols=11, rows=40):
     edge = np.minimum(np.minimum(fu, 1 - fu) * (3 / cols), np.minimum(fv, 1 - fv) * (3 / rows))
     face = np.clip((edge - 0.0055 + mid * 0.003) / 0.004, 0, 1)
     ids = r * cols + c
-    col = paint(rng, ids, [[146, 78, 60], [128, 66, 52], [158, 90, 68], [108, 58, 48], [176, 128, 94], [92, 54, 46]], [30, 24, 20, 12, 9, 5])
+    col = paint(rng, ids, [[146, 78, 60], [128, 66, 52], [158, 90, 68], [108, 58, 48], [176, 128, 94], [92, 54, 46]], [30, 24, 22, 7, 15, 2], 0.08)
     col = col * (1 + fine[..., None] * 0.28 + mid[..., None] * 0.24)
     mortar = np.array([150, 136, 120], np.float32) * (1 + fine[..., None] * 0.3 + wide[..., None] * 0.2)
     lift = rng.uniform(-0.15, 0.15, rows * cols)[ids]

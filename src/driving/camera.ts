@@ -7,6 +7,7 @@ import { useAppStore } from '../state/app-store';
 import { FOV } from '../state/camera-store';
 import { physicsRef, useMiniGameStore } from '../state/minigame-store';
 import { usePlayerStore } from '../state/player-store';
+import { zoomStep } from '../state/zoom';
 import { cameraArmLength } from '../systems/player-controller';
 import type { Vec3 } from '../systems/player-controller';
 import type { Phase } from './drive';
@@ -262,11 +263,12 @@ export class RideCamera {
     ];
     // It falls back when the car pulls away and comes near when it brakes.
     const want = onFoot
-      ? 3.5
-      : far +
-        1.3 * fast +
-        Math.max(-0.75, Math.min(0.6, sway.push * 0.1)) +
-        BACK.arm * back;
+      ? 3.5 * zoomStep('walk', dt)
+      : (far +
+          1.3 * fast +
+          Math.max(-0.75, Math.min(0.6, sway.push * 0.1)) +
+          BACK.arm * back) *
+        zoomStep('drive', dt);
     const free = cameraArmLength(
       ref.R,
       ref.world,

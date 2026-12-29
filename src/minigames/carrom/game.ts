@@ -33,11 +33,9 @@ import {
   colorOf,
   judge,
   leftOf,
-  MATCH,
   mayTakeQueen,
   newBoard,
   onBase,
-  other,
   ownerOf,
   placeBack,
   QUEEN,
@@ -102,6 +100,9 @@ const AIMING = new Set([
   'ArrowDown',
 ]);
 
+/** So long one looks at the board before the result comes (s). */
+const LAST_LOOK = 3;
+
 export class CarromSession implements Session {
   readonly freeMovement = false;
   readonly ownsCamera = true;
@@ -113,6 +114,8 @@ export class CarromSession implements Session {
   /** The stroke being prepared. */
   shot: Shot = { x: 0, angle: 0, power: 0.5 };
   private boards = 0;
+  /** Seconds since the last coin. */
+  private rest = 0;
   protected slide!: Slide;
   protected readonly hands = new Hands();
   private readonly light: TableLight;
@@ -657,13 +660,6 @@ export class CarromSession implements Session {
       this.chair.update(dt);
       return;
     }
-    // Pressed during the game they mean nothing, not even later.
-    for (let i = 0; i < 2; i += 1)
-      if (
-        this.ctx.input.consume(`choice${(i + 1) as 1}`) &&
-        this.phase === 'over'
-      )
-        this.choose(i);
     const moving = this.hands.update(dt);
     if (this.phase === 'aim' || this.phase === 'charge') {
       this.steer(dt);
@@ -689,7 +685,7 @@ export class CarromSession implements Session {
     } else if (this.phase === 'collect' && !this.hands.busy) {
       if (this.board.over) this.phase = 'over';
       else this.startTurn(this.message);
-    }
+    } else if (this.phase === 'over') this.closing(dt);
     this.showAim();
     this.set.update(dt);
     if (moving || this.phase === 'slide') this.light.touch();
@@ -848,36 +844,18 @@ export class CarromSession implements Session {
     playSound(id, { at: [at.x, at.y, at.z], strength });
   }
 
-  /** After a board: the next one, or leave. */
-  choose(i: number) {
-    if (this.phase !== 'over') return;
-    if (i === 1) this.phase = 'done';
-    else {
-      const next = other(this.board.white);
-      if (this.matchOver) {
-        this.score = [0, 0];
-        this.boards = 0;
-      }
-      this.fresh(next);
-    }
-  }
-  private get matchOver() {
-    return Math.max(...this.score) >= MATCH || this.boards >= 8;
+  /** After the last coin: a look at the board, and the game is over. */
+  protected closing(dt: number) {
+    this.rest += dt;
+    if (this.rest >= LAST_LOOK) this.phase = 'done';
   }
 
   // ------------------------------------------------------------ what the player reads
 
   protected get headline(): string {
     const { over, turn } = this.board;
-    if (over && (this.phase === 'over' || this.phase === 'done')) {
-      if (this.matchOver) {
-        const [a, b] = this.score;
-        return a === b
-          ? 'The match is a draw'
-          : `${this.name(a > b ? 0 : 1)} won the match`;
-      }
+    if (over && (this.phase === 'over' || this.phase === 'done'))
       return `${this.name(over.winner)} won the board`;
-    }
     const who = this.name(turn);
     if (this.phase === 'charge')
       return `Power ${Math.round(this.shot.power * 100)}%`;
@@ -885,7 +863,6 @@ export class CarromSession implements Session {
   }
 
   hud(): MiniGameHud {
-    const ended = this.phase === 'over';
     return {
       score: this.headline,
       status: this.chair.root.visible
@@ -893,30 +870,13 @@ export class CarromSession implements Session {
         : 'Setting up the board…',
       help: 'Drag the striker along your line. Point to aim, hold the button for power, let go to flick. Keys: A D striker, ← → aim, ↑ ↓ power (Shift: finer), Enter flicks. Clear your colour, but win the queen first: pocket her, then cover her with your own coin. Esc leaves.',
       keys: this.keys(),
-      ...(ended
-        ? {
-            question: {
-              text: this.matchOver
-                ? `Match ${this.score[0]} : ${this.score[1]}`
-                : `Match to ${MATCH}: ${this.score[0]} : ${this.score[1]}`,
-              options: [
-                this.matchOver ? 'New match' : 'Next board',
-                'Leave the table',
-              ],
-            },
-          }
-        : {}),
       board: this.panel(),
     };
   }
 
   /** What works now, for the bar of keys. */
   private keys(): NonNullable<MiniGameHud['keys']> {
-    if (this.phase === 'over')
-      return [
-        ['1', this.matchOver ? 'new match' : 'next board'],
-        ['2', 'leave the table'],
-      ];
+    if (this.phase === 'over') return [];
     if (this.phase === 'charge')
       return [
         [
@@ -998,13 +958,15 @@ export class CarromSession implements Session {
   result(): MiniGameResult | undefined {
     if (this.phase !== 'done') return undefined;
     return {
-      summary: `${this.headline}, ${this.score[0]} : ${this.score[1]}`,
+      summary: `${this.headline} ${this.score[0]} : ${this.score[1]}`,
       score: {
         you: this.score[0],
         other: this.score[1],
         boards: this.boards,
         strokes: this.strokes,
       },
+      // With them the card offers another board.
+      details: [this.message].filter(Boolean),
     };
   }
 

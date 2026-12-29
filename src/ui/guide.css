@@ -87,13 +87,3 @@
 .travel-fade.is-dark {
   opacity: 1;
 }
-.game-chooser .menu {
-  margin: 8px 0 0;
-}
-.game-chooser .menu button {
-  min-height: 50px;
-  font-size: 21px;
-}
-.game-chooser .menu kbd {
-  margin-right: 10px;
-}

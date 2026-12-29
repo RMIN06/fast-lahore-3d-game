@@ -89,6 +89,11 @@ const BACKED = 0.12;
 const SCRAPE = 5.5;
 /** Leaning more than this, a motorbike lies (rad). */
 export const LIES = 0.7;
+/**
+ * How a ridden one lies into a curve: the share of what the forces ask for, the
+ * most (rad), how willingly it follows (1/s) and how fast at most (rad/s).
+ */
+export const LIE = { share: 0.55, most: 0.42, quick: 4.6, pace: 1 } as const;
 /** One step of movement is never longer than this (m), so nothing thin is jumped over. */
 const STRIDE = 0.1;
 const HOLD: Record<SurfaceKind, number> = {
@@ -878,11 +883,27 @@ export class Motion {
       (190 * (goal - this.heave) - 2 * 0.36 * 13.8 * this.heaveV) * dt;
     this.heave = clamp(this.heave + this.heaveV * dt, -0.1, 0.1);
     if (bike) {
-      // A bike lies into the curve: the left side goes down in a left turn.
-      const want = -clamp(Math.atan(turn / GRAVITY) * 1.08, -0.72, 0.72);
-      this.lean += this.down
-        ? (this.down - this.lean) * ease(6, dt)
-        : (want - this.lean) * ease(9, dt);
+      if (this.down) {
+        this.lean += (this.down - this.lean) * ease(6, dt);
+        this.leanV = 0;
+        return;
+      }
+      // A bike lies into the curve: the left side goes down in a left turn. Its
+      // weight and the rider take their time: softly in, softly out, and from
+      // side to side through the upright.
+      const want = -clamp(
+        Math.atan(turn / GRAVITY) * LIE.share,
+        -LIE.most,
+        LIE.most,
+      );
+      // Standing it is only set upright by its rider.
+      const stands = Math.abs(this.ahead) < 1,
+        quick = stands ? 7 : LIE.quick,
+        pace = stands ? 3 : LIE.pace;
+      this.leanV +=
+        (quick * quick * (want - this.lean) - 2 * quick * this.leanV) * dt;
+      this.leanV = clamp(this.leanV, -pace, pace);
+      this.lean += this.leanV * dt;
       return;
     }
     const want =

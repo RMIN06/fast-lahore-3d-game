@@ -22,6 +22,7 @@ import {
 import type { Progress } from '../../../mystery/hunt';
 import { BadgeMark, Paper, Pips } from '../../../mystery/parts';
 import type { Case } from '../../../mystery/schema';
+import { leadToFact } from '../../../mystery/lead';
 import { whereIsAt } from '../../../mystery/spots';
 import {
   firstTab,
@@ -407,6 +408,11 @@ function CaseFile({ c, back }: { c: Case; back: () => void }) {
           <li key={f.id} data-done={notes.includes(f.id)}>
             <b>{f.title}</b>
             <small>{whereIsAt(f.at)}</small>
+            {!done && !notes.includes(f.id) && (
+              <button onClick={() => leadToFact(f)} data-testid={`way-${f.id}`}>
+                Show the way
+              </button>
+            )}
           </li>
         ))}
         {c.suspects.map((p) => (

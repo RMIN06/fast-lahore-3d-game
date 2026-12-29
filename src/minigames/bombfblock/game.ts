@@ -4,6 +4,7 @@ import './film.css';
 import { fxLoop, fxPlay, fxWant } from '../../fx/sound';
 import type { FxLoop } from '../../fx/sound';
 import { lookTo, shake } from '../../fx/screen';
+import { air } from '../../realism/atmosphere';
 import type { PersonId } from '../../realism/people';
 import { audioEngine } from '../../state/audio-store';
 import { useAppStore } from '../../state/app-store';
@@ -28,11 +29,20 @@ import { carFor } from '../free/car';
 import { LastNight } from '../../opening/game';
 import { LAST_NIGHT } from '../../opening/script';
 import { bestOf, clockText, noteBest } from '../world/best';
-import { WorldGame } from '../world/flow';
+import { LastSeconds, WorldGame } from '../world/flow';
 import { Beacon } from '../world/marks';
 import { Somebody } from '../world/people';
-import { ground, walk } from '../world/routes';
+import { ground, walk, wayLength } from '../world/routes';
 import { into, outOf } from './block';
+import {
+  CATCHES,
+  findTime,
+  Fuse,
+  keener,
+  plantTime,
+  tour,
+  WARN,
+} from './clock';
 import { coverSkin, COVER, CoverUp } from './covers';
 import { Cup } from './cup';
 import { bombData } from './data';
@@ -65,6 +75,7 @@ import {
 import type { Step } from './rules';
 import { SafeLine, TABLE } from './safe';
 import { beepPause, NEAR, pick, Search } from './search';
+import { HOLDS, Seeker } from './seeker';
 import { melt, part, Thud, ToyBox, ToyKit } from './toy';
 import { BIG, CORNERS, LATE, LONG } from './wreck/fall';
 import { cupPlace, openRuins } from './ruins';
@@ -127,6 +138,12 @@ const TURN = 0.9,
 const PLINTH = 0.55;
 /** One look at the cup before the end (s). */
 const SIP = 1.5;
+/** The end when it is lost: black, the picture, and the card (s). */
+const LOST = { dark: 0.5, card: 6.5, skip: 1.5 } as const;
+/** One hears that he is near (m). */
+const HEARS = 32;
+/** Evenings won, among the best results of this browser. */
+const EVENINGS = 'bombfblock-evenings';
 /** In the ruins the dust is this old at once, and ages this much faster at first (s). */
 const DUST = { from: 21, faster: 2.2, until: 6 } as const;
 
@@ -182,6 +199,16 @@ export class BombGame extends WorldGame {
   caught = 0;
   protected guard?: Guard | undefined;
   protected chasing = 0;
+  /** While one looks for the boxes somebody looks for them as well. */
+  protected seeker?: Seeker | undefined;
+  private seekAt = 0;
+  /** What is left of the evening. */
+  protected fuse?: Fuse | undefined;
+  private readonly ticks = new LastSeconds(WARN);
+  /** Evenings won before this one: each makes the next one harder. */
+  protected readonly evening: number;
+  private why: 'time' | 'caught' = 'time';
+  private collector?: Somebody;
   private readonly hero: Hero;
   protected planting?:
     | {
@@ -276,6 +303,9 @@ export class BombGame extends WorldGame {
     this.undo.push(() => this.hero.dispose());
     this.undo.push(() => {
       this.offDuty();
+      this.sendAway();
+      if (this.collector) air.uTorch.value.set(0, -1000, 0, 0);
+      this.collector?.dispose();
       this.crowd.forEach((p) => p.body.dispose());
       this.hidden.splice(0).forEach((h) => this.clearAway(h));
       if (this.taking) this.clearAway(this.taking.it);
@@ -290,6 +320,7 @@ export class BombGame extends WorldGame {
       this.lens(FOV.first);
     });
     this.have = this.held();
+    this.evening = this.evenings();
     this.rings = this.at.corners.map((c) => {
       const b = new Beacon(this.root, 0xff6a3c, 1.1, 6);
       b.move(c.at);
@@ -307,7 +338,10 @@ export class BombGame extends WorldGame {
       FRIEND,
       6,
     );
+    if (this.evening > 0)
+      this.say(`Evening ${this.evening + 1}. Less time`, 'plain', 2.6);
     if (this.have >= NEED) this.go('plant');
+    else this.setFuse('find');
   }
 
   // ---- what a group of friends does in another way (src/multiplayer/games)
@@ -318,6 +352,23 @@ export class BombGame extends WorldGame {
   /** Boxes in the bag at the start. */
   protected held() {
     return mostHeld(useConductStore.getState().progress.bombs);
+  }
+  /** How often the block has come down already. */
+  protected evenings() {
+    return bestOf(EVENINGS) ?? 0;
+  }
+  /** So many catches end the evening. */
+  protected get patience(): number {
+    return CATCHES;
+  }
+  /** Does somebody go about while one looks for the boxes? */
+  protected get searched(): boolean {
+    return true;
+  }
+  /** The clock has run out here. */
+  protected over(dt: number): boolean {
+    void dt;
+    return this.fuse?.out ?? false;
   }
   /** The four bombs are used up. */
   protected spend() {
@@ -332,7 +383,7 @@ export class BombGame extends WorldGame {
       this.ctx,
       this.root,
       this.at.round,
-      bombData.guard,
+      keener(bombData.guard, this.evening),
       0.5,
     );
     this.guard.onCough = () => this.cough(this.guard!);
@@ -350,7 +401,8 @@ export class BombGame extends WorldGame {
   }
   protected chases() {
     this.guard!.chase();
-    if (this.caught === 2)
+    // The first evening forgives a little.
+    if (this.caught === 2 && this.evening === 0)
       this.guard!.change({ ...bombData.guard, ...bombData.guard.easy });
   }
   /** Back to his round. */
@@ -392,7 +444,44 @@ export class BombGame extends WorldGame {
   protected go(step: Step) {
     this.step = step;
     this.s = 0;
+    if (step !== 'find') this.sendAway();
     if (step === 'plant') this.night();
+    else if (step !== 'find') this.fuse = undefined;
+  }
+  private readonly long = (a: Vec3, b: Vec3): number => {
+    const way = walk(walkMap.query!, a, b);
+    return way ? wayLength(way) : 1.4 * Math.hypot(a[0] - b[0], a[2] - b[2]);
+  };
+  private setFuse(step: 'find' | 'plant') {
+    const { corners, start } = this.at;
+    if (step === 'find') {
+      const stops = this.hidden.map((h) => h.hide.stand);
+      this.fuse = new Fuse(
+        findTime(tour(start, stops, this.long), stops.length, this.evening),
+      );
+      return;
+    }
+    const feet = this.ctx.player.feet(),
+      there = Math.min(...corners.map((c) => this.long(feet, c.at)));
+    const [first, ...rest] = corners.map((c) => c.at);
+    this.fuse = new Fuse(
+      plantTime(there, tour(first!, rest, this.long), NEED, this.evening),
+    );
+  }
+  /** The clock of the evening. True: it is over. */
+  private burn(dt: number): boolean {
+    const { fuse } = this;
+    if (!fuse) return false;
+    if (fuse.update(dt)) {
+      this.say(`${WARN} seconds!`, 'bad', 1.8);
+      this.tell('Jaldi! The night is nearly over!', FRIEND, 4);
+    }
+    this.ticks.update(fuse.left);
+    // What one has begun may be finished.
+    if (this.planting || this.taking || this.chasing > 0) return false;
+    if (!this.over(dt)) return false;
+    this.lose('time');
+    return true;
   }
   /** The picture is a film now: no plates over it. */
   private film(on: boolean) {
@@ -539,7 +628,60 @@ export class BombGame extends WorldGame {
     // Nobody has to guess how it works: the arrow shows the first one itself.
     if (!this.found1) this.hidden.forEach((h, i) => (h.search.led = i === 0));
   }
+  private sendAway() {
+    this.seeker?.dispose();
+    this.seeker = undefined;
+  }
+  /** Somebody else looks for the boxes: from the first find on. */
+  private searching(dt: number) {
+    const next = this.hidden[0];
+    if (!this.searched || !this.found1 || !next) return;
+    const { player } = this.ctx,
+      feet = player.feet();
+    if (!this.seeker) {
+      const { easy, ...hard } = bombData.guard;
+      const plan = this.evening ? hard : { ...hard, ...easy };
+      const s = (this.seeker = new Seeker(
+        this.ctx,
+        this.root,
+        walkMap.query!,
+        this.at.gate,
+        keener(plan, this.evening),
+      ));
+      s.onRun = () => {
+        playSound('whistle-long', { strength: 0.7 });
+        this.tell('Oye! Ruko! What do you have in that bag?', GUARD, 4);
+        this.say('Run!', 'bad', 1.6);
+      };
+      s.onLost = () => this.tell('Hah … hah … these young people …', GUARD, 3);
+      this.seekAt = 0;
+      this.tell(
+        `${GUARD} has heard the beeping. He looks for the boxes too. Stay out of his light!`,
+        FRIEND,
+        7,
+      );
+    }
+    const s = this.seeker;
+    this.seekAt -= dt;
+    if (this.seekAt <= 0) {
+      this.seekAt = 1;
+      s.seek(next.hide.area, feet);
+    }
+    // In a car nobody looks like a thief of boxes.
+    if (this.car.riding) s.lose();
+    s.update(dt, feet, this.car.riding ? 0 : 1);
+    if (s.runs && !this.taking && this.away(s.at) < HOLDS) this.nabbed();
+  }
+  /** He has somebody by the sleeve. */
+  private nabbed() {
+    this.caught += 1;
+    this.chasing = 0.001;
+    this.seeker!.lose();
+    this.lines = [];
+    this.say('He has you', 'bad', 1.6);
+  }
   protected find(dt: number) {
+    if (this.chasing > 0) return this.chased(dt);
     if (this.s > 0.3 && this.s - dt <= 0.3) this.drawAll(false);
     this.thud.update(dt);
     if (this.taking) this.take(dt);
@@ -563,6 +705,8 @@ export class BombGame extends WorldGame {
       if (d < REACH && (!close || d < this.away(close.at))) close = h;
     }
     if (this.s % 2 < dt) this.near();
+    this.searching(dt);
+    if (this.chasing > 0) return;
     const first = this.hidden[0];
     if (first?.search.alone && !this.told) {
       this.told = true;
@@ -647,6 +791,7 @@ export class BombGame extends WorldGame {
   private night() {
     this.tell('Now one box at each corner of F Block.', FRIEND, 5);
     this.hire();
+    this.setFuse('plant');
   }
   protected next(): number {
     let best = -1;
@@ -768,7 +913,7 @@ export class BombGame extends WorldGame {
   protected stands() {
     const n = this.placed.filter(Boolean).length;
     this.say(n < NEED ? `${n} of ${NEED} corners` : 'Sab set.', 'good', 1.8);
-    if (n === 2) this.wonders();
+    if (n < NEED && (n === 2 || this.evening > 0)) this.wonders();
     if (n < NEED) return;
     this.go('dark');
     lookTo({ black: 1 }, 0.9);
@@ -809,23 +954,139 @@ export class BombGame extends WorldGame {
   private chased(dt: number) {
     const before = this.chasing;
     this.chasing += dt;
+    if (this.chasing >= 2.1 && this.caught >= this.patience)
+      return this.lose('caught');
     if (before < 1.5 && this.chasing >= 1.5) lookTo({ black: 1 }, 0.35);
     if (before < 2.1 && this.chasing >= 2.1) {
       this.place(this.at.start, this.at.middle);
-      this.resumes();
-      this.patrol(0.01, this.at.start);
+      if (this.step === 'plant') {
+        this.resumes();
+        this.patrol(0.01, this.at.start);
+      }
     }
     if (this.chasing >= 2.5) {
       this.chasing = 0;
       lookTo({ black: 0 }, 0.6);
+      const last = this.caught === this.patience - 1;
       this.tell(
-        this.caught === 2
-          ? 'Back at the car park, with your boxes. He is tired now and walks slower.'
+        last
+          ? 'Back at the car park. Once more, and the evening is over.'
           : 'He walked you to the car park. The boxes are still in your bag.',
         undefined,
         6,
       );
     }
+  }
+
+  // ---- lost
+
+  protected lose(why: 'time' | 'caught') {
+    if (this.step === 'lost') return;
+    this.why = why;
+    this.chasing = 0;
+    if (this.planting) {
+      this.planting.box.dispose();
+      this.up();
+    }
+    this.lines = [];
+    this.offDuty();
+    this.rings.forEach((r) => (r.group.visible = false));
+    this.go('lost');
+    this.film(true);
+    this.hold();
+    lookTo({ black: 1 }, LOST.dark - 0.1);
+    fxPlay('fx-bomb-click', { gain: 1.2, rate: 0.5 });
+  }
+  /** Till the black is there the picture stays. */
+  private hold() {
+    const { camera } = this.ctx,
+      { x, y, z } = camera.position;
+    const ahead = new THREE.Vector3(0, 0, -5).applyQuaternion(
+      camera.quaternion,
+    );
+    this.look([x, y, z], [x + ahead.x, y + ahead.y, z + ahead.z], FOV.first);
+  }
+  /** He has collected everything, and the block stands behind him. */
+  private lostView(dt: number) {
+    if (this.s < LOST.dark) return this.hold();
+    const { gate, back } = this.at,
+      dx = back[0] - gate[0],
+      dz = back[2] - gate[2],
+      d = Math.hypot(dx, dz) || 1,
+      [ux, uz] = [dx / d, dz / d];
+    if (!this.collector) {
+      this.collector = new Somebody(
+        this.root,
+        'guard',
+        '#39424c',
+        gate,
+        Math.atan2(-ux, -uz),
+      );
+      this.hidden.splice(0).forEach((h) => this.clearAway(h));
+      // The boxes in a row beside him, their lamps out.
+      for (let i = 0; i < NEED; i += 1) {
+        const box = (this.placed[i] ??= new ToyBox(this.root, this.kit)),
+          side = 0.95 + i * 0.62;
+        box.put(
+          [
+            gate[0] - uz * side + ux * 0.3,
+            gate[1],
+            gate[2] + ux * side + uz * 0.3,
+          ],
+          Math.atan2(ux, uz) + (i - 1.5) * 0.14,
+        );
+        box.light(0.02, 0.4);
+      }
+      lookTo({ black: 0 }, 0.6);
+      this.say('F Block still stands', 'bad', 3.4);
+      this.tell(
+        this.why === 'time'
+          ? 'Subah ho gayi, beta. Take your toys and go home.'
+          : 'Three times, beta! Take your toys and go home.',
+        GUARD,
+        5.5,
+      );
+    }
+    this.collector.update(dt);
+    // His lamp stands on the ground and lights the two of them.
+    air.uTorch.value.set(
+      gate[0] + ux * 4.5 - uz * 2.2,
+      gate[1] + 1.9,
+      gate[2] + uz * 4.5 + ux * 2.2,
+      6,
+    );
+    air.uTorchDir.value.set(-ux * 0.97, -0.2, -uz * 0.97, 0.75);
+    const k = Math.min(1, (this.s - LOST.dark) / (LOST.card - LOST.dark)),
+      far = 5.6 - 1.1 * k * (2 - k);
+    this.look(
+      [
+        gate[0] + ux * far - uz * 1.7,
+        gate[1] + 1.35,
+        gate[2] + uz * far + ux * 1.7,
+      ],
+      [gate[0] - uz * 0.9, gate[1] + 1.45, gate[2] + ux * 0.9],
+      50,
+    );
+    const on = this.s > LOST.dark + LOST.skip && this.pressed();
+    if (this.s >= LOST.card || on) this.lost();
+  }
+  protected lost() {
+    this.finish({
+      summary:
+        this.why === 'time'
+          ? 'Time is up. F Block still stands.'
+          : `${GUARD} caught you ${this.caught} times. F Block still stands.`,
+      score: { points: 0, caught: this.caught },
+      details: this.advice(),
+    });
+  }
+  protected advice(): string[] {
+    return [
+      'The boxes you found stay in your bag for the next try.',
+      this.why === 'time'
+        ? 'Take a car for the long ways. It beeps faster when you are near.'
+        : 'Walk behind him, never in his light. In a car he does not mind you.',
+    ];
   }
 
   // ---- the next day
@@ -1370,6 +1631,7 @@ export class BombGame extends WorldGame {
     this.paid = true;
     const store = useConductStore;
     this.spend();
+    noteBest(EVENINGS, this.evening + 1);
     const { won } = store.getState();
     reward({
       mission: 'bombfblock',
@@ -1487,14 +1749,14 @@ export class BombGame extends WorldGame {
   protected won() {
     const quick = noteBest('bombfblock', Math.round(this.t), true);
     this.finish({
-      summary: 'F Block is gone. One cup of chai survived, still hot.',
+      summary: 'F Block is gone. One cup of chai survived.',
       score: { points: 50, caught: this.caught },
       details: [
         'Four boxes, four corners, one button.',
         this.caught
           ? `${GUARD} saw you ${this.caught === 1 ? 'once' : `${this.caught} times`}.`
           : `${GUARD} never saw you.`,
-        'Nobody was inside. F Block stands again when you look the next time.',
+        'Nobody was inside. F Block stands again the next evening, and that one is shorter.',
         quick
           ? `New best: ${clockText(this.t, false)}`
           : `Done in ${clockText(this.t, false)} · your best ${clockText(bestOf('bombfblock') ?? this.t, false)}`,
@@ -1532,6 +1794,10 @@ export class BombGame extends WorldGame {
     this.s += dt;
     if (this.lines.some((l) => l.until <= this.t))
       this.lines = this.lines.filter((l) => l.until > this.t);
+    if (this.burn(dt)) {
+      this.free();
+      return;
+    }
     switch (this.step) {
       case 'find':
         this.find(dt);
@@ -1559,6 +1825,9 @@ export class BombGame extends WorldGame {
         break;
       case 'ruins':
         this.ruins(dt);
+        break;
+      case 'lost':
+        this.lostView(dt);
     }
     this.free();
     const e = live.eye;
@@ -1605,7 +1874,13 @@ export class BombGame extends WorldGame {
   // ---- on the screen
 
   protected goal(): string {
+    if (this.step === 'find') {
+      if (this.chasing) return 'Caught!';
+      if (this.seeker?.runs) return 'Run! Or get into a car';
+    }
     switch (this.step) {
+      case 'lost':
+        return '';
       case 'find': {
         const h = this.hidden[0];
         if (!h || this.taking) return 'Got it!';
@@ -1666,16 +1941,16 @@ export class BombGame extends WorldGame {
     return this.step === 'ruins' ? this.cup?.at : undefined;
   }
   protected score() {
-    const n = this.placed.filter(Boolean).length;
-    if (this.step === 'find') return `${this.have} / ${NEED}`;
-    if (this.step === 'plant') return `${n} / ${NEED}`;
+    if (this.fuse) return clockText(Math.ceil(this.fuse.left), false);
     if (this.step === 'out' || this.step === 'button')
       return String(this.inside);
     return this.step === 'ruins' ? '50' : '';
   }
   protected status(): string {
-    if (this.step === 'find') return 'boxes in your bag';
-    if (this.step === 'plant') return 'corners ready';
+    if (this.step === 'find')
+      return `${this.have} of ${NEED} boxes in your bag`;
+    if (this.step === 'plant')
+      return `${this.placed.filter(Boolean).length} of ${NEED} corners ready`;
     if (this.step === 'out' || this.step === 'button')
       return this.inside ? 'people still inside' : 'nobody inside';
     return this.step === 'ruins' ? 'points' : '';
@@ -1706,7 +1981,33 @@ export class BombGame extends WorldGame {
   protected extra(): Omit<WorldHud, 'brief' | 'flash'> {
     const to = this.target(),
       { sure } = this,
-      h = this.step === 'find' ? this.hidden[0] : undefined;
+      h = this.step === 'find' ? this.hidden[0] : undefined,
+      meters: NonNullable<WorldHud['meters']> = [];
+    // The same for the eyes: it jumps with every beep, faster and faster.
+    if (h && !this.taking && this.away(h.at) < NEAR)
+      meters.push({
+        label: 'It beeps',
+        value: Math.max(0, 1 - h.since / 0.45),
+        tone: 'plain',
+        note: 'faster = nearer',
+      });
+    const { seeker } = this;
+    if (
+      this.step === 'plant' ||
+      (seeker && (seeker.runs || this.away(seeker.at) < HEARS))
+    ) {
+      const k = seeker?.runs ? 1 : (seeker?.sure ?? sure);
+      meters.push({
+        label: 'The guard',
+        value: k,
+        tone: k > 0.6 ? 'bad' : k > 0.05 ? 'warn' : 'good',
+        note: seeker?.runs
+          ? 'runs after you'
+          : k > 0.05
+            ? 'sees something'
+            : 'sees nothing',
+      });
+    }
     return {
       ...(to
         ? {
@@ -1716,31 +2017,8 @@ export class BombGame extends WorldGame {
             },
           }
         : {}),
-      // The same for the eyes: it jumps with every beep, faster and faster.
-      ...(h && !this.taking && this.away(h.at) < NEAR
-        ? {
-            meters: [
-              {
-                label: 'It beeps',
-                value: Math.max(0, 1 - h.since / 0.45),
-                tone: 'plain' as const,
-                note: 'faster = nearer',
-              },
-            ],
-          }
-        : {}),
-      ...(this.step === 'plant'
-        ? {
-            meters: [
-              {
-                label: 'The guard',
-                value: sure,
-                tone: sure > 0.6 ? 'bad' : sure > 0.05 ? 'warn' : 'good',
-                note: sure > 0.05 ? 'sees something' : 'sees nothing',
-              },
-            ],
-          }
-        : {}),
+      ...(meters.length ? { meters } : {}),
+      ...(this.fuse?.late ? { urgent: 'score' as const } : {}),
       captions: this.lines.map(({ key, who, text }) => ({
         key,
         text,

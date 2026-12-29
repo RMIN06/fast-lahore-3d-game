@@ -128,7 +128,7 @@ export class Guard {
   sure = 0;
 
   constructor(
-    private readonly ctx: MiniGameContext,
+    protected readonly ctx: MiniGameContext,
     parent: THREE.Object3D,
     /** His round, closed. */
     protected readonly round: readonly Vec3[],
@@ -177,7 +177,7 @@ export class Guard {
     this.light.scale.setScalar(plan.sees / this.reach);
   }
   /** Anything between his lamp and the player? */
-  private clear(p: readonly number[]): boolean {
+  protected clear(p: readonly number[]): boolean {
     const [x, y, z] = this.body.at,
       { ray } = this;
     ray.origin.x = x;

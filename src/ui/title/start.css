@@ -4,18 +4,6 @@
  * that always fills the window (--c), words on one that always fits into it (--k).
  * Only transform and opacity move.
  */
-@font-face {
-  font-family: 'Protest Strike';
-  src: url('./fonts/ProtestStrike.ttf') format('truetype');
-  font-display: block;
-}
-@font-face {
-  font-family: Figtree;
-  src: url('./fonts/Figtree.ttf') format('truetype');
-  font-weight: 300 900;
-  font-display: swap;
-}
-
 .start {
   --letters: 'Protest Strike', Impact, sans-serif;
   --text: Figtree, 'Segoe UI Variable Text', 'Segoe UI', sans-serif;

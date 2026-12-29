@@ -31,7 +31,7 @@
   width: 100%;
   border: 2px solid #ffcf5666;
   border-radius: 12px;
-  background: #0c1130ea;
+  background: #120b24ea;
   color: #fff6e4;
   font-family: inherit;
   text-align: left;
@@ -57,7 +57,7 @@
   left: 29%;
   padding: 7px 20px;
   border-radius: 999px;
-  background: #0c1130e0;
+  background: #120b24e0;
   color: #fff6e4;
   font: 700 27px/1.2 var(--sign);
   transform: translateX(-50%);
@@ -111,7 +111,7 @@
 .air__talk p {
   padding: 6px 18px 8px;
   border-radius: 14px;
-  background: #0c1130dd;
+  background: #120b24dd;
   color: #fff;
   font-size: 20px;
   line-height: 1.28;

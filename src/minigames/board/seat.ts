@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { freeMouse } from '../../state/mouse-lock';
+import { notchesOf, scrolls, zoomBy, zoomGoal } from '../../state/zoom';
 import type { MiniGameContext } from '../types';
 import type { TableSpot } from './table';
 
@@ -75,6 +76,7 @@ export class Seat {
   ) {
     this.home = { ...SEATED, ...view };
     Object.assign(this.goal, this.home);
+    this.goal.far *= zoomGoal('board');
     Object.assign(this.view, this.home, {
       pitch: this.home.pitch + 0.22,
       far: this.home.far + 0.5,
@@ -163,7 +165,7 @@ export class Seat {
       window,
       'wheel',
       (e) => {
-        if (e.target === canvas) this.zoom(Math.sign(e.deltaY) * 0.05);
+        if (!scrolls(e.target)) this.zoom(notchesOf(e));
       },
       { passive: true },
     );
@@ -176,12 +178,8 @@ export class Seat {
     );
   }
 
-  private zoom(by: number) {
-    this.goal.far = THREE.MathUtils.clamp(
-      this.goal.far + by,
-      0.42,
-      Math.max(1.15, this.home.far + 0.25),
-    );
+  private zoom(notches: number) {
+    this.goal.far = this.home.far * zoomBy('board', notches);
   }
 
   /** Two players at one computer: look from the other side of the table. */
@@ -192,18 +190,16 @@ export class Seat {
 
   private look(code: string): boolean {
     if (code === 'KeyC') this.toggle();
-    else if (code === 'Equal' || code === 'NumpadAdd') this.zoom(-0.06);
-    else if (code === 'Minus' || code === 'NumpadSubtract') this.zoom(0.06);
+    else if (code === 'Equal' || code === 'NumpadAdd') this.zoom(-1);
+    else if (code === 'Minus' || code === 'NumpadSubtract') this.zoom(1);
     else return false;
     return true;
   }
 
   /** From the chair, or straight down on the board. */
   toggle() {
-    Object.assign(
-      this.goal,
-      this.above ? this.home : { ...ABOVE, far: this.home.far },
-    );
+    Object.assign(this.goal, this.above ? this.home : ABOVE);
+    this.goal.far = this.home.far * zoomGoal('board');
   }
   get above() {
     return this.goal.pitch > 70 * RAD;

@@ -875,7 +875,11 @@ for f in F["flagpoles"]:
 for i, (u, v) in enumerate(F["pots"]):
     x, z = G(u, v)
     y = top if S["garden_edge"] < u < S["road_edge"] and abs(v) < half else level(x, z)
-    lathe("terracotta", [(.17, 0), (.24, .38), (.27, .38), (.27, .45), (.23, .45), (.22, .4), (0, .4)], 12, at(x, z, y))
+    with colour("#7d2f33"):  # maroon with a pale rim, as beside the steps in blockb-portal-day-path
+        lathe("paint", [(.17, 0), (.24, .38)], 14, at(x, z, y))
+        lathe("paint", [(.22, .4), (0, .4)], 14, at(x, z, y))
+    with colour("#d9d2c6"):
+        lathe("paint", [(.24, .38), (.27, .38), (.27, .45), (.23, .45), (.22, .4)], 14, at(x, z, y))
     plants.append({"kind": "ladypalm" if i % 2 else "cycad", "x": round(x, 2), "z": round(z, 2), "y": round(y + .38, 2), "s": 0.55})
     solids.append(solid(x, z, 0.5, 0.5, 0.8))
 

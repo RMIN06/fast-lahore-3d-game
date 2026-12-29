@@ -263,7 +263,7 @@ export class Turns<W> {
     return {
       summary:
         us === them
-          ? `${names(team)} and ${names(other(team))}: a draw, ${us}–${them}`
+          ? `${names(team)} and ${names(other(team))}: a draw ${us}–${them}`
           : `${names(team)} ${us > them ? 'won' : 'lost'} ${us}–${them} against ${names(other(team))}`,
       score: { a: score[0], b: score[1] },
       details: [

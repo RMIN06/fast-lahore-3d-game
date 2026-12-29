@@ -12,6 +12,10 @@ test('noon is bright, midnight is dark but lit by the moon, lamps and stars', ()
   expect(noon.day).toBe(1);
   expect(night.strength).toBeGreaterThan(0.2);
   expect(night.lamps).toBe(1);
+  // Faces turned away from the moon can be read, and it stays far darker than a day.
+  expect(Math.min(...night.around)).toBeGreaterThan(0.15);
+  expect(night.strength).toBeLessThan(noon.strength / 3);
+  expect(sum(noon.around)).toBe(0);
   expect(night.stars).toBe(1);
   expect(sum(night.horizon)).toBeLessThan(sum(noon.horizon) / 8);
 });

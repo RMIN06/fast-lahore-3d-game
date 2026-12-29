@@ -180,15 +180,20 @@ for (const task of doc.tasks.filter((t) => !t.viaMessages)) {
     await page.keyboard.press('KeyP');
     // A key pressed in the same frame as the change of screen is dropped.
     await expect(after).toBeHidden();
-    // Nothing about tasks reaches the save.
+    // Nothing about tasks reaches the save. Only the points of the player know that
+    // it is done, and of the prayer not even they.
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Save' }).click();
     const saved = await page.evaluate(() =>
-      Object.keys(localStorage)
-        .map((k) => localStorage.getItem(k) ?? '')
-        .join('\n'),
+      Object.entries(localStorage).map(([key, text]) => [key, String(text)]),
     );
-    expect(saved).not.toMatch(new RegExp(`${task.id}|completed|"tasks"`));
+    const points = ([key = '']: string[]) => key.includes('progress');
+    expect(saved.filter((s) => !points(s)).join('\n')).not.toMatch(
+      new RegExp(`${task.id}|completed|"tasks"`),
+    );
+    expect(saved.filter(points).join().includes(`task:${task.id}`)).toBe(
+      task.category !== 'faith',
+    );
     expect(errors).toEqual([]);
   });
 }

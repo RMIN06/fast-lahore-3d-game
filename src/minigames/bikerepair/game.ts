@@ -1863,7 +1863,7 @@ export class RepairSession implements Session {
         AGAIN_HINT,
       ],
       summary: n
-        ? `${n} ${n === 1 ? 'bike runs' : 'bikes run'} again${best ? `, ${best === n ? 'every one' : best} like an ustad` : ''}`
+        ? `${n} ${n === 1 ? 'bike runs' : 'bikes run'} again${best ? ` · ${best === n ? 'every one' : best} like an ustad` : ''}`
         : 'The bike still stands there',
       score: { repaired: n, ustad: best },
     });

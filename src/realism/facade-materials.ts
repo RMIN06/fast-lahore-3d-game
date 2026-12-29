@@ -91,9 +91,9 @@ void pattern(float kind, vec2 p, float var, out vec3 col, out vec3 mean, out flo
     mean = vec3(0.52, 0.62, 0.57);
   } else if (kind < 2.5) {     // brick-red dots in grey-teal stars on mauve brown; from afar a warm grey, darker than the brick
     float star = max(a.x + a.y, max(a.x, a.y) * 1.35);
-    col = mix(vec3(0.34, 0.09, 0.07), vec3(0.10, 0.13, 0.14) * (0.8 + 0.4 * h), smoothstep(0.24, 0.24 + f, star));
-    col = mix(col, vec3(0.105, 0.08, 0.09), smoothstep(0.42, 0.42 + f, star));
-    mean = vec3(0.130, 0.092, 0.099);
+    col = mix(vec3(0.36, 0.10, 0.06), vec3(0.135, 0.145, 0.125) * (0.8 + 0.4 * h), smoothstep(0.24, 0.24 + f, star));
+    col = mix(col, vec3(0.15, 0.105, 0.085), smoothstep(0.42, 0.42 + f, star));
+    mean = vec3(0.168, 0.116, 0.092);
   } else if (kind < 3.5) {     // turquoise octagons and navy four-petal stars, set like a chess board
     float oct = max(max(a.x, a.y), (a.x + a.y) * 0.72);
     vec3 glaze = mix(vec3(0.012, 0.25, 0.38), vec3(0.006, 0.15, 0.27), nHash(id + 3.0));
@@ -283,7 +283,7 @@ export function facadeMaterial(
       m.vertexColors = true;
       // A little warmer than the raw texture, as in the photos; block F is clearly orange-red.
       if (bright) m.color.setRGB(1.12, 0.8, 0.52);
-      else m.color.setRGB(1.12, 0.93, 0.82);
+      else m.color.setRGB(1.06, 0.86, 0.74);
       // The walls in the photos are calmer than the texture: pull single bricks towards the mean, from afar
       // almost all the way, where the eye sees clumps of light and dark bricks instead of bricks. The colour there
       // is a brown between pink and tan (red to green 1.15 to 1.46 in seven photos), not the texture's deep red.
@@ -300,7 +300,15 @@ export function facadeMaterial(
           float bFar = smoothstep(0.25, 1.2, fwidth(vMapUv.y) * 40.0);
           diffuseColor.rgb = mix(diffuse * textureLod(map, vMapUv, 11.0).rgb, diffuseColor.rgb, mix(0.95, 0.5, bFar));
           float bGrey = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
-          diffuseColor.rgb = mix(diffuseColor.rgb, bGrey * vec3(1.72, 0.8, 0.53), 0.68);`;
+          diffuseColor.rgb = mix(diffuseColor.rgb, bGrey * vec3(1.76, 0.77, 0.45), 0.7);
+          // Weather: soot runs down from the parapet, dust and damp creep up from the ground, and salt blooms in pale clouds.
+          float wAcross = vW.x * 0.71 + vW.z * 0.71 + (vW.x - vW.z) * 0.37;
+          float wRun = smoothstep(0.42, 0.78, nFbm(vec2(wAcross * 2.1, vW.y * 0.13))) * smoothstep(3.0, 10.5, vW.y);
+          float wFoot = 1.0 - smoothstep(0.1, 0.5 + 1.1 * nFbm(vec2(wAcross * 0.55, 3.7)), vW.y);
+          float wSalt = smoothstep(0.6, 0.82, nFbm(vec2(wAcross, vW.y) * 0.62)) * (1.0 - smoothstep(4.0, 8.0, vW.y));
+          diffuseColor.rgb *= 1.0 - 0.34 * wRun;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.085, 0.062), 0.42 * wFoot);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.34, 0.28), 0.2 * wSalt);`;
       m.onBeforeCompile = (q, renderer) => {
         weathered.call(m, q, renderer);
         q.fragmentShader = q.fragmentShader.replace(
@@ -362,6 +370,10 @@ export function facadeMaterial(
           } else {
             pattern(pKind, vMetre, vData.b, pc, pm, ppx, fRough);
             diffuseColor.rgb = mix(pc, pm, smoothstep(0.3, 0.9, ppx)) * vData.g;
+            // Blinds with a light behind them (cloth() in art/facade.py), brightest at the top.
+            float bLit = fract(vData.b / 0.44 + 0.04);
+            if (pKind > 9.5 && pKind < 10.5 && bLit > 0.15 && bLit < 0.5)
+              gGlow = pc * vec3(1.0, 0.8, 0.5) * (1.0 - smoothstep(0.05, 0.6, uDay)) * (0.5 + 0.5 * nHash(floor(vW.xz * 0.4)));
           }`,
         );
         s.fragmentShader = s.fragmentShader.replace(
@@ -429,10 +441,29 @@ export function facadeMaterial(
           '#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>
           {
-            vec2 lRoom = floor(vec2((vW.x + vW.z) / 5.2, (vW.y - 0.65) / 3.9));
-            float lHow = nHash(lRoom + 3.5), lUp = fract((vW.y - 0.65) / 3.9);
+            // Behind every lit pane lies a plain room, found by following the view ray: ceiling with lamps,
+            // walls with a darker lower part, floor, and something that stands at the back.
+            const vec3 L = vec3(5.2, 3.9, 5.0);
+            vec3 lN = inverseTransformDirection(normalize(vNormal), viewMatrix), lT = normalize(vec3(-lN.z, 0.0, lN.x) + 1e-5);
+            vec3 lD = normalize(vW - cameraPosition), lAt = vec3(dot(vW, lT), vW.y - 0.65, 0.0);
+            vec2 lRoom = floor(lAt.xy / L.xy);
+            lAt.xy -= lRoom * L.xy;
+            lD = vec3(dot(lD, lT), lD.y, max(-dot(lD, lN), 0.04));
+            lD.xy += vec2(lD.x < 0.0 ? -1e-4 : 1e-4, lD.y < 0.0 ? -1e-4 : 1e-4);
+            vec3 lTo = (step(0.0, lD) * L - lAt) / lD;
+            float lNear = min(lTo.x, min(lTo.y, lTo.z));
+            vec3 lHit = lAt + lD * lNear;
+            float lHow = nHash(lRoom + 3.5), lSeen = 0.5 + 0.28 * lHit.y / L.y;
+            if (lNear == lTo.y) {
+              vec2 lGrid = abs(fract(lHit.xz / vec2(1.73, 1.66)) - 0.5);
+              lSeen = lD.y > 0.0 ? mix(0.62, 2.3, step(lGrid.x, 0.36) * step(lGrid.y, 0.13)) : 0.3;
+            } else {
+              lSeen *= mix(0.6, 1.0, smoothstep(1.15, 1.2, lHit.y)) * (lNear == lTo.x ? 0.82 : 1.0);
+              float lShelf = floor(lHit.x / 1.04);
+              if (lNear == lTo.z && lHit.y < 2.2 * nHash(vec2(lShelf, lRoom.x + 5.5))) lSeen *= 0.42;
+            }
             totalEmissiveRadiance *= mix(vec3(1.05, 1.0, 0.95), vec3(0.72, 1.1, 2.1), step(0.62, nHash(lRoom + 9.5)))
-              * (lHow < 0.2 ? 0.06 : 0.35 + 0.85 * lHow) * (0.45 + 0.75 * lUp);
+              * (lHow < 0.12 ? 0.08 : 0.5 + 0.75 * lHow) * lSeen;
           }`,
         );
         powered(s);

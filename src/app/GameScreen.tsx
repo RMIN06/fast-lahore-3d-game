@@ -10,6 +10,7 @@ import { Fixtures } from '../game/Fixtures';
 import { GlassDoors } from '../game/GlassDoors';
 import { TaskDriver } from '../game/TaskDriver';
 import { MiniGameHost } from '../game/MiniGameHost';
+import { Zoom } from '../game/Zoom';
 import { Guide } from '../game/Guide';
 import { PhoneCamera } from '../game/PhoneCamera';
 import { AudioDriver } from '../game/AudioDriver';
@@ -160,6 +161,7 @@ export function GameScreen() {
             <>
               <TaskDriver />
               <MiniGameHost />
+              <Zoom />
               <Guide />
               <PhoneCamera />
               <AudioDriver />

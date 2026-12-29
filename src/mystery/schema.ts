@@ -145,6 +145,8 @@ export const caseSchema = z.strictObject({
         id: text,
         title: text,
         at: atSchema,
+        /** A table of its own, which stands there also without the case. */
+        show: z.literal('table').optional(),
         text,
         claims: z.array(claimSchema),
       }),

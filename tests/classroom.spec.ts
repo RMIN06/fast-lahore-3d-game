@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { startNewGame } from './helpers';
+import { startNewGame, putAway } from './helpers';
 
 // Classroom games: each one starts from a chair or the phone, plays to a
 // result, and leaves nothing behind, whether it is finished or left with Esc.
@@ -93,10 +93,7 @@ async function over(
 
 /** Closes the result (the card offers another round), out of the game. */
 async function leave(page: Page, before: Awaited<ReturnType<typeof world>>) {
-  await page
-    .getByTestId('mg-result')
-    .getByRole('button', { name: 'Close' })
-    .click();
+  await putAway(page);
   await expect(page.getByTestId('minigame-hud')).toBeHidden();
   await expect.poll(() => world(page)).toEqual(before);
 }
