@@ -23,6 +23,7 @@ const ACTION_LABEL: Partial<Record<InputAction, string>> = {
   horn: 'Horn',
   headlights: 'Headlights',
   reset: 'Stuck: back on free ground',
+  showAll: 'Show clock, place, task and bars (hold)',
 };
 /** The same key does something else at the wheel. */
 const AT_THE_WHEEL: Partial<Record<InputAction, string>> = {

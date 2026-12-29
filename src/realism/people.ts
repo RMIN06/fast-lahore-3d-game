@@ -494,12 +494,16 @@ function gripsOf(names: readonly string[], j: Float32Array) {
 }
 
 /** Lean against a change of speed (rad per m/s²), and the most: forward, back, to a side. */
-const LEAN = 0.02,
-  LEAN_ON = 0.15,
-  LEAN_BACK = 0.12,
-  LEAN_SIDE = 0.26;
-/** Into a curve one leans this share of what a cyclist would. */
-const CURVE = 0.055;
+const LEAN = 0.014,
+  LEAN_ON = 0.12,
+  LEAN_BACK = 0.1,
+  LEAN_SIDE = 0.1;
+/**
+ * Into a curve one leans a little (rad per m/s² to the side): about a seventh of
+ * what a cyclist would, from the bend the way really has, not from how fast the
+ * body is turned.
+ */
+const CURVE = 0.014;
 /** On stairs one takes shorter steps: by this much for a rise of 1 in 1. */
 const STEEP = 0.9;
 /** A push of 1 m/s sets the body going so fast (rad/s). */
@@ -1196,8 +1200,9 @@ export class PersonRig {
       c = Math.cos(yaw);
     const speed = Math.hypot(this.vx, this.vz);
     const on = -(ax * s + az * c);
-    // To the inner side of a curve, as fast as it is and as narrow.
-    const aside = -this.spin * speed;
+    // To the inner side of a curve, as fast as it is and as narrow: the way the
+    // speed itself changes to the right. Turning on the spot leans nobody.
+    const aside = ax * c - az * s;
     const own = this.stands;
     this.leanOn.to(
       Math.min(Math.max(on * LEAN, -LEAN_BACK), LEAN_ON) * own,
