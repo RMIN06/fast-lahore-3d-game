@@ -91,10 +91,13 @@ const inGame = () =>
   useAppStore.getState().overlay === null &&
   Boolean(useMiniGameStore.getState().active);
 
+/**
+ * Beside the map, between the way and the hint of the keys: the left edge above belongs
+ * to the bars, the task and the clock, which grow with the size of the words.
+ */
 const place: CSSProperties = {
-  top: 196,
-  bottom: 'auto',
-  left: 22,
+  bottom:
+    'calc((var(--hud-edge) + min(72px, var(--map-h) - 66px)) * var(--ui))',
   gap: 8,
   padding: '4px 6px 4px 12px',
   transform: 'none',
@@ -135,6 +138,8 @@ function Button() {
   );
   const busy = useAppStore((s) => s.overlay !== null);
   const playing = useMiniGameStore((s) => Boolean(s.active));
+  // The words of a result stand there too.
+  const result = useMiniGameStore((s) => Boolean(s.last?.finished));
   const standing = usePlayerStore((s) => s.ready);
 
   useEffect(() => {
@@ -156,7 +161,7 @@ function Button() {
   }, [code, standing]);
 
   // In a game the friends have their own small button (MultiplayerHud.tsx).
-  if (!standing || busy || playing || panel) return null;
+  if (!standing || busy || playing || panel || result) return null;
   return createElement(
     'button',
     {

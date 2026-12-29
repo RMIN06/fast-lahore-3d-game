@@ -324,10 +324,8 @@ export class SharedCarrom extends CarromSession {
 
   // ------------------------------------------------------------------- hud
 
-  /** One board is the match. */
-  override choose() {
-    // Nothing to choose.
-  }
+  /** The room has its own end (`follows`). */
+  protected override closing() {}
 
   protected override get headline(): string {
     const { turns, seen, crew, phase } = this;
@@ -372,7 +370,6 @@ export class SharedCarrom extends CarromSession {
   override hud(): MiniGameHud {
     const { crew } = this;
     const base = super.hud();
-    delete base.question;
     const board = base.board!;
     return {
       ...base,

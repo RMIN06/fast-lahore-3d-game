@@ -1,6 +1,12 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { goToPlace, startBasketball, startNewGame, toMenu } from './helpers';
+import {
+  goToPlace,
+  startBasketball,
+  startNewGame,
+  toMenu,
+  putAway,
+} from './helpers';
 
 // No uncovered woman, in no place and in no single picture (owner's rule). This test
 // looks over the shoulder of the renderer: before every picture it reads every drawn
@@ -162,20 +168,16 @@ test('the avatar page: four scarves, no hair to choose', async ({ page }) => {
   await toMenu(page);
   await page.getByRole('button', { name: 'New game' }).click();
   await page.getByRole('radio', { name: 'Female', exact: true }).check();
-  const scarf = page.getByLabel('Scarf');
-  await expect(scarf.getByRole('option')).toHaveText([
-    'Hijab',
-    'Wide hijab',
-    'Long hijab',
-    'Hijab and glasses',
-  ]);
-  for (const [style, id] of [
-    ['short', 'student_f1'],
-    ['long', 'student_f2'],
-    ['tied', 'student_f3'],
-    ['covered', 'student_f4'],
+  await page.getByRole('tab', { name: 'Scarf' }).click();
+  const scarf = page.getByRole('radiogroup', { name: 'Scarf', exact: true });
+  await expect(scarf.getByRole('radio')).toHaveCount(4);
+  for (const [name, id] of [
+    ['Hijab', 'student_f1'],
+    ['Wide hijab', 'student_f2'],
+    ['Long hijab', 'student_f3'],
+    ['With glasses', 'student_f4'],
   ] as const) {
-    await scarf.selectOption(style);
+    await scarf.getByRole('radio', { name, exact: true }).check();
     await expect
       .poll(() => page.evaluate((who) => window.__women.seen[who] ?? 0, id), {
         timeout: 45_000,
@@ -184,9 +186,11 @@ test('the avatar page: four scarves, no hair to choose', async ({ page }) => {
     await page.screenshot({ path: `test-results/covered-avatar-${id}.png` });
   }
   await check(page, 'avatar page', 4);
-  // The man still has hair to choose.
+  // The man has four cuts to choose, and no scarf.
   await page.getByRole('radio', { name: 'Male', exact: true }).check();
-  await expect(page.getByLabel('Hair').getByRole('option')).toHaveCount(4);
+  const cut = page.getByRole('radiogroup', { name: 'Cut' });
+  await expect(cut.getByRole('radio')).toHaveCount(4);
+  await expect(page.getByRole('tab', { name: 'Scarf' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -251,10 +255,7 @@ test('the stories: Farewell, Rumours and the queue of Exam week', async ({
     await check(page, id, id === 'examweek' ? 0 : 2);
     await page.screenshot({ path: `test-results/covered-${id}.png` });
     await leave(page);
-    await page
-      .getByTestId('mg-result')
-      .getByRole('button', { name: 'Close' })
-      .click();
+    await putAway(page);
   }
   expect(errors).toEqual([]);
 });

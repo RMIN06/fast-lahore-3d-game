@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { goToPlace, leaveCricket, startNewGame } from './helpers';
+import { goToPlace, leaveCricket, startNewGame, putAway } from './helpers';
 
 // "Watch tutorial": opens with T from the start card, goes on and back with the
 // arrows, keeps every key from the game under it, and ends in the game.
@@ -155,10 +155,7 @@ for (const [what, own, games] of [
         await expect(asked.or(out).first()).toBeAttached({ timeout: 20_000 });
         if (await asked.isVisible()) await leaveCricket(page);
         await expect(page.getByTestId('mg-last')).toHaveText(`${id}:exited`);
-        await page
-          .getByTestId('mg-result')
-          .getByRole('button', { name: 'Close' })
-          .click();
+        await putAway(page);
       });
     expect(errors).toEqual([]);
   });

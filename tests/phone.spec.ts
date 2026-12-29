@@ -162,14 +162,15 @@ test('Games app: show the way, go now, and E to play', async ({ page }) => {
   await expect(page.getByTestId('futsal-setup')).toBeVisible();
   await page.keyboard.press('Escape');
   await leaveCricket(page);
+  // Left without a result: one line that goes by itself.
   const result = page.getByTestId('mg-result');
-  await expect(result).toBeVisible();
+  await expect(result).toContainText('You left the game.');
+  await expect(result).toBeHidden();
 
   // A room inside a building.
   phone = await openApp(page, 'games');
   await phone.getByTestId('now-tabletennis').click();
   await expect(prompt).toContainText('Table tennis', { timeout: 15_000 });
-  await expect(result).toBeHidden(); // the old result did not travel along
   expect(errors).toEqual([]);
 });
 

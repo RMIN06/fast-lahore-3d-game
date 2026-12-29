@@ -270,7 +270,7 @@
         "confidence": "estimated",
         "note": "Symmetric about the courtyard portal axis as in the rain photos. Sizes worked out from three photos (set3-13 and the front with the pool, seen from Gate-5; set3-23 from the courtyard): the large dome looks 0.57 to 0.62 of the portal's width, the small ones 0.34 to 0.38, and the small ones stand 1.1 portal widths apart. The metres depend on a guessed distance to the camera (about 0.2 m either way).",
         "list": [
-          { "across": 0, "back": 8.9, "r": 3.5, "top": 17.6 },
+          { "across": 0, "back": 8.9, "r": 3.75, "top": 18.2 },
           { "across": -5.6, "back": 4.9, "r": 1.9, "top": 14.3 },
           { "across": 5.6, "back": 4.9, "r": 1.9, "top": 14.3 },
           { "across": -5.6, "back": 12.9, "r": 1.9, "top": 14.3 },
@@ -334,15 +334,138 @@
         "confidence": "placeholder",
         "note": "Covered twin spiral stair. Seen in photos beside the library and this block; the exact place is a guess. The LIBRARY board hangs on the porch of the library itself (block E)."
       },
+      "fittingsNote": "Pipes, cables, boxes and lamps on the walls beside both portals, read off blockb-portal-closeup (garden side) and blockb-courtyard-portal-rain-close with set3-23 (courtyard side). `at` = metres from the first point of the edge, `z` = heights. By eye, about 0.3 m either way.",
+      "fittings": [
+        {
+          "kind": "bundle",
+          "edge": [
+            [22.66, 58.05],
+            [44.38, 50.7]
+          ],
+          "at": 0.12,
+          "z": [0.4, 8.5],
+          "n": 3
+        },
+        {
+          "kind": "conduit",
+          "edge": [
+            [22.66, 58.05],
+            [44.38, 50.7]
+          ],
+          "at": 1.72,
+          "z": [0.1, 8.4],
+          "r": 0.035,
+          "col": "pipe"
+        },
+        {
+          "kind": "box",
+          "edge": [
+            [22.66, 58.05],
+            [44.38, 50.7]
+          ],
+          "at": 0.62,
+          "z": [4.0, 4.0]
+        },
+        {
+          "kind": "conduit",
+          "edge": [
+            [13.23, 61.69],
+            [-11.01, 69.9]
+          ],
+          "at": 13.9,
+          "z": [0.3, 9.1],
+          "r": 0.03
+        },
+        {
+          "kind": "flood",
+          "edge": [
+            [13.23, 61.69],
+            [-11.01, 69.9]
+          ],
+          "at": 13.9,
+          "z": [9.55, 9.55]
+        },
+        {
+          "kind": "ac",
+          "edge": [
+            [13.23, 61.69],
+            [-11.01, 69.9]
+          ],
+          "at": 19.4,
+          "z": [3.65, 3.65]
+        },
+        {
+          "kind": "conduit",
+          "edge": [
+            [27.06, 71.81],
+            [49.27, 64.28]
+          ],
+          "at": 3.8,
+          "z": [0.7, 6.5],
+          "r": 0.045
+        },
+        {
+          "kind": "sag",
+          "edge": [
+            [27.06, 71.81],
+            [49.27, 64.28]
+          ],
+          "at": 3.85,
+          "z": [5.0, 4.85],
+          "span": 2.3,
+          "sag": 0.28
+        },
+        {
+          "kind": "sag",
+          "edge": [
+            [27.06, 71.81],
+            [49.27, 64.28]
+          ],
+          "at": 6.15,
+          "z": [4.85, 4.7],
+          "span": 3.2,
+          "sag": 0.3
+        },
+        {
+          "kind": "box",
+          "edge": [
+            [27.06, 71.81],
+            [49.27, 64.28]
+          ],
+          "at": 2.35,
+          "z": [4.15, 4.15]
+        },
+        {
+          "kind": "conduit",
+          "edge": [
+            [16.61, 76.54],
+            [-5.7, 84.37]
+          ],
+          "at": 2.75,
+          "z": [2.0, 6.7],
+          "r": 0.025,
+          "col": "pipe"
+        },
+        {
+          "kind": "bundle",
+          "edge": [
+            [16.61, 76.54],
+            [-5.7, 84.37]
+          ],
+          "at": 0.12,
+          "z": [0.4, 8.6],
+          "n": 2
+        }
+      ],
       "acRuns": [
         {
           "edge": [
             [22.66, 58.05],
             [44.38, 50.7]
           ],
-          "from": 4.0,
-          "to": 18.0,
-          "n": 4,
+          "from": 4,
+          "to": 19,
+          "n": 8,
           "confidence": "placeholder"
         },
         {
@@ -505,8 +628,8 @@
             [-1.58, 96.05]
           ],
           "from": 1.2,
-          "to": 10.6,
-          "n": 7,
+          "to": 10.8,
+          "n": 9,
           "confidence": "estimated"
         }
       ],
@@ -585,9 +708,9 @@
             [37.69, 111.33],
             [68.22, 100.6]
           ],
-          "from": 3.5,
-          "to": 26,
-          "n": 10,
+          "from": 2.6,
+          "to": 27.5,
+          "n": 17,
           "confidence": "estimated"
         },
         {
@@ -595,9 +718,9 @@
             [28.33, 114.92],
             [6.66, 122.42]
           ],
-          "from": 4,
-          "to": 19,
-          "n": 6,
+          "from": 2.5,
+          "to": 20,
+          "n": 12,
           "confidence": "estimated"
         }
       ],
@@ -721,6 +844,143 @@
       "huts": []
     },
     "F": {
+      "fittingsNote": "Small lamps on the lip of the cornice, a camera and boxes on the piers beside the brick portal, as in set3-08. `at` = metres from the portal end. Spacing by eye; the south side repeats the north side.",
+      "fittings": [
+        {
+          "kind": "post",
+          "edge": [
+            [106.57, 201.73],
+            [114.2, 227.17]
+          ],
+          "at": 2.6,
+          "z": [17.0, 17.0],
+          "out": 1.1
+        },
+        {
+          "kind": "post",
+          "edge": [
+            [106.57, 201.73],
+            [114.2, 227.17]
+          ],
+          "at": 9.6,
+          "z": [17.0, 17.0],
+          "out": 1.1
+        },
+        {
+          "kind": "post",
+          "edge": [
+            [106.57, 201.73],
+            [114.2, 227.17]
+          ],
+          "at": 17.6,
+          "z": [17.0, 17.0],
+          "out": 1.1
+        },
+        {
+          "kind": "post",
+          "edge": [
+            [106.57, 201.73],
+            [114.2, 227.17]
+          ],
+          "at": 24.2,
+          "z": [17.0, 17.0],
+          "out": 1.1
+        },
+        {
+          "kind": "cctv",
+          "edge": [
+            [106.57, 201.73],
+            [114.2, 227.17]
+          ],
+          "at": 9.55,
+          "z": [4.3, 4.3]
+        },
+        {
+          "kind": "box",
+          "edge": [
+            [106.57, 201.73],
+            [114.2, 227.17]
+          ],
+          "at": 0.75,
+          "z": [3.5, 3.5]
+        },
+        {
+          "kind": "box",
+          "edge": [
+            [106.57, 201.73],
+            [114.2, 227.17]
+          ],
+          "at": 17.5,
+          "z": [3.6, 3.6]
+        },
+        {
+          "kind": "post",
+          "edge": [
+            [101.49, 185.02],
+            [92.94, 160.86]
+          ],
+          "at": 2.6,
+          "z": [17.0, 17.0],
+          "out": 1.1
+        },
+        {
+          "kind": "post",
+          "edge": [
+            [101.49, 185.02],
+            [92.94, 160.86]
+          ],
+          "at": 9.6,
+          "z": [17.0, 17.0],
+          "out": 1.1
+        },
+        {
+          "kind": "post",
+          "edge": [
+            [101.49, 185.02],
+            [92.94, 160.86]
+          ],
+          "at": 17.6,
+          "z": [17.0, 17.0],
+          "out": 1.1
+        },
+        {
+          "kind": "post",
+          "edge": [
+            [101.49, 185.02],
+            [92.94, 160.86]
+          ],
+          "at": 24.2,
+          "z": [17.0, 17.0],
+          "out": 1.1
+        },
+        {
+          "kind": "cctv",
+          "edge": [
+            [101.49, 185.02],
+            [92.94, 160.86]
+          ],
+          "at": 9.55,
+          "z": [4.3, 4.3]
+        },
+        {
+          "kind": "box",
+          "edge": [
+            [101.49, 185.02],
+            [92.94, 160.86]
+          ],
+          "at": 0.75,
+          "z": [3.5, 3.5]
+        },
+        {
+          "kind": "box",
+          "edge": [
+            [101.49, 185.02],
+            [92.94, 160.86]
+          ],
+          "at": 17.5,
+          "z": [3.6, 3.6]
+        }
+      ],
       "style": "modern",
       "sign": "BLOCK F",
       "portals": [

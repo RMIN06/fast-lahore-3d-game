@@ -30,6 +30,7 @@ import {
   writeMystery,
 } from './kept';
 import type { CaseNotes, Kept } from './kept';
+import { arrivedAt, leadToScene } from './lead';
 import { stage } from './photo';
 import { chime } from './sounds';
 import { positionOf, spotAt } from './spots';
@@ -378,6 +379,8 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
       keep({ caseId });
       set({ last: 'case' });
       circle();
+      if (caseId && !notesOf(caseId).done)
+        leadToScene(caseId, notesOf(caseId).notes);
     },
     note: (id) => {
       const { caseId, cases } = get();
@@ -388,6 +391,7 @@ export const useMysteryStore = create<MysteryState>((set, get) => {
       });
       chime('write');
       circle();
+      arrivedAt(id);
     },
     accuse: (who, notes) => {
       const { caseId, cases } = get();

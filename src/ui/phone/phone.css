@@ -163,6 +163,18 @@
   text-align: center;
   text-shadow: 0 1px 8px #120b2499;
 }
+/* The player's own picture, when there is one. */
+.home-today__me {
+  position: absolute;
+  top: 16px;
+  right: 10px;
+  width: 46px;
+  height: 46px;
+  border: 2px solid #fff7ea;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
 .home-today strong {
   display: block;
   font: 600 58px/1 var(--sign);

@@ -1067,3 +1067,49 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **When it rains** each one notices it a little later than the next, and most of them run for a roof.
 - **Birds on the lawns** hop, peck and fly up when somebody comes near (`npc-birds.ts`); gone at night and in the rain.
 - **Nobody is drawn on top of the limit of the graphics step** (`npcCap`). What the crowd costs and what looks wrong in it is counted, not judged by eye: `npx vitest run src/systems/npc-life.test.ts`.
+
+## Repairs of the owner's list — 2026-12-30
+
+- **Bomb F Block can be lost.** Finding and planting have a clock each, worked out from the length of the ways, and shorter with every evening that was won (down to 70 %). From the first box on a guard looks for the player; three times caught ends the evening. All numbers are in `bombfblock/clock.ts` and `seeker.ts` and are chosen by feel. Friends share the clock of the host and have no guard during the search. A player with an older version simply sees no clock.
+- **The motorbike leans at most 24 degrees** (before 41) and with a soft spring, so it is not the true physics of a fast bend any more.
+- **The mouse wheel zooms** (`src/state/zoom.ts`). On foot and driving it moves the camera, which still stops at walls. In games that lead their own camera it only changes the lens, so nothing about the game itself changes. Every one remembers its own.
+- **One board of carrom is a game.** It ends by itself three seconds after the last coin; the match to 25 over several boards is gone.
+- **The paper bridge has a table of its own** in the Drawing Labs (invented for the case, not a fact about the campus). Taking the case leads there.
+## Outside beside the photos (30 December 2026)
+
+- **Night:** the moon is brighter and soft, and `around` in `src/systems/sky.ts` adds an even light from all sides, so that faces turned away from the lamps can be read. It fades out before sunrise. Lamps reach 18 m.
+- **Lit windows** show a plain room behind the glass (ceiling lamps, walls, shelves), drawn by the shader without extra triangles. Which windows are lit is random.
+- **`fittings`** in `data/details/blocks.json` holds pipes, cables, boxes, cameras and lamps on the walls of blocks A and F (ids). Their places are read off the photos by eye; the south half of F's front repeats the north half.
+- Brick has soot, damp and salt; paths and car park are less red; the parked cars have more dark colours, as in the photos.
+## 30 December 2026: the wardrobe
+
+- **Colours:** 24 for shirts and dresses, 24 for scarves, 12 for trousers, and a wheel of our own for any other. A colour is kept as `#rrggbb` and checked (`src/systems/wardrobe.ts`). Older saves have no clothes in them and look as before.
+- **Prints** (stripes, checks, polo bands, block print, flowers, dots, embroidery) are drawn by the shader from the standing body. They need no picture, no download and no extra draw call.
+- **Haya before looks:** what a woman wears is moved away from every colour that looks like skin, and her scarf also from the colour of her dress, whatever was chosen (`wearable` in `people-covered.ts`, tested with colours from the whole wheel on every skin). All dresses stay as long and as loose as they were.
+- **Rooms:** the server and older players know six colours and refuse anything else. They still get the nearest of the six; the real clothes follow in a note between the players, which older pages drop.
+- **Own picture:** 206 × 256 pixels, drawn anew, so that place and camera are not in it. It has its own key in this browser, is not in the save and is in no message. It is shown on the card and on the first page of the phone.
+- **Lists:** the department list is the browser's own `select` in the look of the card (`appearance: base-select`, Chrome and Edge). Firefox and Safari still show their own list in the card's colours. Scarf and cut are buttons now.
+
+## 30 December 2026: clothes that move a little, and joins between movements
+
+- **Hems swing** (`src/realism/people-cloth.ts`): the free part of a kameez or an apron below the waist, and the loose legs of a shalwar below that hem. They trail behind the legs, swing on after a stop, open a little in a turn and stir in the wind. This replaces "clothes do not swing by themselves" from before.
+- **Cloth only goes away from the body and level with the ground,** at most 6 cm, never towards the body and never up. How far is told by the place on the resting body, so all layers of one place go together. That is why nothing underneath can come through, which was the fault of the first try with springs. It costs no draw call, no attribute and no picture: two free numbers of `wear` and two free texels behind the bones.
+- **Still on purpose:** the head scarf in every pose, short shirts, jeans and the uniform (they hang too short or too tight), and everybody who sits, prays, falls or is further away than 22 m. No man has hair long enough to swing and no woman shows any. There is no jacket and no loose dupatta end in the bodies. Players in the ground games have a body of their own and stay as they were.
+- **A knee never folds backwards** (`reachArm`): down the stairs it did for one picture at some steps.
+- **Down the stairs the body follows the foot on its way to the step;** before, it dropped when the foot was already there.
+- **A foot that is let go sets off from rest** (`people-feet.ts`), so the first step no longer snaps to the front.
+- **Whoever sits down puts the feet to the chair one after the other,** and the hands stay on top of the cloth on the way down and up (`people-lap.ts`).
+## 30 December 2026: old trees, a full car park, worn lawns
+
+- **Close-standing trees** come from a plan, not from single places: `data/details/green.json` names areas and kinds, `npm run build:green` puts them only on loose ground, away from walls, benches and other trunks, and writes `public/world/green.json`. After it: `npm run build:outdoor` and `npm run build:navmesh`. It is a part without a model of its own (`model: false`).
+- **Car park:** 118 cars and 200 motorbikes, two of three cars white, silver or black. The rows stay full at night: a parked car has a box, a number in the rooms and a place in the driving code, so taking some away by the hour is a change of its own.
+- **Leaves and worn grass** are one picture of the campus from above (1024 x 1024, drawn at the start from the trees, the lawn edges and `wear` in green.json). The ground shaders read it and draw single leaves near the eye. No download, no draw call.
+- **Rain channels** beside the car park: `drains` in `data/details/south.json`.
+## Cards and pages in one look — 2026-12-30
+
+- **One family:** every card and page is written on the evening of the start screen (`--evening`, `--letters`, `--text` in `look.css`), without a box. The blue side with the seam stays with the ground games.
+- **The choice of a place, the result and the start card** are in `src/ui/cards`. Each game lives in the arch: students of the start screen, an own drawing (`drawn.tsx`) or the picture of the game.
+- **Won, lost, level or done** is worked out from the sentence and the numbers of the result (`outcome.ts`). A game that was left has no card any more, only one line for 3.6 seconds that takes no key and does not free the mouse.
+- **Tasks bring points** (learning 20, exploring 30, the others 10), each one once until the campus is left. The amounts are a guess. **Jummah brings none and is not counted** in the progress of the day, and women do not see it on this page.
+- **A closed task can be reached:** the page sets the clock to the hour it opens (this changes to the fast day, because Lahore time cannot be moved).
+- **On a slow line** the letters and the first picture come before the program of the campus and all other pictures (`first-seen.ts`), but nothing waits longer than 6 seconds.

@@ -1,5 +1,5 @@
-import { Component, lazy, Suspense, useState } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import { Component, lazy, Suspense, useRef, useState } from 'react';
+import type { PointerEvent, ReactNode, RefObject } from 'react';
 import type { Avatar } from '../systems/save';
 import { webglAvailable } from './release-helpers';
 
@@ -19,6 +19,8 @@ class DrawnInstead extends Component<
 
 /** A flat figure for browsers without 3D graphics. */
 function Figure({ avatar }: { avatar: Avatar }) {
+  const legs = avatar.wear?.legs ?? '#2f3540';
+  const scarf = avatar.wear?.scarf ?? '#39445a';
   return (
     <svg className="avatar-stage__figure" viewBox="0 0 60 180" aria-hidden>
       <rect
@@ -29,9 +31,16 @@ function Figure({ avatar }: { avatar: Avatar }) {
         rx={15}
         fill={avatar.outfitColor}
       />
-      <rect x={19} y={96} width={10} height={76} rx={5} fill="#2f3540" />
-      <rect x={31} y={96} width={10} height={76} rx={5} fill="#2f3540" />
-      <circle cx={30} cy={19} r={13} fill={avatar.skinTone} />
+      {[19, 31].map((x) => (
+        <rect key={x} x={x} y={96} width={10} height={76} rx={5} fill={legs} />
+      ))}
+      {avatar.body === 'female' && (
+        <path
+          d="M30 2a17 17 0 0 0-17 17v22q17 16 34 0V19A17 17 0 0 0 30 2Z"
+          fill={scarf}
+        />
+      )}
+      <circle cx={30} cy={19} r={11} fill={avatar.skinTone} />
     </svg>
   );
 }
@@ -48,13 +57,25 @@ export function AvatarView({
 }) {
   const [webgl] = useState(webglAvailable);
   const drawn = <Figure avatar={avatar} />;
+  const pulled = useRef(0);
+  const pull = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId))
+      pulled.current += e.movementX;
+  };
   return (
-    <div className="avatar-stage" role="img" aria-label="Avatar preview">
+    <div
+      className="avatar-stage"
+      role="img"
+      aria-label="Avatar preview"
+      title="Pull to turn"
+      onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+      onPointerMove={pull}
+    >
       <div className="avatar-stage__inside">
         {webgl ? (
           <DrawnInstead drawn={drawn}>
             <Suspense fallback={null}>
-              <AvatarScene avatar={avatar} photo={photo} />
+              <AvatarScene avatar={avatar} photo={photo} pulled={pulled} />
             </Suspense>
           </DrawnInstead>
         ) : (

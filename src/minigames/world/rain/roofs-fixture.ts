@@ -117,6 +117,10 @@ async function partOf(name: string): Promise<Group> {
 export async function builtCampus(): Promise<Group> {
   const world = new Group();
   world.name = 'realistic-world';
-  world.add(...(await Promise.all(PARTS.map(partOf))));
+  world.add(
+    ...(await Promise.all(
+      PARTS.filter((name) => name !== 'green').map(partOf), // only plants
+    )),
+  );
   return world;
 }

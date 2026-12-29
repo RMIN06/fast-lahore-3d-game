@@ -262,7 +262,7 @@ export const sport: RallySport = {
   points: [5, 11],
   foes: [
     {
-      name: 'Nofal',
+      name: 'Haris',
       note: 'Loops everything. Push it short.',
       id: 'tabletennis-nofal-5',
       shirt: '#a5304a',

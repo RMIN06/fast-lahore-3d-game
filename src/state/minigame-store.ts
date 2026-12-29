@@ -153,6 +153,8 @@ interface MiniGameState {
     finished: boolean;
     /** Set when the card offers another round. */
     mode?: string;
+    /** The numbers behind the summary, for the card. */
+    score?: Record<string, number>;
     details?: string[];
     /** The best of this sport so far, and whether this game made it. */
     best?: Noted;

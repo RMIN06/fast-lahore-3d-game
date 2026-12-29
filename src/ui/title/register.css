@@ -1,0 +1,371 @@
+/* The student card at the gate: own list, own picture, and the clothes beside it.
+   The rest of the page is in start.css. */
+
+/* --- The list of departments, in the look of the card ---------------------------- */
+.card__lines .card__list {
+  cursor: pointer;
+}
+.card__list option {
+  background: #fbf3e2;
+  color: #2a1c3c;
+}
+@supports (appearance: base-select) {
+  .card__lines .card__list,
+  .card__list::picker(select) {
+    appearance: base-select;
+  }
+  .card__lines .card__list {
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .card__list::picker-icon {
+    content: '';
+    flex: none;
+    width: 13px;
+    height: 13px;
+    margin: -8px 5px 0 auto;
+    border: solid #d6284b;
+    border-width: 0 4px 4px 0;
+    rotate: 45deg;
+    transition: rotate 0.18s var(--e-come);
+  }
+  .card__list:open::picker-icon {
+    margin-top: 6px;
+    rotate: 225deg;
+  }
+  .card__list::picker(select) {
+    box-sizing: border-box;
+    max-height: 46vh;
+    margin-top: 8px;
+    padding: 8px;
+    border: 0;
+    border-radius: 14px;
+    background: #fbf3e2;
+    box-shadow:
+      0 0 0 3px #2a1c3c,
+      0 24px 50px #0b061899;
+    color: #2a1c3c;
+    font: 700 18px/1.2 var(--text);
+    opacity: 1;
+    transition: opacity 0.15s;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  .card__list option {
+    min-height: 38px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: none;
+  }
+  .card__list option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: #0c7a74;
+  }
+  .card__list option:is(:hover, :focus) {
+    outline: none;
+    background: var(--tile-blue);
+    color: #06302e;
+  }
+  .card__list option:is(:hover, :focus)::checkmark {
+    color: inherit;
+  }
+}
+
+/* --- Own picture ----------------------------------------------------------------- */
+img.card__photo {
+  object-fit: cover;
+}
+.card__picture {
+  position: absolute;
+  top: 326px;
+  left: 30px;
+  display: flex;
+  gap: 6px;
+  width: 172px;
+}
+.card__picture button {
+  flex: 1;
+  min-height: 34px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: #2a1c3c;
+  color: #fff7ea;
+  font: 700 17.5px/1 var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.card__picture button:hover {
+  background: #4b3678;
+}
+.register .card .card__warning {
+  left: 226px;
+  font-size: 17.5px;
+  line-height: 20px;
+}
+.register .card__note {
+  font-size: 17.5px;
+  line-height: 1.25;
+}
+.register .card .card__problem {
+  position: absolute;
+  right: 30px;
+  bottom: 14px;
+  left: 226px;
+  z-index: 1;
+  min-height: 34px;
+  margin: 0;
+  background: #fbf3e2;
+  color: #a3182f;
+  font-size: 17.5px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+/* --- Your look ------------------------------------------------------------------- */
+.start .register__figure {
+  right: 416px;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+.start .register__figure:active {
+  cursor: grabbing;
+}
+.register .look {
+  bottom: 40px;
+  gap: 12px;
+  width: 384px;
+  padding: 20px 22px;
+}
+.register .look .pills label,
+.register .look .pills legend {
+  font-size: 17.5px;
+}
+.register .look .clock-note {
+  font-size: 17.5px;
+  line-height: 1.25;
+}
+.register .look__parts {
+  display: flex;
+  gap: 2px;
+  border-bottom: 3px solid #4b3678;
+}
+.register .look__parts button {
+  flex: 1;
+  min-height: 38px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  background: none;
+  color: var(--paper-dim);
+  font: 700 17.5px/1 var(--text);
+  cursor: pointer;
+}
+.register .look__parts button:hover {
+  color: var(--paper-white);
+}
+.register .look__parts button[aria-selected='true'] {
+  margin-bottom: -3px;
+  border-bottom: 3px solid var(--marigold);
+  color: var(--marigold);
+}
+.register .look__part {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-height: 306px;
+}
+.register .look .look__pills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.register .look .look__pills label {
+  gap: 8px;
+  justify-content: flex-start;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 17.5px;
+}
+.register .look__colours {
+  gap: 7px;
+}
+.register .look__colours button {
+  width: 32px;
+  height: 32px;
+}
+.register .look__label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.register .look__label p {
+  font-size: 17.5px;
+  margin: 0 auto 0 0;
+}
+.register .look__label button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  height: 30px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 15px;
+  background: #2f2150;
+  color: var(--paper-white);
+  font: 700 17.5px/1 var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.register .look__label button:hover {
+  background: #4b3678;
+}
+.register .look__label button[aria-pressed='true'] {
+  background: var(--paper-white);
+  color: var(--dusk-deep);
+}
+.register .look__any i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, #fff, #fff0),
+    conic-gradient(red, #ff0, #0f0, #0ff, #00f, #f0f, red);
+}
+.register .look__hint {
+  color: var(--paper-dim);
+  font-size: 17.5px;
+  line-height: 1.3;
+}
+.wheel {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.wheel__round {
+  position: relative;
+  flex: none;
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, #fff, #fff0),
+    conic-gradient(red, #ff0, #0f0, #0ff, #00f, #f0f, red);
+  cursor: crosshair;
+  touch-action: none;
+}
+.wheel__round:focus-visible {
+  outline: 3px solid var(--marigold);
+  outline-offset: 3px;
+}
+.wheel__round i {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px #000a;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.wheel input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  overflow: visible;
+  border-radius: 11px;
+}
+.wheel input[type='range']::-webkit-slider-thumb {
+  width: 14px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 1px 5px #000a;
+}
+.register .look__shades {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--round);
+  background: #2f2150;
+  color: var(--paper-white);
+  font: 700 17.5px/1 var(--text);
+  cursor: pointer;
+}
+.register .look__shades:hover {
+  background: #4b3678;
+}
+.register .look__shades:has(:checked) {
+  background: var(--paper-white);
+  color: var(--dusk-deep);
+}
+.register .look__shades:has(:focus-visible) {
+  outline: 3px solid var(--marigold);
+  outline-offset: 2px;
+}
+.register .look__shades input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.register .look__shades svg {
+  width: 44px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+/* A small piece of each cloth. */
+.print {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--tile-blue) center / 12px 12px;
+}
+.print--stripes {
+  background-image: linear-gradient(90deg, #fff7ea 30%, #fff0 30%);
+  background-size: 7px 7px;
+}
+.print--checks {
+  background-image:
+    linear-gradient(90deg, #fff7ea99 50%, #fff0 50%),
+    linear-gradient(#fff7ea99 50%, #fff0 50%);
+}
+.print--polo {
+  background-image: linear-gradient(#fff7ea 50%, #fff0 50%);
+}
+.print--block {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M7 1q-5 5-5 7a3.4 3.4 0 0 0 7 0q0-3-2-7z' fill='%23fff7ea'/%3E%3C/svg%3E");
+}
+.print--flowers {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cg fill='%23fff7ea'%3E%3Ccircle cx='6' cy='3.4' r='2'/%3E%3Ccircle cx='8.6' cy='5.4' r='2'/%3E%3Ccircle cx='7.6' cy='8.4' r='2'/%3E%3Ccircle cx='4.4' cy='8.4' r='2'/%3E%3Ccircle cx='3.4' cy='5.4' r='2'/%3E%3C/g%3E%3Ccircle cx='6' cy='6' r='1.4' fill='%23ffb224'/%3E%3C/svg%3E");
+}
+.print--dots {
+  background-image: radial-gradient(#fff7ea 28%, #fff0 32%);
+  background-size: 8px 8px;
+}
+.print--border {
+  background-image:
+    linear-gradient(#fff7ea, #fff7ea), linear-gradient(#fff7ea, #fff7ea);
+  background-position:
+    0 15px,
+    0 20px;
+  background-repeat: no-repeat;
+  background-size:
+    100% 3px,
+    100% 1px;
+}

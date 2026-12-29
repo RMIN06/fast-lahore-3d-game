@@ -3,6 +3,7 @@
  * list, the living game at the right. Only transform and opacity move.
  */
 .page {
+  --page-w: 780px;
   position: fixed;
   inset: 0;
   z-index: 30;
@@ -19,28 +20,36 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, #120b24a6, #120b2400 72%);
+  background:
+    radial-gradient(60% 50% at 0 104%, #c8502f6b, #c8502f00),
+    linear-gradient(
+      90deg,
+      #120b24f7 calc(var(--page-w) - 60px),
+      #120b2400 calc(var(--page-w) + 190px)
+    );
 }
 .page--veil::before {
-  background: linear-gradient(150deg, #1d1335b8, #3a1538a8 62%, #7a2f2a94);
-  backdrop-filter: blur(9px) saturate(1.15);
+  background:
+    radial-gradient(60% 70% at 82% 78%, #c8502f73, #c8502f00),
+    linear-gradient(90deg, #120b24f7 30%, #120b24d1 64%, #120b24a8);
+  backdrop-filter: blur(7px);
 }
 .page > * {
   position: relative;
 }
 .page h2 {
-  font: 700 var(--ui-title) / 0.95 var(--sign);
-  font-stretch: 75%;
-  letter-spacing: -0.01em;
+  font: 400 var(--ui-title) / 0.95 var(--letters);
+  text-transform: uppercase;
 }
-.page__card {
+.page .page__card {
   position: absolute;
   inset: var(--hud-edge) auto var(--hud-edge) var(--hud-edge);
   display: flex;
   flex-direction: column;
   width: min(760px, calc(var(--screen-w) - 2 * var(--hud-edge)));
-  padding: 24px 26px 16px;
-  animation: card-comes var(--t-come) var(--e-come);
+  padding: 18px 26px 10px 22px;
+  background: none;
+  animation: card-comes 0.24s var(--e-come);
 }
 .page__body {
   display: grid;

@@ -268,3 +268,23 @@ test('words without sense change nothing', () => {
   expect(inside(b).hidden).toHaveLength(4);
   expect(b.game.have).toBe(0);
 });
+
+test('one clock for all: the host says what it shows, and it ends the evening for everybody', () => {
+  const r = room(2, 0.1);
+  const [a, b] = r.list as [F, F];
+  const fuse = (f: F) =>
+    (f.game as unknown as { fuse?: { left: number } }).fuse!;
+  expect(fuse(b).left).toBeCloseTo(fuse(a).left, 0);
+  // His computer was slow for a while.
+  fuse(b).left -= 30;
+  r.run(4, () => {});
+  expect(Math.abs(fuse(b).left - fuse(a).left)).toBeLessThan(1);
+  fuse(a).left = 1.5;
+  r.run(5, () => {});
+  for (const f of r.list) expect(f.game.step).toBe('lost');
+  r.run(8, () => {});
+  for (const f of r.list) {
+    expect(f.game.result()?.summary).toBe('Time is up. F Block still stands.');
+    expect(f.game.result()?.score.points).toBe(0);
+  }
+}, 60_000);

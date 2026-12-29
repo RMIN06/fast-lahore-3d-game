@@ -18,7 +18,8 @@ import {
 } from '../../realism/people';
 import type { PersonAsset, PersonId } from '../../realism/people';
 import type { ClipSet } from '../../realism/people-clips';
-import { isWoman, scarfOf } from '../../realism/people-covered';
+import { writeWear } from '../../realism/people-wear';
+import type { Wear } from '../../systems/wardrobe';
 import type { Body } from '../../systems/character';
 import { hash } from '../../systems/npc';
 import { Bib } from './bib';
@@ -201,6 +202,7 @@ class PersonFigure implements Figure {
     seed: number,
     private readonly bibLook?: BibLook,
     private readonly pantsLook?: PantsLook,
+    private readonly wear?: Wear,
   ) {
     this.group.name = `player:${person}`;
     this.solver = new BodySolver(standIn()[0]!, NO_FINGERS, 1.75);
@@ -248,18 +250,28 @@ class PersonFigure implements Figure {
     shadeBodies.add(this);
     // The material reads cloth and skin tint after the last bone.
     const data = skeleton.boneMatrices as Float32Array;
-    const cloth = new Color(this.shirt);
     const own = PEOPLE[this.person].skin;
     const tone = this.skin ? new Color(this.skin).toArray() : own;
+    const of = (name: string) => joints.subarray(names.indexOf(name) * 3);
+    const { cloth } = writeWear(
+      data,
+      SCARF_AT,
+      {
+        person: this.person,
+        outfit: new Color(this.shirt),
+        skin: new Color().fromArray(tone),
+        wear: this.wear,
+      },
+      {
+        shoulder: of('upperarm_l'),
+        elbow: of('lowerarm_l'),
+        wrist: of('hand_l'),
+      },
+    );
     cloth.toArray().forEach((v, k) => {
       data[TINT_AT + k] = v / NEUTRAL;
       data[TINT_AT + 4 + k] = tone[k]! / own[k]!;
     });
-    if (isWoman(this.person))
-      scarfOf(this.person, cloth, new Color().fromArray(tone)).toArray(
-        data,
-        SCARF_AT,
-      );
     this.skeleton = skeleton;
     this.lids = bones.filter((b) => b.name.startsWith('lid_'));
     // The phone in the right hand stays away during sport.
@@ -390,6 +402,12 @@ export class Players {
       (hash(spec.id) % 997) / 997,
       spec.bib,
       spec.pants,
+      // The shirt of a team has no print; scarf, trousers and glasses are one's own.
+      avatar?.wear &&
+        (avatar as Partial<Look>).outfitColor?.toLowerCase() !==
+          spec.shirt.toLowerCase()
+        ? { ...avatar.wear, cloth: undefined }
+        : avatar?.wear,
     );
     this.made.push(figure);
     // Without a browser there is nothing to load or to draw.

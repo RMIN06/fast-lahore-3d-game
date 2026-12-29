@@ -1,4 +1,5 @@
 import { card as futsalMatch } from './futsal/card';
+import { LENS_GAMES } from '../state/zoom';
 import type { MiniGameId } from './schema';
 import type { GameCard, MiniGameDef } from './types';
 
@@ -199,5 +200,12 @@ const OWN_SETUP: ReadonlySet<string> = new Set<MiniGameId>([
 ]);
 export const hasSetupScreen = (id: string): boolean => OWN_SETUP.has(id);
 
-export const cardOf = (def: MiniGameDef, mode: string): GameCard | undefined =>
-  typeof def.card === 'function' ? def.card(mode) : def.card;
+export const cardOf = (
+  def: MiniGameDef,
+  mode: string,
+): GameCard | undefined => {
+  const card = typeof def.card === 'function' ? def.card(mode) : def.card;
+  return card && LENS_GAMES.has(def.id)
+    ? { ...card, keys: [...card.keys, ['Wheel', 'zoom']] }
+    : card;
+};

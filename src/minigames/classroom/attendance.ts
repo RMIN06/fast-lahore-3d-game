@@ -1193,7 +1193,7 @@ export class AttendanceRush implements Session {
     if (this.at(2.3, 3)) {
       fxPlay('fx-class-tickoff', { gain: 1.4 });
       talk.cheer(
-        roll.over === 'present' ? 'Present!' : 'Late, but present',
+        roll.over === 'present' ? 'Present!' : 'Late but present',
         true,
         1.8,
       );
@@ -1780,9 +1780,9 @@ export class AttendanceRush implements Session {
       this.outcome = {
         summary:
           over === 'present'
-            ? `Present, with ${Math.round(this.spare)} seconds to spare`
+            ? `Present with ${Math.round(this.spare)} seconds to spare`
             : over === 'late'
-              ? 'Late, but present'
+              ? 'Late but present'
               : 'Marked absent',
         score: {
           present: Number(over !== 'absent'),
@@ -1802,7 +1802,7 @@ export class AttendanceRush implements Session {
         over === 'present'
           ? 'Present!'
           : over === 'late'
-            ? 'Late, but present'
+            ? 'Late but present'
             : 'Marked absent',
       lines: [
         over === 'absent'

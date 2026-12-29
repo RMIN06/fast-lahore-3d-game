@@ -6,10 +6,31 @@
  * Every value has ONE corner, ONE colour and ONE sign. Walking about, only the map is
  * there; the rest comes when it matters and goes again.
  */
+/* Both under the SIL Open Font License (title/fonts/*-OFL.txt). */
+@font-face {
+  font-family: 'Protest Strike';
+  src: url('./title/fonts/ProtestStrike.ttf') format('truetype');
+  font-display: block;
+}
+@font-face {
+  font-family: Figtree;
+  src: url('./title/fonts/Figtree.ttf') format('truetype');
+  font-weight: 300 900;
+  font-display: swap;
+}
+
 :root {
+  /* Large words, and everything one reads. */
+  --letters: 'Protest Strike', Impact, sans-serif;
+  --text: Figtree, 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+
   --dusk: #1d1335;
   --dusk-deep: #120b24;
-  --dusk-glass: #1d1335c7;
+  --dusk-glass: #120b24d1;
+  /* Behind the words of a menu: night at the left edge, the last light below. */
+  --evening:
+    radial-gradient(90% 46% at 0 104%, #c8502f6b, #c8502f00),
+    linear-gradient(90deg, #120b24f7 62%, #120b24b8 80%, #120b2400);
   --rose: #ff5d7a;
   --marigold: #ffb224;
   --tile-blue: #14b3ab;

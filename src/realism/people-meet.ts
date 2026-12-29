@@ -183,7 +183,8 @@ export function reachArm(
       (ex * lx + ey * ly + ez * lz) / (lx * lx + ly * ly + lz * lz || 1);
     kx -= lx * on;
     ky -= ly * on;
-    kz -= lz * on + front;
+    // Never behind it: a clip with a leg a little over-stretched would fold it backwards.
+    kz = Math.min(kz - lz * on, 0) - front;
   }
   const dot = kx * nx + ky * ny + kz * nz;
   let px = kx - nx * dot;

@@ -42,7 +42,7 @@
   margin: 0;
   padding: 10px 24px 12px;
   border-radius: var(--round, 10px);
-  background: var(--dusk-glass, #1d1335c7);
+  background: var(--dusk-glass, #120b24c7);
   color: var(--paper-white, #fff7ea);
   text-align: center;
   pointer-events: none;

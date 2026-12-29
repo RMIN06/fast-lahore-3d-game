@@ -5,6 +5,7 @@ import type { RoomState, RoomWire } from './contract';
 import { RoomLine } from './net/line';
 import { isNote, NoteReader, NoteSender, Places } from './net/notes';
 import type { HowToSend, Note } from './net/notes';
+import { isNew, lookOnLine, Wardrobe, wearNote } from './net/wear';
 import {
   BEAT_MS,
   MAX_EVENT,
@@ -104,12 +105,19 @@ const sender: NoteSender = new NoteSender(
 const turn = new Turn((packet) => {
   if (line && line.waiting() < MAX_WAITING) sendBytes(packet);
 }, places.full);
+const wardrobe = new Wardrobe();
 /** Nothing of one room goes into the next. */
 const forgetLine = () => {
   sender.clear();
   turn.clear();
   places.clear();
   readers.clear();
+  wardrobe.clear();
+};
+/** Your own clothes for all in the room. */
+const sayWear = (again: boolean) => {
+  const look = useAppStore.getState().profile?.avatar;
+  if (line && look) sender.send(wearNote(look), 'wear', { again });
 };
 
 export const useRoomStore = create<RoomState>((set, get) => {
@@ -125,7 +133,11 @@ export const useRoomStore = create<RoomState>((set, get) => {
       return refuse('Write a name with 1 to 20 letters first.');
     const look = useAppStore.getState().profile?.avatar;
     if (!look) return refuse('Start the game first.');
-    const me = { v: PROTOCOL, name: known.data, look } as const;
+    const me = {
+      v: PROTOCOL,
+      name: known.data,
+      look: lookOnLine(look),
+    } as const;
     set({ ...ALONE, status: 'joining', problem: undefined });
     out = hiddenSince = undefined;
     clearInterval(beat);
@@ -147,7 +159,10 @@ export const useRoomStore = create<RoomState>((set, get) => {
           let reader = readers.get(from.id);
           if (!reader) readers.set(from.id, (reader = new NoteReader()));
           const note = reader.read(bytes);
-          if (note) notes.tell(from.id, note);
+          if (note?.k === 'wear') {
+            wardrobe.hear(from.id, note);
+            set({ peers: get().peers.map((p) => wardrobe.dress(p)) });
+          } else if (note) notes.tell(from.id, note);
         },
         lost: () => set({ status: 'lost' }),
         ended: (problem) => {
@@ -171,21 +186,26 @@ export const useRoomStore = create<RoomState>((set, get) => {
           size: m.size,
           you: m.you,
           leader: m.leader,
-          peers: m.peers,
+          peers: m.peers.map((p) => wardrobe.dress(p)),
           offer: m.offer,
           match: m.match,
           problem: undefined,
         });
+        sayWear(false);
         return sayOut();
       case 'peer': {
-        const known = peers.some((p) => p.id === m.peer.id);
-        const next = (p: Peer) => (p.id === m.peer.id ? m.peer : p);
-        return set({ peers: known ? peers.map(next) : [...peers, m.peer] });
+        const known = peers.find((p) => p.id === m.peer.id);
+        const peer = wardrobe.dress(m.peer);
+        const next = (p: Peer) => (p.id === peer.id ? peer : p);
+        set({ peers: known ? peers.map(next) : [...peers, peer] });
+        if (isNew(known, peer) && peer.id !== get().you) sayWear(true);
+        return;
       }
       case 'gone':
         if (m.id === get().you)
           return line?.end('Nothing happened for a long time, so you left.');
         readers.delete(m.id);
+        wardrobe.forget(m.id);
         places.forget(m.id);
         return set({ peers: peers.filter((p) => p.id !== m.id) });
       case 'leader':
