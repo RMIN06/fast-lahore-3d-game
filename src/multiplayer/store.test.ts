@@ -17,7 +17,11 @@ class FakeSocket {
     FakeSocket.now = this;
     setTimeout(() => this.onopen?.());
   }
-  send = (text: string) => this.sent.push(JSON.parse(text));
+  notes: Uint8Array[] = [];
+  send = (data: string | Uint8Array) =>
+    typeof data === 'string'
+      ? this.sent.push(JSON.parse(data))
+      : this.notes.push(data);
   close = () => undefined;
 }
 const hear = (m: unknown) =>
