@@ -126,7 +126,7 @@ const WASH_GLSL = /* glsl */ `
       }
       // Bricks that stand out catch more of the light that grazes them.
       float aRelief = 1.0 + 1.6 * dot(inverseTransformDirection(normal, viewMatrix) - aN, vec3(0.0, -1.0, 0.0));
-      reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.66, 0.36) * (aFan + aDoor * 1.7 / (1.0 + 0.022 * aUp * aUp))
+      reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.66, 0.36) * (aFan + aDoor * 1.25 / (1.0 + 0.022 * aUp * aUp))
         * aSide * aOn * clamp(aRelief, 0.4, 1.8) * (1.0 - smoothstep(0.15, 0.6, uDay));
     }
   }
