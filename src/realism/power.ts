@@ -11,7 +11,7 @@ export function powered(s: WebGLProgramParametersWithUniforms): void {
     .replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
-    { float pNear = 1e12, pOn = 1.0;
+    if (totalEmissiveRadiance.r > 0.0) { float pNear = 1e12, pOn = 1.0;
       for (int i = 0; i < 4; i++) {
         vec2 pTo = uPower[i].xy - vW.xz; float pD = dot(pTo, pTo);
         if (uPower[i].w > 0.5 && pD < pNear) { pNear = pD; pOn = uPower[i].z; }

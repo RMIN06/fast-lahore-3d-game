@@ -189,6 +189,26 @@
       }
     ]
   },
+  "drains": {
+    "confidence": "placeholder",
+    "note": "Steel grates over the rain channels along the kerbs of the car park. Lines and width are guesses.",
+    "w": 0.26,
+    "bar": 0.11,
+    "uv": [
+      [
+        [45.66, 10.2],
+        [45.66, 33.8]
+      ],
+      [
+        [-0.9, -10.1],
+        [-0.9, -0.9]
+      ],
+      [
+        [2.0, 9.6],
+        [6.9, 41.0]
+      ]
+    ]
+  },
   "zigzag_walks": {
     "y": 0.07,
     "confidence": "placeholder",
@@ -202,6 +222,24 @@
         ],
         "grey": 2.4,
         "red": 2.2
+      },
+      {
+        "id": "f-lawn-south",
+        "joint": [
+          [52.7, 36.4],
+          [44.7, 36.4]
+        ],
+        "grey": 2.4,
+        "red": 2.2
+      },
+      {
+        "id": "f-lawn-north",
+        "joint": [
+          [44.7, 7.8],
+          [50.3, 7.8]
+        ],
+        "grey": 2.0,
+        "red": 2.0
       }
     ]
   },
@@ -560,17 +598,18 @@
   },
   "cars": {
     "confidence": "estimated",
-    "note": "Loose double rows as seen from F Block. Colours, kinds and gaps are random (seeded).",
+    "note": "Full double rows as seen from F Block: mostly white, silver and black, few red ones, hardly a free place. Colours, kinds and gaps are random (seeded).",
     "seed": 23,
-    "step": 2.72,
+    "step": 2.56,
     "kinds": { "hatch": 0.36, "sedan": 0.29, "van": 0.21, "suv": 0.14 },
     "colours": {
-      "white": 0.38,
-      "silver": 0.21,
-      "black": 0.18,
-      "maroon": 0.07,
-      "grey": 0.13,
-      "blue": 0.03
+      "white": 0.42,
+      "silver": 0.2,
+      "black": 0.21,
+      "grey": 0.09,
+      "maroon": 0.03,
+      "red": 0.03,
+      "blue": 0.02
     },
     "rows": [
       {
@@ -578,62 +617,72 @@
         "from": [4.4, -18.9],
         "to": [41.6, -24.0],
         "nose": "n",
-        "fill": 0.88,
+        "fill": 0.97,
         "keep": [[20.0, 23.4]]
       },
       {
         "id": "north-row",
-        "from": [17.0, -10.6],
+        "from": [9.0, -10.6],
         "to": [44.0, -10.6],
         "nose": "n",
-        "fill": 0.8
+        "fill": 0.95
       },
       {
         "id": "main-a",
         "from": [4.6, 1.7],
         "to": [44.4, 1.7],
         "nose": "s",
-        "fill": 0.88
+        "fill": 0.97
       },
       {
         "id": "main-b",
         "from": [4.8, 6.8],
         "to": [44.6, 6.8],
         "nose": "n",
-        "fill": 0.86
+        "fill": 0.96
       },
       {
         "id": "second-a",
         "from": [8.0, 18.2],
         "to": [42.0, 18.2],
         "nose": "s",
-        "fill": 0.62
+        "fill": 0.95
       },
       {
         "id": "second-b",
         "from": [8.0, 23.3],
         "to": [42.0, 23.3],
         "nose": "n",
-        "fill": 0.56
+        "fill": 0.94
       },
       {
         "id": "third",
         "from": [11.0, 35.0],
         "to": [43.0, 35.0],
         "nose": "s",
-        "fill": 0.42
+        "fill": 0.93
+      },
+      {
+        "id": "fourth",
+        "from": [9.0, 40.1],
+        "to": [29.0, 40.1],
+        "nose": "n",
+        "fill": 0.93
       },
       {
         "id": "ground-edge",
         "from": [-3.6, 6.4],
         "to": [1.9, 40.5],
         "nose": "e",
-        "fill": 0.72,
+        "fill": 0.96,
         "y": 0.17
       }
     ],
     "single": [
-      { "uv": [-8.6, -4.6], "yaw": 178, "kind": "sedan", "colour": "black" }
+      { "uv": [-8.6, -4.6], "yaw": 178, "kind": "sedan", "colour": "black" },
+      { "uv": [73.0, -10.1], "yaw": 5, "kind": "sedan", "colour": "white" },
+      { "uv": [79.1, -10.7], "yaw": 6, "kind": "hatch", "colour": "silver" },
+      { "uv": [85.3, -11.2], "yaw": 5, "kind": "sedan", "colour": "black" }
     ]
   },
   "bikes": {
@@ -647,14 +696,14 @@
         "from": [-3.6, -8.35],
         "to": [-38.0, -8.35],
         "nose": "n",
-        "fill": 0.94
+        "fill": 0.98
       },
       {
         "id": "lane-ground",
         "from": [-13.5, 0.15],
         "to": [-44.0, 0.15],
         "nose": "s",
-        "fill": 0.92
+        "fill": 0.97
       },
       {
         "id": "yard-a",
@@ -662,7 +711,7 @@
         "from": [0.1, 0.33],
         "to": [0.9, 0.33],
         "nose": "n",
-        "fill": 0.9
+        "fill": 0.97
       },
       {
         "id": "yard-b",
@@ -670,7 +719,7 @@
         "from": [0.1, 0.475],
         "to": [0.9, 0.475],
         "nose": "s",
-        "fill": 0.85
+        "fill": 0.95
       },
       {
         "id": "gate-3",
@@ -678,7 +727,7 @@
         "from": [58.2, 84.55],
         "to": [43.2, 86.75],
         "nose": "s",
-        "fill": 0.9
+        "fill": 0.95
       }
     ]
   },
@@ -811,7 +860,7 @@
       {
         "id": "among-cars",
         "kind": "mango",
-        "s": [0.82, 1.0],
+        "s": [1.05, 1.3],
         "pit": true,
         "uv": [
           [10.2, 4.25],
@@ -825,13 +874,13 @@
       {
         "id": "gate",
         "kind": "mango",
-        "s": [1.0, 1.08],
+        "s": [1.35, 1.45],
         "uv": [[-2.6, -12.4]]
       },
       {
         "id": "yard-c",
         "kind": "mango",
-        "s": [0.85, 1.1],
+        "s": [1.25, 1.5],
         "uv": [
           [-7.6, -18.4],
           [-16.6, -17.4],
@@ -844,7 +893,7 @@
       {
         "id": "west-wall",
         "kind": "shade",
-        "s": [0.85, 1.15],
+        "s": [1.05, 1.4],
         "campus": [
           [-16.6, 180.6],
           [-16.9, 190.2],
@@ -858,7 +907,7 @@
       {
         "id": "south-wall",
         "kind": "shade",
-        "s": [0.8, 1.1],
+        "s": [1.0, 1.35],
         "campus": [
           [12.6, 267.9],
           [29.4, 263.9],
@@ -868,7 +917,7 @@
       {
         "id": "south-east",
         "kind": "shade",
-        "s": [0.8, 1.1],
+        "s": [1.0, 1.35],
         "campus": [
           [74.5, 246.4],
           [83.8, 243.0],
@@ -881,7 +930,7 @@
       {
         "id": "east",
         "kind": "shade",
-        "s": [0.7, 0.95],
+        "s": [0.95, 1.25],
         "campus": [
           [164.4, 213.6],
           [160.4, 201.6],
@@ -1100,14 +1149,14 @@
     "lights": [9.3, 27.2],
     "acs": [9.6, 10.7, 17.9, 23.4, 31.12, 32.07, 35.2, 36.4],
     "pits": [
-      ["mango", 3.6, 3.35, 1.0],
+      ["mango", 3.6, 3.35, 1.42],
       ["hedge_ball", 7.4, 3.5, 1.35],
-      ["mango", 12.6, 3.3, 1.12],
+      ["mango", 12.6, 3.3, 1.55],
       ["hedge_ball", 15.6, 3.55, 1.15],
-      ["mango", 24.8, 3.4, 1.05],
+      ["mango", 24.8, 3.4, 1.5],
       ["hedge_ball", 28.4, 3.55, 1.3],
-      ["mango", 31.2, 3.45, 0.95],
-      ["mango", 37.0, 3.3, 1.05],
+      ["mango", 31.2, 3.45, 1.3],
+      ["mango", 37.0, 3.3, 1.5],
       ["hedge_ball", 39.6, 3.5, 1.1]
     ]
   }

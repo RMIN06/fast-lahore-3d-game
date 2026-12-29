@@ -83,9 +83,9 @@ describe('near and far lists', () => {
 });
 
 describe('parked vehicles', () => {
-  test('about 70 cars and 195 bikes, 22 of them at Gate-3', () => {
-    expect(cars.length).toBeGreaterThan(60);
-    expect(cars.length).toBeLessThan(85);
+  test('a full car park: about 118 cars and 200 bikes, 22 of them at Gate-3', () => {
+    expect(cars.length).toBeGreaterThan(105);
+    expect(cars.length).toBeLessThan(130);
     expect(south.vehicles!.length - cars.length).toBeGreaterThan(160);
     const [x, z] = campus.gates.find((g) => g.id === 'G3')!.position;
     expect(

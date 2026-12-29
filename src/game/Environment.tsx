@@ -196,13 +196,16 @@ export function Environment() {
       fog.density = Math.max(l.haze, 1.9 / quality.viewDistance);
       gl.toneMappingExposure = l.exposure;
       // A blue sky gives less light than a white one; walls and ground throw the rest into the shade.
-      scene.environmentIntensity = 0.75 + (0.55 + 0.45 * l.soft) * l.day;
+      scene.environmentIntensity = 0.75 + (0.75 + 0.25 * l.soft) * l.day;
       const lamp = sharedMaterial('lamp', 4);
       lamp.emissive.copy(LAMP_COLOR);
       lamp.emissiveIntensity = 0.1 + 2.3 * l.lamps;
       const lit = sharedMaterial('glass_lit', 4);
       lit.emissive.setRGB(1, 0.6, 0.26);
-      lit.emissiveIntensity = 0.6 * l.lamps;
+      lit.emissiveIntensity = 1.35 * l.lamps;
+      const late = sharedMaterial('glass', 4);
+      late.emissive.copy(lit.emissive);
+      late.emissiveIntensity = 1.1 * l.lamps;
       if (hemisphere.current) {
         // A little fill so shade never goes black; rooms bring their own light.
         // By day it is mostly light thrown back by walls and ground: hardly blue.
@@ -232,11 +235,10 @@ export function Environment() {
         s.shade = quality.shadows
           ? Math.min(1, Math.max(0, (l.strength - 0.05) * 10))
           : 0;
-        // Moonlight comes from the whole bright sky around the moon as well: its shadows are never black.
+        // Moonlight and hazy sunlight come from the bright sky around them as well: their shadows are never black.
         sun.current.shadow.intensity =
           s.shade *
-          (0.62 +
-            0.38 * l.day * Math.min(1, Math.max(0, l.strength - 0.6)));
+          (0.7 + 0.2 * l.day * Math.min(1, Math.max(0, l.strength - 0.6)));
       }
       const moved = Math.abs(skyMinutes() - s.reflected);
       s.since += 1;

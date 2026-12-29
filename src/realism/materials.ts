@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { air, FAST_NOISE_GLSL } from './atmosphere';
-import { facadeMaterial } from './facade-materials';
+import { facadeMaterial, roomsBehind } from './facade-materials';
+import { FOOT_GLSL, FOOT_PARS } from './foot-shade';
 import { GRAIN_M } from './grain';
 import { LAWN_GLSL } from './lawn';
+import { LEAVES_GLSL, litter, LITTER_GLSL } from './litter';
 import { picture } from './pictures';
 import { powered } from './power';
 
@@ -146,6 +148,7 @@ const EXTRA: Record<string, string> = {
   grass: `
     vec3 lawn = lawnState(vW.xz);
     diffuseColor.rgb *= mix(vec3(1.0), LAWN_DRY, lawn.x) * lawn.z;
+    diffuseColor.rgb *= mix(vec3(1.0), LAWN_CLOVER, lawnClover(vW.xz) * (1.0 - lawn.x) * 0.8);
     diffuseColor.rgb = mix(diffuseColor.rgb, LAWN_SOIL * (0.7 + 0.6 * lawn.z * diffuseColor.g / 0.163), lawn.y);`,
   // Zigzag pavers like the road, greyer from dust and tyres, with oil spots where cars stand.
   carpark: `
@@ -360,6 +363,9 @@ export function plainLook(
 }
 
 const SOFT = /^(grass|grass_dry|soil|bare)$/;
+/** Ground on which fallen leaves lie (litter.ts). */
+const STREWN =
+  /^(grass|grass_dry|soil|bare|path|path_blocks|path_edge|tile_path|concrete|concrete_pale|carpark|zigzag|zigzag_red|paver|stone)$/;
 
 /** `stains`: strength of the large light and dark patches, when it differs from the row in SETS. */
 export function worldMaterial(
@@ -444,7 +450,16 @@ export function worldMaterial(
         envMapIntensity: 0.55,
       });
     // The driver builds each shader for half a second: what looks alike is built once.
-    const kind = extra ? name : !amount ? 'even' : wall ? 'wall' : 'ground';
+    const strewn = STREWN.test(name);
+    const kind = extra
+      ? name
+      : !amount
+        ? 'even'
+        : wall
+          ? 'wall'
+          : strewn
+            ? `strewn${SOFT.test(name) ? '-soft' : ''}`
+            : 'ground';
     patch(m, `w-${kind}`, (s) => {
       if (name === 'grass' || name === 'grass_dry') {
         inject(s, 'packing', LAWN_GLSL);
@@ -459,10 +474,30 @@ export function worldMaterial(
           'reflectedLight.directSpecular *= 0.1;\nreflectedLight.indirectSpecular *= 0.15;',
         );
       }
+      if (strewn) {
+        Object.assign(s.uniforms, litter);
+        // The lawns bring `litterAt` themselves.
+        inject(
+          s,
+          'packing',
+          name === 'grass' || name === 'grass_dry'
+            ? LEAVES_GLSL
+            : LITTER_GLSL + LEAVES_GLSL,
+        );
+        inject(
+          s,
+          'map_fragment',
+          'diffuseColor.rgb = strewn(diffuseColor.rgb, vW.xz, litterAt(vW.xz).x);',
+        );
+      }
       // Injected first, it stands last: the looks below set the colour, this one varies it.
       if (!SOFT.test(name)) fine(wall)(s);
       if (extra) inject(s, 'map_fragment', extra);
       if (amount) weather(amount, wall)(s);
+      if (!wall && kind !== 'even') {
+        inject(s, 'common', FOOT_PARS);
+        inject(s, 'map_fragment', FOOT_GLSL);
+      }
     });
     return m;
   }
@@ -522,14 +557,21 @@ export function worldMaterial(
     brick: () => worldMaterial('brick', aniso, 0.18),
   });
   if (facade) return facade;
-  if (name === 'glass')
-    return new THREE.MeshStandardMaterial({
+  if (name === 'glass') {
+    const m = new THREE.MeshStandardMaterial({
       name,
       color: 0x0b1114,
       roughness: 0.06,
       metalness: 0.55,
       envMapIntensity: 1.5,
     });
+    // Behind some of these panes somebody works late as well.
+    patch(m, 'glass-late', (s) => {
+      roomsBehind(s, 0.58);
+      powered(s);
+    });
+    return m;
+  }
   if (name === 'lamp') {
     const m = new THREE.MeshStandardMaterial({
       name,

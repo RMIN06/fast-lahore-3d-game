@@ -1099,6 +1099,12 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Down the stairs the body follows the foot on its way to the step;** before, it dropped when the foot was already there.
 - **A foot that is let go sets off from rest** (`people-feet.ts`), so the first step no longer snaps to the front.
 - **Whoever sits down puts the feet to the chair one after the other,** and the hands stay on top of the cloth on the way down and up (`people-lap.ts`).
+## 30 December 2026: old trees, a full car park, worn lawns
+
+- **Close-standing trees** come from a plan, not from single places: `data/details/green.json` names areas and kinds, `npm run build:green` puts them only on loose ground, away from walls, benches and other trunks, and writes `public/world/green.json`. After it: `npm run build:outdoor` and `npm run build:navmesh`. It is a part without a model of its own (`model: false`).
+- **Car park:** 118 cars and 200 motorbikes, two of three cars white, silver or black. The rows stay full at night: a parked car has a box, a number in the rooms and a place in the driving code, so taking some away by the hour is a change of its own.
+- **Leaves and worn grass** are one picture of the campus from above (1024 x 1024, drawn at the start from the trees, the lawn edges and `wear` in green.json). The ground shaders read it and draw single leaves near the eye. No download, no draw call.
+- **Rain channels** beside the car park: `drains` in `data/details/south.json`.
 ## Cards and pages in one look — 2026-12-30
 
 - **One family:** every card and page is written on the evening of the start screen (`--evening`, `--letters`, `--text` in `look.css`), without a box. The blue side with the seam stays with the ground games.
@@ -1118,3 +1124,12 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Names over heads** fade from 28 to 50 m and step back closer than 3 m, so that they do not cover a face.
 - **Lobby:** the sign "looks for players" (docs/LOBBY.md). Its protocol grew without a new number, because it has never been online. Invitations are now remembered in the connection: before, an answer that came after the server had slept was lost.
 - **The address `/`** of both servers answers 200, so that the browser log shows no error. For the rooms this counts from the next deployment; until then the old one works as before.
+## Light, air and nights, second round — 2026-12-30
+
+- **The moon is not where the real one stands.** It crosses the north, because the real one is behind the fronts of the campus all night. Its light, the light from all sides and the exposure are chosen so that brick, paths and faces can be read; the sky itself is as dark as before.
+- **Fronts are lit from below at night** (`src/realism/wall-wash.ts`): fans of warm light every 5.4 m and a brighter part round every entrance of `data/campus.json`, all in the shader of the walls. The photos show floodlights on Block B, but not where each lamp is: the places are a guess.
+- **Every entrance has a light over its steps.** It uses the eight lamp slots that are there, so nothing is added to the picture. Lamps outdoors are 1.8 times as strong as before (`OUTDOORS`); rooms and games keep their own.
+- **More windows are lit** (about two rooms in five behind plain glass), chosen by chance.
+- **Days are hazy as in the photos:** paler sky near the ground, more haze, misty mornings that clear before noon, redder evenings with pink clouds. The numbers are read off the photos by eye.
+- **Shadows have an edge of about a quarter of a metre** on every quality step, with the same number of reads.
+- **The foot of walls, hedges, benches and posts is dark** (`src/realism/foot-shade.ts`): one picture of the campus from above, worked out while loading from outlines, solids and plants, read once by the ground. Parked cars keep their own shade.
