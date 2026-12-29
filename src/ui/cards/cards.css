@@ -215,8 +215,11 @@
   width: 720px;
   min-height: 104px;
   margin-top: 34px;
-  font-size: 22px;
+  font-size: 26px;
   line-height: 1.35;
+}
+.cards-page .choice__tell :is(p, div) {
+  font-size: inherit;
 }
 .cards-page .choice__best b {
   margin-left: 6px;
