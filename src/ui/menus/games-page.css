@@ -1,0 +1,118 @@
+.games-page .page__card {
+  width: 560px;
+}
+.games-page .page__aside {
+  left: calc(560px + 2 * var(--hud-edge));
+  align-items: center;
+  justify-content: center;
+}
+.games-page .page__list section {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 20px;
+}
+.games-page .page__list h3 {
+  margin: 0 0 6px;
+  color: var(--marigold);
+  font-size: 17px;
+}
+.games-page .page__list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+}
+.games-page .page__list button:hover {
+  background: #fff7ea1f;
+}
+.games-page .page__list button[aria-current='true'] {
+  background: var(--paper-white);
+  color: var(--dusk);
+}
+.games-page .page__list em {
+  color: var(--rose);
+  font-size: 14px;
+  font-style: normal;
+}
+.games-page__card {
+  width: 100%;
+  max-width: 560px;
+  overflow: hidden;
+}
+.games-page__card > img,
+.games-page__place {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  max-height: calc(var(--screen-h) * 0.44);
+  object-fit: cover;
+  animation: page-comes var(--t-come) ease-out;
+}
+.games-page__place {
+  position: relative;
+  overflow: hidden;
+  background: #71865c;
+}
+.games-page__place .campus-map {
+  position: absolute;
+  top: 58%;
+  left: 50%;
+  width: 720px;
+  height: auto;
+  border-radius: 0;
+}
+/* Your own place is not meant here. */
+.games-page__place :is(.map-player, .map-view, .map-north) {
+  display: none;
+}
+.games-page__card > div:last-child {
+  padding: 18px 22px 22px;
+}
+.games-page__card h3 {
+  font-size: 32px;
+  font-stretch: 80%;
+}
+.games-page__card small {
+  color: var(--marigold);
+  font: 600 16px var(--sign);
+}
+.games-page__card p {
+  margin: 10px 0 0;
+  color: var(--paper-white);
+  font-size: 17px;
+}
+.games-page__do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.games-page__do button {
+  min-height: 46px;
+}
+.games-page__do kbd {
+  margin: 0 0 3px 8px;
+}
+@media (max-width: 1080px) {
+  .games-page .page__card {
+    width: 500px;
+  }
+  .games-page .page__body {
+    grid-template-columns: 122px minmax(0, 1fr);
+    gap: 14px;
+  }
+  .games-page .page__aside {
+    left: calc(500px + 2 * var(--hud-edge));
+  }
+}
+@media (max-height: 640px) {
+  .games-page__card p {
+    font-size: 15px;
+  }
+  .games-page__card > div:last-child {
+    padding: 12px 18px 16px;
+  }
+}

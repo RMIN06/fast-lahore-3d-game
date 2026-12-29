@@ -958,3 +958,14 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **The first keys come in three steps** (look and walk, then E and V, then phone and Esc), and the display steps back while a page is open.
 - **The last night, second cut:** the same story and texts, about ten seconds shorter. The camera has a weight (a spring without swinging) and is in the movement right after a cut. The messages are on a phone. The film ends in the eyes of the player and its bars open into play, without black.
 - **The last night is never lost to a slow computer:** it waits as long as the walking map is being made (up to four minutes; before, 25 seconds) and asks up to six times for its file. It is given up only when there is no place for it.
+
+## Menus of the campus: glass, tiles, one step back — 2026-12-29
+
+- **The blue side with the seam belongs to the ground games now.** All other menus are rounded cards in the colours of `src/ui/look.css`. Marigold is the one next step and the focus, rose is the way, white is what is chosen. `src/ui/side.ts` knows both families, so a card never counts as the side of a match.
+- **The pause menu is a wall of tiles over the blurred game** (`src/ui/menus/PauseMenu.tsx`). Every tile has a key, and M, P, T and O are the keys of the walk, so the menu teaches them. The focus is one frame that glides; the mouse takes it along. The pictures are the real map, three start cards of the games that ship anyway, and drawings: no new file is downloaded.
+- **Esc is one step back, no longer out of everything.** From a page that was opened in the pause menu it leads to its tile; a menu that was opened with its own key in the game closes at once. Which menu stands behind is kept in `src/ui/menus/store.ts`, not in the save.
+- **On a slider Up and Down go to the next row.** Before, they changed the value, and one was caught on it. Left and Right change it.
+- **The settings stay one long list with its parts at the left,** because all of it can be searched and read at once. A reset puts back a part or everything, but never the clock: that is the day one is in, not a taste.
+- **A waypoint can be any place** (`lead` in `src/state/guide-store.ts`). To a building the way leads to its nearest door; gardens and courts to their middle, or to the rim when the middle is full. A click on free ground is a mark of one's own. All places come from `data/campus.json`. The minutes on foot are counted with 1.45 m/s (a guess).
+- **Friends of a room are on the large map** while it is open: the rooms lend their list (`src/ui/menus/map-friends.ts`).
+- **In the Games app "Show the way" and "Go now" are there at once,** without "Take me there" before them.

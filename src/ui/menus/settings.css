@@ -1,0 +1,86 @@
+/* Settings: what belongs together stands together, one row for one thing. */
+.settings .page__list section + section {
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 1px solid #fff7ea1f;
+}
+.settings h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  margin: 0 0 6px;
+  font: 700 24px/1 var(--sign);
+  font-stretch: 85%;
+}
+.settings .reset {
+  min-height: 32px;
+  color: var(--marigold);
+  font-size: 15px;
+}
+.settings .pills {
+  margin: 10px 0 14px;
+}
+.settings .pills label {
+  flex: 0 1 auto;
+}
+.settings .slider {
+  grid-template-columns: 1fr auto;
+  margin: 8px 0 12px;
+  color: var(--paper-white);
+  font: 600 18px var(--sign);
+}
+.settings .slider input {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+.settings .slider output {
+  color: var(--paper-dim);
+  font-variant-numeric: tabular-nums;
+}
+.settings .slider:focus-within output {
+  color: var(--marigold);
+}
+.fine-tune summary {
+  padding: 8px 0;
+  color: var(--paper-white);
+  font: 600 18px var(--sign);
+  cursor: pointer;
+}
+.fine-tune summary::marker {
+  color: var(--marigold);
+}
+.settings .fine-tune .pills {
+  display: grid;
+  grid-template-columns: 148px repeat(5, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px;
+  margin: 5px 0;
+}
+.settings .fine-tune legend {
+  /* `contents` for a legend is not everywhere the same; floated it is a cell. */
+  float: left;
+  margin: 0;
+}
+.settings .fine-tune .pills label {
+  min-height: 34px;
+  padding: 0 2px;
+  font-size: 15px;
+}
+.settings .clock-note {
+  flex-basis: 100%;
+  color: var(--paper-dim);
+  font-size: 14px;
+}
+.speed {
+  max-width: 320px;
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 15px;
+}
+.page .speed b {
+  display: block;
+  color: var(--paper-white);
+  font: 700 30px/1.1 var(--sign);
+  font-variant-numeric: tabular-nums;
+}

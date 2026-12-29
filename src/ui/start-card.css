@@ -1,12 +1,12 @@
 /*
- * The start card and the Esc menu of the small games: the one side of the game
+ * The start card and the Esc menu of the small games: a glass card of the campus
  * (.start-card__plate, src/app/styles.css) with a picture, the keys and Start.
  */
 .start-card {
   position: fixed;
   inset: 0 auto auto 0;
   z-index: 30;
-  width: calc(var(--side-w) + var(--screen-h) * 0.042);
+  width: calc(var(--side-w) - var(--ui-free) + 2 * var(--hud-edge));
   height: var(--screen-h);
   pointer-events: none;
   zoom: var(--ui);
@@ -25,18 +25,25 @@
   flex: none;
 }
 .start-card__picture {
-  /* A low window takes from the picture before it takes from the keys. */
+  /* From edge to edge over the name. A low window takes from the picture first. */
+  order: -1;
   flex: 0 1 auto;
-  width: 100%;
+  width: calc(100% + 52px);
   height: auto;
   min-height: 0;
-  margin: 14px 0 2px;
+  margin: -24px -26px 18px;
   aspect-ratio: 16 / 9;
   object-fit: cover;
 }
+@media (max-width: 1000px) {
+  .start-card__picture {
+    width: calc(100% + 40px);
+    margin: -18px -20px 14px;
+  }
+}
 .start-card__plate > p {
-  margin: 12px 0 0;
-  color: var(--chalk);
+  margin: 10px 0 0;
+  color: var(--paper-white);
   font-size: 18px;
   line-height: 1.4;
 }
@@ -60,6 +67,9 @@
   color: var(--pale);
   font-size: 16px;
   line-height: 1.3;
+}
+.start-card__plate .start-card__keys dd {
+  color: var(--paper-dim);
 }
 /* The caps of the keys (keys-bar.css), as small as the words beside them. */
 .start-card__keys .cap {
@@ -116,9 +126,10 @@
 }
 .start-card__plate .start-card__go .start-card__leave {
   min-height: 0;
-  padding: 8px 4px;
-  border-image: none;
-  color: var(--pale);
+  padding: 8px 10px;
+  background: none;
+  box-shadow: none;
+  color: var(--paper-dim);
   font-size: 17px;
 }
 .start-card__plate .start-card__leave:hover {
@@ -128,8 +139,8 @@
 /* A low window: what is said comes first, the picture gets what is left. */
 @media (max-height: 660px) {
   .start-card__plate {
-    padding-top: 16px;
-    padding-bottom: 16px;
+    padding-top: 14px;
+    padding-bottom: 14px;
   }
   .start-card__plate > p {
     margin-top: 8px;
@@ -137,7 +148,8 @@
   }
   .start-card__picture {
     max-height: 26%;
-    margin-top: 8px;
+    margin-top: -14px;
+    margin-bottom: 10px;
   }
   .start-card__keys {
     gap: 5px 12px;
@@ -213,32 +225,24 @@
   max-width: 390px;
   margin: 0;
   padding: 7px 20px 8px;
-  border: 0 solid transparent;
-  border-width: 0 6px;
-  border-image: var(--slab-kit) 0 100 fill / 0 6px;
-  color: #fff;
+  border-radius: 999px;
+  background: #1d1335e0;
+  box-shadow:
+    inset 0 0 0 1px #fff7ea1f,
+    0 6px 20px #0006;
+  color: var(--paper-white);
   font: 600 18px/1.22 var(--sign);
   text-align: center;
   text-wrap: balance;
   pointer-events: none;
   transform: translateX(-50%);
-  animation: goal-comes 0.32s var(--out);
+  animation: goal-comes var(--t-come) var(--e-come);
   zoom: var(--ui);
-}
-/* The seam under it, as on the sign of a place. */
-.goal-line::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: -3px;
-  left: -7px;
-  height: 3px;
-  background: var(--leather);
 }
 @keyframes goal-comes {
   from {
     opacity: 0;
-    transform: translateX(calc(-50% - 60px));
+    transform: translate(-50%, -18px);
   }
 }
 /* The side stands where the clock is. */

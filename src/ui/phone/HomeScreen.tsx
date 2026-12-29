@@ -1,4 +1,5 @@
-import type { MouseEvent, ReactNode } from 'react';
+import { useEffect } from 'react';
+import type { ReactNode } from 'react';
 import { gameClock, useClockStore } from '../../state/clock-store';
 import { useChatStore } from '../../state/chat-store';
 import { usePhoneStore } from '../../state/phone-store';
@@ -41,25 +42,13 @@ function Tile({
   children: ReactNode;
   news?: number;
 }) {
-  const open = (e: MouseEvent<HTMLButtonElement>) => {
-    // The app grows out of its tile.
-    const tile = e.currentTarget.getBoundingClientRect();
-    const screen = e.currentTarget
-      .closest('.phone__app')
-      ?.getBoundingClientRect();
-    if (screen?.width && screen.height)
-      usePhoneStore.setState({
-        from: {
-          x: (tile.left + tile.width / 2 - screen.left) / screen.width,
-          y: (tile.top + tile.height / 3 - screen.top) / screen.height,
-        },
-      });
-    usePhoneStore.getState().openApp(id);
-  };
+  const open = () => usePhoneStore.getState().openApp(id);
+  const last = usePhoneStore((s) => s.last === id);
   return (
     <button
       role="tab"
       aria-selected={false}
+      data-arrows={last ? 'start' : undefined}
       className="tile"
       data-testid={`open-${id}`}
       title={about}
@@ -125,6 +114,18 @@ export function HomeScreen() {
   const label = useClockStore((s) => s.label); // the wallpaper follows the hour
   const unread = useChatStore((s) => s.unread);
   const friends = useUnanswered();
+  // 1 to 4 open the dock, wherever the focus is.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const n = Number(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1] ?? 0);
+      const app = BUILT_IN[n - 1];
+      if (!app || n > DOCK || e.repeat || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      usePhoneStore.getState().openApp(app.id);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
   const news: Record<string, number> = { messages: friends, chat: unread };
   const built = (from: number, to?: number) =>
     BUILT_IN.slice(from, to).map((b) => (
