@@ -166,10 +166,9 @@ export class Plant {
             ? Math.min((drift - slow) * CLEAR, CLEARS)
             : 0;
         const up = s.lands ? 0 : comes ? Math.min(drift * 0.035, 0.05) : clear;
-        this.lift[i] = s.walks
-          ? this.lift[i]! + (up - this.lift[i]!) * (1 - Math.exp(-dt / 0.03))
-          : up;
-        const stays = round ? mode[1 - i] !== HELD : drift < slow;
+        this.lift[i]! +=
+          (up - this.lift[i]!) * (1 - Math.exp(-dt / (s.walks ? 0.03 : 0.015)));
+        const stays = drift < (round && mode[1 - i] !== HELD ? SWINGS : slow);
         if (by < DOWN && (s.walks ? stays : !comes))
           this.hold(i, ax + wx[i]!, az + wz[i]!, s.yaw + this.turn[i]!);
       }
@@ -276,7 +275,8 @@ export class Plant {
     let worst = -1,
       most = 1;
     for (let i = 0; i < 2; i += 1) {
-      if (mode[i] !== HELD) continue;
+      // Not while the other one is still in the air.
+      if (mode[i] !== HELD || mode[1 - i] === FREE) continue;
       const need =
         Math.hypot(wx[i]!, wz[i]!) / STEP + Math.abs(this.turn[i]!) / TWIST;
       if (need > most) {

@@ -1107,3 +1107,6 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Tasks bring points** (learning 20, exploring 30, the others 10), each one once until the campus is left. The amounts are a guess. **Jummah brings none and is not counted** in the progress of the day, and women do not see it on this page.
 - **A closed task can be reached:** the page sets the clock to the hour it opens (this changes to the fast day, because Lahore time cannot be moved).
 - **On a slow line** the letters and the first picture come before the program of the campus and all other pictures (`first-seen.ts`), but nothing waits longer than 6 seconds.
+- **Setting off at a run** the legs take up the real speed at once (`PICK_UP`), and the last 4 % of a leg's length are stretched slowly (`SNAP`), so that no knee snaps.
+- **After a jump** the deep crouch of the clip is not played any more: the body goes on down as fast as it fell, into the knees, over feet that stay (`land` in `people.ts`).
+- **Turning back at a run** the body gathers its turn (`Facing`) and goes round on the ball of the foot that is down; the free foot is lifted over the ground.

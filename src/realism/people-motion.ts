@@ -126,8 +126,13 @@ const RUN_ON = 0.5;
  */
 const JOG_FROM = 1.9,
   JOG_FULL = 2.4;
-/** Fastest change of pace shown (m/s per second), and how much faster a runner brakes: with short quick steps. */
+/**
+ * Fastest change of pace shown (m/s per second): the body really sets off so fast, and
+ * legs that lag behind it whirl and snap. Slower paces, and how much faster a runner
+ * brakes: with short quick steps.
+ */
 const PICK_UP = 18,
+  LET_UP = 9,
   BRAKES = 1.4;
 /** From walking to running and back takes arms and legs at least so long (s). */
 const CHANGES = 0.2;
@@ -467,7 +472,7 @@ export class PersonMotion {
       const off = distance / dt - this.speed;
       const quick = off < 0 ? 1 + BRAKES * this.style.drive : 1;
       const change = off * Math.min(1, dt * 9 * quick);
-      const most = PICK_UP * quick * dt;
+      const most = (off < 0 ? LET_UP * quick : PICK_UP) * dt;
       this.speed += Math.min(Math.max(change, -most), most);
       // Whoever sets off hard is through the speeds between in a moment; the arms are not.
       const jog = between(this.speed / this.scale, JOG_FROM, JOG_FULL);

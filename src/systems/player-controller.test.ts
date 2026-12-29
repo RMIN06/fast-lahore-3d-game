@@ -15,6 +15,7 @@ import {
   cameraArmLength,
   DEFAULT_PLAYER,
   faceWay,
+  Facing,
   FixedStepper,
   FreeWalk,
   PlayerController,
@@ -329,6 +330,24 @@ describe('free walk', () => {
     expect(most).toBeLessThan(10.01);
     // The short way round.
     expect(faceWay(3, -3, DT)).toBeGreaterThan(3);
+  });
+
+  test('a body with weight gathers its turn and slows it down, and does not turn too far', () => {
+    for (const dt of [1 / 30, 1 / 60, 1 / 144]) {
+      const body = new Facing();
+      let yaw = 0,
+        far = 0,
+        t = 0;
+      for (; t < 0.8; t += dt) {
+        const before = body.spin;
+        yaw = body.step(yaw, 3, dt, true);
+        far = Math.max(far, yaw);
+        expect(Math.abs(body.spin - before)).toBeLessThan(130 * dt + 1e-6);
+        if (Math.abs(t - 0.45) < dt / 2) expect(yaw).toBeGreaterThan(2.7);
+      }
+      expect(yaw).toBeCloseTo(3, 1);
+      expect(far).toBeLessThan(3.12);
+    }
   });
 
   test('the capsule gathers speed, stops within reach, and keeps no speed against a wall', () => {
