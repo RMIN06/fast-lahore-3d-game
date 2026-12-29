@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { PerspectiveCamera } from 'three';
 import { smear } from '../fx/lens';
+import { clearTo } from '../realism/clear-view';
 import { fx } from '../fx/screen';
 import { FOV } from '../state/camera-store';
 import { physicsRef, useMiniGameStore } from '../state/minigame-store';
@@ -239,6 +240,7 @@ export class RideCamera {
       this.pivot[1] + dir[1] * arm + up,
       pz + dir[2] * arm,
     );
+    if (sitting) clearTo(arm, now.feet[1] + 1.2);
     camera.rotation.set(
       look.pitch - Math.atan2(up, Math.max(1, arm)),
       look.yaw,

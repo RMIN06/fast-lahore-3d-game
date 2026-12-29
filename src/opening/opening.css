@@ -295,14 +295,21 @@
   color: #ffffffb8;
 }
 
-/* What they say */
+/* What they say, in the black bar: it can be read whatever the picture shows. */
 .opening-line {
   position: absolute;
   right: 0;
-  bottom: 13.5vh;
+  bottom: 0;
   left: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: center;
+  justify-content: center;
+  height: 11.5vh;
   margin: 0;
-  font-size: clamp(19px, 1.75vw, 30px);
+  font-size: min(3.5vh, 1.9vw);
+  line-height: 1.25;
   text-align: center;
   text-shadow:
     0 0 3px #000,
@@ -319,6 +326,8 @@
   color: #fff;
 }
 .opening-line small {
+  grid-column: 1 / -1;
+  margin: 0;
   color: #ffffffd9;
 }
 

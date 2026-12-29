@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { air, HAZE_GLSL, LAMP_GLSL, TORCH_GLSL } from './atmosphere';
+import { CLEAR_VIEW, clearView } from './clear-view';
 import type { LeafCut } from './leaves-out';
 import { patch } from './materials';
 import info from './plants-layers.json';
@@ -219,7 +220,8 @@ const CORNER_LIGHT = /* glsl */ `
   float part = aux.z, leafy = step(0.5, part), hollow = tint.a;
   vec3 n = normalize(vNormal), lampN = inverseTransformDirection(n, viewMatrix);
   vFogWorld = cameraPosition + mvPosition.xyz * mat3(viewMatrix);
-  vPart = aux.xz; vPuv = uv; vTint = vec4(tint.rgb * 2.0, hollow);
+  // Twigs count as wood everywhere, but 0.25 tells them from the trunk (clear-view.ts).
+  vPart = vec2(aux.x, part < 0.5 && aux.y > 2.5 ? 0.25 : part); vPuv = uv; vTint = vec4(tint.rgb * 2.0, hollow);
   #ifdef USE_INSTANCING_COLOR
   // The colour of a single plant is meant for its leaves: wood takes only the usual small differences.
   vTint.rgb *= part < 0.5 ? min(instanceColor, vec3(1.3)) : instanceColor;
@@ -315,12 +317,12 @@ varying vec3 vViewPosition, vNormal;
 ${CORNER_PARS}
 ${LEAF_AT}
 #include <shadowmap_pars_fragment>
-uniform vec4 uRoomAt, uRoomSize; uniform float uRoomTop;
+uniform vec4 uRoomAt, uRoomSize; uniform float uRoomTop; uniform vec2 uClear;
 #ifdef USE_FOG
 uniform float uDay; uniform vec4 uTorch, uTorchDir; uniform sampler2D uTorchMap; uniform mat4 uTorchAt; uniform float uTorchShade;
 #endif
 #define vW (cameraPosition - vViewPosition * mat3(viewMatrix))
-void main() {
+void main() {${CLEAR_VIEW}
   if (uRoomTop > 0.0) ${ROOM_CUT}
   float tile = vPart.x, part = vPart.y, leafy = step(0.5, part), hollow = vTint.a;
   vec4 leaf = leafAt(vPuv, tile);
@@ -381,7 +383,7 @@ export function plantMaterial(): THREE.MeshStandardMaterial {
   }));
   softEdges(m);
   patch(m, 'plant', (s) => {
-    Object.assign(s.uniforms, leafUniforms(), room);
+    Object.assign(s.uniforms, leafUniforms(), room, clearView);
     s.vertexShader = s.vertexShader
       .replace(
         '#include <common>',

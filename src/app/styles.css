@@ -52,6 +52,7 @@
   /* The side: from the left edge to the seam, and the room its words keep. */
   --side-w: 690px;
   --cover: 345px;
+  --cover-half: 180px;
   --ui-edge: 56px;
   --ui-free: 150px;
   --ui-title: 62px;
@@ -83,6 +84,8 @@
 @media (max-width: 1000px) {
   :root {
     --side-w: 460px;
+    --cover: 172px;
+    --cover-half: 86px;
     --ui-edge: 24px;
     --ui-free: 76px;
   }
@@ -451,14 +454,21 @@ input[type='range']::-moz-range-thumb {
   /* Its last shadow hides the list around the button. */
   box-shadow:
     0 0 0 6px var(--kit),
-    180px 0 0 6px var(--kit),
+    var(--cover-half) 0 0 6px var(--kit),
     var(--cover) 0 0 6px var(--kit),
     0 34px 0 6px var(--kit),
-    180px 34px 0 6px var(--kit),
+    var(--cover-half) 34px 0 6px var(--kit),
     var(--cover) 34px 0 6px var(--kit),
     0 -10px 10px 4px var(--kit),
-    180px -10px 10px 4px var(--kit),
+    var(--cover-half) -10px 10px 4px var(--kit),
     var(--cover) -10px 10px 4px var(--kit);
+}
+@media (max-height: 600px) {
+  .panel > button:last-child {
+    min-height: 38px;
+    margin-top: 12px;
+    font-size: 18px;
+  }
 }
 .panel fieldset,
 .time-panel fieldset,
@@ -1332,6 +1342,21 @@ input[type='range']::-moz-range-thumb {
 }
 .time-panel__row button.primary {
   min-height: 44px;
+}
+@media (max-height: 600px) {
+  .time-panel h2 {
+    margin-bottom: 6px;
+  }
+  .time-panel label,
+  .time-panel__row label {
+    margin: 6px 0;
+  }
+  .time-panel :is(select, input) {
+    height: 36px;
+  }
+  .time-panel button {
+    min-height: 36px;
+  }
 }
 .time-panel [role='alert'] {
   color: var(--blush);

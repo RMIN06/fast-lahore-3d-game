@@ -918,6 +918,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Light shafts, motion blur and soft background only on "High" and "Ultra"** (`src/realism/lens-pass.ts`), one pass that is skipped when nothing is asked for. A game asks with `smear` or `focusOn` (`src/fx/lens.ts`) in every picture. Today only fast driving does.
 - **Motion blur and soft background are off for people whose computer asks for less motion,** and there is a switch in the settings.
 - **The mirror of wet ground, pools and polished floors existed already** and stayed. Screen-space reflection was not tried: the mirror already shows more than that could.
+- **Leaves never fill the picture behind a car** (`src/realism/clear-view.ts`): leaves, twigs and high branches nearer to the camera than the vehicle dissolve in a fixed pattern of points, on foot in third person only the last metre. Trunks, low plants and all shadows stay. With the own eyes and the free camera nothing changes.
 ## Futsal feels like the big football games — 2026-12-29
 
 - **The keys stay, holding them gives more:** J tapped plays to the feet, J held plays into the run (the ring runs ahead to the place). K let go early bends the ball with the inside of the foot, later it is hit with the laces and dips. Space while J or K is held lifts the ball.
@@ -956,3 +957,4 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Colours, times and slabs are variables** at the head of `src/app/styles.css`. The old names point to the new ones, so that signs in other areas fit without a change there.
 - **The first keys come in three steps** (look and walk, then E and V, then phone and Esc), and the display steps back while a page is open.
 - **The last night, second cut:** the same story and texts, about ten seconds shorter. The camera has a weight (a spring without swinging) and is in the movement right after a cut. The messages are on a phone. The film ends in the eyes of the player and its bars open into play, without black.
+- **The last night is never lost to a slow computer:** it waits as long as the walking map is being made (up to four minutes; before, 25 seconds) and asks up to six times for its file. It is given up only when there is no place for it.
