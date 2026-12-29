@@ -24,13 +24,10 @@
 .other-hour .hud-time {
   visibility: hidden;
 }
-.other-hour .world-plate {
-  top: 20px;
-}
 
 .world-plate {
   position: absolute;
-  top: 104px;
+  top: var(--hud-edge);
   left: var(--hud-edge);
   width: 244px;
   zoom: var(--ui, 1);
@@ -531,14 +528,12 @@
   color: #222;
   box-shadow: 0 8px 28px #0008;
 }
-/* The confidence has its place where the picture hangs: there it goes under it, and away from a page. */
-:root:has(.world-photo) .conduct {
-  top: 262px;
-  right: 24px;
-  left: auto;
+/* The DC notices and the news have the corner where the picture hangs: they go under it. */
+:root:has(.world-photo) .notices {
+  top: 270px;
 }
-:root:has(.world-brief) .conduct {
-  display: none;
+:root:has(.world-photo) .feed {
+  top: 374px;
 }
 .world-photo img {
   display: block;
@@ -593,7 +588,7 @@
 
 @media (max-height: 620px), (max-width: 900px) {
   .world-plate {
-    top: 78px;
+    top: 10px;
     left: 10px;
     width: 196px;
     padding: 7px 11px 9px;
