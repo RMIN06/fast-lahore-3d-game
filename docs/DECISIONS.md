@@ -1075,6 +1075,12 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **The mouse wheel zooms** (`src/state/zoom.ts`). On foot and driving it moves the camera, which still stops at walls. In games that lead their own camera it only changes the lens, so nothing about the game itself changes. Every one remembers its own.
 - **One board of carrom is a game.** It ends by itself three seconds after the last coin; the match to 25 over several boards is gone.
 - **The paper bridge has a table of its own** in the Drawing Labs (invented for the case, not a fact about the campus). Taking the case leads there.
+## Outside beside the photos (30 December 2026)
+
+- **Night:** the moon is brighter and soft, and `around` in `src/systems/sky.ts` adds an even light from all sides, so that faces turned away from the lamps can be read. It fades out before sunrise. Lamps reach 18 m.
+- **Lit windows** show a plain room behind the glass (ceiling lamps, walls, shelves), drawn by the shader without extra triangles. Which windows are lit is random.
+- **`fittings`** in `data/details/blocks.json` holds pipes, cables, boxes, cameras and lamps on the walls of blocks A and F (ids). Their places are read off the photos by eye; the south half of F's front repeats the north half.
+- Brick has soot, damp and salt; paths and car park are less red; the parked cars have more dark colours, as in the photos.
 ## 30 December 2026: the wardrobe
 
 - **Colours:** 24 for shirts and dresses, 24 for scarves, 12 for trousers, and a wheel of our own for any other. A colour is kept as `#rrggbb` and checked (`src/systems/wardrobe.ts`). Older saves have no clothes in them and look as before.
@@ -1093,3 +1099,11 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Down the stairs the body follows the foot on its way to the step;** before, it dropped when the foot was already there.
 - **A foot that is let go sets off from rest** (`people-feet.ts`), so the first step no longer snaps to the front.
 - **Whoever sits down puts the feet to the chair one after the other,** and the hands stay on top of the cloth on the way down and up (`people-lap.ts`).
+## Cards and pages in one look — 2026-12-30
+
+- **One family:** every card and page is written on the evening of the start screen (`--evening`, `--letters`, `--text` in `look.css`), without a box. The blue side with the seam stays with the ground games.
+- **The choice of a place, the result and the start card** are in `src/ui/cards`. Each game lives in the arch: students of the start screen, an own drawing (`drawn.tsx`) or the picture of the game.
+- **Won, lost, level or done** is worked out from the sentence and the numbers of the result (`outcome.ts`). A game that was left has no card any more, only one line for 3.6 seconds that takes no key and does not free the mouse.
+- **Tasks bring points** (learning 20, exploring 30, the others 10), each one once until the campus is left. The amounts are a guess. **Jummah brings none and is not counted** in the progress of the day, and women do not see it on this page.
+- **A closed task can be reached:** the page sets the clock to the hour it opens (this changes to the fast day, because Lahore time cannot be moved).
+- **On a slow line** the letters and the first picture come before the program of the campus and all other pictures (`first-seen.ts`), but nothing waits longer than 6 seconds.

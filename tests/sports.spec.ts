@@ -9,6 +9,7 @@ import {
   startFutsal,
   startNewGame,
   startRally,
+  putAway,
 } from './helpers';
 
 // The five sports in the real game: each is played from start to finish with
@@ -266,10 +267,7 @@ test('the long modes start, and Esc leaves nothing behind', async ({
     );
     // The panel is back in its place for other games.
     await expect(page.locator('html')).not.toHaveClass(/playing-/);
-    await page
-      .getByTestId('mg-result')
-      .getByRole('button', { name: 'Close' })
-      .click();
+    await putAway(page);
   }
   expect(errors).toEqual([]);
 });

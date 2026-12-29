@@ -209,10 +209,12 @@ export function Environment() {
         const [r, g, b] = l.middle,
           grey = 0.21 * r + 0.72 * g + 0.07 * b,
           k = 0.6 * l.day;
+        // At night it is the glow of the haze and the city. Rooms have their own light then.
+        const [ar, ag, ab] = inside ? [0, 0, 0] : l.around;
         hemisphere.current.color.setRGB(
-          r + (grey * 1.05 - r) * k,
-          g + (grey - g) * k,
-          b + (grey * 0.92 - b) * k,
+          r + (grey * 1.05 - r) * k + ar,
+          g + (grey - g) * k + ag,
+          b + (grey * 0.92 - b) * k + ab,
         );
         hemisphere.current.groundColor.setRGB(0.2, 0.17, 0.13);
         s.fill = inside
@@ -232,7 +234,9 @@ export function Environment() {
           : 0;
         // Moonlight comes from the whole bright sky around the moon as well: its shadows are never black.
         sun.current.shadow.intensity =
-          s.shade * (0.62 + 0.38 * Math.min(1, Math.max(0, l.strength - 0.6)));
+          s.shade *
+          (0.62 +
+            0.38 * l.day * Math.min(1, Math.max(0, l.strength - 0.6)));
       }
       const moved = Math.abs(skyMinutes() - s.reflected);
       s.since += 1;

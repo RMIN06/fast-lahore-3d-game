@@ -565,12 +565,12 @@
     "step": 2.72,
     "kinds": { "hatch": 0.36, "sedan": 0.29, "van": 0.21, "suv": 0.14 },
     "colours": {
-      "white": 0.46,
+      "white": 0.38,
       "silver": 0.21,
-      "black": 0.12,
-      "maroon": 0.08,
-      "grey": 0.1,
-      "blue": 0.05
+      "black": 0.18,
+      "maroon": 0.07,
+      "grey": 0.13,
+      "blue": 0.03
     },
     "rows": [
       {

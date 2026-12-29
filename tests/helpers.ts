@@ -214,3 +214,13 @@ export async function leaveCricket(page: Page): Promise<void> {
   await expect(page.getByTestId('mg-question')).toBeVisible();
   await page.getByRole('button', { name: 'Leave match' }).click();
 }
+
+/** Puts the card of the last game away; the line of one that was left goes by itself. */
+export async function putAway(page: Page) {
+  const card = page.getByTestId('mg-result');
+  await card
+    .getByRole('button', { name: 'Close' })
+    .click({ timeout: 4000 })
+    .catch(() => undefined);
+  await expect(card).toBeHidden();
+}

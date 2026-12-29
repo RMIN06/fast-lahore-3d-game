@@ -97,8 +97,7 @@ export function TasksTab() {
       <p className="panel__hint">
         {live &&
           'It is Lahore time now. To do something at another hour, press T and choose the fast day. '}
-        Finished tasks are ticked for this session only; nothing is kept or
-        scored.
+        What is done is ticked until you leave the campus.
       </p>
     </div>
   );

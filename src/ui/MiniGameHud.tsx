@@ -1,17 +1,14 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import type { MouseEvent } from 'react';
 import type { BoardHud, MiniGameHud as Hud } from '../minigames/types';
-import { WORLD_GAMES } from '../minigames/schema';
 import type { MiniGameId } from '../minigames/schema';
 import { useAppStore } from '../state/app-store';
 import { useConductStore } from '../state/conduct-store';
 import { useMiniGameStore } from '../state/minigame-store';
 import { useTaskStore } from '../state/task-store';
-import { keepsBest } from '../systems/best-results';
-import { DailyLine } from './DailyGoal';
+import { ResultCard } from './cards/ResultCard';
 import { KeysBar } from './KeysBar';
 import { MatchBoard } from './MatchBoard';
-import { useSide } from './side';
 import './minigame-hud.css';
 
 const ClassHud = lazy(() => import('./ClassHud'));
@@ -142,52 +139,7 @@ function GameHud() {
       </section>
     );
   if (!last || wasted || accident) return null;
-  return <Result last={last} />;
-}
-
-/** What came of the game: a band out of the left edge. */
-function Result({
-  last,
-}: {
-  last: NonNullable<ReturnType<typeof useMiniGameStore.getState>['last']>;
-}) {
-  const band = useSide<HTMLElement>('left');
-  return (
-    <section
-      ref={band}
-      className="minigame-hud minigame-hud--result"
-      role="status"
-      data-testid="mg-result"
-    >
-      <h2>{last.title}</h2>
-      <strong>{last.finished ? last.summary : 'You left the game.'}</strong>
-      {last.best && (
-        <p className="minigame-hud__best" data-testid="mg-best">
-          {last.best.isNew ? <b>New best!</b> : 'Your best so far:'}{' '}
-          {last.best.best.text}
-        </p>
-      )}
-      <DailyLine game={last.finished ? last.id : undefined} />
-      {last.details?.map((line) => (
-        <p key={line}>{line}</p>
-      ))}
-      {!last.details && !WORLD_GAMES.has(last.id) && !keepsBest(last.id) && (
-        <p className="panel__hint">The score of this game is not kept.</p>
-      )}
-      {last.mode !== undefined && (
-        <button
-          className="primary"
-          data-testid="mg-again"
-          onClick={() => useMiniGameStore.getState().start(last.id, last.mode!)}
-        >
-          Play again
-        </button>
-      )}{' '}
-      <button onClick={() => useMiniGameStore.setState({ last: undefined })}>
-        Close
-      </button>
-    </section>
-  );
+  return <ResultCard last={last} />;
 }
 
 /** Questions before a game and its pause: a menu for the mouse and the keys. */

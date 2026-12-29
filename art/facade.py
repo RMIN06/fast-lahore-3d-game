@@ -34,7 +34,7 @@ def lin(code):
 
 
 PAINT = {k: lin(v) for k, v in {
-    "white": "eceae3", "trim": "f3f1ea", "cream": "e9dfcd", "panel": "c6cbbf", "dark": "1d1b1a", "steel": "a9adb0", "grey": "7f8386",
+    "white": "eceae3", "trim": "f3f1ea", "cream": "e9dfcd", "panel": "a7aca0", "dark": "1d1b1a", "steel": "a9adb0", "grey": "7f8386",
     "navy": "1a1a70", "yellow": "e6c61c", "pipe": "8a4033", "pvc": "c9c8c2", "rail": "5b251c", "roof": "b7ada0", "concrete": "a9a49a",
     "sand": "b5654e", "tank": "e2e5e6", "tankblue": "2c5a94", "inlay": "2c3338", "coping": "8e5a48", "frame": "2a2522",
     "pink": "bd7f6c", "lintel": "c79a85",
@@ -364,8 +364,16 @@ def tracery(w, mat, pts, xs, y, t, col=1.0):
 
 
 # ---------------------------------------------------------------- windows
-def pane(w, pts, y, lit=0.3, mat="glass"):
+LIT = 0.44  # share of the windows behind which somebody has left the light on in the evening (a guess)
+
+
+def pane(w, pts, y, lit=LIT, mat="glass"):
     put("glass_lit" if RNG.random() < lit else mat, w.m, [(x, y, z) for x, z in pts], (0, -1, 0))
+
+
+def cloth(v, on):
+    """Colour of the blinds (0, 0.5 or 1) and whether a light burns behind them at night, in one number for the shader."""
+    return v * 0.88 + (0.12 if on else 0.0)
 
 
 def frame_bar(w, x0, x1, z0, z1, y, dark):
@@ -377,8 +385,9 @@ def rect_window(w, cx, sill, W, head, y, blinds=0.4, dark=False):
     """Glass (some with blinds) in an aluminium frame: a fixed light above two sliding ones."""
     x0, x1, mid = cx - W / 2, cx + W / 2, sill + (head - sill) * 0.7
     if RNG.random() < blinds:
-        w.tiles(BLIND, x0, x1, sill, mid, y, var=RNG.choice((0.0, 0.0, 0.5, 1.0)))
-        pane(w, rect(cx, mid, W, head - mid), y)
+        v, on = RNG.choice((0.0, 0.0, 0.5, 1.0)), RNG.random() < LIT
+        w.tiles(BLIND, x0, x1, sill, mid, y, var=cloth(v, on))
+        pane(w, rect(cx, mid, W, head - mid), y, 2.0 if on else -1.0)
     else:
         pane(w, rect(cx, sill, W, head - sill), y)
     f = y - 0.03
@@ -391,8 +400,9 @@ def rect_window(w, cx, sill, W, head, y, blinds=0.4, dark=False):
 def arch_window(w, pts, sill, y, blinds=0.35, bars=True, dark=False):
     r, cx, zs = (pts[0][0] - pts[-1][0]) / 2, (pts[0][0] + pts[-1][0]) / 2, pts[0][1]
     if RNG.random() < blinds:
-        w.tiles(BLIND, cx - r, cx + r, sill, zs, y, var=RNG.choice((0.5, 0.5, 1.0, 0.0)))
-        pane(w, pts, y)
+        v, on = RNG.choice((0.5, 0.5, 1.0, 0.0)), RNG.random() < LIT
+        w.tiles(BLIND, cx - r, cx + r, sill, zs, y, var=cloth(v, on))
+        pane(w, pts, y, 2.0 if on else -1.0)
     else:
         pane(w, [(cx - r, sill), (cx + r, sill), *pts], y)
     f = y - 0.03
@@ -413,7 +423,7 @@ def sill_course(w, cx, W, z, y0, y1):
 
 
 # ---------------------------------------------------------------- repeating bays
-def register(w, xs, n, pitch, reg, bands, lit=0.3, low_arch=False):
+def register(w, xs, n, pitch, reg, bands, lit=LIT, low_arch=False):
     """One row of recessed bays from z0 to z1 between xs and xs + n * pitch."""
     z0, z1 = reg["z"]
     hw, s1 = reg["recess"] / 2, QUOIN
@@ -695,6 +705,60 @@ def pipe(w, x, z0, z1, y=OUTER, r=0.045, col="pipe"):
             (math.cos((a + b) / 2), math.sin((a + b) / 2), 0), tint(col))
 
 
+def cable(w, pts, r=0.012, col="dark"):
+    """Thin loose cable through points (x, y, z) of the wall: three sides are enough."""
+    for a, b in zip(pts, pts[1:]):
+        d = (Vector(b) - Vector(a)).normalized()
+        u = d.cross(Vector((0, 1, 0)))
+        u = u.normalized() if u.length > 1e-3 else Vector((1, 0, 0))
+        v = d.cross(u)
+        ring = [u * math.cos(t) + v * math.sin(t) for t in (0.5, 2.6, 4.7)]
+        for k in range(3):
+            p, q = ring[k] * r, ring[(k + 1) % 3] * r
+            put("paint", w.m, [Vector(a) + p, Vector(a) + q, Vector(b) + q, Vector(b) + p], tuple(p + q), tint(col))
+
+
+def wall_box(w, x, z, y, s=0.09, col="trim"):
+    """Small junction box."""
+    w.box("paint", x - s, x + s, y - 0.06, y, z - s * 1.2, z + s * 1.2, tint(col, 0.9), skip="K")
+
+
+def fitting(w, f, x, L, flip):
+    """Pipes, cables, boxes and lamps screwed on a wall after it was built (`fittings` in blocks.json). x = place on the wall."""
+    kind, y = f["kind"], OUTER
+    z0, z1 = f.get("z", (0.0, 0.0))
+    if kind == "conduit":
+        pipe(w, x, z0, z1, y, f.get("r", 0.03), f.get("col", "steel"))
+        for k in range(1, int((z1 - z0) / 1.6) + 1):  # clips
+            z = z0 + k * 1.6
+            w.box("paint", x - 0.055, x + 0.055, y - 0.02, y, z, z + 0.04, tint("grey", 0.7), skip="KTB")
+    elif kind == "sag":  # hangs from x to x + span
+        span, n = f["span"] * (-1 if flip else 1), 9
+        cable(w, [(x + span * k / n, y - 0.03, z0 + (z1 - z0) * k / n - f["sag"] * 4 * (k / n) * (1 - k / n)) for k in range(n + 1)])
+    elif kind == "bundle":  # loose cables down a corner
+        for j in range(f["n"]):
+            wob = [0.05 * math.sin(k * 1.7 + j * 2.1) + 0.035 * j for k in range(9)]
+            cable(w, [(x + wob[k], y - 0.03 - 0.012 * (j % 2), z1 + (z0 - z1) * k / 8) for k in range(9)], 0.011, ("dark", "grey", "dark")[j % 3])
+    elif kind == "box":
+        wall_box(w, x, z0, y)
+    elif kind == "cctv":
+        cctv(w, x, z0, y)
+    elif kind == "post":  # small lamp on a steel stub at the lip of a cornice that leans `out` metres over the wall
+        w.box("paint", x - 0.09, x + 0.09, -f["out"], 0.18 - f["out"], z0, z0 + 0.03, tint("steel", 0.6), skip="B")
+        w.box("paint", x - 0.025, x + 0.025, 0.065 - f["out"], 0.115 - f["out"], z0, z0 + 0.34, tint("steel", 0.7), skip="B")
+        floodlight(w, x, z0 + 0.34, 0.1 - f["out"])
+    elif kind == "flood":  # on a short arm over the parapet
+        w.box("paint", x - 0.03, x + 0.03, y - 0.05, y, z0 - 0.5, z0, tint("steel", 0.7), skip="K")
+        floodlight(w, x, z0, y - 0.1)
+    elif kind == "ac":  # outdoor unit on two brackets, with its pipe up to the window
+        for a in (-0.3, 0.3):
+            w.box("paint", x + a - 0.02, x + a + 0.02, y - 0.42, y, z0 + 0.06, z0 + 0.1, tint("dark"), skip="K")
+        ac_unit(w, x, y - 0.04, z0, 0.95)
+        cable(w, [(x + 0.4, y - 0.1, z0 + 0.4), (x + 0.6, y - 0.03, z0 + 0.55), (x + 0.6, y - 0.03, z0 + 1.3)], 0.022, "trim")
+    else:
+        raise ValueError(f"fitting {kind}")
+
+
 FONT_CACHE = {}
 
 
@@ -770,7 +834,7 @@ def urn(w, x, y, z):
     """White marble urn on a foot."""
     g = smooth_group()
     prof = [(0.2, 0), (0.2, 0.07), (0.09, 0.13), (0.08, 0.2), (0.2, 0.32), (0.29, 0.5), (0.31, 0.72), (0.36, 0.8), (0.36, 0.84), (0.28, 0.84), (0.26, 0.76)]
-    lathe(w.at(x, y, z), "paint", prof, 12, tint("white", 0.9), g)
+    lathe(w.at(x, y, z), "marble", prof, 12, 0.92, g)
 
 
 def lathe(w, mat, prof, n, col, g):

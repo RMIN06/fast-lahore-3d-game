@@ -108,7 +108,8 @@ test('the floodlights make the ground bright and leave the campus as it was', as
       `M23 night ${name}: ground ${seen[name].ground.toFixed(3)}, sky ${seen[name].sky.toFixed(3)}, ${calls.at(-1)} calls, ${await count(page, 'fps')} fps`,
     );
   }
-  expect(seen.lit.ground / seen.dark.ground).toBeGreaterThan(2.5);
+  // 2.5 until the dark campus itself got lighter (30 December 2026).
+  expect(seen.lit.ground / seen.dark.ground).toBeGreaterThan(2);
   expect(Math.abs(seen.lit.sky - seen.dark.sky)).toBeLessThan(0.12);
   expect(calls[1]! - calls[0]!).toBeLessThanOrEqual(3);
   // Nothing of the light stays behind.
