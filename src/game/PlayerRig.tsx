@@ -39,6 +39,7 @@ import {
 import { DEFAULT_AVATAR } from '../systems/save';
 import { useOpeningStore } from '../opening/store';
 import { toggledMode, usePlayerStore } from '../state/player-store';
+import { zoomStep } from '../state/zoom';
 import { useClockStore, gameClock } from '../state/clock-store';
 import { PAUSING, useAppStore } from '../state/app-store';
 import type { Overlay } from '../state/app-store';
@@ -808,17 +809,19 @@ export function PlayerRig() {
         pivot[0] = head[0] + rx * out;
         pivot[1] = head[1];
         pivot[2] = head[2] + rz * out;
+        const zoom = zoomStep('walk', Math.min(delta, 0.1));
         const arm = eye.reach(
           cameraArmLength(
             s.R,
             s.world,
             pivot,
             armWay,
-            CAMERA_FEEL.arm + CAMERA_FEEL.armRun,
+            (CAMERA_FEEL.arm + CAMERA_FEEL.armRun) * zoom,
             s.player.collider,
             ARM_MARGIN,
           ),
           delta,
+          zoom,
         );
         camera.position.set(
           pivot[0] + armWay[0] * arm,
