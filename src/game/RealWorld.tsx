@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
   DepthTexture,
+  DirectionalLight,
   HalfFloatType,
   UnsignedIntType,
   Vector2,
@@ -30,6 +31,7 @@ import { useClockStore } from '../state/clock-store';
 import { film as filmPass } from '../state/film';
 import { powerAt, pretend, skyMinutes } from '../state/pretend';
 import { air } from '../realism/atmosphere';
+import { StillShadows } from '../realism/cull/still-shadows';
 import { onlyValidColours } from '../realism/glow';
 import { LensPass } from '../realism/lens-pass';
 import { nearestLamps } from '../realism/lamps';
@@ -273,6 +275,21 @@ export function RealWorld({ visible }: { visible: boolean }) {
   }, [gl, scene, camera]);
   useEffect(() => () => world?.dispose(), [world]);
 
+  // Shadows of what stands still are kept from picture to picture.
+  const still = useRef<StillShadows>(undefined);
+  useEffect(() => {
+    const sun = scene.children.find(
+      (o): o is DirectionalLight => o instanceof DirectionalLight,
+    );
+    if (!world || !sun) return;
+    const shadows = new StillShadows(gl, sun, world.group, world.moves, camera);
+    still.current = shadows;
+    return () => {
+      still.current = undefined;
+      shadows.dispose();
+    };
+  }, [gl, scene, camera, world]);
+
   // `step` changes what presetOf returns in Automatic.
   useEffect(() => world?.apply(quality), [world, quality, step]);
 
@@ -305,6 +322,10 @@ export function RealWorld({ visible }: { visible: boolean }) {
     const { gatesOpen } = useClockStore.getState();
     for (const gate of world.gates)
       swingGate(gate, Boolean(gatesOpen[gate.id]), delta);
+    if (still.current) {
+      still.current.stirred ||= world.stirred();
+      still.current.step(delta);
+    }
     timer.lamps -= delta;
     if (timer.lamps > 0) return;
     timer.lamps = 0.25;

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import type { Manifest, Solid, VehicleKind, VehicleSpot } from './manifest';
-import { splitByDistance } from './vehicles';
+import { splitByDistance, viewFirst } from './vehicles';
 
 const south = JSON.parse(
   readFileSync('public/world/south.json', 'utf8'),
@@ -144,4 +144,23 @@ describe('parked vehicles', () => {
     ]);
     expect(hits).toEqual([]);
   });
+});
+
+test('those in view come first and keep their order, nobody is lost', () => {
+  // Looking along +x with a quarter circle to each side.
+  const spots = new Float32Array([-20, 0, 30, 5, 10, 0, 0, -40, 50, -8, 2, 0]),
+    ids = Uint16Array.from([5, 2, 0, 1, 3, 4]);
+  const n = viewFirst(
+    ids,
+    6,
+    spots,
+    0,
+    0,
+    1,
+    0,
+    Math.PI / 4,
+    new Uint16Array(6),
+  );
+  expect(n).toBe(4);
+  expect([...ids]).toEqual([5, 2, 1, 4, 0, 3]);
 });

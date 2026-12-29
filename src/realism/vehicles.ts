@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { patch } from './materials';
+import { inWedge, wedge } from './plants-lod';
 import { loadFile } from '../world/downloads';
 import {
   VEHICLE_KINDS,
@@ -38,6 +39,8 @@ const SHADE: Record<VehicleKind, [number, number]> = {
 };
 /** The lists are sorted again after the camera has moved this far. */
 const STEP = 1.5;
+/** ... or has turned this far (cosine of 8 degrees; the wedge has 15 to spare on each side). */
+const TURNED = 0.99;
 
 /**
  * Sorts instances into near and far lists. `spots` holds x, z pairs; indices are
@@ -59,6 +62,33 @@ export function splitByDistance(
     if (dx * dx + dz * dz < limit * limit) near[n++] = i;
     else far[f++] = i;
   }
+  return n;
+}
+
+/**
+ * Moves the vehicles in the view wedge (see `inWedge`) to the front of the first `count` of `ids`;
+ * within both groups the order stays. Returns how many are in view. `spare`: as long as `ids`.
+ */
+export function viewFirst(
+  ids: Uint16Array,
+  count: number,
+  spots: Float32Array,
+  x: number,
+  z: number,
+  fx: number,
+  fz: number,
+  half: number,
+  spare: Uint16Array,
+): number {
+  let n = 0,
+    rest = 0;
+  for (let i = 0; i < count; i++) {
+    const k = ids[i]!;
+    if (inWedge(spots[k * 2]! - x, spots[k * 2 + 1]! - z, REACH, fx, fz, half))
+      ids[n++] = k;
+    else spare[rest++] = k;
+  }
+  for (let i = 0; i < rest; i++) ids[n + i] = spare[i]!;
   return n;
 }
 
@@ -237,6 +267,9 @@ interface Row {
   far: THREE.InstancedMesh;
   nearIds: Uint16Array;
   farIds: Uint16Array;
+  /** How many the lists hold in all; the first ones, `mesh.count`, are in view. */
+  nearAll: number;
+  farAll: number;
 }
 
 export interface VehicleField {
@@ -266,6 +299,8 @@ export interface VehicleField {
   back: (index: number) => void;
   /** All of them back in their places. */
   home: () => void;
+  /** Goes up whenever one stands elsewhere than before. */
+  changes: number;
 }
 
 /** The parked vehicles of the campus that is on the screen now. */
@@ -300,7 +335,10 @@ export function makeVehicles(
   group.name = 'vehicles';
   const rows: Row[] = [];
   const last = new THREE.Vector3(1e9, 0, 0),
-    eye = new THREE.Vector3();
+    eye = new THREE.Vector3(),
+    ahead = new THREE.Vector3(),
+    looked = new THREE.Vector3(),
+    spare = new Uint16Array(spots.length);
   if (!spots.length)
     return {
       group,
@@ -312,6 +350,7 @@ export function makeVehicles(
       move: () => {},
       back: () => {},
       home: () => {},
+      changes: 0,
     };
 
   // Everything shares one bounding sphere, so culling stays right while the lists change.
@@ -364,6 +403,7 @@ export function makeVehicles(
     mesh: THREE.InstancedMesh,
     ids: Uint16Array,
     count: number,
+    inView: number,
     row: Row,
   ) => {
     const m = mesh.instanceMatrix.array,
@@ -373,7 +413,7 @@ export function makeVehicles(
       for (let j = 0; j < 16; j++) m[i * 16 + j] = row.matrices[k * 16 + j]!;
       for (let j = 0; j < 3; j++) c[i * 3 + j] = row.colours[k * 3 + j]!;
     }
-    mesh.count = count;
+    mesh.count = inView;
     mesh.visible = count > 0;
     mesh.instanceMatrix.needsUpdate = true;
     mesh.instanceColor!.needsUpdate = true;
@@ -384,15 +424,37 @@ export function makeVehicles(
   const update = (camera: THREE.Camera) => {
     if (!rows.length) return;
     camera.getWorldPosition(eye);
-    if (eye.distanceToSquared(last) < STEP * STEP) {
+    camera.getWorldDirection(ahead);
+    if (
+      eye.distanceToSquared(last) < STEP * STEP &&
+      ahead.dot(looked) > TURNED
+    ) {
       if (!moved) return;
       moved = false;
       for (const row of rows) {
-        draw(row.near, row.nearIds, row.near.count, row);
-        draw(row.far, row.farIds, row.far.count, row);
+        draw(row.near, row.nearIds, row.nearAll, row.near.count, row);
+        draw(row.far, row.farIds, row.farAll, row.far.count, row);
       }
       return;
     }
+    looked.copy(ahead);
+    const lens = camera as THREE.PerspectiveCamera,
+      half = lens.isPerspectiveCamera
+        ? wedge(lens.fov / lens.zoom, lens.aspect, ahead.y)
+        : Math.PI,
+      flat = Math.hypot(ahead.x, ahead.z) || 1,
+      seen = (ids: Uint16Array, count: number, row: Row) =>
+        viewFirst(
+          ids,
+          count,
+          row.at,
+          eye.x,
+          eye.z,
+          ahead.x / flat,
+          ahead.z / flat,
+          half,
+          spare,
+        );
     moved = false;
     last.copy(eye);
     for (const row of rows) {
@@ -408,8 +470,10 @@ export function makeVehicles(
         away = (i: number) =>
           (row.at[i * 2]! - eye.x) ** 2 + (row.at[i * 2 + 1]! - eye.z) ** 2;
       row.farIds.subarray(0, f).sort((a, b) => away(a) - away(b));
-      draw(row.near, row.nearIds, n, row);
-      draw(row.far, row.farIds, f, row);
+      row.nearAll = n;
+      row.farAll = f;
+      draw(row.near, row.nearIds, n, seen(row.nearIds, n, row), row);
+      draw(row.far, row.farIds, f, seen(row.farIds, f, row), row);
     }
   };
 
@@ -423,7 +487,7 @@ export function makeVehicles(
         const ids = spots.flatMap((s, i) => (s.kind === kind ? [i] : []));
         const mine = ids.map((i) => spots[i]!);
         if (!mine.length) continue;
-        const mesh = (name: string) => {
+        const mesh = (name: string, all: () => number) => {
           const source = gltf.scene.getObjectByName(name);
           if (!(source instanceof THREE.Mesh))
             throw new Error(`vehicles.glb has no mesh "${name}"`);
@@ -441,20 +505,20 @@ export function makeVehicles(
           m.castShadow = m.receiveShadow = true;
           m.matrixAutoUpdate = false;
           m.boundingSphere = sphere;
-          // The shared sphere spans every car park: ask again per vehicle in the shadow pass.
-          let all = 0;
+          // Those behind the viewer throw shadows as well. The shared sphere spans every car park: ask per vehicle.
+          let inView = 0;
           m.onBeforeShadow = (_r, _o, _c, lens) => {
-            all = m.count;
+            inView = m.count;
             view.setFromProjectionMatrix(
               lensView.multiplyMatrices(
                 lens.projectionMatrix,
                 lens.matrixWorldInverse,
               ),
             );
-            m.count = lastInside(m.instanceMatrix.array, all, view, ball);
+            m.count = lastInside(m.instanceMatrix.array, all(), view, ball);
           };
           m.onAfterShadow = () => {
-            m.count = all;
+            m.count = inView;
           };
           group.add(m);
           return m;
@@ -465,10 +529,12 @@ export function makeVehicles(
           at: new Float32Array(mine.flatMap((s) => [s.x, s.z])),
           matrices: new Float32Array(mine.length * 16),
           colours: new Float32Array(mine.length * 3),
-          near: mesh(kind),
-          far: mesh(`${kind}_far`),
+          near: mesh(kind, () => row.nearAll),
+          far: mesh(`${kind}_far`, () => row.farAll),
           nearIds: new Uint16Array(mine.length),
           farIds: new Uint16Array(mine.length),
+          nearAll: 0,
+          farAll: 0,
         };
         mine.forEach((s, i) => {
           stand(s);
@@ -495,12 +561,14 @@ export function makeVehicles(
       row.at[i * 2 + 1] = p?.z ?? s.z;
     }
     moved = true;
+    field.changes += 1;
   };
   const field: VehicleField = {
     group,
     ready,
     update,
     spots,
+    changes: 0,
     take(index) {
       const s = spots[index];
       if (!s) return;

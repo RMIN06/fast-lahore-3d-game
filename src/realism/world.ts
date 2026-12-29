@@ -250,6 +250,10 @@ export interface World {
   gates: Gate[];
   /** `indoors`: the camera is inside a building. */
   update: (camera: THREE.Camera, indoors?: boolean) => void;
+  /** What moves by itself; all else in the group stands still. */
+  moves: ReadonlySet<THREE.Object3D>;
+  /** Has anything that stands still come, gone or been moved since the last time somebody asked? */
+  stirred: () => boolean;
   /** Change the amount of detail while the game runs. */
   apply: (q: WorldQuality) => void;
   /**
@@ -366,6 +370,7 @@ export async function loadWorld(
     onMade?.(thing);
   const loaded = (await models).filter((p) => p !== undefined);
   const gates = (await leaves).filter((g) => g !== undefined);
+  const birds = makeBirds();
   group.add(
     ...loaded.map((p) => p.group),
     ...gates.map((g) => g.group),
@@ -373,7 +378,7 @@ export async function loadWorld(
     grass,
     pools.group,
     vehicles.group,
-    makeBirds(),
+    birds,
     cat.group,
   );
   // Lamps of the cafe hang under its roofs: no glow there.
@@ -386,7 +391,9 @@ export async function loadWorld(
     new Map(loaded.flatMap((p) => (p.lod ? [[p.name, p.lod.far]] : []))),
   );
   group.add(farBlocks.group);
-  let gone = false;
+  let gone = false,
+    stirs = true,
+    vehicleChanges = 0;
   const world: World = {
     group,
     parts: new Map(loaded.map((p) => [p.name, p])),
@@ -395,6 +402,13 @@ export async function loadWorld(
     grass,
     lamps: mergeLamps(all('lamps')),
     gates,
+    moves: new Set([...gates.map((g) => g.group), birds, cat.group]),
+    stirred: () => {
+      const now = stirs || vehicles.changes !== vehicleChanges;
+      stirs = false;
+      vehicleChanges = vehicles.changes;
+      return now;
+    },
     update: (camera, indoors = false) => {
       plants.update(camera);
       vehicles.update(camera);
@@ -421,6 +435,7 @@ export async function loadWorld(
           swapped = true;
         }
       }
+      stirs ||= swapped;
       if (swapped)
         farBlocks.show(
           new Set(
@@ -435,6 +450,7 @@ export async function loadWorld(
       pools.update(camera);
     },
     apply: (n) => {
+      stirs = true;
       plants.setDetail?.(n.plants);
       pools.setMirror(n.mirror);
       grass.visible = n.grass > 0;
