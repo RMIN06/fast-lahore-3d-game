@@ -10,6 +10,7 @@ import {
   Vector3,
 } from 'three';
 import type { Camera, Object3D } from 'three';
+import type { VehicleKind } from './manifest';
 
 // The soft dark where something stands on the ground. The sun's shadow says where the light
 // comes from; this says that a shoe touches the floor, in the shade, at noon, at night and on
@@ -34,6 +35,15 @@ export interface ShadeBody {
 
 /** Everybody who was drawn or moved; whoever is not in a scene any more drops out. */
 export const shadeBodies = new Set<ShadeBody>();
+
+/** Length and width of the soft shade under each kind. */
+export const VEHICLE_SHADE: Record<VehicleKind, [number, number]> = {
+  hatch: [4.0, 2.0],
+  sedan: [4.95, 2.1],
+  van: [3.8, 1.85],
+  suv: [4.75, 2.2],
+  bike: [1.9, 0.6],
+};
 
 /** Vehicles that are no longer parked (parked ones have their own, src/realism/vehicles.ts). */
 const vehicles = new Map<Object3D, readonly [number, number]>();

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { loadVehicle, SHADE } from '../realism/vehicles';
-import { shadeVehicle } from '../realism/contact-shade';
+import { loadVehicle } from '../realism/vehicles';
+import { shadeVehicle, VEHICLE_SHADE } from '../realism/contact-shade';
 import type { VehicleKind } from '../realism/manifest';
 import { Bikes } from '../minigames/parkingpuzzle/bike';
 import { makeCabin, makeSteering, wheelPlace } from './cabin';
@@ -733,7 +733,7 @@ export class Garage {
     }
     this.root.add(model.group);
     // A parked one has its shade from the car park; this one takes its own with it.
-    shadeVehicle(model.group, ...SHADE[kind]);
+    shadeVehicle(model.group, ...VEHICLE_SHADE[kind]);
     return model;
   }
 
