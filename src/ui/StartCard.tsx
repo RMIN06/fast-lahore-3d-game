@@ -9,6 +9,7 @@ import { useAppStore } from '../state/app-store';
 import { sessionRef, useMiniGameStore } from '../state/minigame-store';
 import { freeMouse } from '../state/mouse-lock';
 import { TutorialButton } from '../tutorials/TutorialButton';
+import { DailyLine } from './DailyGoal';
 import { useTutorialStore } from '../tutorials/store';
 import { CapRow } from './Keycaps';
 import { rowsOf } from './keys-parse';
@@ -132,6 +133,7 @@ function Card() {
     <Sign title={name} label={name} testId="start-card">
       {card.picture && <Picture src={card.picture} />}
       <p data-testid={ways.length ? 'mg-question' : undefined}>{card.goal}</p>
+      <DailyLine game={id} />
       <Keys keys={card.keys} />
       {id && <TutorialButton id={id} />}
       {ways.length > 1 && (

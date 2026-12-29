@@ -967,6 +967,13 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **By day a match alone begins in the late afternoon** (16:02, sun between long shadows, lamps on). Later the trees put the whole ground into the shade. "As outside" and the night are still there, and friends keep their three lights.
 - **The front row has chairs.** People get up at a six (nine of ten), at a wicket (six) and at a four (a third), some early and some late. Between the balls some wave, look at the phone or walk over to others. After the first half and at the end some go home along the rope; they stop at the last group, because behind them is the wall.
 - **The mown stripes are one see-through sheet** over the grass of the campus (`grass.ts`): one draw call, no texture.
+## Slow replays and one goal a day — 2026-12-29
+
+- **A replay shows what was drawn, it does not play the ball again.** `src/minigames/sports/tape.ts` keeps the last seconds as numbers (every joint, the ball, stumps, nets) in memory that is taken once; `sports/replay.ts` shows them slowly from two places. So hands, ball and net are the same as in the match, whatever the rules of the game are.
+- **Only alone.** Rooms play as before: futsal with its short repeat, cricket with the ball played again. How a room could show the same replay to all stands at the head of `sports/replay.ts`: the leader sends only the moment and the angles, for every page has its own tape.
+- **Any key ends it at once and is not heard by the match.** F keeps a picture in Photos, O switches replays off, the pause menu switches them on again. After a review in cricket there is none, because everybody has just seen it.
+- **Left out:** the penalties after a draw.
+- **One goal a day** (`data/daily.json`, `src/systems/daily.ts`) comes from the date in Pakistan, without a server. Only the best of today is kept, and it is forgotten tomorrow: no streak, no points, no reminder. The news names it once a day, after 40 s of calm walking and never in a prayer place. What is played with friends does not count.
 ## Menus of the campus: glass, tiles, one step back — 2026-12-29
 
 - **The blue side with the seam belongs to the ground games now.** All other menus are rounded cards in the colours of `src/ui/look.css`. Marigold is the one next step and the focus, rose is the way, white is what is chosen. `src/ui/side.ts` knows both families, so a card never counts as the side of a match.

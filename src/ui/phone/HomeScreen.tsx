@@ -11,6 +11,7 @@ import { friendMessages } from '../../systems/tasks';
 import { DAYS } from '../../systems/time';
 import { clock } from '../../systems/timetable';
 import { WEATHERS } from '../../systems/weather';
+import { DailyOnPhone } from '../DailyGoal';
 import { PhoneIcon } from '../PhoneIcon';
 import { skyPicture } from '../sky-colors';
 import { PHONE_APPS } from './apps';
@@ -91,6 +92,7 @@ function Today() {
             : `Now: ${next.course}, ${next.room}`
           : 'No more classes today'}
       </p>
+      <DailyOnPhone />
     </div>
   );
 }
