@@ -71,11 +71,14 @@ const RAIN_SPEED = 3.05,
   /** When it stops they wait a little to see whether it is over (s). */
   DRY_SEEN = [5, 35] as const;
 /** Friends who go the same way within this time leave together (s, and at most minutes) … */
-const TOGETHER = 45,
+const TOGETHER = 70,
   TOGETHER_MOST = 3,
   /** … when they are this near and so are the places they go to (m); so many with one. */
-  TOGETHER_NEAR = 5,
+  TOGETHER_NEAR = 7,
   TOGETHER_GOAL = 9,
+  /** Another place on the same way will do too: they part where the ways do. */
+  SAME_WAY = 32,
+  FLOOR_APART = 9,
   MATES = 2;
 /** Side by side: a hand's breadth between the shoulders; one behind the other in a narrow place (m). */
 const BESIDE = 0.76,
@@ -86,7 +89,15 @@ const JOIN = 2.4,
   /** Everybody goes alone to the own chair from here on (m). */
   PART = 5;
 /** Whoever is ahead waits for friends so far behind (m). */
-const WAITS = [1.5, 8] as const;
+const WAITS = [1.5, 14] as const,
+  /** Who comes no metre further for this long lets go of the friend's side (s). */
+  HELD_UP = 2.4,
+  /** Whoever comes along from a circle of friends needs this long for the goodbye (s). */
+  GOODBYE = 9,
+  /** A friend who is ahead lets the other one come up from here on (m). */
+  AHEAD = 0.5,
+  /** … and nearly stops when they are further than this. */
+  WAITS_LONG = 4;
 /** Turning while walking (rad/s). */
 const TURN = 6.5;
 /** Somebody who stands is pushed this far at most before stepping back (m). */
@@ -174,6 +185,10 @@ export interface NpcState {
   lookAt: number;
   /** Friends are behind: slower until then. */
   waitsUntil: number;
+  /** Looks again at that time who of the two is ahead. */
+  asksAt: number;
+  /** They are far behind: nearly stands. */
+  waitsLong?: boolean;
   /** Comes earlier than planned, with a friend (minutes). */
   comes?: number;
   /** Runs for a lesson. */
@@ -209,6 +224,36 @@ const xyz = (p: Vec3) => ({ x: p[0], y: p[1], z: p[2] });
 /** Do they go to a lesson with a bell (Lahore time)? */
 const plansBell = (npc: NpcState) =>
   npc.day.activities[npc.index]?.bell !== undefined;
+
+/** How far along a way somebody is who walks on or beside it (m). */
+export function wayAlong(path: readonly Vec3[], [x, y, z]: Vec3): number {
+  let best = Infinity,
+    found = 0,
+    done = 0;
+  for (let i = 1; i < path.length; i += 1) {
+    const a = path[i - 1]!,
+      b = path[i]!;
+    const dx = b[0] - a[0],
+      dz = b[2] - a[2];
+    const long = Math.hypot(dx, dz);
+    const t = long
+      ? Math.min(
+          1,
+          Math.max(0, ((x - a[0]) * dx + (z - a[2]) * dz) / long ** 2),
+        )
+      : 0;
+    // Another floor is far away, even right above.
+    const away =
+      Math.hypot(a[0] + dx * t - x, a[2] + dz * t - z) +
+      3 * Math.abs(a[1] + (b[1] - a[1]) * t - y);
+    if (away < best) {
+      best = away;
+      found = done + long * t;
+    }
+    done += long;
+  }
+  return found;
+}
 
 export class NpcSim {
   npcs: NpcState[] = [];
@@ -421,6 +466,7 @@ export class NpcSim {
       wide: false,
       lookAt: 0,
       waitsUntil: 0,
+      asksAt: 0,
       rush: false,
       wet: this.raining,
       open: false,
@@ -651,17 +697,53 @@ export class NpcSim {
       if (
         Math.abs(other.position[1] - npc.position[1]) > 1 ||
         dist2(other.position, npc.position) > TOGETHER_NEAR ||
-        Math.abs(next.position[1] - npc.target[1]) > 1 ||
-        dist2(next.position, npc.target) > TOGETHER_GOAL
+        !this.sameWay(npc, next.position)
       )
         continue;
       other.lead = npc;
       other.side = mates ? -1 : 1;
       mates += 1;
-      const joins = minutes + (0.5 * mates) / this.minute;
+      // Among friends there is time to say goodbye to those who stay.
+      const byes = !comes && now?.kind !== 'class' ? GOODBYE : 0;
+      if (byes) {
+        npc.waitsUntil = this.elapsed + byes;
+        npc.waitsLong = true;
+      }
+      const joins = Math.min(at, minutes + (byes + 0.5 * mates) / this.minute);
       if (comes) other.comes = joins;
       else other.departAt = joins;
     }
+  }
+
+  /** How far apart two places are, stairs counted (m). */
+  private apart(a: Vec3, b: Vec3): number {
+    const floors = Math.abs(a[1] - b[1]) > 1 ? FLOOR_APART : 0;
+    return dist2(a, b) + floors;
+  }
+
+  /** Does this one walk most of the way to there? */
+  private sameWay(npc: NpcState, to: Vec3): boolean {
+    const apart = this.apart(npc.target, to);
+    if (apart <= TOGETHER_GOAL) return true;
+    return (
+      apart <= SAME_WAY &&
+      Math.min(dist2(npc.position, npc.target), dist2(npc.position, to)) >
+        apart + 2 * PART
+    );
+  }
+
+  /** Has the way of these two come to where it parts? */
+  private waysPart(npc: NpcState, lead: NpcState): boolean {
+    const apart = this.apart(lead.target, npc.target);
+    if (apart <= TOGETHER_GOAL + 3) return false;
+    return (
+      apart > SAME_WAY + 3 ||
+      Math.min(
+        dist2(lead.position, lead.target),
+        dist2(npc.position, npc.target),
+      ) <
+        apart + PART
+    );
   }
 
   /** Is there floor beside this one, and no wall in between? */
@@ -693,7 +775,7 @@ export class NpcSim {
     const left = dist2(npc.position, npc.target);
     if (
       (lead.status !== 'travel' && lead.status !== 'dwell') ||
-      dist2(lead.target, npc.target) > TOGETHER_GOAL + 3
+      this.waysPart(npc, lead)
     )
       npc.lead = undefined;
     const goes =
@@ -704,13 +786,11 @@ export class NpcSim {
       Math.abs(lead.position[1] - npc.position[1]) < 0.8 &&
       left > PART &&
       dist2(lead.position, lead.target) > PART - 1;
-    if (goes && !npc.beside && d > WAITS[0] && d < WAITS[1])
-      lead.waitsUntil = this.elapsed + 0.3;
     if (
       !goes ||
       d > (npc.beside ? LOSE : JOIN) ||
       lead.speed < 0.3 ||
-      npc.stalled > 0.8
+      npc.stalled > HELD_UP
     ) {
       if (!npc.beside) return false;
       npc.beside = false;
@@ -977,6 +1057,8 @@ export class NpcSim {
         npc.dueAt - (bell ? BELL_HURRY : this.real ? HURRY_REAL : HURRY_MARGIN);
     if (bell && npc.dueAt !== undefined && there > npc.dueAt) npc.rush = true;
     let speed = late ? HURRY_SPEED : WALK_SPEED;
+    if (npc.lead && !npc.beside && npc.lead.status === 'travel')
+      this.oneWaits(npc, npc.lead, left);
     if (npc.rush && left > RUN_ENDS) speed = RUN_SPEED;
     else if (
       npc.agent &&
@@ -988,13 +1070,30 @@ export class NpcSim {
     )
       speed = RAIN_SPEED;
     // Whoever is ahead waits for the others, who catch up.
-    else if (npc.waitsUntil > this.elapsed) speed *= 0.62;
+    else if (!late && npc.waitsUntil > this.elapsed)
+      speed *= npc.waitsLong ? 0.35 : 0.62;
     else if (npc.lead && !npc.beside && npc.lead.status === 'travel')
       speed = Math.max(speed, HURRY_SPEED);
     const pace = speed * brisk;
     if (pace === npc.pace) return;
     npc.pace = pace;
     if (npc.agent && !npc.beside) npc.agent.maxSpeed = pace;
+  }
+
+  /** Whoever of two friends is ahead slows down, while there is still a way to go together. */
+  private oneWaits(npc: NpcState, lead: NpcState, left: number) {
+    if (this.elapsed < npc.asksAt) return;
+    npc.asksAt = this.elapsed + 0.25;
+    const d = dist2(lead.position, npc.position);
+    if (d < AHEAD || d > WAITS[1] || left < PART) return;
+    if (dist2(lead.position, lead.target) < PART) return;
+    const ahead =
+      wayAlong(npc.path, lead.position) >= wayAlong(npc.path, npc.position)
+        ? lead
+        : npc;
+    if (ahead === lead && d < WAITS[0]) return;
+    ahead.waitsUntil = this.elapsed + 0.3;
+    ahead.waitsLong = d > WAITS_LONG;
   }
 
   /** Friends who come through a gate together stand side by side in it. */

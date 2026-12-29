@@ -9,7 +9,13 @@ import { addVisits } from './npc-friends';
 import type { Circle } from './npc-friends';
 import { addPrayers, jummahRows } from './npc-prayer';
 import type { PrayerPlace } from './npc-prayer';
-import { Chairs, CLASS_SIZE, dealt, SMALL_CLASS } from './npc-rooms';
+import {
+  CHANGE_OVER_REAL,
+  Chairs,
+  CLASS_SIZE,
+  dealt,
+  SMALL_CLASS,
+} from './npc-rooms';
 import type { StudyRoom } from './npc-rooms';
 import { addStaff } from './npc-staff';
 import { JUMMAH_BEGINS } from './prayer-times';
@@ -1104,6 +1110,7 @@ export function* planDaySteps(
     new Chairs(
       (spaceId) => info.rooms!.of.get(spaceId)?.seats ?? [],
       info.rooms.usable,
+      realTime(info) ? CHANGE_OVER_REAL : undefined,
     );
   /** A chair at a desk or computer of a room, near the others and with a view of the board. */
   const deskIn = (
@@ -1467,6 +1474,8 @@ export function* planDaySteps(
     const [least, most] = dice() < LATE_SHARE ? LATE : COMES;
     return { bell, from: bell + between(dice, least, most) };
   };
+  /** Whoever comes late has talked for too long in the old room. */
+  const isLate = (from: number, bell: number) => from > bell + COMES[1] + 0.3;
   /** A chair at a desk; in a full room a spot of one's own as before. */
   const sitDown = (
     place: Place,
@@ -1581,11 +1590,9 @@ export function* planDaySteps(
           if (rest.from > end - WORTH_IT || rest.until < bell + WORTH_IT)
             continue;
           const { from, ...comes } = comesAt(npc.id, bell);
-          // Whoever comes late has talked for too long in the old room.
-          const late = from > bell + COMES[1] + 0.3;
           parts.push({
             ...rest,
-            until: late ? bell : end + dice() * LEAVES,
+            until: isLate(from, bell) ? bell : end + dice() * LEAVES,
           });
           rest = { ...rest, ...comes, from };
         }
@@ -1596,16 +1603,25 @@ export function* planDaySteps(
             part.bell ?? BELLS.filter((b) => b <= part.from + 1).at(-1);
           const timed = bell === undefined ? part : { ...part, bell };
           if (place === hours[0]) return timed;
-          if (!chairs.has(hour))
+          if (!chairs.has(hour)) {
+            const change = CHANGES[hour];
+            // Who sits on until the bell needs the chair until then.
+            const sitsOn =
+              change && isLate(comesAt(npc.id, change.bell).from, change.bell);
             chairs.set(
               hour,
               deskIn(
                 place.room,
                 npc.id,
                 CHANGES[hour - 1]!.bell,
-                CHANGES[hour]?.end ?? lesson.until + STAYS,
+                change
+                  ? sitsOn
+                    ? change.bell
+                    : change.end
+                  : lesson.until + STAYS,
               ),
             );
+          }
           const chair = chairs.get(hour);
           if (!chair) return timed;
           return {
