@@ -6,12 +6,14 @@ import type { Interactable } from '../systems/interaction';
 import { fxPlay, fxWant } from '../fx/sound';
 import { extras } from '../state/extras-store';
 import { physicsRef } from '../state/minigame-store';
+import { FURNITURE_GROUPS } from '../systems/furniture-colliders';
 import { CASES, CAT, clueById, ITEMS, STORY } from './data';
 import { AT_IT, deal, farness, tickEvery } from './hunt';
 import { Kitten } from './kitten';
 import { buildClue, buildItem, buildLanterns, glintTexture } from './models';
 import type { Thing } from './models';
 import { MysteryPlay } from './play';
+import { buildEmptyTable, TABLE } from './props';
 import { mysterySamples } from './prepare';
 import type { At } from './schema';
 import { lookHeight, spotAt, spotOf } from './spots';
@@ -36,6 +38,8 @@ const GLINTS = 5,
 
 interface Shown {
   thing: Thing;
+  /** Takes its box out of the physics world again. */
+  clear?: () => void;
   spot: Spot;
 }
 interface Person {
@@ -53,6 +57,34 @@ interface Shine {
 
 const near = (p: P3, x: number, y: number, z: number, r: number) =>
   Math.abs(p[1] - y) < 12 && Math.hypot(p[0] - x, p[2] - z) < r;
+
+const TABLES = CASES.flatMap((c) => c.facts).filter((f) => f.show);
+
+/** A table one cannot walk through. */
+function solidTable(spot: Spot): (() => void) | undefined {
+  const physics = physicsRef.current;
+  if (!physics) return undefined;
+  const { R, world } = physics;
+  const box = world.createCollider(
+    R.ColliderDesc.cuboid(TABLE.wide / 2, TABLE.high / 2, TABLE.deep / 2)
+      .setTranslation(
+        spot.position[0],
+        spot.floor + TABLE.high / 2,
+        spot.position[2],
+      )
+      .setRotation({
+        x: 0,
+        y: Math.sin(spot.yaw / 2),
+        z: 0,
+        w: Math.cos(spot.yaw / 2),
+      })
+      .setCollisionGroups(FURNITURE_GROUPS),
+  );
+  // Another body has another physics world; the old one is gone with its boxes.
+  return () => {
+    if (physicsRef.current?.world === world) world.removeCollider(box, true);
+  };
+}
 
 export class MysteryWorld {
   readonly group = new THREE.Group();
@@ -257,6 +289,14 @@ export class MysteryWorld {
       );
       shine(spot, 0.14, true);
     }
+    // Tables that belong to a case stand there always, for everybody to see.
+    for (const f of TABLES) {
+      const id = `table:${f.id}`;
+      if (!inReach(id, f.at)) continue;
+      this.keep(id, f.at, buildEmptyTable, things);
+      const shown = this.things.get(id)!;
+      shown.clear ??= solidTable(shown.spot);
+    }
     // The open case.
     const c = CASES.find((k) => k.id === s.caseId);
     if (c && !s.cases[c.id]?.done) {
@@ -264,7 +304,7 @@ export class MysteryWorld {
         const id = `fact:${f.id}`;
         if (!inReach(id, f.at)) continue;
         const spot = spotAt(f.at);
-        this.keep(id, f.at, () => buildClue('note'), things);
+        if (!f.show) this.keep(id, f.at, () => buildClue('note'), things);
         offer(id, spot, lookHeight(spot), 'Look', f.title, () =>
           s.show({ kind: 'fact', id: f.id }),
         );
@@ -301,6 +341,7 @@ export class MysteryWorld {
 
     for (const [id, t] of this.things)
       if (!things.has(id)) {
+        t.clear?.();
         t.thing.dispose();
         this.things.delete(id);
       }
@@ -460,7 +501,10 @@ export class MysteryWorld {
   dispose() {
     extras.targets = [];
     this.play.dispose();
-    this.things.forEach((t) => t.thing.dispose());
+    this.things.forEach((t) => {
+      t.clear?.();
+      t.thing.dispose();
+    });
     this.things.clear();
     this.people.forEach((p) => p.rig.dispose());
     this.people.clear();

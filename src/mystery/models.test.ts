@@ -13,7 +13,13 @@ import {
 import { buildCover, STROKES } from './covers';
 import type { HandGoal } from './covers';
 import { mysterySamples, shaderKind } from './prepare';
-import { buildRoll, buildSamosa, buildToyCamera, PaperSwarm } from './props';
+import {
+  buildEmptyTable,
+  buildRoll,
+  buildSamosa,
+  buildToyCamera,
+  PaperSwarm,
+} from './props';
 import { COVERS, SHOWN } from './schema';
 import { TornPhoto } from './torn-photo';
 
@@ -136,6 +142,7 @@ test('the shader of every thing is prepared before play', () => {
         buildCover(cover, box).group,
       ]),
     ),
+    ['table', buildEmptyTable().group],
     ['roll', buildRoll().group],
     ['samosa', buildSamosa().group],
     ['toy camera', buildToyCamera().group],

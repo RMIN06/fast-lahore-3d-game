@@ -80,6 +80,105 @@ export function buildChair(): Thing {
   return m.done();
 }
 
+/** The table of the paper bridge (m); its top is at y = 0 of the model. */
+export const TABLE = { wide: 1.3, deep: 0.7, high: 0.76 } as const;
+
+/**
+ * The empty table: dust all over, and a clean square where the bridge stood. Some
+ * straws are left. The front is +z, the feet stand at y = -TABLE.high.
+ */
+export function buildEmptyTable(): Thing {
+  const m = new Maker();
+  const { wide, deep, high } = TABLE;
+  const wood: Paint = { color: '#8a5a33', rough: 0.6 },
+    steel: Paint = { color: '#4b5158', rough: 0.45, metal: 0.6 };
+  m.add(rounded(wide, 0.034, deep, 0.01), wood, [0, -0.018, 0]);
+  for (const x of [-1, 1]) {
+    for (const z of [-1, 1])
+      m.add(new THREE.BoxGeometry(0.036, high - 0.035, 0.036), steel, [
+        x * (wide / 2 - 0.06),
+        -(high + 0.035) / 2,
+        z * (deep / 2 - 0.06),
+      ]);
+    m.add(new THREE.BoxGeometry(0.03, 0.03, deep - 0.12), steel, [
+      x * (wide / 2 - 0.06),
+      -0.06,
+      0,
+    ]);
+  }
+  for (const z of [-1, 1])
+    m.add(new THREE.BoxGeometry(wide - 0.12, 0.03, 0.03), steel, [
+      0,
+      -0.06,
+      z * (deep / 2 - 0.06),
+    ]);
+  const top = m.picture(1024, 552, (c, w, h) => {
+    c.fillStyle = '#b9a78c';
+    c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i += 1) {
+      c.fillStyle = i % 2 ? 'rgba(235,228,212,.35)' : 'rgba(120,96,66,.22)';
+      c.fillRect(jitter(i, 1) * w, jitter(i, 2) * h, 2 + jitter(i, 3) * 5, 2);
+    }
+    // Clean wood, with the glue of the four feet.
+    c.fillStyle = '#7c4e2b';
+    c.fillRect(w * 0.2, h * 0.24, w * 0.6, h * 0.5);
+    c.strokeStyle = 'rgba(60,34,16,.4)';
+    c.lineWidth = 2;
+    for (let i = 1; i < 9; i += 1) {
+      const y = h * (0.24 + i * 0.055);
+      c.beginPath();
+      c.moveTo(w * 0.2, y);
+      c.bezierCurveTo(w * 0.4, y - 7, w * 0.6, y + 7, w * 0.8, y);
+      c.stroke();
+    }
+    c.fillStyle = '#efe6cf';
+    for (const x of [0.225, 0.775])
+      for (const y of [0.29, 0.69]) {
+        c.beginPath();
+        c.ellipse(x * w, y * h, 15, 11, x * 3, 0, 7);
+        c.fill();
+      }
+  });
+  m.add(
+    new THREE.PlaneGeometry(wide - 0.02, deep - 0.02),
+    { color: '#ffffff', map: top, rough: 0.85 },
+    [0, 0.0015, 0],
+    [-Math.PI / 2, 0, 0],
+  );
+  const straw: Paint = { color: '#f4efe0', rough: 0.8 },
+    red: Paint = { color: '#c8433a', rough: 0.8 };
+  for (let i = 0; i < 9; i += 1)
+    m.add(
+      new THREE.CylinderGeometry(0.0035, 0.0035, 0.19, 8),
+      i % 3 ? straw : red,
+      [
+        (i % 2 ? 1 : -1) * (0.46 + jitter(i, 5) * 0.09),
+        0.005,
+        (jitter(i, 6) - 0.5) * 0.4,
+      ],
+      [Math.PI / 2, 0, jitter(i, 7) * 3],
+    );
+  // The card that belongs to the work, in front.
+  const card = m.picture(512, 176, (c, w, h) => {
+    c.fillStyle = '#fbf8ee';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#23303d';
+    c.textAlign = 'center';
+    c.font = 'bold 62px sans-serif';
+    c.fillText('The paper bridge', w / 2, 78);
+    c.font = '38px sans-serif';
+    c.fillText('4,000 straws. Do not touch!', w / 2, 136);
+  });
+  m.add(
+    new THREE.PlaneGeometry(0.36, 0.124),
+    { color: '#ffffff', map: card, both: true },
+    [0, 0.058, deep / 2 - 0.05],
+    [-0.35, 0, 0],
+  );
+  m.group.name = 'mystery-table';
+  return m.done();
+}
+
 const CLOTHS = ['#7d1f22', '#23508a', '#2f6b45', '#b0762a', '#5b3a78'] as const;
 /** One old book lying flat; its bottom is at y = 0. */
 export function buildBook(i: number): Thing & { high: number } {
