@@ -900,4 +900,5 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **A hit begins with its first sample**, cut in the browser after unpacking, because every decoder leaves another gap in front.
 - **An engine has two sounds:** one that turns over at rest and one that pulls. The second was recorded at changing speed and brought to one speed.
 - **Kept as computed sounds:** birds other than the crow, the cricket close by, tyres that squeal, table tennis, the ring and net of basketball, room tones, everything with a rhythm. No recording was found that is free, fits Lahore and is clearly better.
+- **Beds that come from one side are mono, and crowds are unpacked at half the rate**, as the computed ones were: `tests/audio.spec.ts` allows 130 MB of unpacked sound.
 - **The crowd gives way to the commentators** while they speak. In futsal the people round the court now react.

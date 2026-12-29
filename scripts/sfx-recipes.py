@@ -47,6 +47,8 @@ def crowd(name, second, long, fall, rise=0.02, low=0):
     return tilt(calmed(x, 700, 3), 3400, -4)
 
 
+# A crowd holds little above 12 kHz: unpacked at half the rate it needs half the memory.
+FAR = {"rate": 88, "half": True}
 KICKS = [(1044, n) for n in range(5)]
 # The referee's whistle: recording, second, length
 SHORT = [("b56a3101", 0.025, 0.3), (1141, 0.535, 0.32), (1142, 1.855, 0.35), (1142, 4.915, 0.2)]
@@ -109,21 +111,21 @@ RECIPES["sports"] = {
     "crowd-ooh": (lambda: [
         crowd("5fff65d5", 0.62, 3.2, 1.6), crowd("f8308282", 4.35, 4.0, 2.2),
         crowd("46ac5444", 5.95, 4.0, 2.2), crowd("1d134b41", 0.75, 3.6, 2.2),
-    ], {"rate": 96}),
+    ], FAR),
     "crowd-roar": (lambda: [
         crowd("323419b8", 3.72, 6.0, 3.4), crowd("6b7c55b5", 3.8, 6.0, 3.4),
         crowd("cfa6e491", 0.3, 5.0, 2.6), crowd("35ad127e", 26.85, 5.2, 2.8),
-    ], {"rate": 96}),
+    ], FAR),
     "crowd-hum": (lambda: [
         slot(crowd("89113ba8", s, 6.0, 0.1, low=5200)) for s in (0.5, 5.5, 9.5)
-    ] + [slot(crowd("5661f73b", s, 6.0, 0.1, low=5200)) for s in (8.5, 15.5)], {"rate": 80}),
+    ] + [slot(crowd("5661f73b", s, 6.0, 0.1, low=5200)) for s in (8.5,)], {"rate": 80}),
     "applause": (lambda: [
         crowd(3517, 1.7, 5.6, 2.6), crowd(3518, 1.9, 5.0, 2.4), crowd(3522, 1.9, 6.0, 2.8),
-        crowd(3520, 1.0, 4.6, 2.0), crowd(814, 0.6, 5.4, 2.4), crowd(812, 0.7, 5.4, 2.4),
-    ], {"rate": 96}),
+        crowd(814, 0.6, 5.4, 2.4),
+    ], FAR),
     "cricket-appeal": (lambda: [
         crowd("bdebc4f6", 0.48, 1.7, 0.6), crowd("bdebc4f6", 2.4, 1.5, 0.6),
-    ], {"rate": 96}),
+    ], FAR),
 }
 
 
@@ -145,7 +147,7 @@ RECIPES["start"] = {
     "door-open": lambda: [hit(n, 0, 0.9, high=70, low=6500, fall=0.4) for n in (2418, 2419, 2420)],
     "door-close": lambda: [shut(n, k) for n, k in enumerate((2421, 2422, 2423, 2424))],
     "air": (lambda: [bed(904, 100, 30, high=70, low=900)], {"loop": 1.5, "rate": 40}),
-    "leaves": (lambda: [bed(904, 40, 32, high=250, low=7000)], {"loop": 1.5, "rate": 56}),
+    "leaves": (lambda: [bed(904, 40, 30, high=250, low=7000)], {"loop": 1.5, "rate": 56}),
 }
 RECIPES["ui"] = {
     "ui-confirm": lambda: spots(810, (0, 5, 8), 0.12, high=250, low=5200, fall=0.09),
@@ -157,6 +159,9 @@ def passing(name, second, long, **how):
     return at(name, second, long, high=60, rise=long * 0.35, fall=long * 0.4, **how)
 
 
+LONG_BED = 23  # s
+
+
 def traffic(seed: int) -> np.ndarray:
     """A road far away: real cars and motorbikes that pass, one over the other."""
     r = np.random.default_rng(seed)
@@ -165,12 +170,13 @@ def traffic(seed: int) -> np.ndarray:
             passing(2990, 6, 13, low=1100)]
     bikes = [passing(533, 0.5, 4, low=1300), passing(906, 1, 7, low=1300)]
     pieces = []
-    for i in range(34):
+    for i in range(26):
         x = bikes[i % 2] if i % 6 == 5 else cars[int(r.integers(5))]
         pieces.append((pitch(x, float(r.uniform(0.82, 1.12))), float(r.uniform(0.25, 0.75)),
-                       i * 30 / 34 + float(r.uniform(-0.4, 0.4)) + 30, float(r.uniform(-0.8, 0.8))))
+                       i * LONG_BED / 26 + float(r.uniform(-0.4, 0.4)) + LONG_BED, float(r.uniform(-0.8, 0.8))))
     # Even as it is a ring already, the player lays a tail over the beginning.
-    ring = calmed(around(30, pieces), 1500, 5)
+    # Heard from one side, where the road is: one channel is enough.
+    ring = np.atleast_2d(calmed(around(LONG_BED, pieces, 1), 1500, 5))
     return np.concatenate([ring, ring[:, : int(1.5 * SR)]], 1)
 
 
@@ -202,7 +208,7 @@ RECIPES["birds"] = {
     "flutter": lambda: [hit(k, 0, 1.3, high=120, low=6000, rise=0.02, fall=0.7) for k in (840, 2891, 2892, 2894)],
 }
 RECIPES["night"] = {
-    "crickets": (lambda: [bed(1469, 20, 36, high=300, low=7500)], {"loop": 2, "rate": 64}),
+    "crickets": (lambda: [bed(1469, 20, 32, high=300, low=7500)], {"loop": 2, "rate": 64}),
 }
 def drops(x: np.ndarray) -> np.ndarray:
     """Single drops right on the microphone are brought back among the others."""
@@ -211,20 +217,19 @@ def drops(x: np.ndarray) -> np.ndarray:
 
 
 RECIPES["rain"] = {
-    "rain": (lambda: [drops(bed(1289, 20, 32, high=90, low=8000))], {"loop": 2, "rate": 64}),
-    "room-rain": (lambda: [bed(1019, 30, 30, high=60, low=1300)], {"loop": 2, "rate": 40}),
+    "rain": (lambda: [drops(bed(1289, 20, 30, high=90, low=8000))], {"loop": 2, "rate": 64}),
+    "room-rain": (lambda: [bed(1019, 30, 30, high=60, low=1300, channels=1)], {"loop": 2, "rate": 40}),
     "thunder": (lambda: [
-        at(2718, 0.35, 12, high=25, low=2600, rise=0.25, fall=6),
-        at(3115, 0.7, 11, high=25, low=2600, rise=0.2, fall=6),
-        at(3182, 0.4, 13, high=25, low=2600, rise=0.2, fall=7),
-        at(3184, 10.4, 13, high=25, low=2600, rise=0.4, fall=6),
+        at(2718, 0.35, 10, high=25, low=2600, rise=0.25, fall=6),
+        at(3182, 0.4, 10, high=25, low=2600, rise=0.2, fall=7),
+        at(3184, 10.4, 11, high=25, low=2600, rise=0.4, fall=6),
     ], {"rate": 40}),
 }
 RECIPES["water"] = {
-    "fountain": (lambda: [bed(913, 5, 30, high=120, low=7000)], {"loop": 1.5, "rate": 64}),
+    "fountain": (lambda: [bed(913, 5, 30, high=120, low=7000, channels=1)], {"loop": 1.5, "rate": 64}),
 }
 RECIPES["indoor"] = {
-    "ac": (lambda: [bed(1471, 8, 24, high=50, low=2600)], {"loop": 1.5, "rate": 40}),
+    "ac": (lambda: [bed(1471, 8, 24, high=50, low=2600, channels=1)], {"loop": 1.5, "rate": 40}),
     "page": lambda: [hit(2210 + k, 0, 0.7, high=200, low=7000, rise=0.02, fall=0.3) for k in range(6)],
     "keys": lambda: spots(1733, (1, 3, 9, 11, 17, 19), 0.16, high=150, low=6500, fall=0.12),
     "chair": lambda: spots(666, (8, 13, 16, 19), 0.6, high=70, low=5000, rise=0.004, fall=0.35),
@@ -236,9 +241,9 @@ def voices(seed: int) -> np.ndarray:
     r = np.random.default_rng(seed)
     pieces = []
     for name, start in ((3376, 5), (3376, 70), (684, 3), (684, 60), (3515, 10), (3515, 62)):
-        x = bed(name, start + float(r.uniform(0, 6)), 31, over=1, high=160, low=2600)
-        pieces.append((fades(level(x), 1, 1), 0.5, float(r.uniform(0, 32))))
-    ring = calmed(around(31, pieces), 900, 5)
+        x = bed(name, start + float(r.uniform(0, 6)), 21, over=1, high=160, low=2600, channels=1)
+        pieces.append((fades(level(x), 1, 1), 0.5, float(r.uniform(0, 22))))
+    ring = np.atleast_2d(calmed(around(21, pieces, 1), 900, 5))
     return np.concatenate([ring, ring[:, : int(1.5 * SR)]], 1)
 
 
@@ -248,7 +253,7 @@ RECIPES["cafe"] = {
     + spots(1189, (1, 3), 0.5, high=150, fall=0.35),
     "spoon": lambda: spots(1196, (3, 6, 8, 12), 0.45, high=300, low=7000, fall=0.35),
     "plates": lambda: spots(1200, (1, 2, 5, 13), 0.8, high=100, low=7000, fall=0.5),
-    "sizzle": (lambda: [bed(2505, 38.2, 20, high=300, low=7000)], {"loop": 1.5, "rate": 56}),
+    "sizzle": (lambda: [bed(2505, 38.2, 18, high=300, low=7000, channels=1)], {"loop": 1.5, "rate": 48, "half": True}),
 }
 RECIPES["counter"] = {
     "tea-pour": lambda: [at(1155, s, 1.9, high=150, low=6500, rise=0.05, fall=0.5) for s in (0.6, 1.8, 3.0)],

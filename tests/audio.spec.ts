@@ -4,7 +4,7 @@ import { startNewGame } from './helpers';
 
 // M12 acceptance: audio changes with location and time; the Jummah cue fires
 // at the configured time (when the Masjid-side gate opens); footsteps follow
-// the surface. All sounds but the footsteps are synthesised.
+// the surface.
 
 test.use({ viewport: { width: 800, height: 450 } });
 
