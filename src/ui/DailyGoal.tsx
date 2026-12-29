@@ -35,7 +35,7 @@ export function DailyOnPhone() {
   const { goal, done, best } = useDaily();
   return (
     <p className="daily-phone" data-testid="daily-phone">
-      <b>{MINIGAMES[goal.game].title}</b> {goal.text}
+      Today in <b>{MINIGAMES[goal.game].title}</b>: {goal.text}
       {done ? ' ✓' : best ? ` · ${best}` : ''}
     </p>
   );

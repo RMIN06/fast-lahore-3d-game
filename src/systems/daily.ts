@@ -62,9 +62,10 @@ function order(round: number): number[] {
 const goalOf = (day: number): DailyGoal => {
   const n = goals.length;
   const list = order(Math.floor(day / n));
-  // Never the same on two days, also where one round ends and the next begins.
+  // Never the same on two days, also where one round ends and the next begins;
+  // the last one of a round stays, for the next round looks at it.
   if (order(Math.floor(day / n) - 1)[n - 1] === list[0])
-    list.push(list.shift()!);
+    [list[0], list[1]] = [list[1]!, list[0]!];
   return goals[list[day % n]!]!;
 };
 /** The goal of this day. */

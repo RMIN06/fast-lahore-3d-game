@@ -16,7 +16,7 @@ async function open(page: Page, game: 'futsal' | 'cricket', mode: string) {
   await startNewGame(page);
   await page
     .getByLabel('Task target')
-    .fill(game === 'futsal' ? 'area:futsal-court' : 'area:cricket-ground');
+    .fill(game === 'futsal' ? 'area:futsal' : 'area:cricket-ground');
   await page.getByRole('button', { name: 'Go', exact: true }).click();
   await page.evaluate(() =>
     (document.activeElement as HTMLElement | null)?.blur(),
