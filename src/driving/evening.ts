@@ -1,9 +1,10 @@
 import type { PerspectiveCamera } from 'three';
 import evening from '../../data/details/evening.json';
 import { placeAt } from '../minigames/world/data';
+import { gameClock } from '../state/clock-store';
 import { useMiniGameStore } from '../state/minigame-store';
 import { inWedge, wedge } from '../realism/plants-lod';
-import { gameClock, parseTime } from '../systems/time';
+import { parseTime } from '../systems/time';
 import { loadedCampus } from '../world/campus';
 import type { Fleet, Parked } from './fleet';
 import type { MakePart } from './parts';
