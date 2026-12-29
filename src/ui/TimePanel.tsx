@@ -5,9 +5,11 @@ import { useAppStore } from '../state/app-store';
 import { useWeatherStore } from '../state/weather-store';
 import { WEATHERS } from '../systems/weather';
 import type { WeatherName } from '../systems/weather';
-import { DAYS, SPEEDS, formatTime, parseTime } from '../systems/time';
+import { DAYS, SPEEDS, formatTime, parseTime, sunTimes } from '../systems/time';
 import { ClockChoice } from './ClockChoice';
-import { SkyWindow } from './SkyWindow';
+import { SkyDrawing } from './menus/SkyDrawing';
+import { cameFrom, goBack } from './menus/store';
+import { useBack } from './menus/use-back';
 import { useSide } from './side';
 
 /** Minutes of a half-typed time, or undefined. */
@@ -18,6 +20,14 @@ const minutesOf = (text: string) => {
     return undefined;
   }
 };
+
+/** One press to the hours one wants most; dusk is that of the season. */
+const HOURS: readonly (readonly [string, () => number])[] = [
+  ['Morning', () => 8 * 60],
+  ['Noon', () => 12.5 * 60],
+  ['Sunset', () => sunTimes().set - 12],
+  ['Night', () => 21.5 * 60],
+];
 
 /** Time panel (T): pause, speed, set time and day (GAMEPLAY_SPEC §4). */
 export function TimePanel() {
@@ -66,7 +76,7 @@ function WeatherLine({ live }: { live: boolean }) {
 function TimePanelBody() {
   const { label, speed, paused, live, setSpeed, setPaused, setTime } =
     useClockStore();
-  const setOverlay = useAppStore((s) => s.setOverlay);
+  useBack(goBack, cameFrom() !== null);
   const [time, setTimeText] = useState(() => formatTime(gameClock.minutes));
   const [day, setDay] = useState(() => gameClock.day);
   const [error, setError] = useState('');
@@ -90,11 +100,18 @@ function TimePanelBody() {
       aria-label="Time panel"
     >
       {/* The window shows the sky of the time you are choosing. */}
-      <SkyWindow
-        minutes={
-          live ? gameClock.minutes : (minutesOf(time) ?? gameClock.minutes)
-        }
-      />
+      <svg
+        className="time-panel__sky"
+        viewBox="0 26 280 106"
+        preserveAspectRatio="xMidYMax slice"
+        aria-hidden
+      >
+        <SkyDrawing
+          minutes={
+            live ? gameClock.minutes : (minutesOf(time) ?? gameClock.minutes)
+          }
+        />
+      </svg>
       <div className="time-panel__controls">
         <h2>
           Time <span className="gone">· </span>
@@ -123,6 +140,21 @@ function TimePanelBody() {
                   }}
                 >
                   ×{s}
+                </button>
+              ))}
+            </div>
+            <div className="time-panel__row" role="group" aria-label="Go to">
+              {HOURS.map(([name, at]) => (
+                <button
+                  key={name}
+                  onClick={() => {
+                    const minutes = Math.round(at());
+                    setTime(minutes, day);
+                    setTimeText(formatTime(minutes));
+                    setError('');
+                  }}
+                >
+                  {name}
                 </button>
               ))}
             </div>
@@ -159,7 +191,7 @@ function TimePanelBody() {
             </p>
           </>
         )}
-        <button onClick={() => setOverlay(null)}>Close</button>
+        <button onClick={goBack}>{cameFrom() ? 'Back' : 'Close'}</button>
       </div>
     </section>
   );

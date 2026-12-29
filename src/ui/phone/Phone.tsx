@@ -5,14 +5,17 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
-import type { ComponentType, CSSProperties } from 'react';
+import type { ComponentType } from 'react';
 import { useAppStore } from '../../state/app-store';
 import { useClockStore } from '../../state/clock-store';
 import { usePhoneStore } from '../../state/phone-store';
 import { holdDuff } from '../../systems/duff-control';
 import { loadedCampus } from '../../world/campus';
 import { CampusMap } from '../CampusMap';
+import { cameFrom, goBack } from '../menus/store';
+import { useBack } from '../menus/use-back';
 import { useTilt } from '../motion';
 import { useSide } from '../side';
 import { MessagesTab, TasksTab, TimetableTab } from '../PhoneTabs';
@@ -77,7 +80,6 @@ function StatusBar() {
 export function Phone() {
   const open = usePhoneStore((s) => s.app);
   const openApp = usePhoneStore((s) => s.openApp);
-  const from = usePhoneStore((s) => s.from);
   const tilt = useTilt<HTMLElement>();
   useSide('down', 170, tilt);
   const glass = useRef<HTMLDivElement>(null);
@@ -105,6 +107,13 @@ export function Phone() {
   const game = Boolean(open && GAME_IDS.includes(open));
   const up = parentOf(open, GAME_IDS);
   const back = () => openApp(up);
+  // Which way the screen slides: further in, or back.
+  const depth = open ? (up ? 2 : 1) : 0;
+  const [turn, setTurn] = useState({ open, depth, way: ' is-first' });
+  if (turn.open !== open)
+    setTurn({ open, depth, way: depth < turn.depth ? ' is-back' : '' });
+  // Out of the pause menu Esc leads back into it.
+  useBack(goBack, cameFrom() === 'pause');
 
   // No duff while the Quran, the prayer times, a dua or the tasbeeh is open.
   const quiet = Boolean(open && FAITH_APPS.includes(open));
@@ -171,16 +180,12 @@ export function Phone() {
                 'aria-label': title,
                 'data-testid': `app-${open}`,
                 'data-arrows': 'start',
-                style: {
-                  '--from-x': `${from.x * 100}%`,
-                  '--from-y': `${from.y * 100}%`,
-                } as CSSProperties,
               }
             : {})}
           className={
-            known
+            (known
               ? `phone__app phone__app--${open} phone-app`
-              : 'phone__app phone__app--home'
+              : 'phone__app phone__app--home') + turn.way
           }
         >
           {body}
@@ -194,7 +199,8 @@ export function Phone() {
           onClick={() => openApp(undefined)}
         />
         <p className="phone__close">
-          P or Esc to close{known ? ' · Backspace to go back' : ''}
+          P or Esc to close
+          {known ? ' · Backspace to go back' : ' · 1–4 the lower row'}
         </p>
       </div>
       <div className="phone__shine" aria-hidden />

@@ -1,0 +1,235 @@
+/* The large map: from edge to edge, between two dark bars. */
+.map-overlay {
+  overflow: hidden;
+  background: #2b2340;
+}
+.map-overlay::before {
+  background: radial-gradient(circle at 60% 40%, #4a3560, #1d1335 75%);
+}
+.map-bar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  height: 62px;
+  padding: 0 calc(var(--hud-edge) + 4px);
+  background: #0e081d;
+}
+.page .map-bar h2 {
+  font-size: 34px;
+}
+.map-bar p {
+  margin: 0;
+  color: var(--paper-white);
+  font: 600 18px var(--sign);
+}
+.map-bar p b {
+  margin-right: 16px;
+  color: var(--marigold);
+}
+.map-bar--keys {
+  inset: auto 0 0;
+  justify-content: flex-start;
+  height: 54px;
+  color: var(--paper-dim);
+  font-size: 15px;
+}
+.map-bar--keys kbd {
+  margin: 0 5px 3px 0;
+}
+.map-bar--keys button {
+  min-height: 38px;
+  margin-left: auto;
+}
+.map-bar--keys button kbd {
+  margin: 0 0 3px 8px;
+}
+/* What is seen of the drawing goes under the cards; its middle lies between them. */
+.map-stage {
+  position: absolute;
+  inset: 70px 286px 62px 262px;
+  cursor: grab;
+  touch-action: none;
+}
+/* The whole width takes the mouse. */
+.map-stage::before {
+  content: '';
+  position: absolute;
+  inset: -20px -300px;
+}
+.map-stage.is-held {
+  cursor: grabbing;
+}
+.map-stage .campus-map {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+  transform-origin: 0 0;
+  transition: transform var(--t-page) var(--e-come);
+}
+.map-stage.is-held .campus-map {
+  transition: none;
+}
+/* Names and marks grow less than the ground when one comes closer. */
+.map-stage :is(.map-sign, .map-area, .map-gate, .map-friend) {
+  transform-box: fill-box;
+  transform-origin: center;
+  scale: var(--shrink, 1);
+}
+.map-way {
+  fill: none;
+  stroke: var(--is-route);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.map-way--maybe {
+  stroke: #fff;
+  stroke-dasharray: 0.1 5;
+}
+.map-friend {
+  fill: var(--is-online);
+  stroke: #17310a;
+  stroke-width: 1;
+}
+.map-chosen circle {
+  fill: none;
+  stroke: var(--marigold);
+  stroke-width: 1.8;
+  scale: var(--shrink, 1);
+  animation: map-chosen var(--t-come) var(--e-come);
+}
+@keyframes map-chosen {
+  from {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+.map-legend,
+.map-place {
+  position: absolute;
+  z-index: 1;
+}
+.map-legend {
+  top: 78px;
+  left: var(--hud-edge);
+  display: grid;
+  gap: 2px;
+  width: 232px;
+  padding: 10px;
+  animation: card-comes var(--t-come) var(--e-come);
+}
+.map-legend button {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: 11px;
+  min-height: 42px;
+  padding: 0 11px;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+}
+.map-legend button svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.map-legend button b {
+  color: var(--marigold);
+  font-variant-numeric: tabular-nums;
+}
+.map-legend button[aria-current='true'] {
+  background: var(--paper-white);
+  color: var(--dusk);
+}
+.map-legend button[aria-current='true'] b {
+  color: inherit;
+}
+.map-legend p {
+  margin: 6px 10px;
+}
+.map-place {
+  right: var(--hud-edge);
+  bottom: 72px;
+  width: 262px;
+  padding: 16px 18px;
+}
+.map-place small {
+  color: var(--marigold);
+  font: 600 15px var(--sign);
+}
+.map-place h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 6px;
+  font-size: 24px;
+}
+.map-place h3 b {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--round-small);
+  background: var(--brick-red);
+}
+.map-place p {
+  margin: 0;
+  color: var(--paper-white);
+  font-size: 15px;
+}
+.map-place button {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 8px;
+  margin-top: 12px;
+}
+.map-place button kbd {
+  margin: 0 0 3px 8px;
+}
+.map-place [role='status'] {
+  margin-top: 10px;
+}
+@media (max-width: 1080px) {
+  .map-stage {
+    right: 20px;
+  }
+}
+@media (max-height: 640px) {
+  .map-bar {
+    height: 48px;
+  }
+  .page .map-bar h2 {
+    font-size: 26px;
+  }
+  .map-stage {
+    top: 52px;
+    bottom: 50px;
+  }
+  .map-bar--keys {
+    height: 46px;
+  }
+  .map-legend {
+    top: 58px;
+    padding: 6px;
+  }
+  .map-legend button {
+    min-height: 36px;
+  }
+  .map-place {
+    bottom: 56px;
+    padding: 12px 14px;
+  }
+}

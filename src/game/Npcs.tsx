@@ -21,6 +21,8 @@ import {
   init,
 } from 'recast-navigation';
 import { CharacterRig } from '../world/character-mesh';
+import { ContactShade } from '../realism/contact-shade';
+import { air } from '../realism/atmosphere';
 import { NpcGeometryCache, npcLook } from '../world/npc-meshes';
 import { Footing, soleAt } from '../world/footing';
 import { createNpcSim, wayBetween } from '../world/npc-world';
@@ -238,7 +240,13 @@ function navMeshWire(positions: number[], indices: number[]) {
 }
 
 export function Npcs() {
-  const { camera } = useThree();
+  const { camera, scene } = useThree();
+  // One mesh for the dark under everybody's feet and under the vehicles that were driven.
+  useEffect(() => {
+    const shade = new ContactShade(air.uLamps.value);
+    scene.add(shade.mesh);
+    return () => shade.dispose();
+  }, [scene]);
   const [world, setWorld] = useState<World>();
   const showNavmesh = useDebugStore((s) => s.navmesh);
   const root = useMemo(() => {

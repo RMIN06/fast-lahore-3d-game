@@ -1,4 +1,5 @@
 import type { VehicleNow } from '../../driving/api';
+import { RUN_FROM, WALK_FROM } from '../../systems/character';
 import type { AnimState } from '../../systems/character';
 import type { Fixture } from '../../systems/fixtures';
 import { feetOnMat } from '../../systems/npc-prayer';
@@ -20,6 +21,31 @@ export function driverSample(ms: number, v: VehicleNow): Sample {
     POSE_STATES.indexOf(v.kind),
     v.colour,
   ];
+}
+
+/** Nobody runs like this (m/s). */
+const FASTEST = 15;
+const CLIPS: Readonly<Record<string, AnimState>> = {
+  Kick: 'kick',
+  Swing: 'swing',
+  JumpAir: 'jump',
+};
+/**
+ * What the own player does this very moment. `told` comes ten times a second; the
+ * body that is drawn and its speed (m/s) know it sooner.
+ */
+export function liveState(
+  told: AnimState,
+  clip: string,
+  speed: number,
+): AnimState {
+  if (told !== 'idle' && told !== 'walk' && told !== 'run') return told;
+  // Put elsewhere: that is no running.
+  if (speed > FASTEST) return told;
+  return (
+    CLIPS[clip] ??
+    (speed > RUN_FROM ? 'run' : speed > WALK_FROM ? 'walk' : 'idle')
+  );
 }
 
 /** This moment of the own player, `ms` after joining. */

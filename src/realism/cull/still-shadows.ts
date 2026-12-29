@@ -19,8 +19,10 @@ export class StillShadows {
   /** For measuring: how often a part of the still picture was drawn, and how often it was copied. */
   readonly seen = { parts: 0, copies: 0 };
 
-  /** Draws the still things. Never in the scene; its shadow's picture is the still one. */
+  /** Draws the still things. Never in the scene; its shadow's picture is the one being drawn. */
   private readonly brush = new DirectionalLight();
+  /** The finished still picture: in use until the next one is complete, or shadows would blink. */
+  private ready: DirectionalLight['shadow']['map'] = null;
   /** The light as it was when the picture that is in use was begun. */
   private readonly base = new DirectionalLight();
   private readonly drawn: Aim = aim();
@@ -102,6 +104,8 @@ export class StillShadows {
     const { shadow } = this.brush;
     shadow.map?.dispose();
     shadow.map = null;
+    this.ready?.dispose();
+    this.ready = null;
     shadow.mapSize.copy(this.sun.shadow.mapSize);
     this.usable = false;
     this.part = -1;
@@ -175,6 +179,8 @@ export class StillShadows {
     this.part = -1;
     this.age = 0;
     this.usable = true;
+    // The new one comes into use; the old one is painted over next time.
+    [this.ready, brush.shadow.map] = [brush.shadow.map, this.ready];
     Object.assign(this.drawn, this.begun);
     this.base.matrixWorld.copy(brush.matrixWorld);
     this.base.target.matrixWorld.copy(brush.target.matrixWorld);
@@ -183,8 +189,8 @@ export class StillShadows {
 
   /** The still picture, colours and depths, into the picture of the sun that is bound now. */
   private copy(): boolean {
-    const { gl, sun, brush } = this,
-      from = brush.shadow.map,
+    const { gl, sun } = this,
+      from = this.ready,
       to = sun.shadow.map;
     if (!from || !to || from.width !== to.width) return false;
     const c = gl.getContext() as WebGL2RenderingContext,
@@ -219,6 +225,8 @@ export class StillShadows {
     this.failed = true;
     this.brush.shadow.map?.dispose();
     this.brush.shadow.map = null;
+    this.ready?.dispose();
+    this.ready = null;
     this.still.clear();
     this.next.clear();
     this.list.length = 0;

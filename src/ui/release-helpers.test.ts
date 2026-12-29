@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { controlsTable, settling } from './release-helpers';
+import { controlsTable, isKeyOf, keyWays, settling } from './release-helpers';
 
 test('controls help comes from the input map (every binding, readable keys)', () => {
   const explore = controlsTable('explore');
@@ -55,4 +55,16 @@ test('the loading screen opens on a calm picture, and in the end on any picture'
   // Slow computers: never four quick frames, or nothing but stops.
   expect(opens(150)).toBeLessThan(2700);
   expect(opens(1000)).toBeLessThan(16_000);
+});
+
+test('a pressed key finds its row', () => {
+  expect(keyWays('W A S D or arrows')).toEqual([
+    ['W', 'A', 'S', 'D'],
+    ['arrows'],
+  ]);
+  expect(keyWays('Left mouse')).toEqual([['Left mouse']]);
+  expect(isKeyOf('W A S D or arrows', 'ArrowUp')).toBe(true);
+  expect(isKeyOf('W A S D or arrows', 'KeyD')).toBe(true);
+  expect(isKeyOf('Shift', 'ShiftRight')).toBe(true);
+  expect(isKeyOf('M', 'KeyP')).toBe(false);
 });

@@ -5,6 +5,7 @@ import { patch } from './materials';
 import type { Hides } from './cull/skyline';
 import { inWedge, wedge } from './plants-lod';
 import { loadFile } from '../world/downloads';
+import { VEHICLE_SHADE } from './contact-shade';
 import {
   VEHICLE_KINDS,
   type VehicleColour,
@@ -29,14 +30,6 @@ const FAR: Record<VehicleKind, number> = {
   van: 34,
   suv: 34,
   bike: 20,
-};
-/** Length and width of the soft shade under each kind. */
-const SHADE: Record<VehicleKind, [number, number]> = {
-  hatch: [4.0, 2.0],
-  sedan: [4.95, 2.1],
-  van: [3.8, 1.85],
-  suv: [4.75, 2.2],
-  bike: [1.9, 0.6],
 };
 /** The lists are sorted again after the camera has moved this far. */
 const STEP = 1.5;
@@ -213,7 +206,9 @@ function shadeMaterial(): THREE.MeshBasicMaterial {
         '#include <map_fragment>',
         `
       vec2 q = abs(vUv * 2.0 - 1.0);
-      diffuseColor.a = 0.72 * smoothstep(1.0, 0.45, q.x) * smoothstep(1.0, 0.3, q.y);`,
+      // An oval with full sides: a car is no circle, and its shade has no corners.
+      float r = pow(q.x * q.x * q.x + q.y * q.y * q.y, 1.0 / 3.0);
+      diffuseColor.a = 0.72 * (1.0 - smoothstep(0.45, 1.0, r));`,
       )
       // Dark stays dark: fade out with distance instead of turning into pale haze.
       .replace(
@@ -235,7 +230,62 @@ function packLook(g: THREE.BufferGeometry): THREE.BufferGeometry {
   g.setAttribute('aLook', new THREE.BufferAttribute(look, 3));
   g.deleteAttribute('uv');
   g.deleteAttribute('uv1');
+  thinSeams(g);
   return g;
+}
+
+/** Widest gap between two panels (m); in the model they are up to twice that and pitch black. */
+const SEAM = 0.006;
+
+/**
+ * The gaps round doors and bonnet as fine shadows in the colour of the car. The
+ * model has them as strips of their own: rough, no paint, nearly black.
+ */
+export function thinSeams(g: THREE.BufferGeometry): void {
+  const p = g.getAttribute('position'),
+    color = g.getAttribute('color'),
+    look = g.getAttribute('aLook'),
+    index = g.getIndex();
+  if (!index) return;
+  const seam = (i: number) =>
+    Math.abs(color.getX(i) - 0.012) < 0.002 &&
+    Math.abs(look.getX(i) - 0.8) < 0.02 &&
+    look.getZ(i) < 0.5;
+  const at = (i: number) => new THREE.Vector3().fromBufferAttribute(p, i);
+  // The corner across the strip is the nearest one. Corners in one place move together.
+  const name = (q: THREE.Vector3) =>
+    q
+      .toArray()
+      .map((k) => Math.round(k * 5000))
+      .join();
+  const across = new Map<string, { to: THREE.Vector3; wide: number }>();
+  const mine = new Set<number>();
+  for (let t = 0; t < index.count; t += 3) {
+    const v = [0, 1, 2].map((k) => index.getX(t + k));
+    if (!v.every(seam)) continue;
+    for (const k of [0, 1, 2]) {
+      mine.add(v[k]!);
+      const a = at(v[k]!),
+        b = at(v[(k + 1) % 3]!),
+        wide = a.distanceTo(b);
+      for (const [from, to] of [
+        [a, b],
+        [b, a],
+      ] as const) {
+        const known = across.get(name(from));
+        if (!known || wide < known.wide) across.set(name(from), { to, wide });
+      }
+    }
+  }
+  for (const i of mine) {
+    const from = at(i),
+      other = across.get(name(from))!;
+    color.setXYZ(i, 0.13, 0.13, 0.13);
+    look.setZ(i, 0.8);
+    if (other.wide <= SEAM || other.wide > 0.03) continue;
+    from.lerp(other.to, (1 - SEAM / other.wide) / 2);
+    p.setXYZ(i, from.x, from.y, from.z);
+  }
 }
 
 /**
@@ -405,7 +455,7 @@ export function makeVehicles(
       p = places.get(nameOf(s));
     o.position.set(p?.x ?? s.x, (p?.y ?? s.y ?? 0.05) + 0.012, p?.z ?? s.z);
     o.rotation.set(0, p?.r ?? s.r, 0, 'YXZ');
-    o.scale.set(SHADE[s.kind][0], 1, SHADE[s.kind][1]);
+    o.scale.set(VEHICLE_SHADE[s.kind][0], 1, VEHICLE_SHADE[s.kind][1]);
     o.updateMatrix();
     if (taken.has(nameOf(s))) o.matrix.copy(NOWHERE);
     shade.setMatrixAt(i, o.matrix);
