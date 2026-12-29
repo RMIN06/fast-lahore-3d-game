@@ -42,6 +42,9 @@ export function MiniGameHud() {
   );
 }
 
+/** The score without a running clock in it: only a point makes the number pop. */
+const pointsOf = (score = '') => score.replace(/\d+:\d\d|\d+(\.\d)? ?s\b/g, '');
+
 /** Mini-game HUD (score, clock, controls, charge) and the result card. */
 function GameHud() {
   const active = useMiniGameStore((s) => s.active);
@@ -117,7 +120,9 @@ function GameHud() {
       >
         {hud?.match && <MatchBoard match={hud.match} />}
         <h2>{active.title}</h2>
-        <strong data-testid="mg-score">{hud?.score ?? ''}</strong>
+        <strong key={pointsOf(hud?.score)} data-testid="mg-score">
+          {hud?.score ?? ''}
+        </strong>
         <p data-testid="mg-status">{hud?.status ?? 'Starting…'}</p>
         {hud?.charge !== undefined && (
           <div className="minigame-hud__meter" aria-label="Power">
@@ -264,7 +269,7 @@ function BoardPanel({
       data-testid="minigame-hud"
       data-state={board.state}
     >
-      <h2>{title}</h2>
+      {hud.score !== title && <h2>{title}</h2>}
       {board.players.length > 0 && (
         <ul className="board-panel__players">
           {board.players.map((p, i) => (

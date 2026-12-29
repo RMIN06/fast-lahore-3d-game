@@ -4,16 +4,20 @@ import { DEFAULT_SETTINGS, readSettings } from '../systems/save';
 import { loadedCampus } from '../world/campus';
 import { mapBlocks, mapGoals } from './map-model';
 import {
+  areaOf,
+  boxOf,
   DRAWN,
   mapShown,
-  northOn,
-  onDial,
+  onMap,
   REACH,
   reachAfter,
+  reachFor,
+  routeOnSheet,
   sheetTransform,
+  SMALL_ROOM,
   unwound,
 } from './minimap-model';
-import type { Moment } from './minimap-model';
+import type { MapBox, Moment } from './minimap-model';
 
 const QUARTER = Math.PI / 2;
 const close = (p: { x: number; y: number }, x: number, y: number) => {
@@ -21,11 +25,14 @@ const close = (p: { x: number; y: number }, x: number, y: number) => {
   expect(p.y).toBeCloseTo(y, 5);
 };
 
-describe('a place on the dial', () => {
-  // 30 m north of the player, on a dial of 60 px for 60 m.
+/** A map of 120 px by 120 px with the mark in its middle: 60 px to every edge. */
+const SQUARE: MapBox = { left: 60, right: 60, up: 60, down: 60 };
+
+describe('a place on the map', () => {
+  // 30 m north of the player; 60 px are 60 m.
   const north = [10, -10] as const,
     me = [10, 20] as const;
-  const at = (yaw: number) => onDial(north, me, yaw, 60, 60);
+  const at = (yaw: number) => onMap(north, me, yaw, 60, SQUARE);
 
   it('lies ahead, right, behind and left as the player turns', () => {
     close(at(0), 0, -30);
@@ -35,7 +42,7 @@ describe('a place on the dial', () => {
   });
 
   it('keeps left and right: east is right when one looks north', () => {
-    close(onDial([40, 20], me, 0, 60, 60), 30, 0);
+    close(onMap([40, 20], me, 0, 60, SQUARE), 30, 0);
   });
 
   it('agrees with the direction one looks in, at every angle', () => {
@@ -44,30 +51,102 @@ describe('a place on the dial', () => {
         me[0] - Math.sin(yaw) * 25,
         me[1] - Math.cos(yaw) * 25,
       ] as const;
-      close(onDial(ahead, me, yaw, 60, 60), 0, -25);
+      close(onMap(ahead, me, yaw, 60, SQUARE), 0, -25);
     }
   });
 
-  it('shows less in a car', () => {
-    expect(onDial(north, me, 0, REACH.car, 74).y).toBeCloseTo((-30 * 74) / 110);
+  it('shows more in a car, and more still when it is fast', () => {
+    const box = boxOf(216, 146);
+    expect(onMap(north, me, 0, REACH.car, box).y).toBeCloseTo(
+      (-30 * box.up) / REACH.car,
+    );
+    expect(reachFor(true, 0)).toBe(REACH.car);
+    expect(reachFor(true, 30)).toBe(REACH.fast);
+    expect(reachFor(true, 8)).toBeGreaterThan(REACH.car);
+    // The browser test waits for less than 0.6 of the picture on foot.
+    expect(REACH.foot / REACH.car).toBeLessThan(0.6);
   });
 
-  it('puts what is too far on the rim, in its direction', () => {
-    const p = onDial([310, 420], me, 0.4, 60, 60, 52);
+  it('steps back a little when one runs, not when one strolls', () => {
+    expect(reachFor(false, 0)).toBe(REACH.foot);
+    expect(reachFor(false, 1.6)).toBe(REACH.foot);
+    expect(reachFor(false, 5)).toBeGreaterThan(REACH.foot);
+    expect(reachFor(false, 9)).toBe(REACH.run);
+  });
+
+  it('the mark stands low: more is seen ahead than behind', () => {
+    const box = boxOf(216, 146);
+    expect(box.up).toBeGreaterThan(box.down * 2);
+    expect(box.up + box.down).toBeCloseTo(146);
+    expect(box.left).toBe(108);
+    // 40 m ahead is on the map, 40 m behind is not.
+    expect(onMap([10, -20], me, 0, REACH.foot, box).far).toBe(false);
+    expect(onMap([10, 60], me, 0, REACH.foot, box).far).toBe(true);
+  });
+
+  it('puts what is too far on the edge, in its direction', () => {
+    const box = boxOf(216, 146);
+    const p = onMap([310, 420], me, 0.4, 60, box, 8);
     expect(p.far).toBe(true);
-    expect(Math.hypot(p.x, p.y)).toBeCloseTo(52);
-    const free = onDial([310, 420], me, 0.4, 60, 60, 1e9);
+    expect(Math.abs(p.x)).toBeLessThanOrEqual(box.right - 8 + 1e-6);
+    expect(p.y).toBeLessThanOrEqual(box.down - 8 + 1e-6);
+    expect(p.y).toBeGreaterThanOrEqual(-(box.up - 8) - 1e-6);
+    const free = onMap([310, 420], me, 0.4, 60, {
+      left: 1e9,
+      right: 1e9,
+      up: 60 * (box.up / 60),
+      down: 1e9,
+    });
     expect(free.far).toBe(false);
     expect(Math.atan2(p.y, p.x)).toBeCloseTo(Math.atan2(free.y, free.x));
     expect(at(0).far).toBe(false);
   });
 
-  it('puts the N where north is', () => {
-    for (const yaw of [0, 0.7, QUARTER, 3, -2]) {
-      const p = onDial([me[0], me[1] - 5000], me, yaw, 60, 60);
-      const [x, y] = northOn(yaw, 60);
-      close(p, x, y);
-    }
+  it('puts north on the upper edge when one looks north, at the right when one looks west', () => {
+    const box = boxOf(216, 146);
+    const far = [me[0], me[1] - 1e5] as const;
+    close(onMap(far, me, 0, 60, box, 9), 0, -(box.up - 9));
+    const west = onMap(far, me, QUARTER, 60, box, 9);
+    expect(west.x).toBeCloseTo(box.right - 9);
+    expect(west.y).toBeCloseTo(0);
+  });
+});
+
+describe('the way on the map', () => {
+  const corner = [-50, -40] as const;
+  it('without a way it is the straight line to the goal', () => {
+    expect(routeOnSheet(undefined, [0, 0], [10, 20], corner)).toBe(
+      `${50 * DRAWN},${40 * DRAWN} ${60 * DRAWN},${60 * DRAWN}`,
+    );
+  });
+
+  it('begins where the player is and leaves out what is walked already', () => {
+    const way = [
+      [0, 0, 0],
+      [10, 0, 0],
+      [10, 0, 10],
+      [20, 0, 10],
+    ] as const;
+    // On the second stretch, a little beside it.
+    const line = routeOnSheet(way, [10.5, 4], [20, 10], corner).split(' ');
+    expect(line).toHaveLength(3);
+    expect(line[0]).toBe(`${Math.round(60.5 * DRAWN)},${44 * DRAWN}`);
+    expect(line[1]).toBe(`${60 * DRAWN},${50 * DRAWN}`);
+    expect(line[2]).toBe(`${70 * DRAWN},${50 * DRAWN}`);
+  });
+});
+
+describe('a small room', () => {
+  it('knows the ground a room covers', () => {
+    expect(
+      areaOf([
+        [0, 0],
+        [6, 0],
+        [6, 4],
+        [0, 4],
+      ]),
+    ).toBeCloseTo(24);
+    expect(24).toBeLessThan(SMALL_ROOM);
   });
 });
 
@@ -96,10 +175,20 @@ describe('the picture under it', () => {
           (x - corner[0]) * DRAWN,
           (z - corner[1]) * DRAWN,
         ]);
-        const sign = onDial([x, z], me, yaw, 60, 74, 1e9);
+        const sign = onMap([x, z], me, yaw, 60, {
+          left: 1e9,
+          right: 1e9,
+          up: 74,
+          down: 1e9,
+        });
+        // Over the upper edge the letter sticks to it, in the same direction.
+        const k = sign.far
+          ? Math.hypot(sign.x, sign.y) / Math.hypot(drawn.x, drawn.y)
+          : 1;
+        if (sign.far) expect(sign.y).toBeCloseTo(-74);
         // Rounded to a few digits in the text: less than half a pixel.
-        expect(Math.abs(drawn.x - sign.x)).toBeLessThan(0.5);
-        expect(Math.abs(drawn.y - sign.y)).toBeLessThan(0.5);
+        expect(Math.abs(drawn.x * k - sign.x)).toBeLessThan(0.5);
+        expect(Math.abs(drawn.y * k - sign.y)).toBeLessThan(0.5);
       }
   });
 
@@ -111,9 +200,13 @@ describe('the picture under it', () => {
       );
   });
 
-  it('finds the goal of a task on the dial', () => {
+  it('finds the goal of a task on the map', () => {
     const [goal] = mapGoals(loadedCampus.campus, ['gate:G2']);
-    expect(onDial(goal!, goal!, 1, 60, 74)).toEqual({ x: 0, y: 0, far: false });
+    expect(onMap(goal!, goal!, 1, 60, boxOf(216, 146))).toEqual({
+      x: 0,
+      y: 0,
+      far: false,
+    });
   });
 });
 
@@ -166,10 +259,17 @@ describe('when the map is there', () => {
     expect(mapShown(walk)).toBe(true);
   });
 
-  it('goes for the switch, a menu, a camera, a film and the quiet place', () => {
+  it('goes for the switch, a menu, a camera, a film, the quiet place and a small room', () => {
     expect(mapShown({ ...walk, wanted: false })).toBe(false);
     expect(mapShown({ ...walk, ready: false })).toBe(false);
-    for (const key of ['covered', 'picture', 'free', 'quiet', 'film'] as const)
+    for (const key of [
+      'covered',
+      'picture',
+      'free',
+      'quiet',
+      'film',
+      'small',
+    ] as const)
       expect(mapShown({ ...walk, [key]: true }), key).toBe(false);
   });
 
