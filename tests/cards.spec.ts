@@ -15,8 +15,6 @@ const set = (page: Page, file: string, name: string, state: object) =>
     },
     [file, name, state] as const,
   );
-const APP = ['/src/state/app-store.ts', 'useAppStore'] as const;
-const GUIDE = ['/src/state/guide-store.ts', 'useGuideStore'] as const;
 const GAMES = ['/src/state/minigame-store.ts', 'useMiniGameStore'] as const;
 
 test('choice, result, tasks: keys, state and what is hidden', async ({
@@ -30,8 +28,19 @@ test('choice, result, tasks: keys, state and what is hidden', async ({
   await expect(friends).toBeVisible();
 
   await test.step('the choice of a place', async () => {
-    await set(page, ...GUIDE, { here: ['chess', 'carrom'] });
-    await set(page, ...APP, { overlay: 'play' });
+    // Both at once: a moment later the guide looks again what is really here.
+    await page.evaluate(async () => {
+      const guide = '/src/state/guide-store.ts',
+        app = '/src/state/app-store.ts';
+      const { useGuideStore } = (await import(
+        guide
+      )) as typeof import('../src/state/guide-store');
+      const { useAppStore } = (await import(
+        app
+      )) as typeof import('../src/state/app-store');
+      useGuideStore.setState({ here: ['chess', 'carrom'] });
+      useAppStore.getState().setOverlay('play');
+    });
     const card = page.getByTestId('game-chooser');
     await expect(card).toContainText('What do you play?');
     await expect(friends).toBeHidden();

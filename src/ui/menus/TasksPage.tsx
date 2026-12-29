@@ -40,7 +40,7 @@ const Lamp = ({ lit }: { lit: boolean }) => (
 );
 
 /** Where it is, on the map: the first place in the middle, all of them marked. */
-function Place({ keys }: { keys: string }) {
+function Place({ keys, running }: { keys: string; running: boolean }) {
   const [left, top, width, height] = useMemo(mapPlan, []);
   const at = useMemo(
     () => mapGoals(loadedCampus.campus, keys.split(','), 14),
@@ -58,7 +58,8 @@ function Place({ keys }: { keys: string }) {
       aria-hidden
     >
       <CampusMap large style={{ translate: `${-x}% ${-z}%` }}>
-        {at.map(([px, pz]) => (
+        {/* The map marks the running task itself. */}
+        {(running ? [] : at).map(([px, pz]) => (
           <g
             key={`${px},${pz}`}
             className="map-goal"
@@ -173,7 +174,11 @@ export function TasksPage({ back }: { back: () => void }) {
       }
       aside={
         <article className="games-page__card" data-testid="task-card">
-          <Place key={row.keys.join()} keys={row.keys.join()} />
+          <Place
+            key={row.keys.join()}
+            keys={row.keys.join()}
+            running={state === 'running'}
+          />
           <div>
             <h3>{task.title}</h3>
             <small>
