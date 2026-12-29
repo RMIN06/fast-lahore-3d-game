@@ -149,6 +149,16 @@
 .futsal-screen.is-side .tv-keys:empty {
   display: none;
 }
+/* Too narrow for the score and the keys beside each other: the keys rest on the
+   strip, and what is said in the middle stands over them. */
+@media (max-width: 1200px) {
+  .futsal-screen.is-side {
+    --above: calc(var(--edge) + 104px);
+  }
+  .futsal-screen.is-side .tv-keys {
+    bottom: calc(var(--edge) + 50px);
+  }
+}
 .futsal-screen .tv-keys span {
   gap: 9px;
   font: 600 15px/1.2 var(--sign, sans-serif);
