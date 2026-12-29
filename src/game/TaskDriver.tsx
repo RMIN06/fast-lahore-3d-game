@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { currentLoc } from '../world/task-location';
 import { gameClock, heldTime } from '../state/clock-store';
 import { usePlayerStore } from '../state/player-store';
+import { rewardTask } from '../state/task-reward';
 import { useTaskStore } from '../state/task-store';
 
 // M10: feeds the task engine the player's location and the passing time,
@@ -66,6 +67,8 @@ export function TaskDriver() {
           `${engine.last.taskId}:${engine.last.result}`,
         );
       lastKey.current = key;
+      if (finished && engine.last!.result === 'completed')
+        rewardTask(engine.last!.taskId);
       if (finished && engine.last!.result !== 'abandoned')
         store.notify(
           engine.last!.result === 'completed'

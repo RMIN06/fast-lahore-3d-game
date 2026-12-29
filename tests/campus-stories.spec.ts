@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { goToPlace, startNewGame } from './helpers';
+import { goToPlace, startNewGame, putAway } from './helpers';
 
 // The campus stories: each starts from the phone's Games list, puts the hour
 // back when it is left, and leaves nothing behind. One is played to its end.
@@ -48,10 +48,7 @@ async function expectClean(page: Page, id: string, how: string) {
     'bodies 0 colliders 0 objects 0',
   );
   await expect(page.getByTestId('story-veil')).toBeHidden();
-  await page
-    .getByTestId('mg-result')
-    .getByRole('button', { name: 'Close' })
-    .click();
+  await putAway(page);
 }
 
 /** Minutes of the day on the game's clock. */

@@ -686,6 +686,7 @@ export class Host {
           // "Play again" offers it to everybody once more.
           mode: now.mode,
           summary: result.summary,
+          score: result.score,
           finished: true,
           details: result.details ?? [],
         },

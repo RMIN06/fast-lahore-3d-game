@@ -13,6 +13,7 @@ import {
   startFutsal,
   startNewGame,
   startRally,
+  putAway,
 } from './helpers';
 
 // M11 acceptance: each mini-game starts, plays, ends and exits cleanly; Esc
@@ -324,10 +325,7 @@ test('Esc always exits, from every game and mode, leaving nothing behind', async
     await expectClean(page, id, 'exited', before);
     // Esc left the game only: no pause menu opened.
     await expect(page.getByRole('dialog', { name: 'Pause menu' })).toBeHidden();
-    await page
-      .getByTestId('mg-result')
-      .getByRole('button', { name: 'Close' })
-      .click();
+    await putAway(page);
   }
   expect(errors).toEqual([]);
 });
