@@ -186,6 +186,10 @@ export interface WorldHud {
   arrow?: { angle: number; text: string };
   /** One line in the middle for a moment. */
   flash?: { text: string; tone: 'good' | 'bad' | 'plain'; key: number };
+  /** Own best, in words: "Best: 230 points". */
+  best?: string | undefined;
+  /** The end is near (time, last chance): this line of the score card warns. */
+  urgent?: 'score' | 'status' | undefined;
   /** The game happens in the sky: messages stand low, out of its way. */
   low?: boolean;
   /** Somebody speaks, or a sound in words. */

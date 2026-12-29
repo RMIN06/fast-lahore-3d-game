@@ -43,6 +43,8 @@ import { card } from './card';
 import { AT, CloseBike } from './model';
 import { BITE, Honour, Lap, PUSHING, PushStart, RIDING } from './ride';
 import type { Pose2 } from './ride';
+import { AGAIN_HINT } from '../../ui/world/again';
+import { ownBest } from '../world/best';
 import { Bike, grade, JOBS, mystery, PRAISE } from './rules';
 import type { Job, Kick, Part } from './rules';
 import { Splash } from './splash';
@@ -1855,13 +1857,18 @@ export class RepairSession implements Session {
     if (this.phase !== 'done') return undefined;
     const n = this.grades.length,
       best = this.grades.filter((g) => g === 'ustad').length;
-    return {
+    return (this.made ??= {
+      details: [
+        ownBest(`bikerepair:${this.mode}`, n, 'bikes in one visit'),
+        AGAIN_HINT,
+      ],
       summary: n
         ? `${n} ${n === 1 ? 'bike runs' : 'bikes run'} again${best ? `, ${best === n ? 'every one' : best} like an ustad` : ''}`
         : 'The bike still stands there',
       score: { repaired: n, ustad: best },
-    };
+    });
   }
+  private made?: MiniGameResult;
 
   dispose() {
     for (const loop of [this.engine, this.horn, this.wind, this.pour])

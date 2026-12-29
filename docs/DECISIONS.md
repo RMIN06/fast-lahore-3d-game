@@ -959,6 +959,13 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **The last night, second cut:** the same story and texts, about ten seconds shorter. The camera has a weight (a spring without swinging) and is in the movement right after a cut. The messages are on a phone. The film ends in the eyes of the player and its bars open into play, without black.
 - **The last night is never lost to a slow computer:** it waits as long as the walking map is being made (up to four minutes; before, 25 seconds) and asks up to six times for its file. It is given up only when there is no place for it.
 
+## Games around the campus, "next level" (29 December 2026, games-world)
+
+- The screen of the world games and of a fight uses the dusk tokens of `src/ui/look.css`. Start card, result card and the board signs belong to other parts and were not touched.
+- A game says which line of its score card warns (`WorldHud.urgent`) and what the own best is (`WorldHud.best`). Countdowns tick in their last seconds with the plain tick of the start, no melody.
+- Own best, kept in this browser (`world-best`): now also the fewest moves of each parking yard (only moves one made oneself), runs of street cricket, bikes repaired in one visit, and the time of Bomb F Block.
+- Enter on a result plays the same game again (world games and bike yard games), except when a button has the keyboard or friends are on (Enter is for talking there).
+- Street cricket tells the house rules in the first round only; later rounds show the target. The status line says how many runs are still needed.
 ## Cricket: bodies, crowd, evening — 2026-12-29
 
 - **Pictures only.** Who reaches a ball, who holds it and who is out is decided as before (`play.ts`). `moves.ts` chooses the move that fits: a catch low, high, over the shoulder or at full stretch to three sides, a stop headlong or sliding, a ball that jumps out of the hands. One small change in the logic: a man who dropped a ball cannot pick it up in the same instant (0.55 s), which was the time he needed already for the next try.
