@@ -536,6 +536,8 @@ const LEG = 0.9985;
 const KNEE = 0.03;
 /** A foot this high above its place begins to take the body down with it (m). */
 const LANDS = 0.1;
+/** A seat lower than this is the ground (m). */
+const ON_CHAIR = 0.3;
 /** The hips follow the feet this far when the body turns over them, the chest less. */
 const HIPS_LAG = 0.5,
   CHEST_LAG = 0.3;
@@ -1200,7 +1202,11 @@ export class PersonRig {
     const meet = act && actSpec(act)?.meet;
     if (meet) this.meet(meet, motion.actAt);
     if (falls) this.fall.settle(this.points, this.root, this.clips!.skeleton);
-    else if (near) this.step(p.dt, motion.stands, motion.walks > 0.5);
+    else if (near) {
+      // Whoever sits down puts the feet to the chair one after the other.
+      const on = this.seat > ON_CHAIR ? motion.stands + sits : motion.stands;
+      this.step(p.dt, Math.min(on, 1), motion.walks > 0.5);
+    }
     this.lead(p.dt);
     this.hang(p.dt, near && !falls && !this.shoesOff ? motion.stands : 0);
     this.write();
@@ -1398,7 +1404,8 @@ export class PersonRig {
             : 0;
       low = Math.max(low, short * lands);
     }
-    low = Math.min(low, 0.3);
+    // On a chair the hips stay where they are.
+    low = Math.min(low, 0.3) * this.stands;
     this.drop.to(low, low > this.drop.x ? 0.03 : 0.07, dt);
     const up = this.rise - this.drop.x;
     if (Math.abs(up) > 0.0005)
