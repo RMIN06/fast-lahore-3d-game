@@ -898,6 +898,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **An old page does not know the note:** there the friend is only seen moving by himself, as before.
 - **In chess in a small window the talk stands at the top**, between the clock and the confidence: the left edge is full of keys.
 - **The lobby is a Worker of its own** (`docs/LOBBY.md`), off until `VITE_LOBBY_URL` is set. It is the first chat with strangers, therefore: rules before the first word, no links and numbers, a word list on the server, mute, and silence after three reports. Nothing of the chat is stored.
+
 ## Bodies move with weight — 2026-12-29
 
 - **A new motion begins where the body is** and the difference dies away (inertialised change) instead of two clips that are mixed. Setting off, stopping and turning have no frozen or gliding moment any more.
@@ -907,6 +908,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Whoever is run into is tossed up a little, lands or rolls and stands up, never hurt** (`rig.knock`, `src/systems/bodies/knock.ts`). At most 5 m/s and about 0.9 m high, whatever hits him.
 - **No motion matching:** with four gaits and few turns it would choose among almost nothing; it needs many more recordings first.
 - **Clothes do not swing by themselves.** Springs for hems and scarf ends were tried and taken out again: in a run the shirt came through the scarf. The scarf has to lie as it does now; swinging clothes need more room between the layers of the bodies first.
+
 ## Graphics: the picture one step better — 2026-12-29
 
 - **No new files are downloaded.** Grain on ground and walls, the noise and the light on skin are made in code when the game starts.
@@ -919,6 +921,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Motion blur and soft background are off for people whose computer asks for less motion,** and there is a switch in the settings.
 - **The mirror of wet ground, pools and polished floors existed already** and stayed. Screen-space reflection was not tried: the mirror already shows more than that could.
 - **Leaves never fill the picture behind a car** (`src/realism/clear-view.ts`): leaves, twigs and high branches nearer to the camera than the vehicle dissolve in a fixed pattern of points, on foot in third person only the last metre. Trunks, low plants and all shadows stay. With the own eyes and the free camera nothing changes.
+
 ## Futsal feels like the big football games — 2026-12-29
 
 - **The keys stay, holding them gives more:** J tapped plays to the feet, J held plays into the run (the ring runs ahead to the place). K let go early bends the ball with the inside of the foot, later it is hit with the laces and dips. Space while J or K is held lifts the ball.
@@ -928,6 +931,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **A kick of a guest that the leader cannot play at once is tried again for 0.3 s** (`OWED`), and after a pause of the page the clock of the others catches up at up to five times the speed.
 - **How well it plays is measured:** `QUALITY=8 npx vitest run --reporter=verbose src/minigames/futsal/quality.test.ts` lets the computer play against itself and counts passes, shots, goals and crowding; `LEVELS=8` does the same for the three levels (`level.test.ts`).
 - **The picture stands still for 0.02 to 0.05 s when a shot is hit hard**, only alone: in a room the time of the others goes on.
+
 ## Cricket: field lock, time limit and new screen — 2026-12-29
 
 - **The field is closed from the first step of the run-up until the ball is dead** (owner's wish). Before that the bowler waits at his mark until everybody stands. There were four causes: alone, nobody waited for men who still walked after a change; in rooms the new field came only with the run-up, the men arrived when the ball left the hand, and a late word still moved a man in the middle of the run-up.
@@ -937,6 +941,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **A captain who changes a role at the very moment of the run-up calls it off** for everybody: the order of the server decides.
 - **The screen is a strip on the lower edge** with the seam of the ball. The bar for the right moment runs on it and not over the batter; results come in from the right edge, because the friends of a room stand at the left. The clock and the confidence of the campus are hidden during a match.
 - **The pitch is painted in the browser** (`pitch.ts`), nothing is downloaded. The clay strip is made up for the match: on the campus there is a slab. It is only there while a game runs.
+
 ## Real sounds — 2026-12-29
 
 - **Recordings take the place of computed sounds of the same name** (`src/world/audio-recorded.ts`): same name, same loudness, same moment, so no game had to change for it. The computed sound stays and is heard until the recording has arrived, or when it never comes.
@@ -948,6 +953,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Kept as computed sounds:** birds other than the crow, the cricket close by, tyres that squeal, table tennis, the ring and net of basketball, room tones, everything with a rhythm. No recording was found that is free, fits Lahore and is clearly better.
 - **Beds that come from one side are mono, and crowds are unpacked at half the rate**, as the computed ones were: `tests/audio.spec.ts` allows 130 MB of unpacked sound.
 - **The crowd gives way to the commentators** while they speak. In futsal the people round the court now react.
+
 ## Feel: one front from the title to play — 2026-12-29
 
 - **One form everywhere: "the side".** The blue of the ground games' start screen with its stitched red seam stands at the left edge of every page: title, registration, loading, pause, settings, map, time, start card and Esc menu. A page that follows a page only changes its words; the blue stays. Tiles, arches, signs on chains and enamel plates in the menus are gone. The key signs of the single games keep their own materials, because they belong to those games.
@@ -966,6 +972,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - Own best, kept in this browser (`world-best`): now also the fewest moves of each parking yard (only moves one made oneself), runs of street cricket, bikes repaired in one visit, and the time of Bomb F Block.
 - Enter on a result plays the same game again (world games and bike yard games), except when a button has the keyboard or friends are on (Enter is for talking there).
 - Street cricket tells the house rules in the first round only; later rounds show the target. The status line says how many runs are still needed.
+
 ## Cricket: bodies, crowd, evening — 2026-12-29
 
 - **Pictures only.** Who reaches a ball, who holds it and who is out is decided as before (`play.ts`). `moves.ts` chooses the move that fits: a catch low, high, over the shoulder or at full stretch to three sides, a stop headlong or sliding, a ball that jumps out of the hands. One small change in the logic: a man who dropped a ball cannot pick it up in the same instant (0.55 s), which was the time he needed already for the next try.
@@ -974,6 +981,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **By day a match alone begins in the late afternoon** (16:02, sun between long shadows, lamps on). Later the trees put the whole ground into the shade. "As outside" and the night are still there, and friends keep their three lights.
 - **The front row has chairs.** People get up at a six (nine of ten), at a wicket (six) and at a four (a third), some early and some late. Between the balls some wave, look at the phone or walk over to others. After the first half and at the end some go home along the rope; they stop at the last group, because behind them is the wall.
 - **The mown stripes are one see-through sheet** over the grass of the campus (`grass.ts`): one draw call, no texture.
+
 ## Slow replays and one goal a day — 2026-12-29
 
 - **A replay shows what was drawn, it does not play the ball again.** `src/minigames/sports/tape.ts` keeps the last seconds as numbers (every joint, the ball, stumps, nets) in memory that is taken once; `sports/replay.ts` shows them slowly from two places. So hands, ball and net are the same as in the match, whatever the rules of the game are.
@@ -981,6 +989,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Any key ends it at once and is not heard by the match.** F keeps a picture in Photos, O switches replays off, the pause menu switches them on again. After a review in cricket there is none, because everybody has just seen it.
 - **Left out:** the penalties after a draw.
 - **One goal a day** (`data/daily.json`, `src/systems/daily.ts`) comes from the date in Pakistan, without a server. Only the best of today is kept, and it is forgotten tomorrow: no streak, no points, no reminder. The news names it once a day, after 40 s of calm walking and never in a prayer place. What is played with friends does not count.
+
 ## Menus of the campus: glass, tiles, one step back — 2026-12-29
 
 - **The blue side with the seam belongs to the ground games now.** All other menus are rounded cards in the colours of `src/ui/look.css`. Marigold is the one next step and the focus, rose is the way, white is what is chosen. `src/ui/side.ts` knows both families, so a card never counts as the side of a match.
@@ -991,6 +1000,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **A waypoint can be any place** (`lead` in `src/state/guide-store.ts`). To a building the way leads to its nearest door; gardens and courts to their middle, or to the rim when the middle is full. A click on free ground is a mark of one's own. All places come from `data/campus.json`. The minutes on foot are counted with 1.45 m/s (a guess).
 - **Friends of a room are on the large map** while it is open: the rooms lend their list (`src/ui/menus/map-friends.ts`).
 - **In the Games app "Show the way" and "Go now" are there at once,** without "Take me there" before them.
+
 ## Running, stopping, turning and the eye behind the player — 2026-12-29
 
 - **The free walk has weight, and still answers the key in the same step** (`FreeWalk`, `WALK_FEEL` in `src/systems/player-controller.ts`). A quarter of the wanted speed is there at once, walking pace after 0.25 s, a full run after 0.45 s. Letting go brakes on 0.13 m from a walk and 0.5 m from a run. The numbers are by feel.
@@ -1005,6 +1015,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **The eye follows on springs that never swing** (`src/systems/follow-camera.ts`): 0.035 s over the ground, 0.09 s in height (stairs), where one looks is never smoothed. At a full run it stands 0.45 m further back and the lens is 4 degrees wider (2 with one's own eyes); to the side it looks up to 0.4 m ahead. Before a wall the arm comes in within three hundredths of a second and is never more than 0.1 m longer than the free way; it goes out slowly. Beside a wall the shoulder comes in, too.
 - **With one's own eyes only the edges of steps are rounded** (0.04 s); there is no bobbing of the head.
 - **The lens is given back plain** to whoever takes the camera (a game, a vehicle), unless they have set their own already.
+
 ## The HUD of the walk — 2026-12-29
 
 - **Walking about, only the small map is on the screen.** Every other part has one corner, comes when it changes or matters (180 ms, 8 px), stays about 3.5 s and goes (400 ms): the three bars top left with the task under them, the DC notices top right with the news under them, the place over the map, and day, time and direction only when called. This is how the big open-world games behave; no picture, sign or word of them is used.
@@ -1034,12 +1045,14 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **The campus gets ready behind the pages only while nobody presses anything** (`src/ui/title/quiet.ts`): building it stops the page for moments, and every press has to answer at once.
 - **Less movement in the system settings:** still pictures, no ways between the pages.
 - **Tests go through `toMenu()`** in `tests/helpers.ts`; the order in the menu changed with the wish.
+
 ## Rooms on a bad line — 2026-12-29
 
 - **Short delay and a guess instead of a long wait.** Friends were drawn 400 ms in the past on every line, and still jumped when one message was late. Now the delay follows the line (130 to 600 ms) and a late message is bridged by a guess that is taken back softly. A wrong guess of some decimetres for a moment is better than a friend who freezes and leaps.
 - **The page of the player decides when news is needed**, because it knows what the others guess. So there is less data, and a kick or a stop is still told sooner. The messages, the server and the pages from before stay as they are.
 - **Waves, nods and looks are made on every page** from what it knows already. No handshake: for that two must want it, and only men with men or women with women.
 - **The server is asked by a plain request after a silence**, because it has no word for "are you there" and is not changed. It costs one request in 30 s of silence for each player.
+
 ## Next level: "Don't get caught" is very hard — 2026-12-29
 
 - **The owner wants it extremely tough; the rule is that every catch is the player's own fault.** Whatever can see the phone has a sound at least 0.45 s before, hiding takes 0.26 s, and only eyes can catch: light, a wrong arrow, the CR and a caught friend stop at 0.88 of the suspicion. A unit test plays somebody with 220 ms who misses no sound: never seen by any teacher.
@@ -1057,6 +1070,7 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **The two head lamps use the light of the torch,** so no new lamp is counted in the picture. A broken lamp gives no light on its side.
 - **In a pause the lamps of car and instruments stay as they were.**
 - **Gaps between the panels of a car** are at most 6 mm wide and a dark shade of its paint. This is done when the model is loaded (`thinSeams` in `src/realism/vehicles.ts`); the model file is unchanged.
+
 ## A livelier campus — 2026-12-29
 
 - **On Lahore time the lessons have a change of rooms:** they end at 9:50 and 11:20, the next bell is at 10:00 and 11:30. People leave one after the other, most are there in time, about one in seven comes at the last moment and runs. How many and how late is a guess.
@@ -1075,12 +1089,14 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **The mouse wheel zooms** (`src/state/zoom.ts`). On foot and driving it moves the camera, which still stops at walls. In games that lead their own camera it only changes the lens, so nothing about the game itself changes. Every one remembers its own.
 - **One board of carrom is a game.** It ends by itself three seconds after the last coin; the match to 25 over several boards is gone.
 - **The paper bridge has a table of its own** in the Drawing Labs (invented for the case, not a fact about the campus). Taking the case leads there.
+
 ## Outside beside the photos (30 December 2026)
 
 - **Night:** the moon is brighter and soft, and `around` in `src/systems/sky.ts` adds an even light from all sides, so that faces turned away from the lamps can be read. It fades out before sunrise. Lamps reach 18 m.
 - **Lit windows** show a plain room behind the glass (ceiling lamps, walls, shelves), drawn by the shader without extra triangles. Which windows are lit is random.
 - **`fittings`** in `data/details/blocks.json` holds pipes, cables, boxes, cameras and lamps on the walls of blocks A and F (ids). Their places are read off the photos by eye; the south half of F's front repeats the north half.
 - Brick has soot, damp and salt; paths and car park are less red; the parked cars have more dark colours, as in the photos.
+
 ## 30 December 2026: the wardrobe
 
 - **Colours:** 24 for shirts and dresses, 24 for scarves, 12 for trousers, and a wheel of our own for any other. A colour is kept as `#rrggbb` and checked (`src/systems/wardrobe.ts`). Older saves have no clothes in them and look as before.
@@ -1099,12 +1115,14 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Down the stairs the body follows the foot on its way to the step;** before, it dropped when the foot was already there.
 - **A foot that is let go sets off from rest** (`people-feet.ts`), so the first step no longer snaps to the front.
 - **Whoever sits down puts the feet to the chair one after the other,** and the hands stay on top of the cloth on the way down and up (`people-lap.ts`).
+
 ## 30 December 2026: old trees, a full car park, worn lawns
 
 - **Close-standing trees** come from a plan, not from single places: `data/details/green.json` names areas and kinds, `npm run build:green` puts them only on loose ground, away from walls, benches and other trunks, and writes `public/world/green.json`. After it: `npm run build:outdoor` and `npm run build:navmesh`. It is a part without a model of its own (`model: false`).
 - **Car park:** 118 cars and 200 motorbikes, two of three cars white, silver or black. The rows stay full at night: a parked car has a box, a number in the rooms and a place in the driving code, so taking some away by the hour is a change of its own.
 - **Leaves and worn grass** are one picture of the campus from above (1024 x 1024, drawn at the start from the trees, the lawn edges and `wear` in green.json). The ground shaders read it and draw single leaves near the eye. No download, no draw call.
 - **Rain channels** beside the car park: `drains` in `data/details/south.json`.
+
 ## Cards and pages in one look — 2026-12-30
 
 - **One family:** every card and page is written on the evening of the start screen (`--evening`, `--letters`, `--text` in `look.css`), without a box. The blue side with the seam stays with the ground games.
@@ -1113,6 +1131,7 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Tasks bring points** (learning 20, exploring 30, the others 10), each one once until the campus is left. The amounts are a guess. **Jummah brings none and is not counted** in the progress of the day, and women do not see it on this page.
 - **A closed task can be reached:** the page sets the clock to the hour it opens (this changes to the fast day, because Lahore time cannot be moved).
 - **On a slow line** the letters and the first picture come before the program of the campus and all other pictures (`first-seen.ts`), but nothing waits longer than 6 seconds.
+
 ## Light, air and nights, second round — 2026-12-30
 
 - **The moon is not where the real one stands.** It crosses the north, because the real one is behind the fronts of the campus all night. Its light, the light from all sides and the exposure are chosen so that brick, paths and faces can be read; the sky itself is as dark as before.
@@ -1122,3 +1141,10 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Days are hazy as in the photos:** paler sky near the ground, more haze, misty mornings that clear before noon, redder evenings with pink clouds. The numbers are read off the photos by eye.
 - **Shadows have an edge of about a quarter of a metre** on every quality step, with the same number of reads.
 - **The foot of walls, hedges, benches and posts is dark** (`src/realism/foot-shade.ts`): one picture of the campus from above, worked out while loading from outlines, solids and plants, read once by the ground. Parked cars keep their own shade.
+
+## 30 December 2026: the campus outside is drawn faster
+
+- **Pieces** (`src/realism/cull/pieces.ts`): the big joined meshes of the campus are cut into pieces of some hundred triangles when they are loaded. Only pieces in view are drawn, with one call more per mesh (`WEBGL_multi_draw`). Shape, material and shader stay as they are.
+- **Houses hide what is behind them** (`skyline.ts`, `walls.ts`): worked out from the numbers of the very picture that is drawn, always on the safe side, so nothing comes too late when one turns. Shadows, mirrors and photographs are not touched.
+- **Shadows of what stands still are kept** (`still-shadows.ts`) in a picture of their own. It is drawn anew when the shadow box moves on, the sun has turned, something was moved, and every 1.5 seconds; people and driven vehicles are drawn on top each time.
+- **In the evening two of three cars drive home** (`data/details/evening.json`, `src/driving/evening.ts`): each has its own hour between 16:40 and 20:30 and is back between 7:00 and 8:20, the same for everybody. How many and when is a guess after the photos of evenings. A car goes while the player looks elsewhere. Motorbikes, cars that were driven or pushed, and those of a hiding place stay; during a game nothing changes.

@@ -1,10 +1,8 @@
 import { expect, test } from 'vitest';
-import { footMap, type FootMap } from './foot-shade';
+import { withoutVehicles, footMap, type FootMap } from './foot-shade';
 
 const at = (m: FootMap, x: number, z: number) =>
-  m.data[
-    Math.floor((z - m.z) / 0.25) * m.wide + Math.floor((x - m.x) / 0.25)
-  ]!;
+  m.data[Math.floor((z - m.z) / 0.25) * m.wide + Math.floor((x - m.x) / 0.25)]!;
 
 test('the ground is dark at the foot of a wall and clear a metre and a half away', () => {
   const m = footMap(
@@ -36,4 +34,14 @@ test('a turned bench lies where its solid lies, and a thin post leaves a trace',
   expect(at(m, 1.1, -1.1)).toBeGreaterThan(60);
   expect(at(m, 1.1, 1.1)).toBeLessThan(5);
   expect(at(m, 12, 12)).toBeGreaterThan(5);
+});
+
+test('a car that can drive away leaves no dark ground; walls and benches beside it do', () => {
+  const car = { x: 10, z: 5, w: 4.2, d: 1.7, r: 0.6 },
+    bench = { x: 10, z: 8, w: 1.8, d: 0.5, r: 0.6 },
+    hall = { x: 10, z: 5, w: 30, d: 20, r: 0 };
+  expect(withoutVehicles([car, bench, hall], [{ x: 10.2, z: 5 }])).toEqual([
+    bench,
+    hall,
+  ]);
 });

@@ -27,6 +27,25 @@ export interface FootMap {
   data: Uint8Array<ArrayBuffer>;
 }
 
+/** Leaves out the boxes of parked vehicles, one each or a row of motorbikes: those are not wider than a car. */
+export function withoutVehicles<T extends Standing>(
+  things: readonly T[],
+  vehicles: readonly { x: number; z: number }[],
+): T[] {
+  return things.filter(({ x, z, w, d, r }) => {
+    if (Math.min(w, d) > 2.6) return true;
+    const c = Math.cos(r),
+      s = Math.sin(r);
+    return !vehicles.some((v) => {
+      const dx = v.x - x,
+        dz = v.z - z;
+      return (
+        Math.abs(dx * c - dz * s) < w / 2 && Math.abs(dx * s + dz * c) < d / 2
+      );
+    });
+  });
+}
+
 type Point = readonly [number, number];
 
 /** Fills a polygon (texels) row by row. */

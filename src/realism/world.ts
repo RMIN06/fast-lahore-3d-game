@@ -8,7 +8,7 @@ import { PARTS } from './parts';
 import { strewLeaves } from './litter';
 import { loadedCampus } from '../world/campus';
 import { BUSH } from '../world/ground-map';
-import { footMap, setFootShade } from './foot-shade';
+import { footMap, setFootShade, withoutVehicles } from './foot-shade';
 import { makeLampGlow } from './lamp-glow';
 import { mergeLamps, type LampPoint } from './lamps';
 import { worldMaterial } from './materials';
@@ -377,7 +377,11 @@ export async function loadWorld(
         b.footprint ? [b.footprint] : [],
       ),
       [
-        ...described.flatMap((p) => p.manifest.solids),
+        // Vehicles drive away and have a shade of their own.
+        ...withoutVehicles(
+          described.flatMap((p) => p.manifest.solids),
+          all('vehicles'),
+        ),
         ...all('plants').map(({ kind, x, z, s = 1, r = 0 }) => {
           // Shrubs as wide as they are, trees by their trunk.
           const [a, b] = BUSH[kind] ?? [0.25, 0.25];
