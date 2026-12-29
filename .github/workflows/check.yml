@@ -1,0 +1,32 @@
+name: Check
+on:
+  push:
+    branches: ['feature/check-games-class-look']
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        spec: [class-look]
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/${{ matrix.spec }}.spec.ts --retries=1 --reporter=list
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: failed-${{ matrix.spec }}
+          include-hidden-files: true
+          path: |
+            test-results
+            .superpowers/shots
+          retention-days: 3
