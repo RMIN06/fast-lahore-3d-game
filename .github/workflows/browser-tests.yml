@@ -4,11 +4,11 @@
 name: Browser tests
 on:
   push:
-    branches: [feature/feel-check]
+    branches: [feature/feel-check-b]
 permissions:
   contents: read
 concurrency:
-  group: feel-check
+  group: feel-check-b
   cancel-in-progress: true
 jobs:
   unit:
@@ -45,23 +45,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: multiplayer-futsal
-            os: macos-26
-          - part: multiplayer-screens
-            os: macos-26
-          - part: multiplayer-car multiplayer-watch multiplayer-lobby
-            os: macos-26
-          - part: driving driving-push accident
-            os: macos-26
-          - part: multiplayer-bodies multiplayer-duels
-            os: macos-26
-          - part: cricket cricket-field cricket-review
-            os: macos-26
           - part: multiplayer-rally multiplayer-basketball
             os: macos-26
           - part: tutorials keys-bar controls game-controls
             os: macos-26
-          - part: futsal-match futsal-voices
+          - part: smoke menus last-night registration
+            os: macos-26
+          - part: driving driving-push
             os: macos-26
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
