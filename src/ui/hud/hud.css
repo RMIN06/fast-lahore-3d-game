@@ -280,7 +280,8 @@
   stroke-width: 1.5;
   stroke-dasharray: 2.5 2.5;
 }
-.notice-mark.is-none :is(.notice-mark__fold, .notice-mark__lines, .notice-mark__seal) {
+.notice-mark.is-none
+  :is(.notice-mark__fold, .notice-mark__lines, .notice-mark__seal) {
   display: none;
 }
 /* Somebody has noticed: the outline only. */
@@ -691,7 +692,8 @@
 }
 
 /* The size of the words: larger on big screens (--ui), and as the settings say. */
-:root :is(.hud-clock, .feed, .interact-prompt, .controls-hint, .won, .greeting) {
+:root
+  :is(.hud-clock, .feed, .interact-prompt, .controls-hint, .won, .greeting) {
   zoom: calc(var(--ui) * var(--hud-scale, 1));
 }
 

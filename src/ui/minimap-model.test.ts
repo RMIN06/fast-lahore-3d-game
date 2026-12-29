@@ -91,7 +91,12 @@ describe('a place on the map', () => {
     expect(Math.abs(p.x)).toBeLessThanOrEqual(box.right - 8 + 1e-6);
     expect(p.y).toBeLessThanOrEqual(box.down - 8 + 1e-6);
     expect(p.y).toBeGreaterThanOrEqual(-(box.up - 8) - 1e-6);
-    const free = onMap([310, 420], me, 0.4, 60, { left: 1e9, right: 1e9, up: 60 * (box.up / 60), down: 1e9 });
+    const free = onMap([310, 420], me, 0.4, 60, {
+      left: 1e9,
+      right: 1e9,
+      up: 60 * (box.up / 60),
+      down: 1e9,
+    });
     expect(free.far).toBe(false);
     expect(Math.atan2(p.y, p.x)).toBeCloseTo(Math.atan2(free.y, free.x));
     expect(at(0).far).toBe(false);

@@ -61,6 +61,11 @@ export default function HealthHud() {
 
   if (overlay || camera || quiet || !edge) return null;
   return (
-    <i key={edge.id} className="health-edge" data-side={edge.side} aria-hidden />
+    <i
+      key={edge.id}
+      className="health-edge"
+      data-side={edge.side}
+      aria-hidden
+    />
   );
 }

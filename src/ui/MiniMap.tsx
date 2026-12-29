@@ -6,6 +6,7 @@ import { useHudStore } from './hud/store';
 import groundJson from '../../data/details/ground.json';
 import { nearest } from '../driving/api';
 import { driver } from '../driving/hook';
+import { useFightStore } from '../fight/store';
 import { useGroupPhotoStore } from '../group-photo/store';
 import { useAppStore } from '../state/app-store';
 import { useCameraStore } from '../state/camera-store';
@@ -281,6 +282,9 @@ export default function MiniMap() {
   }, [floor, spaceId]);
   const shown = useShown(small);
   const hunt = useHudStore((s) => s.hunt);
+  // A fight is loud: somebody notices, before anybody comes.
+  const fights = useFightStore((s) => s.on);
+  const level = hunt?.level ?? (fights ? 'seen' : undefined);
 
   const glass = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
@@ -433,8 +437,7 @@ export default function MiniMap() {
       goals.forEach((g, i) => put(pins.current[i], g, 8, true));
       const dot = car.current!;
       dot.hidden = !state.parked || riding;
-      if (!dot.hidden)
-        put(dot, [state.parked![0], state.parked![2]], 8, true);
+      if (!dot.hidden) put(dot, [state.parked![0], state.parked![2]], 8, true);
       lead(now);
     };
     frame = requestAnimationFrame(move);
@@ -452,7 +455,7 @@ export default function MiniMap() {
       hidden={!shown}
       data-testid="mini-map"
       data-goals={goals.length}
-      data-hunt={hunt?.level}
+      data-hunt={level}
       style={{ ['--mark' as string]: MARK_AT }}
       aria-hidden
     >

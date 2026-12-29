@@ -68,11 +68,7 @@ export function Notices() {
             <li
               key={i}
               className={
-                given
-                  ? 'is-given'
-                  : seen
-                    ? `is-seen is-${level}`
-                    : 'is-none'
+                given ? 'is-given' : seen ? `is-seen is-${level}` : 'is-none'
               }
             >
               {reason !== undefined && (
@@ -85,10 +81,13 @@ export function Notices() {
           );
         })}
       </ol>
-      <p className={`notices__why comes${why || recalled || fresh ? ' is-here' : ''}`}>
+      <p
+        className={`notices__why comes${why || recalled || fresh ? ' is-here' : ''}`}
+      >
         {why ??
           (notices > 0
-            ? (reasons[notices - 1] ?? `DC notice ${notices} of ${MOST_NOTICES}`)
+            ? (reasons[notices - 1] ??
+              `DC notice ${notices} of ${MOST_NOTICES}`)
             : 'No DC notice')}
       </p>
     </div>

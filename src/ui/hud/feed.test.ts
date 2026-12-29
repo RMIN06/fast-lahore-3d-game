@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { GO_MS, going, MOST_LINES, nextLook, STAY_MS, swept, told } from './feed';
+import {
+  GO_MS,
+  going,
+  MOST_LINES,
+  nextLook,
+  STAY_MS,
+  swept,
+  told,
+} from './feed';
 
 describe('the news feed', () => {
   test('a new line stays for a while and then goes', () => {

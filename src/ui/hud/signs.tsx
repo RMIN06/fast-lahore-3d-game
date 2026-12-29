@@ -38,12 +38,11 @@ export function MeterMark({ sign }: { sign: MeterSign }) {
 /** A letter of the committee: an outline while somebody only looks, filled once it is written. */
 export function NoticeMark({ state }: { state: 'none' | 'seen' | 'given' }) {
   return (
-    <svg
-      className={`notice-mark is-${state}`}
-      viewBox="0 0 24 24"
-      aria-hidden
-    >
-      <path className="notice-mark__sheet" d="M5.500 2.500H15l4.500 4.500v14.500h-14Z" />
+    <svg className={`notice-mark is-${state}`} viewBox="0 0 24 24" aria-hidden>
+      <path
+        className="notice-mark__sheet"
+        d="M5.500 2.500H15l4.500 4.500v14.500h-14Z"
+      />
       <path className="notice-mark__fold" d="M15 2.500V7h4.500" />
       <path className="notice-mark__lines" d="M8.500 10.500h7M8.500 13.500h4" />
       <circle className="notice-mark__seal" cx="14.500" cy="17" r="2.400" />
@@ -59,7 +58,9 @@ const REASON: Record<ReasonSign, JSX.Element> = {
   noise: (
     <path d="M4 9.500h3.500L12 6v12l-4.500-3.500H4ZM15 9.500a3.500 3.500 0 0 1 0 5M17.500 7a7 7 0 0 1 0 10" />
   ),
-  whisper: <path d="M4 5h16v10h-8.500l-4 4v-4H4ZM8.500 10h.5M12 10h.5M15.500 10h.5" />,
+  whisper: (
+    <path d="M4 5h16v10h-8.500l-4 4v-4H4ZM8.500 10h.5M12 10h.5M15.500 10h.5" />
+  ),
   car: (
     <path d="M3.500 16.500v-3.500l2-5h13l2 5v3.500ZM5 13h14M7.500 16.500v2M16.500 16.500v2" />
   ),

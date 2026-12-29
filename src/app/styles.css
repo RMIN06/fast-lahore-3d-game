@@ -1702,6 +1702,10 @@ input[type='range']::-moz-range-thumb {
   font: 700 30px/1.1 var(--sign);
   font-variant-numeric: tabular-nums;
 }
+/* A point: the number pops once (MiniGameHud.tsx gives it a new key). */
+.minigame-hud:not(.minigame-hud--result) strong {
+  animation: hud-pop calc(var(--t-pop) * 2) var(--e-pop);
+}
 .minigame-hud p {
   margin: 2px 0;
 }
@@ -1829,6 +1833,7 @@ input[type='range']::-moz-range-thumb {
 }
 @media (prefers-reduced-motion: reduce) {
   .minigame-hud,
+  .minigame-hud:not(.minigame-hud--result) strong,
   .dialogue,
   .dialogue__line {
     animation: none;
