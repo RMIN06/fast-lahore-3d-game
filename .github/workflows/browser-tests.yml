@@ -1,73 +1,36 @@
-# All browser tests on GitHub's own computers, many at the same time.
-# Runs only when the branch feature/rooms-check is pushed. Macs, because they
-# have a real graphics chip; Linux and Windows there draw in software.
-name: Browser tests
-on:
-  push:
-    branches: [feature/rooms-check]
-permissions:
-  contents: read
-concurrency:
-  group: rooms-check
-  cancel-in-progress: true
-jobs:
-  unit:
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3]
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm test -- --shard=${{ matrix.part }}/3
-  checks:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run validate:campus
-      - run: npm run build
-      - run: npm run check:bundle
-  part:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - part: multiplayer-basketball
+# All browser te          - part: cricket cricket-field cricket-review
             os: macos-26
-          - part: multiplayer-friends
+          - part: cricket-night cricket-shots
             os: macos-26
-          - part: multiplayer-room
+          - part: futsal-match futsal-voices
             os: macos-26
-          - part: multiplayer-rally
+          - part: smoke menus last-night registration
+            os: macos-26
+          - part: tutorials keys-bar controls game-controls
+            os: macos-26
+          - part: driving driving-push accident
+            os: macos-26
+          - part: audio recorded-sounds footsteps release
+            os: macos-26
+          - part: characters seats acts player
+            os: macos-26
+          - part: sports minigames
+            os: macos-26
+          - part: realism interiors phone time
+            os: macos-26
+          - part: multiplayer-futsal
             os: macos-26
           - part: multiplayer-cricket
             os: macos-26
-          - part: multiplayer-together
-            os: macos-26
-          - part: multiplayer-duels
-            os: macos-26
-          - part: multiplayer-voice
-            os: macos-26
-          - part: multiplayer-bomb
+          - part: multiplayer-car multiplayer-watch multiplayer-lobby
             os: macos-26
           - part: multiplayer-screens
             os: macos-26
-          - part: multiplayer-bodies
+          - part: multiplayer-room multiplayer-friends
             os: macos-26
-          - part: multiplayer-five
+          - part: multiplayer-bodies multiplayer-duels
+            os: macos-26
+          - part: multiplayer-rally multiplayer-basketball
             os: macos-26
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
@@ -82,7 +45,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - if: startsWith(matrix.part, 'multiplayer')
+      - if: startsWith(matrix.part, 'multiplayer-room')
         run: mkdir ../wr && cd ../wr && npm init -y && npm i wrangler@4.177.0
       - run: npx playwright test $(for t in ${{ matrix.part }}; do echo tests/$t.spec.ts; done) --retries=1 --reporter=list
       - uses: actions/upload-artifact@v5
