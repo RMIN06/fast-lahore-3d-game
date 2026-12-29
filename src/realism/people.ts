@@ -36,7 +36,7 @@ import type { MeetSpec } from './people-meet';
 import { angle, Plant } from './people-feet';
 import type { Ground, Stand } from './people-feet';
 import { Fall } from './people-fall';
-import { Spring } from '../systems/bodies/spring';
+import { smooth, Spring } from '../systems/bodies/spring';
 import type { Knock, KnockPlan } from '../systems/bodies/knock';
 import { PersonMotion, PLAIN_STYLE } from './people-motion';
 import type { MotionInput, PersonStyle } from './people-motion';
@@ -68,6 +68,13 @@ import {
   writeWear,
 } from './people-wear';
 import type { Wear } from '../systems/wardrobe';
+import {
+  breeze,
+  CLOTH_AT,
+  CLOTH_VERTEX,
+  Drape,
+  markCloth,
+} from './people-cloth';
 import { markScalp, SCALP } from './people-scalp';
 
 // Realistic people (art/people.py). One skinned draw call per person: the three
@@ -150,7 +157,10 @@ export interface PersonAsset {
   /** Acts whose hands meet a table or the mouth, bent for this body when first played. */
   acts?: Map<string, Clip>;
   /** Sitting with the hands on top of these clothes, made for the first who has this body. */
-  seated?: Pick<ClipSet['clips'], 'SitIdle' | 'SitTalk'>;
+  seated?: Pick<
+    ClipSet['clips'],
+    'SitIdle' | 'SitTalk' | 'SitDown' | 'StandUp'
+  >;
   /** The same body in socks, made when somebody first takes the shoes off. */
   barefoot?: Body;
 }
@@ -321,7 +331,9 @@ export function mergeLevels(
   geometry.setAttribute('skinWeight', new BufferAttribute(skinWeight, 4, true));
   geometry.setIndex(new BufferAttribute(index, 1));
   markScalp(geometry);
-  return markWear({ geometry, ranges });
+  const worn = markWear({ geometry, ranges });
+  markCloth(worn.geometry);
+  return worn;
 }
 
 /** How much denser hair gets with every halving of its picture. */
@@ -364,7 +376,7 @@ export function personSurface(
       )
       .replace(
         '#include <skinning_vertex>',
-        `#include <skinning_vertex>
+        `#include <skinning_vertex>${CLOTH_VERTEX}
         vMask = mask; vCloth = vec3(1.0); vSkinTone = vec3(1.0); vScarf = ${UNDYED};
         #ifdef USE_SKINNING
           vec4 cloth = texelFetch(boneTexture, ivec2(0, 15), 0);
@@ -525,6 +537,10 @@ const AHEAD = 0.2,
 const LEG = 0.9985;
 /** So much a knee is drawn to the front (m): it decides when the leg is straight. */
 const KNEE = 0.03;
+/** A foot this high above its place begins to take the body down with it (m). */
+const LANDS = 0.1;
+/** A seat lower than this is the ground (m). */
+const ON_CHAIR = 0.3;
 /** The hips follow the feet this far when the body turns over them, the chest less. */
 const HIPS_LAG = 0.5,
   CHEST_LAG = 0.3;
@@ -671,7 +687,7 @@ export class PersonRig {
   private armEnds: [number, number] = [0, 0];
   private legs: readonly (readonly [number, number, number, number])[] = [];
   private readonly balls = new Float32Array(6);
-  private drop = 0;
+  private readonly drop = new Spring();
   private rise = 0;
   /** Steps are this much shorter on stairs and slopes. */
   private short = 1;
@@ -695,6 +711,7 @@ export class PersonRig {
     given: new Spring(),
   }));
   private readonly fall = new Fall();
+  private readonly drape: Drape;
   private ids = {
     back: 0,
     chest: 0,
@@ -733,6 +750,7 @@ export class PersonRig {
     this.seed = seed || (births * 0.618034) % 1;
     this.nextBlink = 1 + this.seed * 4;
     this.clock = this.seed * 50;
+    this.drape = new Drape(this.seed);
     this.bones.data.fill(1, TINT_AT);
     this.bones.data[TINT_AT + 3] = 0; // see onMat
     this.pending.dt = this.seed * POSE_EVERY[2];
@@ -777,6 +795,8 @@ export class PersonRig {
     asset.seated ??= {
       SitIdle: onLap(set.clips.SitIdle, set.skeleton, lap),
       SitTalk: onLap(set.clips.SitTalk, set.skeleton, lap),
+      SitDown: onLap(set.clips.SitDown, set.skeleton, lap),
+      StandUp: onLap(set.clips.StandUp, set.skeleton, lap),
     };
     const clips = { ...set, clips: { ...set.clips, ...asset.seated } };
     const n = names.length;
@@ -1187,11 +1207,38 @@ export class PersonRig {
     const meet = act && actSpec(act)?.meet;
     if (meet) this.meet(meet, motion.actAt);
     if (falls) this.fall.settle(this.points, this.root, this.clips!.skeleton);
-    else if (near) this.step(p.dt, motion.stands, motion.walks > 0.5);
+    else if (near) {
+      // Whoever sits down puts the feet to the chair one after the other.
+      const on = this.seat > ON_CHAIR ? motion.stands + sits : motion.stands;
+      this.step(p.dt, Math.min(on, 1), motion.walks > 0.5);
+    }
     this.lead(p.dt);
+    this.hang(p.dt, near && !falls && !this.shoesOff ? motion.stands : 0);
     this.write();
     p.distance = 0;
     p.dt = 0;
+  }
+
+  /** Hems follow the legs and the air; still for whoever sits, prays, lies or is far away. */
+  private hang(dt: number, wanted: number): void {
+    const { points, legs, drape } = this;
+    const { x, z } = breeze;
+    const yaw = this.group.rotation.y;
+    const s = Math.sin(yaw),
+      c = Math.cos(yaw);
+    const wx = x - this.vx,
+      wz = z - this.vz;
+    const [l, r] = legs as [(typeof legs)[number], (typeof legs)[number]];
+    drape.update(
+      dt,
+      points[l[1] * 3 + 2]! - points[l[0] * 3 + 2]!,
+      points[r[1] * 3 + 2]! - points[r[0] * 3 + 2]!,
+      wx * c - wz * s,
+      wx * s + wz * c,
+      this.spin,
+      wanted,
+    );
+    drape.write(this.bones.data, CLOTH_AT);
   }
 
   /** How the body leans against what it does, and where the head goes first. */
@@ -1229,6 +1276,7 @@ export class PersonRig {
     if (strange) {
       mx = mz = this.vx = this.vz = this.spin = 0;
       this.motion!.forget();
+      this.drape.forget();
     }
     const e = 1 - Math.exp(-dt / 0.09);
     const ax = ((mx / dt - this.vx) * e) / dt,
@@ -1325,7 +1373,10 @@ export class PersonRig {
     this.rise +=
       (Math.min(plant.raised, 0.2) * stand.weight - this.rise) *
       (1 - Math.exp(-dt / 0.06));
-    if (!work && this.drop < 0.001 && this.rise < 0.001) return;
+    if (!work && this.drop.x < 0.001 && this.rise < 0.001) {
+      this.drop.set(0);
+      return;
+    }
     // How far down the hips have to come.
     let low = 0;
     for (let i = 0; i < 2; i += 1) {
@@ -1349,13 +1400,19 @@ export class PersonRig {
         dz = soles[o + 2]! - points[thigh * 3 + 2]!;
       const high = Math.sqrt(Math.max(long * long - dx * dx - dz * dz, 0.04));
       const short = points[thigh * 3 + 1]! + this.rise - soles[o + 1]! - high;
-      if (short > low && (plant.down[i] || !walks)) low = short;
+      // Down a stair the body follows the foot on its way to the step, not when it is there.
+      const lands =
+        plant.down[i] || !walks
+          ? 1
+          : this.short < 0.97
+            ? smooth(1 - balls[o + 1]! / LANDS)
+            : 0;
+      low = Math.max(low, short * lands);
     }
-    low = Math.min(low, 0.3);
-    this.drop +=
-      (low - this.drop) *
-      (1 - Math.exp((-Math.LN2 * dt) / (low > this.drop ? 0.025 : 0.09)));
-    const up = this.rise - this.drop;
+    // On a chair the hips stay where they are.
+    low = Math.min(low, 0.3) * this.stands;
+    this.drop.to(low, low > this.drop.x ? 0.03 : 0.07, dt);
+    const up = this.rise - this.drop.x;
     if (Math.abs(up) > 0.0005)
       for (let i = 4; i < points.length; i += 3) points[i]! += up;
     for (let i = 0; i < 2; i += 1) {

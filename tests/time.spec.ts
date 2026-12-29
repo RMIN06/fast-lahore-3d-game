@@ -74,7 +74,8 @@ test('time panel, day/night lighting, weekday gate schedule and budget', async (
   const paused = await minutesOf(page);
   await page.waitForTimeout(3000);
   expect(await minutesOf(page)).toBe(paused);
-  await expect(page.getByTestId('hud-clock')).toBeVisible();
+  // The panel has the clock in its own title, in place of the one behind it.
+  await expect(panel.getByRole('heading')).toContainText(/Mon \d\d:\d\d/);
 
   // ×4 runs four game minutes per real second.
   await panel.getByRole('button', { name: '×4' }).click();

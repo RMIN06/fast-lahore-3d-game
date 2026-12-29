@@ -25,6 +25,8 @@ export const extra: {
  * steps      stairs of 0.15 x 0.3 m from 1.5 m on
  * knock=vx,vz,at   pushed at that second
  * hand       the right hand goes to a rail
+ * sit=from,to   sits on a chair between these seconds
+ * act=name,from   greets or does something else from that second on (act=social.waveNear,1)
  */
 export function prepare(
   scene: Scene,
@@ -96,6 +98,14 @@ export function prepare(
         a.reachFor('handR', a.world(rail.set(0.3, 1.4, -0.45), rail));
     };
   }
+  const [down, up] = params.get('sit')?.split(',').map(Number) ?? [];
+  const [act, begin] = params.get('act')?.split(',') ?? [];
+  if ((down !== undefined || act) && 'group' in who)
+    extra.rig = (_rig, input, t) => {
+      input.seat = 0.45;
+      if (down !== undefined && t > down && t < up!) input.state = 'sit';
+      if (act && t > Number(begin)) input.act = act as MotionInput['act'];
+    };
   if (params.has('hand') && 'group' in who) {
     const place = new Vector3();
     extra.rig = (rig, _input, t) => {

@@ -35,6 +35,9 @@ const HOLD = 0.17,
 const TWIST = 0.42;
 /** The body stands elsewhere all at once: forget everything (m). */
 const ELSEWHERE = 0.7;
+/** How soon a foot that is let go is where the clip has it (1/s), and the most speed it makes up for (m/s). */
+const RATE = 24,
+  SWINGS = 5;
 const FREE = 0,
   HELD = 1,
   STEPS = 2;
@@ -57,6 +60,9 @@ export class Plant {
   /** Correction in the world, and what is held. */
   private readonly wx = new Float64Array(2);
   private readonly wz = new Float64Array(2);
+  /** Speed of the correction (m/s): a foot that is let go sets off from rest. */
+  private readonly vx = new Float64Array(2);
+  private readonly vz = new Float64Array(2);
   private readonly holdX = new Float64Array(2);
   private readonly holdZ = new Float64Array(2);
   private readonly holdYaw = new Float64Array(2);
@@ -81,6 +87,8 @@ export class Plant {
     for (const list of [this.x, this.y, this.z, this.turn, this.wx, this.wz])
       list.fill(0);
     this.floor.fill(0);
+    this.vx.fill(0);
+    this.vz.fill(0);
     this.twist = 0;
   }
 
@@ -124,8 +132,14 @@ export class Plant {
       }
       if (mode[i] === STEPS && s.walks) mode[i] = FREE;
       if (mode[i] === FREE) {
-        wx[i]! *= fade;
-        wz[i]! *= fade;
+        // Like a spring that never swings, on from the speed it had when it was held.
+        const jx = (this.vx[i]! + wx[i]! * RATE) * dt,
+          jz = (this.vz[i]! + wz[i]! * RATE) * dt;
+        const e = Math.exp(-RATE * dt);
+        this.vx[i] = e * (this.vx[i]! - jx * RATE);
+        this.vz[i] = e * (this.vz[i]! - jz * RATE);
+        wx[i] = e * (wx[i]! + jx);
+        wz[i] = e * (wz[i]! + jz);
         this.turn[i]! *= fade;
         // Whoever has just stopped brings this foot up to the other, not both at once.
         const comes =
@@ -135,8 +149,17 @@ export class Plant {
           this.hold(i, ax + wx[i]!, az + wz[i]!, s.yaw + this.turn[i]!);
       }
       if (mode[i] === HELD) {
-        wx[i] = this.holdX[i]! - ax;
-        wz[i] = this.holdZ[i]! - az;
+        const fx = this.holdX[i]! - ax,
+          fz = this.holdZ[i]! - az;
+        if (dt > 0) {
+          // No faster than a leg that swings.
+          const v = Math.hypot(fx - wx[i]!, fz - wz[i]!) / dt;
+          const k = Math.min(1, SWINGS / Math.max(v, 1e-6)) / dt;
+          this.vx[i] = (fx - wx[i]!) * k;
+          this.vz[i] = (fz - wz[i]!) * k;
+        }
+        wx[i] = fx;
+        wz[i] = fz;
         this.turn[i] = angle(this.holdYaw[i]! - s.yaw);
         const off = Math.hypot(wx[i]!, wz[i]!);
         if (by >= DOWN * (s.walks ? 1 : 1.6)) mode[i] = FREE;

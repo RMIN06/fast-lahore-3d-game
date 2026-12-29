@@ -5,6 +5,7 @@ import type { ClipName, ClipSet, PoseBuffer } from '../../realism/people-clips';
 import { onMat, PersonRig } from '../../realism/people';
 import type { PersonAsset, PersonId } from '../../realism/people';
 import { SHADES } from '../../realism/people-wear';
+import { CLOTH_AT, clothStep } from '../../realism/people-cloth';
 import { PRAYER_POSES } from '../../realism/people-prayer';
 
 // Dev-only: do clothes stay on in every pose? A finished person is posed by the
@@ -333,6 +334,33 @@ export class Mannequin {
     }
   }
 
+  /** Hems that swing, as the shader moves them. */
+  private hang(v: number, out: Float32Array, m: ArrayLike<number>): void {
+    const wear = this.asset.geometry.getAttribute('wear')?.array;
+    const much = wear?.[v * 4 + 2];
+    if (!wear || !much) return;
+    const g = this.asset.geometry;
+    const way = wear[v * 4 + 3]!;
+    const p = g.getAttribute('position').array;
+    const far = clothStep(
+      Array.from({ length: 5 }, (_, i) => m[CLOTH_AT + i]!),
+      much,
+      way,
+      p[v * 3]!,
+      p[v * 3 + 1]!,
+    );
+    const turn = (way / 255) * Math.PI * 2;
+    const b = g.getAttribute('skinIndex').array;
+    const w = g.getAttribute('skinWeight').array;
+    for (let k = 0; k < 4; k += 1) {
+      const j = b[v * 4 + k]! * 16;
+      const by = (w[v * 4 + k]! / 255) * far;
+      for (const c of [0, 2])
+        out[v * 3 + c]! +=
+          by * (m[j + c]! * Math.cos(turn) + m[j + 8 + c]! * Math.sin(turn));
+    }
+  }
+
   private skin(
     out: Float32Array = new Float32Array(
       this.asset.geometry.getAttribute('position').array.length,
@@ -360,6 +388,7 @@ export class Mannequin {
               m[j + 8 + c]! * z +
               m[j + 12 + c]!);
       }
+      this.hang(v, out, m);
     }
     return out;
   }

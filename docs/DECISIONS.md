@@ -1096,6 +1096,21 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **A friend comes in, and one more match** (`src/multiplayer/again.ts`). The room server cannot change the teams of a match. So the leader's page ends it at the next break, offers the same game again, the pages say yes by themselves, and the new match takes over score, half and clock (futsal) or the balls so far (cricket). The waiting friend comes in after 25 seconds at the latest. No new server is needed. A page from before this day does not say yes by itself: after 7 seconds it is an ordinary offer, and the match begins from zero.
 - **Left out:** changing the team during a match. It is possible on the start screen.
 - New messages are new kinds, never new fields of old ones: older pages leave them out.
+## 30 December 2026: clothes that move a little, and joins between movements
+
+- **Hems swing** (`src/realism/people-cloth.ts`): the free part of a kameez or an apron below the waist, and the loose legs of a shalwar below that hem. They trail behind the legs, swing on after a stop, open a little in a turn and stir in the wind. This replaces "clothes do not swing by themselves" from before.
+- **Cloth only goes away from the body and level with the ground,** at most 6 cm, never towards the body and never up. How far is told by the place on the resting body, so all layers of one place go together. That is why nothing underneath can come through, which was the fault of the first try with springs. It costs no draw call, no attribute and no picture: two free numbers of `wear` and two free texels behind the bones.
+- **Still on purpose:** the head scarf in every pose, short shirts, jeans and the uniform (they hang too short or too tight), and everybody who sits, prays, falls or is further away than 22 m. No man has hair long enough to swing and no woman shows any. There is no jacket and no loose dupatta end in the bodies. Players in the ground games have a body of their own and stay as they were.
+- **A knee never folds backwards** (`reachArm`): down the stairs it did for one picture at some steps.
+- **Down the stairs the body follows the foot on its way to the step;** before, it dropped when the foot was already there.
+- **A foot that is let go sets off from rest** (`people-feet.ts`), so the first step no longer snaps to the front.
+- **Whoever sits down puts the feet to the chair one after the other,** and the hands stay on top of the cloth on the way down and up (`people-lap.ts`).
+## 30 December 2026: old trees, a full car park, worn lawns
+
+- **Close-standing trees** come from a plan, not from single places: `data/details/green.json` names areas and kinds, `npm run build:green` puts them only on loose ground, away from walls, benches and other trunks, and writes `public/world/green.json`. After it: `npm run build:outdoor` and `npm run build:navmesh`. It is a part without a model of its own (`model: false`).
+- **Car park:** 118 cars and 200 motorbikes, two of three cars white, silver or black. The rows stay full at night: a parked car has a box, a number in the rooms and a place in the driving code, so taking some away by the hour is a change of its own.
+- **Leaves and worn grass** are one picture of the campus from above (1024 x 1024, drawn at the start from the trees, the lawn edges and `wear` in green.json). The ground shaders read it and draw single leaves near the eye. No download, no draw call.
+- **Rain channels** beside the car park: `drains` in `data/details/south.json`.
 ## Cards and pages in one look — 2026-12-30
 
 - **One family:** every card and page is written on the evening of the start screen (`--evening`, `--letters`, `--text` in `look.css`), without a box. The blue side with the seam stays with the ground games.

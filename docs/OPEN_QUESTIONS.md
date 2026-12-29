@@ -218,3 +218,9 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 ## Driving, part 3 — 2026-12-27
 
 93. **Deep hedge box in the courtyard garden** (2.25 m). It is treated as a hard planter (placeholder). What stands there really?
+
+## Trees, car park and lawns, 2026-12-30
+
+94. **Close-standing trees** (`data/details/green.json`). The kinds and how much of the walls they hide follow the photos; every single place and size is a guess (placeholder).
+95. **Worn tracks, rain channels and the red and grey ends of the walk at F Block** (`wear` in green.json, `drains` and `zigzag_walks` in south.json). Lines and widths are guesses (placeholder).
+96. **Rows of AC units** at Blocks A, C and D. That they stand on the ground along the wall is seen in the photos; their number is a guess (placeholder).
