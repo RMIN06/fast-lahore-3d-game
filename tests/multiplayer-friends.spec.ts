@@ -430,7 +430,10 @@ test('a friend looks smooth over a bad line, and a lost line comes back', async 
   // Over 60 ms and more: on a busy computer single pictures come unevenly.
   const fastest = Math.max(
     ...drawn.map((m, i) => {
-      const before = drawn.slice(0, i).findLast((p) => m.at - p.at >= 60);
+      const before = drawn
+        .slice(0, i)
+        .filter((p) => m.at - p.at >= 60)
+        .at(-1);
       return before ? (far(m, before) * 1000) / (m.at - before.at) : 0;
     }),
   );
@@ -453,11 +456,7 @@ test('a friend looks smooth over a bad line, and a lost line comes back', async 
   // For the eye: he runs past, stops, and says salam.
   const [x, y, z] = (await own(b)).position;
   const { yaw } = await own(b);
-  await put(
-    a,
-    [x - Math.sin(yaw) * 4, y + 0.3, z - Math.cos(yaw) * 4],
-    yaw,
-  );
+  await put(a, [x - Math.sin(yaw) * 4, y + 0.3, z - Math.cos(yaw) * 4], yaw);
   await b.waitForTimeout(1500);
   for (const key of ['ShiftLeft', 'KeyD']) await a.keyboard.down(key);
   await b.waitForTimeout(600);

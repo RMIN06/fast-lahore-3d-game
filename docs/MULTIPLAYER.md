@@ -61,6 +61,8 @@ The server passes on what the page of a friend says about him, about four times 
 
 At the wheel: 570 to 420 ms behind, 287 to 4.3 m/s too fast, 8 to 0 such pictures a minute, 378 to 267 bytes a second.
 
+Counted on two real game pages (29 December 2026), place messages of one player in a minute: standing 0, standing and looking round 0, running with a corner every 4 s 282. The rules before give 0, 0 and 241 for the same way. A longer pause on a straight way (350 ms) was tried: up to a fifth fewer messages on the bench, but friends were seen about 100 ms later, so it stayed out.
+
 What it cannot do: when the line hangs in the very moment somebody turns, he is drawn up to half a metre wrong for a moment.
 
 ## The start screen with friends
