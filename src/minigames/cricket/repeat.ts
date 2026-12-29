@@ -3,7 +3,6 @@ import { Replay } from '../sports/replay';
 import type { Angle, Now } from '../sports/replay';
 import { clamp } from '../sports/stage';
 import { Tape } from '../sports/tape';
-import { reachOf } from './fields';
 import type { Cricket } from './game';
 
 // Wickets, catches and sixes once more, when one plays alone: the match is kept on
@@ -239,28 +238,25 @@ export class Repeats {
         },
       ];
     }
-    // A six: from the rope, where it comes down over our heads.
-    const reach = reachOf(ground, play.stroke?.angle ?? 0);
-    const d = Math.min(far, reach) - 4.5;
+    // A six: from behind the batter, over his shoulder, until it is over the trees.
     const eye = stage.p(
-      ground.crease + ca * d + cb * side * 6,
-      cb * d - ca * side * 6,
-      1.3,
+      ground.crease - ca * 4.4 - cb * side * 1.6,
+      -cb * 4.4 + ca * side * 1.6,
+      2.1,
     );
-    const middle = stage.p(ground.crease, 0, 3);
     return [
       first,
       {
-        from: end - 1.7,
+        from: Math.max(bat + 0.1, end - 2.4),
         to: end + 0.5,
-        speed: 0.75,
-        slow: { at: end, speed: 0.35, round: 0.5 },
+        speed: 0.85,
         view: (at, look, t, share) => {
           at.copy(eye);
-          tape.thingAt(t, 0, look).lerp(middle, 0.18 * (1 - share));
+          tape.thingAt(t, 0, look);
           look.y = Math.max(look.y, stage.court.y + 0.6);
-          low(at, look, 54);
-          return 54;
+          const fov = 52 - 18 * share;
+          low(at, look, fov);
+          return fov;
         },
       },
     ];
