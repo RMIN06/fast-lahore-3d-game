@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHAT_LENGTH } from '../net/notes';
+import { useMiniGameStore } from '../../state/minigame-store';
 import { useFriendsStore } from '../open';
 import { useSideStore } from '../side';
 import { useRoomStore } from '../store';
@@ -7,6 +8,7 @@ import { useVoiceStore } from '../voice/store';
 import { useFreeMouse } from './mouse';
 import { LINE_MS, linesShown } from './talk-rules';
 import { written } from './typing';
+import { useFreePlace } from './use-free-place';
 
 // What friends say, typed or as a ready phrase, in one list; and the line to
 // type in. Nothing of it is kept.
@@ -16,6 +18,8 @@ export function Talk() {
   const muted = useVoiceStore((s) => s.muted);
   const typing = useFriendsStore((s) => s.typing);
   const you = useRoomStore((s) => s.you);
+  const playing = useMiniGameStore((s) => Boolean(s.active));
+  const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => performance.now());
   const lines = linesShown(chat, muted, now, typing);
@@ -33,8 +37,13 @@ export function Talk() {
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [lines.length, typing]);
+  useFreePlace(
+    box,
+    playing && (typing || lines.length > 0),
+    `${typing} ${lines.at(-1)?.key}`,
+  );
   return (
-    <div className="talk" data-open={typing}>
+    <div ref={box} className="talk" data-open={typing}>
       <div
         ref={list}
         className="talk__lines"

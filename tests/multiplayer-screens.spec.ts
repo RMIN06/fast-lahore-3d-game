@@ -344,6 +344,8 @@ const overlaps = (page: Page) =>
       '.keys-bar',
       '.board-panel',
       '.conduct',
+      '.hud-time',
+      '.world-brief',
     ].flatMap((where) =>
       [...document.querySelectorAll<HTMLElement>(where)].flatMap((el) => {
         const r = el.getBoundingClientRect();
