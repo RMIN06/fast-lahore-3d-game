@@ -4,7 +4,9 @@ import type { CafeFloor } from './npc-cafe';
 import { prayerPlaces } from './npc-prayer';
 import type { PrayerPlace } from './npc-prayer';
 import { studyRooms } from './npc-rooms';
-import { entryGates, lunchSpots, planDaySteps, WALK_SPEED } from './npc';
+import { pointInPolygon } from './campus-geometry';
+import { Doors } from './npc-doors';
+import { entryGates, hash, lunchSpots, planDaySteps, WALK_SPEED } from './npc';
 import { atOnce } from './slices';
 import type { Activity, NpcDay, NpcWorldInfo, Vec3 } from './npc';
 
@@ -57,6 +59,38 @@ const HURRY_SPEED = 1.8;
 /** Hurry when the walk would end less than this before the start (minutes). */
 const HURRY_MARGIN = 12,
   HURRY_REAL = 2;
+/** Nobody strolls to a lesson that begins within this time of getting there (minutes). */
+const BELL_HURRY = 0.6;
+/** Who would come after the bell runs (m/s), but not over the last metres to the chair. */
+const RUN_SPEED = 3.15,
+  RUN_ENDS = 7;
+/** Rain: most run for the next roof (m/s), one after the other within this time (s). */
+const RAIN_SPEED = 3.05,
+  RAIN_RUNS = 0.8,
+  RAIN_SEEN = [0.4, 6] as const,
+  /** When it stops they wait a little to see whether it is over (s). */
+  DRY_SEEN = [5, 35] as const;
+/** Friends who go the same way within this time leave together (s, and at most minutes) … */
+const TOGETHER = 45,
+  TOGETHER_MOST = 3,
+  /** … when they are this near and so are the places they go to (m); so many with one. */
+  TOGETHER_NEAR = 5,
+  TOGETHER_GOAL = 9,
+  MATES = 2;
+/** Side by side: a hand's breadth between the shoulders; one behind the other in a narrow place (m). */
+const BESIDE = 0.76,
+  BEHIND = 0.95;
+/** They walk together from this near on, and lose each other beyond that (m). */
+const JOIN = 2.4,
+  LOSE = 3.4,
+  /** Everybody goes alone to the own chair from here on (m). */
+  PART = 5;
+/** Whoever is ahead waits for friends so far behind (m). */
+const WAITS = [1.5, 8] as const;
+/** Turning while walking (rad/s). */
+const TURN = 6.5;
+/** Somebody who stands is pushed this far at most before stepping back (m). */
+const DRIFT = 0.1;
 /** Queue places are closer together than ARRIVE_DISTANCE allows for. */
 const QUEUE_ARRIVE_DISTANCE = 0.25;
 /** Whoever is next is served from here on, still stepping up. */
@@ -130,6 +164,26 @@ export interface NpcState {
   stalled: number;
   /** Placed off the navmesh (a street-side shop): never a crowd agent. */
   offMesh: boolean;
+  /** Walks with this one, on the right (1) or left (-1) of them. */
+  lead?: NpcState | undefined;
+  side: 1 | -1;
+  /** Really beside them now, and not on the way alone. */
+  beside: boolean;
+  /** Is there room beside the other one? Looked at again at this time. */
+  wide: boolean;
+  lookAt: number;
+  /** Friends are behind: slower until then. */
+  waitsUntil: number;
+  /** Comes earlier than planned, with a friend (minutes). */
+  comes?: number;
+  /** Runs for a lesson. */
+  rush: boolean;
+  /** Knows that it rains (or no longer does); notices the change at that time. */
+  wet: boolean;
+  noticesAt?: number | undefined;
+  /** Under the open sky, as of the last look. */
+  open: boolean;
+  skyAt: number;
   /** Was kept waiting until now (`NpcSim.waiting`). */
   held?: boolean;
   /** Just got up from here: when that is done, `elapsed` of the simulation. */
@@ -152,6 +206,10 @@ const pathLength = (path: Vec3[]) =>
   }, 0);
 const xyz = (p: Vec3) => ({ x: p[0], y: p[1], z: p[2] });
 
+/** Do they go to a lesson with a bell (Lahore time)? */
+const plansBell = (npc: NpcState) =>
+  npc.day.activities[npc.index]?.bell !== undefined;
+
 export class NpcSim {
   npcs: NpcState[] = [];
   day = -1;
@@ -169,6 +227,7 @@ export class NpcSim {
   private counted = false;
   private mats?: PrayerPlace[];
   private rooms?: NonNullable<NpcWorldInfo['rooms']>;
+  private readonly doors: Doors;
   /** Clock at the last update, to notice when the time is changed. */
   private lastMinutes?: number;
   /** Where the player is. */
@@ -183,7 +242,12 @@ export class NpcSim {
       activeCap: ACTIVE_CAP,
       activeRadius: ACTIVE_RADIUS,
     },
-  ) {}
+  ) {
+    this.doors = new Doors(info.layouts);
+  }
+
+  /** Does somebody who stands here stand in a door? */
+  readonly inDoor = (at: Vec3): boolean => this.doors.at(at) !== undefined;
 
   /**
    * The F-Block cafe with the chairs that have a way from the gate to them and
@@ -328,6 +392,7 @@ export class NpcSim {
         cafe: this.cafe,
         rooms: this.rooms,
         prayerPlaces: this.mats,
+        inDoor: this.inDoor,
       },
       day,
     );
@@ -351,6 +416,15 @@ export class NpcSim {
       detour: 1,
       stalled: 0,
       offMesh: false,
+      side: 1,
+      beside: false,
+      wide: false,
+      lookAt: 0,
+      waitsUntil: 0,
+      rush: false,
+      wet: this.raining,
+      open: false,
+      skyAt: 0,
       arrivals: [],
     }));
   }
@@ -493,30 +567,208 @@ export class NpcSim {
   /** What someone does at this point of the day, under a roof when it rains. */
   private activity(npc: NpcState, index = npc.index): Activity | undefined {
     const a = npc.day.activities[index];
-    if (!a?.dry || !this.raining) return a;
+    if (!a?.dry || !npc.wet) return a;
     // Nobody looks the way of a mat or chair that is out in the rain.
     return { ...a, yaw: undefined, ...a.dry };
   }
 
-  /** Rain sends everybody under the open sky to a room, and lets them out again afterwards. */
+  /**
+   * Rain sends everybody under the open sky to a room, and lets them out again
+   * afterwards: not all in one moment, but as they notice it.
+   */
   setRain(raining: boolean) {
     if (raining === this.raining) return;
     this.raining = raining;
-    const minutes = this.lastMinutes ?? -Infinity;
+    const [least, most] = raining ? RAIN_SEEN : DRY_SEEN;
     for (const npc of this.npcs) {
-      if ((npc.status !== 'dwell' && npc.status !== 'travel') || npc.queue)
-        continue;
-      const { activities } = npc.day;
-      const now = activities[npc.index];
-      if (now?.dry) {
-        // For the last minute of a prayer nobody walks out to the mats.
-        if (now.prayer && !raining && this.missed(npc, now, minutes))
-          this.nextActivity(npc, minutes);
-        else this.startLeg(npc, this.activity(npc)!.position);
-      } else if (npc.status === 'dwell' && activities[npc.index + 1]?.dry)
-        // The way to what comes next is another one now.
-        this.planDeparture(npc, minutes);
+      const own = (hash(`rain:${npc.day.id}`) % 1000) / 1000;
+      if (npc.agent)
+        npc.noticesAt = this.elapsed + least + own * (most - least);
+      else this.noticeRain(npc);
     }
+  }
+
+  private noticeRain(npc: NpcState) {
+    npc.noticesAt = undefined;
+    if (npc.wet === this.raining) return;
+    npc.wet = this.raining;
+    if ((npc.status !== 'dwell' && npc.status !== 'travel') || npc.queue)
+      return;
+    const minutes = this.lastMinutes ?? -Infinity;
+    const { activities } = npc.day;
+    const now = activities[npc.index];
+    if (now?.dry) {
+      // For the last minute of a prayer nobody walks out to the mats.
+      if (now.prayer && !npc.wet && this.missed(npc, now, minutes))
+        this.nextActivity(npc, minutes);
+      else this.startLeg(npc, this.activity(npc)!.position);
+    } else if (npc.status === 'dwell' && activities[npc.index + 1]?.dry)
+      // The way to what comes next is another one now.
+      this.planDeparture(npc, minutes);
+  }
+
+  /** Under the open sky? Looked at twice a second. */
+  private underSky(npc: NpcState): boolean {
+    if (this.elapsed >= npc.skyAt) {
+      npc.skyAt = this.elapsed + 0.5;
+      const [x, y, z] = npc.position;
+      npc.open =
+        y < 0.9 &&
+        !this.info.campus.buildings.some(
+          (b) => b.footprint && pointInPolygon([x, z], b.footprint),
+        );
+    }
+    return npc.open;
+  }
+
+  // ---- friends who walk together ----
+
+  /** Whoever is near and goes to the same place about now comes along. */
+  private gather(npc: NpcState, minutes: number) {
+    if (npc.day.archetype !== 'student' || npc.lead || npc.offMesh) return;
+    const soon = Math.min(TOGETHER / this.minute, TOGETHER_MOST);
+    let mates = 0;
+    for (const other of this.npcs) {
+      if (mates >= MATES) return;
+      if (
+        other === npc ||
+        other.lead ||
+        other.offMesh ||
+        other.held ||
+        other.day.archetype !== 'student' ||
+        // Men walk with men, women with women.
+        other.day.body !== npc.day.body
+      )
+        continue;
+      const comes = other.status === 'off';
+      if (!comes && other.status !== 'dwell') continue;
+      const at = comes ? other.day.spawnAt : other.departAt;
+      if (at < minutes || at - minutes > soon) continue;
+      const now = other.day.activities[other.index];
+      const next = this.activity(other, other.index + 1);
+      // Nobody is called away from a prayer, or hurried to one.
+      if (!next || now?.prayer || next.prayer || next.queue) continue;
+      if (
+        Math.abs(other.position[1] - npc.position[1]) > 1 ||
+        dist2(other.position, npc.position) > TOGETHER_NEAR ||
+        Math.abs(next.position[1] - npc.target[1]) > 1 ||
+        dist2(next.position, npc.target) > TOGETHER_GOAL
+      )
+        continue;
+      other.lead = npc;
+      other.side = mates ? -1 : 1;
+      mates += 1;
+      const joins = minutes + (0.5 * mates) / this.minute;
+      if (comes) other.comes = joins;
+      else other.departAt = joins;
+    }
+  }
+
+  /** Is there floor beside this one, and no wall in between? */
+  private roomBeside(lead: NpcState, side: 1 | -1): boolean {
+    const [x, y, z] = lead.position;
+    const from = this.query.findClosestPoint(
+      { x, y, z },
+      { halfExtents: COLUMN_EXTENTS },
+    );
+    if (!from.success) return false;
+    const rx = Math.cos(lead.heading) * side,
+      rz = -Math.sin(lead.heading) * side;
+    // A little ahead, so that they fall in line before the door and not in it.
+    const fx = -Math.sin(lead.heading) * 0.9,
+      fz = -Math.cos(lead.heading) * 0.9;
+    const hit = this.query.raycast(from.polyRef, from.point, {
+      x: x + rx * (BESIDE + 0.1) + fx,
+      y,
+      z: z + rz * (BESIDE + 0.1) + fz,
+    });
+    return hit.success && hit.t >= 1;
+  }
+
+  /** Keeps to the side of a friend. False: walks alone now. */
+  private keepsCompany(npc: NpcState): boolean {
+    const { lead, agent } = npc;
+    if (!lead || !agent) return false;
+    const d = dist2(lead.position, npc.position);
+    const left = dist2(npc.position, npc.target);
+    if (
+      (lead.status !== 'travel' && lead.status !== 'dwell') ||
+      dist2(lead.target, npc.target) > TOGETHER_GOAL + 3
+    )
+      npc.lead = undefined;
+    const goes =
+      npc.lead &&
+      lead.agent &&
+      lead.status === 'travel' &&
+      !lead.rising &&
+      Math.abs(lead.position[1] - npc.position[1]) < 0.8 &&
+      left > PART &&
+      dist2(lead.position, lead.target) > PART - 1;
+    if (goes && !npc.beside && d > WAITS[0] && d < WAITS[1])
+      lead.waitsUntil = this.elapsed + 0.3;
+    if (
+      !goes ||
+      d > (npc.beside ? LOSE : JOIN) ||
+      lead.speed < 0.3 ||
+      npc.stalled > 0.8
+    ) {
+      if (!npc.beside) return false;
+      npc.beside = false;
+      npc.lookAt = this.elapsed + 1.5;
+      agent.maxSpeed = npc.pace;
+      this.startLeg(npc, npc.target);
+      return false;
+    }
+    if (!npc.beside) {
+      if (this.elapsed < npc.lookAt) return false;
+      npc.beside = true;
+      npc.lookAt = 0;
+    }
+    if (this.elapsed >= npc.lookAt) {
+      npc.lookAt = this.elapsed + 0.25;
+      npc.wide = this.roomBeside(lead, npc.side);
+    }
+    const sin = Math.sin(lead.heading),
+      cos = Math.cos(lead.heading);
+    const right = npc.wide ? BESIDE * npc.side : 0,
+      back = npc.wide ? 0 : BEHIND * (npc.side > 0 ? 1 : 2);
+    const x = lead.position[0] + cos * right + sin * back,
+      z = lead.position[2] - sin * right + cos * back;
+    const v = lead.agent!.velocity();
+    let vx = v.x + (x - npc.position[0]) * 1.8,
+      vz = v.z + (z - npc.position[2]) * 1.8;
+    // Not faster than a brisk walk, and never backwards.
+    const most = Math.max(1.75, lead.pace * 1.35);
+    const speed = Math.hypot(vx, vz);
+    if (speed > most) {
+      vx *= most / speed;
+      vz *= most / speed;
+    }
+    if (-sin * vx - cos * vz < 0.15) {
+      vx = -sin * 0.35;
+      vz = -cos * 0.35;
+    }
+    agent.maxSpeed = most;
+    agent.requestMoveVelocity({ x: vx, y: 0, z: vz });
+    return true;
+  }
+
+  /** Turns while walking, not faster than a person can. */
+  private turn(npc: NpcState, yaw: number, dt: number) {
+    const diff = Math.atan2(
+      Math.sin(yaw - npc.heading),
+      Math.cos(yaw - npc.heading),
+    );
+    const most = TURN * dt;
+    npc.heading += Math.min(Math.max(diff * Math.min(1, dt * 12), -most), most);
+  }
+
+  /** The crowd pushes the agent of somebody who stands; they stand where they stand. */
+  private standsFast(npc: NpcState) {
+    if (!npc.agent) return;
+    const p = npc.agent.position();
+    if (Math.hypot(p.x - npc.position[0], p.z - npc.position[2]) > DRIFT)
+      npc.agent.teleport(xyz(npc.position));
   }
 
   /** First stop of an activity: the end of the queue, or the place itself. */
@@ -596,8 +848,13 @@ export class NpcSim {
     }
     npc.servedAt = undefined;
     // Nobody runs to a prayer; that would also be too early for the gate.
-    npc.dueAt = activity.kind === 'class' ? activity.from : undefined;
+    npc.dueAt =
+      activity.kind === 'class' ? (activity.bell ?? activity.from) : undefined;
+    npc.rush = false;
+    npc.beside = false;
+    npc.lookAt = 0;
     this.startLeg(npc, this.entry(activity));
+    if (!activity.queue && !activity.prayer) this.gather(npc, minutes);
   }
 
   private leave(npc: NpcState) {
@@ -650,6 +907,8 @@ export class NpcSim {
       return;
     }
     this.planDeparture(npc, minutes);
+    npc.lead = undefined;
+    npc.rush = false;
     npc.status = 'dwell';
     // The crowd steers round the chair itself, not round where the walk ended.
     if (activity.yaw !== undefined) npc.agent?.teleport(xyz(npc.target));
@@ -710,14 +969,41 @@ export class NpcSim {
     const left = dist2(npc.position, npc.target) * npc.detour;
     // On a fast day the plans have no room for people who stroll.
     const brisk = this.real ? (npc.brisk ?? 1) : 1;
+    const there = minutes + left / (this.walkPerMinute * brisk);
+    const bell = plansBell(npc);
     const late =
       npc.dueAt !== undefined &&
-      minutes + left / (this.walkPerMinute * brisk) >
-        npc.dueAt - (this.real ? HURRY_REAL : HURRY_MARGIN);
-    const pace = (late ? HURRY_SPEED : WALK_SPEED) * brisk;
+      there >
+        npc.dueAt - (bell ? BELL_HURRY : this.real ? HURRY_REAL : HURRY_MARGIN);
+    if (bell && npc.dueAt !== undefined && there > npc.dueAt) npc.rush = true;
+    let speed = late ? HURRY_SPEED : WALK_SPEED;
+    if (npc.rush && left > RUN_ENDS) speed = RUN_SPEED;
+    else if (
+      npc.agent &&
+      npc.wet &&
+      this.raining &&
+      hash(npc.day.id) % 100 < RAIN_RUNS * 100 &&
+      npc.day.archetype !== 'guard' &&
+      this.underSky(npc)
+    )
+      speed = RAIN_SPEED;
+    // Whoever is ahead waits for the others, who catch up.
+    else if (npc.waitsUntil > this.elapsed) speed *= 0.62;
+    else if (npc.lead && !npc.beside && npc.lead.status === 'travel')
+      speed = Math.max(speed, HURRY_SPEED);
+    const pace = speed * brisk;
     if (pace === npc.pace) return;
     npc.pace = pace;
-    if (npc.agent) npc.agent.maxSpeed = pace;
+    if (npc.agent && !npc.beside) npc.agent.maxSpeed = pace;
+  }
+
+  /** Friends who come through a gate together stand side by side in it. */
+  private stepBeside(npc: NpcState, lead: NpcState) {
+    const [x, y, z] = lead.position;
+    const sin = Math.sin(lead.heading) * BESIDE * npc.side,
+      cos = Math.cos(lead.heading) * BESIDE * npc.side;
+    const at = this.snap([x + cos, y, z - sin]);
+    if (dist2(at, lead.position) > 0.5) npc.position = at;
   }
 
   /** Advance along the abstract path at walking speed. */
@@ -736,9 +1022,13 @@ export class NpcSim {
         budget -= d;
       } else {
         const k = budget / d;
-        npc.heading = Math.atan2(
-          -(next[0] - npc.position[0]),
-          -(next[2] - npc.position[2]),
+        this.turn(
+          npc,
+          Math.atan2(
+            -(next[0] - npc.position[0]),
+            -(next[2] - npc.position[2]),
+          ),
+          dt,
         );
         npc.position = [
           npc.position[0] + (next[0] - npc.position[0]) * k,
@@ -794,6 +1084,7 @@ export class NpcSim {
     if (npc.status === 'travel') npc.position = v3(npc.agent.position());
     this.crowd.removeAgent(npc.agent);
     npc.agent = undefined;
+    npc.beside = false;
     // Continue abstractly from here along a fresh path.
     if (npc.status === 'travel') {
       const target = npc.target;
@@ -817,7 +1108,7 @@ export class NpcSim {
       const plan = npc.day;
       if (npc.status === 'gone') continue;
       if (npc.status === 'off') {
-        if (minutes >= plan.spawnAt && minutes < CURFEW) {
+        if (minutes >= (npc.comes ?? plan.spawnAt) && minutes < CURFEW) {
           const r = this.query.findClosestPoint(xyz(plan.spawn), {
             halfExtents: SNAP_EXTENTS,
           });
@@ -829,7 +1120,15 @@ export class NpcSim {
           npc.position = npc.offMesh ? plan.spawn : v3(r.point);
           if (minutes - plan.spawnAt > WARM_START_MINUTES)
             this.warmStart(npc, minutes);
-          else this.nextActivity(npc, minutes);
+          else {
+            // Friends do not step out of each other.
+            if (npc.lead) this.stepBeside(npc, npc.lead);
+            this.nextActivity(npc, minutes);
+            npc.heading = Math.atan2(
+              npc.position[0] - (npc.path[1] ?? npc.target)[0],
+              npc.position[2] - (npc.path[1] ?? npc.target)[2],
+            );
+          }
         }
         continue;
       }
@@ -857,6 +1156,8 @@ export class NpcSim {
         if (npc.status === 'travel') this.startLeg(npc, npc.target);
         if (npc.agent) npc.agent.maxSpeed = npc.pace;
       }
+      if (npc.noticesAt !== undefined && this.elapsed >= npc.noticesAt)
+        this.noticeRain(npc);
       // Whoever is next at a counter orders while stepping up to it.
       const first =
         npc.queue && this.queues.get(npc.queue.counter)?.[0] === plan.id;
@@ -884,7 +1185,7 @@ export class NpcSim {
           const p = v3(npc.agent.position());
           const v = npc.agent.velocity();
           npc.speed = Math.hypot(v.x, v.z);
-          if (npc.speed > 0.1) npc.heading = Math.atan2(-v.x, -v.z);
+          if (npc.speed > 0.2) this.turn(npc, Math.atan2(-v.x, -v.z), dt);
           npc.position = p;
           if (rising) {
             npc.agent.maxSpeed = npc.pace;
@@ -898,7 +1199,9 @@ export class NpcSim {
               ];
             else npc.rising = undefined;
           }
+          const along = !npc.rising && this.keepsCompany(npc);
           if (
+            !along &&
             npc.aim &&
             dist2(p, npc.aim) < (npc.turning ? TURN_LEFT : STRETCH_LEFT)
           )
@@ -958,6 +1261,7 @@ export class NpcSim {
         // Everyone in the line looks towards the counter.
         const [du, dv] = this.counters[counter]!.direction;
         npc.heading = Math.atan2(du, dv);
+        this.standsFast(npc);
         if (place === 0) {
           const since = npc.servedAt ?? minutes;
           if (minutes - since >= serviceMinutes(counter, line.length)) {
@@ -974,6 +1278,7 @@ export class NpcSim {
       }
       if (npc.status === 'dwell') {
         this.takePlace(npc, dt);
+        this.standsFast(npc);
         if (minutes >= npc.departAt) this.nextActivity(npc, minutes);
       }
     }
@@ -1092,7 +1397,7 @@ export class NpcSim {
   praying(npc: NpcState): Activity['prayer'] {
     if (npc.status !== 'dwell') return undefined;
     const activity = npc.day.activities[npc.index];
-    return activity?.dry && this.raining ? undefined : activity?.prayer;
+    return activity?.dry && npc.wet ? undefined : activity?.prayer;
   }
 
   /**
