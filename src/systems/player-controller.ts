@@ -89,6 +89,15 @@ export const WALK_FEEL = {
   turnRun: 5.5,
   /** In a bend of a quarter turn so much of the pace is lost. */
   bend: 0.3,
+  /**
+   * Whoever still has to turn hard (rad) after so long (s) is circling round
+   * something near: within `tighten` seconds more they slow down to a share
+   * `tight` less and turn twice as fast, so that every spot can be reached.
+   */
+  hard: 0.6,
+  circling: 0.25,
+  tighten: 0.2,
+  tight: 0.5,
   /** Further round than this (rad) is a turn back: the foot is planted (m/s²), then one pushes off. */
   back: 2.3,
   plant: 30,
@@ -117,6 +126,8 @@ export class FreeWalk {
   vz = 0;
   /** Braking on a planted foot to turn back. */
   planting = false;
+  /** Seconds of turning hard without a break. */
+  private turning = 0;
 
   constructor(
     private readonly walk: number,
@@ -132,6 +143,7 @@ export class FreeWalk {
     this.vx = vx;
     this.vz = vz;
     this.planting = false;
+    this.turning = 0;
   }
 
   /**
@@ -143,6 +155,7 @@ export class FreeWalk {
     const v = Math.hypot(this.vx, this.vz);
     if ((dx === 0 && dz === 0) || speed <= 0) {
       this.planting = false;
+      this.turning = 0;
       const left = Math.max(0, v - (v * F.brake + F.brakeLeast) * dt);
       const k = v > 0 ? left / v : 0;
       this.vx *= k;
@@ -156,6 +169,8 @@ export class FreeWalk {
     const cos = hx * dx + hz * dz;
     const angle = Math.atan2(hx * dz - hz * dx, cos);
     const round = Math.abs(angle);
+    this.turning = now > 0.3 && round > F.hard ? this.turning + dt : 0;
+    const tight = clamp01((this.turning - F.circling) / F.tighten);
     if (now > 0.3 && (round > F.back || (this.planting && cos < 0))) {
       // Straight back: the old way is braked away before the new one begins.
       this.planting = true;
@@ -168,7 +183,8 @@ export class FreeWalk {
         hz = dz;
       } else {
         const fast = clamp01((now - this.walk) / (this.sprint - this.walk));
-        const most = (F.turnWalk + (F.turnRun - F.turnWalk) * fast) * dt;
+        const most =
+          (F.turnWalk + (F.turnRun - F.turnWalk) * fast) * (1 + tight) * dt;
         const turn = Math.min(Math.max(angle, -most), most);
         const c = Math.cos(turn),
           s = Math.sin(turn);
@@ -176,7 +192,9 @@ export class FreeWalk {
         hz = hz * c + hx * s;
         hx = x;
       }
-      const goal = speed * (1 - F.bend * Math.min(1, round / (Math.PI / 2)));
+      const goal =
+        speed *
+        (1 - (F.bend + F.tight * tight) * Math.min(1, round / (Math.PI / 2)));
       if (now < goal) {
         const time = F.toWalk + (F.toRun - F.toWalk) * pace;
         // So much more that the wanted speed is reached, not only approached.

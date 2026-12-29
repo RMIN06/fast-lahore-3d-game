@@ -599,3 +599,20 @@ describe(
     });
   },
 );
+
+test('a runner reaches a spot close beside him instead of circling round it', () => {
+  for (const side of [0.2, 0.4, 0.8]) {
+    const walk = new FreeWalk(1.6, 4.8);
+    walk.set(0, -4.8);
+    let x = 0,
+      z = 0,
+      t = 0;
+    for (; t < 3 && Math.hypot(side - x, z) > 0.12; t += 1 / 60) {
+      const d = Math.hypot(side - x, z);
+      walk.step(1 / 60, (side - x) / d, -z / d, 4.8);
+      x += walk.vx / 60;
+      z += walk.vz / 60;
+    }
+    expect(t, `${side} m aside`).toBeLessThan(1.5);
+  }
+});
