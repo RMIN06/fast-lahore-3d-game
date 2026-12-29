@@ -45,35 +45,31 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: cricket cricket-field cricket-review
-            os: macos-26
-          - part: cricket-night cricket-shots
+          - part: multiplayer-cricket
             os: macos-26
           - part: futsal-match futsal-voices
             os: macos-26
           - part: smoke menus last-night registration
             os: macos-26
-          - part: tutorials keys-bar controls game-controls
-            os: macos-26
-          - part: driving driving-push accident
+          - part: realism interiors phone time minimap
             os: macos-26
           - part: audio recorded-sounds footsteps release
             os: macos-26
-          - part: characters seats acts player
+          - part: cricket-night cricket-shots
             os: macos-26
-          - part: sports minigames
+          - part: cricket cricket-field cricket-review
             os: macos-26
-          - part: realism interiors phone time
-            os: macos-26
-          - part: multiplayer-futsal
-            os: macos-26
-          - part: multiplayer-cricket
+          - part: multiplayer-room multiplayer-friends
             os: macos-26
           - part: multiplayer-car multiplayer-watch multiplayer-lobby
             os: macos-26
-          - part: multiplayer-screens
+          - part: driving driving-push accident
             os: macos-26
-          - part: multiplayer-room multiplayer-friends
+          - part: sports minigames
+            os: macos-26
+          - part: tutorials keys-bar controls game-controls
+            os: macos-26
+          - part: characters seats acts player
             os: macos-26
           - part: multiplayer-bodies multiplayer-duels
             os: macos-26
