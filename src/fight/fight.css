@@ -24,9 +24,9 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: rgb(22 18 12 / 82%);
-  color: #ffd27a;
-  font-size: 13px;
+  background: var(--dusk-deep);
+  color: var(--paper-white);
+  font-size: 14px;
   line-height: 1;
 }
 .fight-bar i {
@@ -34,18 +34,18 @@
   height: 9px;
   padding: 2px;
   border-radius: 6px;
-  background: rgb(22 18 12 / 78%);
+  background: var(--dusk-glass);
 }
 .fight-bar span {
   display: block;
   height: 100%;
   border-radius: 4px;
-  background: #f0a63a;
+  background: var(--marigold);
   transition: width 0.18s ease-out;
 }
 .fight-bar.warns b {
-  background: #f0a63a;
-  color: #1c1508;
+  background: var(--rose);
+  color: var(--dusk-deep);
   font-weight: 800;
   transform: scale(1.35);
 }
@@ -57,9 +57,9 @@
   gap: 18px;
   margin: 0;
   padding: 8px 16px;
-  border-radius: 12px;
-  background: rgb(14 17 20 / 62%);
-  color: #fff;
+  border-radius: var(--round);
+  background: var(--dusk-glass);
+  color: var(--paper-white);
   font-size: 14px;
   transform: translateX(-50%);
 }
@@ -68,8 +68,8 @@
   min-width: 1.5em;
   padding: 1px 5px;
   border-radius: 5px;
-  background: #f4efe4;
-  color: #1d1a15;
+  background: var(--paper-white);
+  color: var(--dusk-deep);
   font: inherit;
   font-weight: 700;
   text-align: center;
@@ -79,7 +79,7 @@
   text-underline-offset: 4px;
 }
 .fight-keys .now kbd {
-  background: #f0a63a;
+  background: var(--rose);
 }
 @media (prefers-reduced-motion: reduce) {
   .fight-bar span {
