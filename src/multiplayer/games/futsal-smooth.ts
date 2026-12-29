@@ -20,7 +20,7 @@ const LATE = 0.12,
   CATCH = 9,
   RACE = 4;
 /** Later than this (s) is no unevenness of the line: your page stood still. */
-const PAUSE = 0.25;
+const PAUSE = 0.1;
 /**
  * So many messages in a row all came later than any before by this much (s): his
  * page stood still for a moment, or the line is slower now. That is no unevenness.
