@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { Color } from 'three';
 import { describe, expect, test } from 'vitest';
 import { SKIN_TONES } from '../systems/save';
@@ -8,7 +9,7 @@ import {
   toHex,
 } from '../systems/wardrobe';
 import { apart, APART, likeSkin } from './people-covered';
-import { colours } from './people-wear';
+import { colours, WEAR_FRAGMENT_HEAD } from './people-wear';
 
 /** Colours all over the wheel, light and dark, and every kind of skin itself. */
 const FREE = [
@@ -62,4 +63,13 @@ describe('free colours on a woman', () => {
     expect(`#${cloth.getHexString()}`).toBe('#2050c0');
     expect(`#${veil!.getHexString()}`).toBe('#f4f1ea');
   });
+});
+
+test('powder and ink are laid over the same shader: no name is used twice', () => {
+  const names = (text: string) =>
+    [...text.matchAll(/varying \w+ (\w+);/g)].map((m) => m[1]!);
+  const stains = names(readFileSync('src/stories/live/stains.ts', 'utf8'));
+  expect(stains).toContain('vRest');
+  for (const name of names(WEAR_FRAGMENT_HEAD))
+    expect(stains).not.toContain(name);
 });

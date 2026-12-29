@@ -419,10 +419,10 @@ export function writeWear(
 
 export const WEAR_VERTEX_HEAD = /* glsl */ `
   attribute vec4 wear;
-  varying vec4 vPrint; varying vec4 vRest; varying vec4 vArm;`;
+  varying vec4 vPrint; varying vec4 vStand; varying vec4 vArm;`;
 /** After the tints were read. Without a chosen kind (1 or less) nothing changes. */
 export const WEAR_VERTEX = /* glsl */ `
-  vPrint = vec4(0.0); vRest = vec4(position, 0.0); vArm = vec4(-1.0, 0.0, 0.0, wear.x / 255.0);
+  vPrint = vec4(0.0); vStand = vec4(position, 0.0); vArm = vec4(-1.0, 0.0, 0.0, wear.x / 255.0);
   int part = int(wear.y + 0.5);
   vec4 kinds = vec4(0.0);
   #ifdef USE_SKINNING
@@ -431,8 +431,8 @@ export const WEAR_VERTEX = /* glsl */ `
     bool veil = mask.a > 0.2 && mask.a < 0.6;
     if (part == ${LEGS}) {
       if (legs.a > 1.5) {
-        vRest.w = 1.0 - step(0.5, mask.b);
-        vCloth = legs.rgb / mix(${GREY}, legs.a - 2.0, vRest.w);
+        vStand.w = 1.0 - step(0.5, mask.b);
+        vCloth = legs.rgb / mix(${GREY}, legs.a - 2.0, vStand.w);
       }
     } else if (veil) {
       if (kinds.y > 1.5) vPrint = vec4(texelFetch(boneTexture, ivec2(6, 15), 0).rgb, kinds.y + 100.0);
@@ -447,10 +447,10 @@ export const WEAR_VERTEX = /* glsl */ `
     }
   #endif
   if (part == ${SHADES} && kinds.z < 1.5 || part == ${OWN_GLASSES} && kinds.z > 1.5) transformed = vec3(0.0, 1.0, 0.0);
-  if (part == ${SHADES}) vRest.w = 2.0;`;
+  if (part == ${SHADES}) vStand.w = 2.0;`;
 
 export const WEAR_FRAGMENT_HEAD = /* glsl */ `
-  varying vec4 vPrint; varying vec4 vRest; varying vec4 vArm;
+  varying vec4 vPrint; varying vec4 vStand; varying vec4 vArm;
   const vec3 THREAD = vec3(0.78, 0.43, 0.06);
   float inkHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float ink(float d, float px) { return 1.0 - smoothstep(-px, px, d); }
@@ -497,10 +497,10 @@ export const WEAR_FRAGMENT_HEAD = /* glsl */ `
 /** In front of the tints: `dyed` and `veiled` are the colours after the print. */
 export const WEAR_FRAGMENT = /* glsl */ `
   vec3 dyed = vCloth, veiled = vScarf;
-  vec3 slope = fwidth(vRest.xyz);
+  vec3 slope = fwidth(vStand.xyz);
   float px = max(0.75 * length(slope), 0.0002);
   if (vPrint.a > 1.5) {
-    vec3 p = vRest.xyz;
+    vec3 p = vStand.xyz;
     float d = (1.0 - vArm.w) * ${BORDER};
     vec2 k = vec2(0.0);
     if (vPrint.a > 100.5) {
@@ -546,6 +546,6 @@ export const WEAR_FRAGMENT = /* glsl */ `
       dyed = mix(dyed, THREAD, clamp(k.y, 0.0, 1.0));
     }
   }
-  if (vRest.w > 1.5) {
+  if (vStand.w > 1.5) {
     diffuseColor = vec4(vMask.r < 0.2 ? vec3(0.006, 0.007, 0.009) : vec3(0.012), 1.0);
-  } else if (vRest.w > 0.5) diffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(0.25, 0.6, 0.15))) * vCloth;`;
+  } else if (vStand.w > 0.5) diffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(0.25, 0.6, 0.15))) * vCloth;`;
