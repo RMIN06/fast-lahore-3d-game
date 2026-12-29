@@ -509,6 +509,8 @@ const AHEAD = 0.2,
   AHEAD_MOST = 0.65;
 /** A leg is never quite straight. */
 const LEG = 0.9985;
+/** So much a knee is drawn to the front (m): it decides when the leg is straight. */
+const KNEE = 0.03;
 /** The hips follow the feet this far when the body turns over them, the chest less. */
 const HIPS_LAG = 0.5,
   CHEST_LAG = 0.3;
@@ -1325,6 +1327,7 @@ export class PersonRig {
         two,
         0,
         LEG,
+        KNEE,
       );
       this.led(thigh, two, 0);
       this.led(calf, two, 4);
