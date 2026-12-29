@@ -20,6 +20,17 @@ const focus = (page: Page) =>
       e && getComputedStyle(e).outlineStyle !== 'none'
         ? parseFloat(getComputedStyle(e).outlineWidth)
         : 0;
+    // The pause menu has one frame for all buttons: it counts where it really lies.
+    const frame = el
+      .closest('[role=dialog]')
+      ?.querySelector('.glide.is-on')
+      ?.getBoundingClientRect();
+    const framed =
+      frame &&
+      el.matches('[data-glide]') &&
+      (['left', 'top', 'width', 'height'] as const).every(
+        (side) => Math.abs(frame[side] - box[side]) < 2,
+      );
     return {
       name: (
         el.getAttribute('aria-label') ??
@@ -30,7 +41,7 @@ const focus = (page: Page) =>
       )
         .replace(/\s+/g, ' ')
         .trim(),
-      ring: Math.max(ringOf(el), ringOf(el.closest('label'))),
+      ring: Math.max(ringOf(el), ringOf(el.closest('label')), framed ? 3 : 0),
       seen: box.top >= -1 && box.bottom <= innerHeight + 1 && box.height > 0,
     };
   });
@@ -133,12 +144,20 @@ test('title pages, from the first picture into the game', async ({ page }) => {
   await press(page, 'ArrowDown');
   await at(page, 'Controls');
   await press(page, 'Enter');
-  await opens(page, 'Back', 'title-controls');
-  // The arrows read the long list, "Back" stays where it is.
+  await opens(page, 'On campus', 'title-controls');
+  // The parts at the left lead through the long list.
   const list = page.getByRole('dialog', { name: 'Controls' });
-  await press(page, 'ArrowDown', 'ArrowDown');
-  expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(60);
-  await at(page, 'Back');
+  await press(page, 'ArrowDown', 'Enter');
+  await at(page, 'Driving');
+  expect(
+    await list.locator('.page__list').evaluate((el) => el.scrollTop),
+  ).toBeGreaterThan(60);
+  // Any key lights up in it, and says what it does.
+  await page.keyboard.down('KeyH');
+  await expect(list.getByRole('status')).toHaveText('Horn');
+  await expect(list.locator('tr.is-down')).toHaveCount(1);
+  await page.keyboard.up('KeyH');
+  await reach(page, 'ArrowDown', list.getByRole('button', { name: 'Back' }));
   await press(page, 'Space');
   await expect(list).toBeHidden();
   // Back on the button that opened it.
@@ -175,35 +194,121 @@ test('pause, settings, time, controls and a talk', async ({ page }) => {
     await opens(page, 'Resume', 'pause');
     await page.keyboard.up('ArrowUp');
   });
-  await press(page, 'ArrowDown', 'ArrowDown');
-  await at(page, 'Settings');
-  await press(page, 'Enter');
-  await opens(page, /Low/);
-  await press(page, 'Escape');
-  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
-  await press(page, 'Escape');
-  await opens(page, 'Resume');
-  await press(page, 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Space');
-  await opens(page, 'Set time', 'time');
-  await press(page, 'ArrowDown');
-  await at(page, 'Close');
-  await press(page, 'Enter');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await press(page, 'Escape');
-  await opens(page, 'Resume');
-  await reach(
-    page,
-    'ArrowDown',
-    page.getByRole('button', { name: 'Controls', exact: true }),
-  );
-  await press(page, 'Enter');
-  await opens(page, 'Back', 'controls');
-  // Enter that stays down goes back once, and not on through the menu.
-  await hold(page, 'Enter', 6);
-  await page.keyboard.up('Enter');
-  await opens(page, 'Resume');
-  await press(page, 'Enter');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const pause = page.getByRole('dialog', { name: 'Pause menu' });
+  await test.step('a key for every tile, and Esc is one step back', async () => {
+    // The picture is changed with three keys: Esc, S, Right.
+    await press(page, 'KeyS');
+    await opens(page, /Low/, 'settings');
+    await press(page, 'ArrowRight');
+    await at(page, 'Medium');
+    await press(page, 'ArrowLeft', 'Escape');
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
+    // On the tile one came from.
+    await opens(page, 'Settings');
+    await press(page, 'KeyT');
+    await opens(page, 'Set time', 'time');
+    await reach(page, 'ArrowDown', page.getByRole('button', { name: 'Back' }));
+    await press(page, 'Enter');
+    await opens(page, 'Time controls');
+    await press(page, 'ArrowRight', 'ArrowRight');
+    await at(page, 'Controls');
+    await press(page, 'Enter');
+    await opens(page, 'On campus', 'controls');
+    const back = page.getByRole('button', { name: 'Back' });
+    await reach(page, 'ArrowDown', back);
+    // Enter that stays down goes back once, and not on through the menu.
+    await hold(page, 'Enter', 6);
+    await page.keyboard.up('Enter');
+    await opens(page, 'Controls');
+  });
+
+  await test.step('settings: a slider lets go, a group is put back', async () => {
+    await press(page, 'KeyS');
+    const settings = page.getByRole('dialog', { name: 'Settings' });
+    await settings.getByRole('button', { name: 'On screen' }).click();
+    await at(page, 'Size of the display');
+    await press(page, 'ArrowRight');
+    const size = settings.getByRole('slider', { name: 'Size of the display' });
+    await expect(size).toHaveValue('105');
+    const always = settings.getByTestId('set-hud-always');
+    await always.check();
+    await settings.getByRole('button', { name: 'Reset On screen' }).click();
+    await expect(size).toHaveValue('100');
+    await expect(always).not.toBeChecked();
+    await settings.getByRole('button', { name: 'Sound', exact: true }).click();
+    await at(page, 'Volume');
+    await press(page, 'ArrowRight', 'ArrowRight');
+    const volume = settings.getByRole('slider', {
+      name: 'Volume',
+      exact: true,
+    });
+    await expect(volume).toHaveValue('82');
+    await press(page, 'ArrowDown');
+    await at(page, 'Ambience volume');
+    await expect(volume).toHaveValue('82');
+    await press(page, 'ArrowUp');
+    await at(page, 'Volume');
+    await settings.getByRole('button', { name: 'Reset Sound' }).click();
+    await expect(volume).toHaveValue('80');
+    // Only this group: the picture is still the chosen one.
+    await expect(settings.getByRole('radio', { name: 'Low' })).toBeChecked();
+    await expect(
+      settings.getByRole('button', { name: 'Reset Sound' }),
+    ).toHaveCount(0);
+    await press(page, 'Escape');
+    await opens(page, 'Settings');
+    // It opens again where it was.
+    await press(page, 'KeyS');
+    await opens(page, 'Volume');
+    await press(page, 'Escape');
+  });
+
+  await test.step('games: the way there with Esc, G, Enter', async () => {
+    await strict(pause).toBeVisible();
+    await press(page, 'KeyG');
+    // One stands at the futsal court: that game comes first.
+    await opens(page, 'Futsal', 'games');
+    const games = page.getByRole('dialog', { name: 'Games' });
+    await games.getByRole('button', { name: 'In class' }).click();
+    await press(page, 'Enter');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('guide')).toBeVisible();
+    await press(page, 'KeyX');
+    await expect(page.getByTestId('guide')).toBeHidden();
+  });
+
+  await test.step('map: a waypoint with M and Enter', async () => {
+    await press(page, 'KeyM');
+    const map = page.getByRole('dialog', { name: 'Campus map overlay' });
+    await opens(page, /Buildings/, 'map');
+    await expect(map.getByTestId('kind-block')).toContainText('6');
+    const place = map.getByTestId('map-place');
+    const name = await place.getByRole('heading').textContent();
+    await press(page, 'ArrowRight');
+    await expect(place.getByRole('heading')).not.toHaveText(name!);
+    await press(page, 'ArrowDown');
+    await at(page, /Food/);
+    const food = (await place.getByRole('heading').textContent())!;
+    await press(page, 'Enter');
+    await expect(place.getByRole('status')).toContainText('Waypoint set');
+    await expect(map.locator('.map-way')).toHaveCount(1);
+    await press(page, 'KeyM');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('guide')).toContainText(food);
+    await press(page, 'KeyX');
+    // The mouse: anywhere on the ground is a mark of one's own.
+    await press(page, 'KeyM');
+    await strict(map).toBeVisible();
+    await page.waitForTimeout(400);
+    const you = (await map.getByTestId('map-player').boundingBox())!;
+    await page.mouse.click(you.x + you.width / 2 + 46, you.y + you.height / 2);
+    await expect(place).toContainText(/Your mark|on foot/);
+    await press(page, 'Escape');
+    await store(page, '/src/state/guide-store.ts', 'useGuideStore', {
+      goal: undefined,
+    });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
 
   await test.step('which game: E at a pitch', async () => {
     await strict(page.getByTestId('play-prompt')).toBeVisible();
