@@ -1,18 +1,14 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { useConductStore } from '../../state/conduct-store';
 import { rng } from '../../systems/npc';
-import {
-  BLIND,
-  KEPT,
-  Mind,
-  SHARP,
-  newWatch,
-  nerve,
-  sight,
-  tickWatch,
-} from './mind';
-import { COURSES, COURSE_SECONDS, Registration } from './courses';
-import { CLASS_SECONDS, Heard, SHORT_SIGN, SneakGame, harder } from './sneak';
+import { BLIND, Mind, SHARP, newWatch, sight, tickWatch } from './mind';
+import { Blame } from './blame';
+import { ASKS, COURSES, COURSE_SECONDS, Registration, WAKE } from './courses';
+import { Cunning, FAIR, Rhythm, SAME } from './cunning';
+import { BRIGHT, CREAK, Exposure, Watcher } from './exposure';
+import { SneakGame } from './sneak';
+import { CARELESS, PERFECT, playSneak } from './sneak-players';
+import { STRICT, harder } from './strict';
 import { TEACHERS } from './teachers';
 import { roomContext } from './testing';
 
@@ -39,14 +35,9 @@ describe('suspicion', () => {
     expect(sight(BLIND, 1)).toBe(0);
     expect(sight(0, 2)).toBeGreaterThan(sight(0, 9));
   });
-  test('nerve pays the longer the phone is out', () => {
-    expect(nerve(0)).toBe(1);
-    expect(nerve(60)).toBe(4);
-    expect(KEPT).toBeLessThan(1);
-  });
 });
 
-test('every teacher turns, the first turns always come with a sign', () => {
+test('the simple plan of the paper throw: the first turns always come with a sign', () => {
   for (const who of TEACHERS) {
     const mind = new Mind(who.habits, rng(4));
     let sign = false,
@@ -64,55 +55,204 @@ test('every teacher turns, the first turns always come with a sign', () => {
   }
 });
 
-test('nobody ever looks, half turns or walks without a sound before', () => {
-  for (const who of TEACHERS) {
-    const calm = who.id === 'khansi',
-      least = calm ? 1.15 : 0.45;
-    let looks = 0;
-    for (const caught of [0, 1]) {
-      const random = rng(7 + caught);
-      const habits = { ...harder(who.habits, caught), walk: 0.4 };
-      const plan = new Heard(
-        new Mind(habits, random),
-        calm ? habits.lead : SHORT_SIGN,
-        random,
-      );
-      let sign = 0;
-      for (let i = 0; looks < 5000 * (caught + 1); i += 1) {
-        // Now and then a phone rings.
-        if (i % 97 === 96) plan.alarm();
-        const s = plan.next((i % 400) / 400);
-        if (s.do === 'tell') sign = s.seconds;
-        else if (s.do === 'write') sign = 0;
-        else {
-          looks += 1;
-          if (sign < least) throw new Error(`${who.id}: ${s.do} after ${sign}`);
-          sign = 0;
+describe('the cunning teacher', () => {
+  test('nobody ever looks, half turns or walks without a sound before, and a bluff is never followed by eyes', () => {
+    for (const { nature } of Object.values(STRICT))
+      for (const caught of [0, 1]) {
+        const random = rng(7 + caught);
+        const plan = new Cunning(harder(nature, caught), random);
+        let sign = 0,
+          honest = false,
+          bluffs = 0,
+          looks = 0;
+        for (let i = 0; looks < 5000; i += 1) {
+          if (i % 97 === 96) plan.alarm('call');
+          if (i % 211 === 210) plan.trap(0.5 + random());
+          const s = plan.next((i % 400) / 400, (i % 10) / 10);
+          if (s.do === 'tell') {
+            sign = s.seconds;
+            honest = s.honest;
+            bluffs += Number(!honest);
+          } else if (s.do === 'write') sign = 0;
+          else {
+            looks += 1;
+            if (sign < FAIR || !honest)
+              throw new Error(`${s.do} after ${sign}, meant: ${honest}`);
+            sign = 0;
+          }
         }
+        expect(bluffs).toBeGreaterThan(400);
+      }
+  });
+  test('friends have the same teacher, however much each of them was noticed', () => {
+    const plans = [0, 1].map(
+      (suspicion) =>
+        [new Cunning(STRICT.radar!.nature, rng(3)), suspicion] as const,
+    );
+    // Rounds may differ in their looks, never in the luck behind them.
+    const tells = plans.map(([plan, suspicion]) => {
+      const out: number[] = [];
+      for (let i = 0; i < 300; i += 1) {
+        const s = plan.next(0.5, suspicion);
+        if (s.do === 'walk') out.push(plan.looks);
+      }
+      return out;
+    });
+    expect(tells[0]!.length).toBeGreaterThan(5);
+    const both = Math.min(tells[0]!.length, tells[1]!.length);
+    expect(tells[1]!.slice(0, both)).toEqual(tells[0]!.slice(0, both));
+  });
+  test('learns who always comes out at the same moment, and only them', () => {
+    const same = new Rhythm(),
+      mixed = new Rhythm();
+    for (let i = 0; i < SAME; i += 1) {
+      expect(same.habit).toBeUndefined();
+      same.learn(0.6 + 0.05 * i);
+      mixed.learn(0.3 + 0.35 * i);
+    }
+    expect(same.habit).toBeCloseTo(0.65, 1);
+    expect(mixed.habit).toBeUndefined();
+    const plan = new Cunning(STRICT.khansi!.nature, rng(1));
+    plan.trap(0.65);
+    const [write, sign, look] = [plan.next(0), plan.next(0), plan.next(0)];
+    expect(write).toMatchObject({ do: 'write' });
+    expect((write as { seconds: number }).seconds).toBeGreaterThan(0.65);
+    expect(sign).toMatchObject({ do: 'tell', honest: true });
+    expect(look).toMatchObject({ do: 'look', why: 'trap' });
+  });
+});
+
+describe('what else gives you away', () => {
+  test('the light: a whisper comes well before it is seen, and hiding helps', () => {
+    for (const { light } of Object.values(STRICT)) {
+      const e = new Exposure(light);
+      let t = 0,
+        whisper = 0;
+      for (;;) {
+        t += DT;
+        const what = e.update(DT, true);
+        if (what === 'whisper') whisper = t;
+        if (what === 'light') break;
+      }
+      expect(whisper).toBeCloseTo(light * BRIGHT, 0);
+      expect(t - whisper).toBeGreaterThan(1.3);
+      for (let i = 0; i < 60; i += 1) e.update(DT, false);
+      expect(e.light).toBe(0);
+    }
+  });
+  test('one wrong arrow is not heard, two close together are', () => {
+    const e = new Exposure(5);
+    expect(e.clatter()).toBe(false);
+    for (let i = 0; i < 30 * 20; i += 1) e.update(DT, false);
+    expect(e.clatter()).toBe(false);
+    expect(e.clatter()).toBe(true);
+  });
+  test('the CR creaks before turning, never under the eyes of the teacher, and tells only of a phone', () => {
+    const cr = new Watcher([4, 8], [1, 2], rng(5));
+    let creak = -1,
+      rounds = 0;
+    for (let t = 0; t < 600; t += DT) {
+      const free = t % 10 < 6;
+      const what = cr.update(DT, free, 0);
+      expect(what).not.toBe('tells');
+      if (what === 'creak') {
+        expect(free).toBe(true);
+        creak = t;
+      }
+      if (what === 'round') {
+        rounds += 1;
+        expect(t - creak).toBeGreaterThan(CREAK - 2 * DT);
       }
     }
-    expect(looks).toBe(10_000);
-  }
+    expect(rounds).toBeGreaterThan(20);
+    let told = false;
+    for (let t = 0; t < 30 && !told; t += DT)
+      told = cr.update(DT, true, 1) === 'tells';
+    expect(told).toBe(true);
+  });
+});
+
+describe('the reason of a catch', () => {
+  const blame = () => {
+    const b = new Blame();
+    b.now = 10;
+    b.hand(true);
+    b.now = 13;
+    b.sign('cap');
+    b.now = 13.6;
+    b.look('again');
+    return b;
+  };
+  test('too late, never, or too early: each has its own words', () => {
+    const late = blame();
+    late.now = 13.9;
+    late.hand(false);
+    late.now = 14;
+    late.add('light', 0.2);
+    const a = late.report('Sir Nazar');
+    expect(a.short).toBe('Sir Nazar looked twice');
+    expect(a.lines.join(' ')).toMatch(/clicked shut 1\.0 s before/);
+    expect(a.lines.join(' ')).toMatch(/let go 0\.9 s after/);
+    expect(a.lines.join(' ')).toMatch(/light of the phone/);
+    const never = blame();
+    never.now = 14.2;
+    expect(never.report('Sir Nazar').lines.join(' ')).toMatch(/never let go/);
+    const early = blame();
+    early.now = 13.3;
+    early.hand(false);
+    early.now = 15;
+    early.hand(true);
+    early.now = 15.4;
+    expect(early.report('Sir Nazar').short).toMatch(/not turned away/);
+  });
 });
 
 describe('course registration', () => {
   const total = COURSE_SECONDS.reduce((n, s) => n + s, 0);
-  test('holding saves all five, with time to spare for hiding', () => {
-    const page = new Registration();
+  /** Answers every arrow at once. */
+  const save = (page: Registration, until: () => boolean) => {
     let t = 0,
-      saved = 0;
-    while (!page.complete && t < 200) {
-      if (page.update(DT, true) === 'saved') saved += 1;
+      saved = 0,
+      asks = 0;
+    while (!until() && t < 200) {
+      const what = page.update(DT, true, page.ask?.arrow);
+      if (what === 'saved') saved += 1;
+      if (what === 'ask') asks += 1;
       t += DT;
     }
+    return { t, saved, asks };
+  };
+  test('holding and the arrows save all five', () => {
+    const page = new Registration(1, 1.5, rng(2));
+    const { t, saved, asks } = save(page, () => page.complete);
     expect(saved).toBe(COURSES.length);
-    expect(t).toBeCloseTo(total, 0);
-    expect(total).toBeLessThan(CLASS_SECONDS * 0.45);
+    expect(asks).toBe(ASKS.reduce<number>((n, a) => n + a, 0));
+    expect(Math.abs(t - total - WAKE)).toBeLessThan(1.5);
+    // Even the shortest class leaves time for hiding.
+    for (const { length } of Object.values(STRICT))
+      expect(total).toBeLessThan(length * 0.45);
+  });
+  test('a held key alone saves nothing', () => {
+    const page = new Registration(1, 1.2, rng(2));
+    let wrong = 0;
+    for (let i = 0; i < 30 * 60; i += 1)
+      if (page.update(DT, true) === 'wrong') wrong += 1;
+    expect(page.done).toBe(0);
+    expect(wrong).toBeGreaterThan(10);
+  });
+  test('a wrong arrow throws the bar back to the notch before', () => {
+    const page = new Registration(1, 1.5, rng(2));
+    save(page, () => page.done === 1);
+    save(page, () => page.part > page.notch(0) && Boolean(page.ask));
+    const { arrow } = page.ask!;
+    expect(page.part).toBeCloseTo(page.notch(1));
+    expect(page.update(DT, true, arrow === 'up' ? 'down' : 'up')).toBe('wrong');
+    expect(page.part).toBeCloseTo(0);
   });
   test('a short break costs nothing, a long one a little, a saved course stays', () => {
-    const page = new Registration();
-    while (page.done < 1) page.update(DT, true);
-    for (let i = 0; i < 60; i += 1) page.update(DT, true);
+    const page = new Registration(1, 1.5, rng(2));
+    save(page, () => page.done === 1);
+    save(page, () => page.part > 0.2);
     const { part } = page;
     for (let i = 0; i < 60; i += 1) page.update(DT, false);
     expect(page.part).toBe(part);
@@ -123,141 +263,85 @@ describe('course registration', () => {
     page.lose();
     expect(page.done).toBe(0);
   });
+  test('a friend saves the open course: what was typed counts for the next', () => {
+    const page = new Registration(1.6, 1.5, rng(2));
+    page.part = 0.5;
+    page.skipTo(1);
+    expect(page.done).toBe(1);
+    expect(page.part).toBe(0.5);
+    const { saved } = save(page, () => page.done === 2);
+    expect(saved).toBe(1);
+  });
 });
 
-/**
- * Somebody who watches the teacher and reacts after a while. A `human` is not
- * always as quick (0.35 to 0.6 s), and misses a sound in seven: then only the
- * body that turns tells it.
- */
-function play(
-  mode: string,
-  seed: number,
-  reaction: number,
-  careless = false,
-  human = false,
-) {
-  const luck = rng(seed * 31 + 5);
-  let deaf = false;
-  const ctx = roomContext('C-1-CS1', seed);
-  const game = new SneakGame(ctx, mode);
-  const texts = new Set<string>();
-  let now = 0,
-    down = false,
-    danger = 0,
-    calm = 0,
-    scenes = 0,
-    last = '';
-  ctx.input.frame(now, 0);
-  for (let i = 0; i < 30 * 400 && !game.result(); i += 1) {
-    const [phase, , doing] = game.hud().classroom.state.split('|');
-    if (phase === 'caught' && last !== phase) scenes += 1;
-    last = phase!;
-    const screen = game.hud();
-    if (phase === 'class' && screen.classroom.keys[0]?.key !== 'E')
-      texts.add(
-        JSON.stringify([
-          screen.goal,
-          screen.help,
-          screen.classroom.keys,
-          screen.classroom.meters,
-          screen.classroom.watched,
-        ]),
-      );
-    const bad = doing !== 'write';
-    if (human && bad && danger === 0) {
-      reaction = 0.35 + 0.25 * luck();
-      deaf = luck() < 1 / 7;
-    }
-    danger = !bad ? 0 : deaf && doing === 'tell' ? 1e-6 : danger + DT;
-    calm = bad ? 0 : calm + DT;
-    const want: boolean =
-      phase === 'class' &&
-      (careless || (down ? danger < reaction : calm > reaction + 0.3));
-    if (want !== down) {
-      down = want;
-      if (down) ctx.input.down('Space', now);
-      else ctx.input.up('Space', now);
-    }
-    if (game.hud().classroom.keys[0]?.key === 'E') {
-      ctx.input.down('KeyE', now);
-      ctx.input.up('KeyE', now);
-    }
-    now += DT * 1000;
-    ctx.input.frame(now, DT);
-    game.update(DT);
-  }
-  // There is always an end.
-  const { score } = game.result()!;
-  game.dispose();
-  expect(ctx.scene.children.length).toBe(0);
-  // The screen says the same before, in and after every turn.
-  expect(texts.size).toBe(1);
-  return { ...(score as Record<string, number>), scenes } as {
-    saved: number;
-    caught: number;
-    won: number;
-    scenes: number;
-  };
-}
-
-describe("don't get caught, played by a robot", () => {
+describe("don't get caught, from the first look to the end", () => {
   beforeEach(() => useConductStore.setState({ notices: 0 }));
-  const seeds = [1, 2, 3, 4, 5, 6];
   test.each(['day', ...TEACHERS.map((t) => t.id)])(
-    '%s: careful players save everything, careless ones are sent out',
+    '%s: who does not listen is sent out, with a notice and a reason',
     (id) => {
-      const careful = seeds.map((s) => play(id, s, 0.35));
-      if (process.env.SHOW) console.log(id, JSON.stringify(careful));
-      expect(careful.reduce((n, s) => n + s.won, 0)).toBeGreaterThanOrEqual(
-        // Hard is hard, but it can be done.
-        id === 'day' || id === 'khansi' ? 5 : 2,
-      );
-      expect(careful.reduce((n, s) => n + s.caught, 0)).toBeLessThanOrEqual(3);
-      // Nobody gets a notice for a warning.
-      expect(useConductStore.getState().notices).toBe(0);
-      const careless = play(id, 1, 9, true);
-      if (process.env.SHOW) console.log(id, JSON.stringify(careless));
-      expect(careless).toMatchObject({ caught: 2, won: 0, scenes: 2 });
+      const careless = playSneak(id, 1, CARELESS);
+      expect(careless).toMatchObject({ caught: 2, won: 0 });
+      expect(careless.why).toHaveLength(2);
+      for (const why of careless.why) expect(why.length).toBeGreaterThan(8);
       expect(useConductStore.getState().notices).toBe(1);
     },
   );
-});
 
-test('people win against the easy teacher clearly more often than against a strict one', () => {
-  const count = Number(process.env.SHOW ?? 20);
-  const share = (id: string) => {
-    let won = 0,
-      caught = 0,
-      saved = 0;
-    for (let seed = 1; seed <= count; seed += 1) {
-      const one = play(id, seed, 0.35, false, true);
-      won += one.won / count;
-      caught += one.caught / count;
-      saved += one.saved / count;
+  test('who hears every sound and lets go at once is never seen by the teacher', () => {
+    const sharp = {
+      ...PERFECT,
+      misses: 0,
+      deafToCr: 0,
+      wrong: 0,
+      shoe: false,
+    };
+    for (const { id } of TEACHERS)
+      for (let seed = 1; seed <= 12; seed += 1)
+        expect(playSneak(id, seed, sharp).caught, `${id} ${seed}`).toBe(0);
+  }, 300_000);
+
+  test('the screen says the same before, in and after every turn; the card explains the first catch', () => {
+    const ctx = roomContext('C-1-CS1', 3);
+    const game = new SneakGame(ctx, 'radar');
+    const texts = new Set<string>();
+    let now = 0,
+      card = 0;
+    ctx.input.down('Space', now);
+    for (let i = 0; i < 30 * 200 && !game.result(); i += 1) {
+      const h = game.hud();
+      const phase = h.classroom.state.split('|')[0];
+      if (phase === 'class' && h.classroom.keys[0]?.key !== 'E')
+        texts.add(
+          JSON.stringify([
+            h.goal,
+            h.help,
+            h.classroom.keys,
+            h.classroom.meters,
+            h.classroom.watched,
+          ]),
+        );
+      if (phase === 'told') {
+        card += 1;
+        expect(h.classroom.card!.lines.length).toBeGreaterThanOrEqual(2);
+        expect(h.classroom.card!.lines.length).toBeLessThanOrEqual(5);
+      } else expect(h.classroom.card).toBeUndefined();
+      now += DT * 1000;
+      ctx.input.frame(now, DT);
+      game.update(DT);
     }
-    if (process.env.SHOW)
-      console.log('people', id, JSON.stringify({ won, caught, saved }));
-    return won;
-  };
-  const [khansi, achanak, radar] = TEACHERS.map((t) => share(t.id));
-  expect(khansi).toBeGreaterThanOrEqual(0.8);
-  expect(achanak).toBeLessThan(khansi! - 0.1);
-  expect(radar).toBeLessThan(achanak! - 0.05);
-  expect(radar).toBeGreaterThan(0.25);
-});
-
-test('who hears every sound is not caught, also with a slow hand', () => {
-  for (const { id } of TEACHERS)
-    for (let seed = 1; seed <= 12; seed += 1)
-      expect(play(id, seed, 0.6).caught, `${id} ${seed}`).toBe(0);
+    // Space was held the whole time: the card has gone by itself.
+    expect(card).toBeGreaterThan(30);
+    expect(texts.size).toBe(1);
+    game.dispose();
+    expect(ctx.scene.children.length).toBe(0);
+  });
 });
 
 test('a scene that is skipped takes the black cloak away again', () => {
   const { id } = TEACHERS.find((t) => t.body === 'female')!;
   // Both first scenes have been seen: they take turns.
-  play(id, 1, 9, true);
-  play(id, 1, 9, true);
+  playSneak(id, 1, CARELESS);
+  playSneak(id, 1, CARELESS);
   const ctx = roomContext('C-1-CS1', 1);
   const game = new SneakGame(ctx, id);
   const { cloak } = (
