@@ -3,6 +3,7 @@ import { air, FAST_NOISE_GLSL } from './atmosphere';
 import { facadeMaterial } from './facade-materials';
 import { GRAIN_M } from './grain';
 import { LAWN_GLSL } from './lawn';
+import { LEAVES_GLSL, litter, LITTER_GLSL } from './litter';
 import { picture } from './pictures';
 import { powered } from './power';
 
@@ -146,6 +147,7 @@ const EXTRA: Record<string, string> = {
   grass: `
     vec3 lawn = lawnState(vW.xz);
     diffuseColor.rgb *= mix(vec3(1.0), LAWN_DRY, lawn.x) * lawn.z;
+    diffuseColor.rgb *= mix(vec3(1.0), LAWN_CLOVER, lawnClover(vW.xz) * (1.0 - lawn.x) * 0.8);
     diffuseColor.rgb = mix(diffuseColor.rgb, LAWN_SOIL * (0.7 + 0.6 * lawn.z * diffuseColor.g / 0.163), lawn.y);`,
   // Zigzag pavers like the road, greyer from dust and tyres, with oil spots where cars stand.
   carpark: `
@@ -360,6 +362,9 @@ export function plainLook(
 }
 
 const SOFT = /^(grass|grass_dry|soil|bare)$/;
+/** Ground on which fallen leaves lie (litter.ts). */
+const STREWN =
+  /^(grass|grass_dry|soil|bare|path|path_blocks|path_edge|tile_path|concrete|concrete_pale|carpark|zigzag|zigzag_red|paver|stone)$/;
 
 /** `stains`: strength of the large light and dark patches, when it differs from the row in SETS. */
 export function worldMaterial(
@@ -444,7 +449,16 @@ export function worldMaterial(
         envMapIntensity: 0.55,
       });
     // The driver builds each shader for half a second: what looks alike is built once.
-    const kind = extra ? name : !amount ? 'even' : wall ? 'wall' : 'ground';
+    const strewn = STREWN.test(name);
+    const kind = extra
+      ? name
+      : !amount
+        ? 'even'
+        : wall
+          ? 'wall'
+          : strewn
+            ? `strewn${SOFT.test(name) ? '-soft' : ''}`
+            : 'ground';
     patch(m, `w-${kind}`, (s) => {
       if (name === 'grass' || name === 'grass_dry') {
         inject(s, 'packing', LAWN_GLSL);
@@ -457,6 +471,22 @@ export function worldMaterial(
           s,
           'lights_fragment_end',
           'reflectedLight.directSpecular *= 0.1;\nreflectedLight.indirectSpecular *= 0.15;',
+        );
+      }
+      if (strewn) {
+        Object.assign(s.uniforms, litter);
+        // The lawns bring `litterAt` themselves.
+        inject(
+          s,
+          'packing',
+          name === 'grass' || name === 'grass_dry'
+            ? LEAVES_GLSL
+            : LITTER_GLSL + LEAVES_GLSL,
+        );
+        inject(
+          s,
+          'map_fragment',
+          'diffuseColor.rgb = strewn(diffuseColor.rgb, vW.xz, litterAt(vW.xz).x);',
         );
       }
       // Injected first, it stands last: the looks below set the colour, this one varies it.

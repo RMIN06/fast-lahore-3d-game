@@ -5,6 +5,7 @@ import { makeBirds } from './birds';
 import { makeCat } from './cat';
 import type { Manifest } from './manifest';
 import { PARTS } from './parts';
+import { strewLeaves } from './litter';
 import { makeLampGlow } from './lamp-glow';
 import { mergeLamps, type LampPoint } from './lamps';
 import { worldMaterial } from './materials';
@@ -171,6 +172,8 @@ async function loadModels(
   aniso: number,
   wait: boolean | Promise<undefined>,
 ): Promise<Part> {
+  if (manifest.model === false)
+    return { name, group: new THREE.Group(), manifest };
   const full = loadModel(name, aniso);
   const group = new THREE.Group();
   group.name = `part:${name}`;
@@ -336,6 +339,7 @@ export async function loadWorld(
         ),
       ),
   );
+  strewLeaves(all('plants'), all('lawns'));
   await growModels(all('plants'));
   const plants: PlantField & { setDetail?: (n: number) => void } = makePlants(
     all('plants'),
