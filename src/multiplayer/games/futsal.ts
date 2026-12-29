@@ -32,7 +32,7 @@ import type { SharedContext } from '../contract';
 import { hiddenFriends } from '../scene/hidden';
 import { useSideStore } from '../side';
 import { CLICK, MouseAsk } from './futsal-mouse';
-import { Line, Track, ahead, newMark, stride } from './futsal-smooth';
+import { Line, SPRINT, Track, ahead, newMark, stride } from './futsal-smooth';
 import type { Mark } from './futsal-smooth';
 import {
   KINDS,
@@ -165,7 +165,7 @@ const SOFT = 8;
 const SOFT_MOST = 12;
 const PUT = 5;
 /** Only along the ground: a ball that was high in the air is seen to come down. */
-const elsewhere = (off: Vector3) => Math.hypot(off.x, off.z) > PUT;
+const elsewhere = (mistake: Vector3) => Math.hypot(mistake.x, mistake.z) > PUT;
 /** A dive ends beside the place where it began. Not at the same moment on every computer (s). */
 const RISING = 0.35;
 const RISEN = 0.45;
@@ -996,9 +996,9 @@ export class SharedFutsal extends FutsalMatch {
     if (!m || Math.hypot(m.x - ball.x, m.y - ball.y, m.z - ball.z) < JUMP)
       return;
     this.off.add(q.set(ball.x - m.x, ball.y - m.y, ball.z - m.z));
+    if (elsewhere(q)) this.off.set(0, 0, 0);
     this.putBall(m);
     ball.rolling = rolling === 1;
-    if (elsewhere(this.off)) this.off.set(0, 0, 0);
   }
   private putBall(m: Mark) {
     const { ball, pitch } = this;
@@ -1050,7 +1050,8 @@ export class SharedFutsal extends FutsalMatch {
       this.drawn = 'guessed';
       this.guess = from;
     }
-    if (elsewhere(off)) off.set(0, 0, 0);
+    // Each mistake for itself: some small ones together are no other place.
+    if (elsewhere(q)) off.set(0, 0, 0);
   }
   /** So much later, without a sound. */
   private runOn(time: number) {
@@ -1397,12 +1398,25 @@ export class SharedFutsal extends FutsalMatch {
     // It comes and goes softly: at a turn, at a kick and near the ball.
     const lead = this.leads[i]!;
     const k = 1 - Math.exp(-SOFT_LEAD * dt);
+    const was = Math.hypot(lead.x, lead.z);
     lead.x += (mark.vx * soon - lead.x) * k;
     lead.z += (mark.vz * soon - lead.z) * k;
+    // While it grows he is seen to run faster: never faster than people sprint.
+    const spare = Math.max(0, SPRINT - Math.hypot(mark.vx, mark.vz));
+    const long = Math.hypot(lead.x, lead.z),
+      most = was + spare * dt;
+    if (long > most) {
+      lead.x *= most / long;
+      lead.z *= most / long;
+    }
     const x = mark.x + lead.x - who.at.x,
       z = mark.z + lead.z - who.at.z;
     const gap = Math.hypot(x, z);
-    if (gap > RISEN && (this.rose[i] ?? 0) > this.time) step.x = step.z = 0;
+    // Up again he waits for his place, but not when he is doing the next thing.
+    const next = MOTIONS[mark.motion] as F.Move | undefined;
+    const waits = !next || !!next.shift;
+    if (waits && gap > RISEN && (this.rose[i] ?? 0) > this.time)
+      step.x = step.z = 0;
     // The leader lets nobody jump; the others show what he says.
     else if (this.leading || gap < JUMP)
       stride(x, z, dt, Math.hypot(mark.vx, mark.vz), step, track.line?.paused);
@@ -1570,6 +1584,7 @@ export class SharedFutsal extends FutsalMatch {
       if (you.slide >= 0) this.sliding(you, dt);
       if (you.kicking) this.foot(you, dt);
     }
+    this.offWas.copy(this.off);
     this.rolls(dt);
     for (let i = 0; i < men.length; i += 1) {
       const m = men[i]!,
@@ -1615,10 +1630,24 @@ export class SharedFutsal extends FutsalMatch {
     if (held) {
       carry(held.who, true, ball, p);
       this.pitch.placed(ball);
-      this.off.set(0, 0, 0);
+      this.caught(held);
     }
+    this.inHand = held;
     this.draw(dt);
     if (this.room.renderer && playing) this.replay.record(dt, this.shown);
+  }
+  /** In whose hands the ball was in the last picture, and what was left of its mistake. */
+  private inHand: Man | undefined;
+  private readonly offWas = new Vector3();
+  /** A keeper has it: it comes into his hands from where it was seen, and stays there. */
+  private caught(by: Man) {
+    const { off, offWas, ball, shown } = this;
+    if (by === this.inHand) off.copy(offWas);
+    else if (this.holder !== by) off.set(0, 0, 0);
+    else {
+      off.copy(shown.position).sub(q.set(ball.x, ball.y, ball.z));
+      if (elsewhere(off)) off.set(0, 0, 0);
+    }
   }
   /** You give way to the others; where they are is for their computer to say. */
   private stepAside(dt: number) {
