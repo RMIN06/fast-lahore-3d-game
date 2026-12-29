@@ -8,6 +8,9 @@ import { Vector2 } from 'three';
 const WALK = 1;
 /** Share of the way to the vehicle that is kept free. */
 const WAY = 0.95;
+/** Wood up to this far above the vehicle's height is trunk and stays (m); branches above it go on this share of the way. */
+const TRUNK = 0.8,
+  BRANCH = 0.7;
 /** Quick when leaves come, slower when they come back, so that nothing flickers under a row of trees. */
 const OPEN = 9,
   CLOSE = 2.5;
@@ -42,14 +45,16 @@ export function stepClear(dt: number, behind: boolean): void {
 
 /**
  * First thing in `main` of a plant pixel: most of a crown before the car is dropped before it reads
- * a picture. Needs `vViewPosition`; `part` 0 is wood that does not move: trunks.
+ * a picture. Needs `vViewPosition`; `part` 0 is wood that does not move: trunks and thick branches.
  */
 export const CLEAR_VIEW = /* glsl */ `
-  if (uClear.x > 0.0 && vPart.y > 0.1) {
+  if (uClear.x > 0.0) {
     float near = dot(vViewPosition, vViewPosition);
     if (near < uClear.x * uClear.x) {
       float up = cameraPosition.y - dot(vViewPosition, viewMatrix[1].xyz);
       float reach = up > uClear.y ? uClear.x : min(uClear.x, ${WALK.toFixed(1)});
+      // Thick branches go as well where they would hang bare before the eye; the trunk below them stays.
+      if (vPart.y < 0.1) reach = up > uClear.y + ${TRUNK.toFixed(1)} ? reach * ${BRANCH.toFixed(1)} : 0.001;
       // A fixed pattern of points: no blending, no sorting.
       if (smoothstep(0.72, 1.0, sqrt(near) / reach) <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
     }
