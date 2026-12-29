@@ -82,6 +82,12 @@ export class Blame {
         `You took the phone out ${s(now - outAt)} before, and ${who} was still among you.`,
       );
       hint = 'The walk is over when you hear the marker again.';
+    } else if (early && why === 'wall') {
+      short = `${who} stood at the wall`;
+      lines.push(
+        `You took the phone out ${s(now - outAt)} before, but nobody was writing at the board.`,
+      );
+      hint = 'After the lamp flickers, wait until the marker writes again.';
     } else if (early) {
       short = `${who} had not turned away yet`;
       lines.push(
@@ -104,7 +110,9 @@ export class Blame {
                     ? `${who} looked twice`
                     : why === 'walk'
                       ? `${who} walked between the rows`
-                      : `${who} turned round`;
+                      : why === 'wall'
+                        ? `${who} stood at the wall`
+                        : `${who} turned round`;
       lines.push(
         `${HEARD[this.sound]} ${s(now - signAt)} before you were seen.`,
         holding
@@ -124,7 +132,9 @@ export class Blame {
                   ? 'You always came out at the same moment. Change it.'
                   : why === 'again'
                     ? 'After a look, listen for the second one.'
-                    : 'Let go at the first sound. A shoe that turns never lies.';
+                    : why === 'wall'
+                      ? 'When the lamp flickers, let go at once.'
+                      : 'Let go at the first sound. A shoe that turns never lies.';
     }
     if (now - lookAt < 60) {
       const before = (Object.keys(BEFORE) as (keyof typeof BEFORE)[])

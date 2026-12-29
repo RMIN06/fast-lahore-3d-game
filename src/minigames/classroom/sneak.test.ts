@@ -204,6 +204,24 @@ describe('the reason of a catch', () => {
     early.hand(true);
     early.now = 15.4;
     expect(early.report('Sir Nazar').short).toMatch(/not turned away/);
+    // The lamp flickered, and the teacher stands somewhere else.
+    for (const again of [false, true]) {
+      const wall = blame();
+      wall.now = 20;
+      wall.sign('lamp');
+      wall.now = 20.86;
+      wall.look('wall');
+      wall.now = 21;
+      if (again) {
+        wall.hand(false);
+        wall.now = 21.2;
+        wall.hand(true);
+      }
+      wall.now = 21.4;
+      const { short, hint } = wall.report('Sir Nazar');
+      expect(short).toBe('Sir Nazar stood at the wall');
+      expect(hint).toMatch(/lamp flickers/);
+    }
   });
 });
 
