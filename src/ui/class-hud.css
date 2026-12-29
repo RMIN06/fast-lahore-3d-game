@@ -1,7 +1,8 @@
 /*
  * Classroom games: the middle of the picture belongs to the teacher, the lower
  * middle to the phone. Numbers stand at the left, voices where they come from.
- * Colours and letters are those of app/styles.css.
+ * The look is that of ui/look.css: rounded glass, marigold, turquoise and rose
+ * over plum. Letters are those of app/styles.css.
  */
 .playing-class
   :is(
@@ -37,6 +38,8 @@
   top: 124px;
 }
 .class-hud {
+  --card-line: #fff7ea26;
+  color: var(--paper-white);
   position: fixed;
   inset: 0;
   z-index: 8;
@@ -49,10 +52,10 @@
   display: inline-block;
   min-width: 24px;
   padding: 2px 7px;
-  border-radius: 5px;
-  background: var(--marble);
-  box-shadow: 0 2px 0 #8d8a99;
-  color: #10163c;
+  border-radius: var(--round-small);
+  background: var(--paper-white);
+  box-shadow: 0 2px 0 #9b8fb0;
+  color: var(--dusk);
   font: 600 14px/1.3 var(--sign);
   text-align: center;
 }
@@ -72,16 +75,19 @@
 .class-hud__slip {
   position: absolute;
   top: 104px;
-  left: 20px;
-  width: 200px;
-  padding: 10px 14px 12px;
-  border: 1px solid var(--keyline);
-  border-radius: 10px;
-  background: #0c1130e0;
+  left: var(--hud-edge);
+  width: 206px;
+  padding: 11px 14px 12px;
+  border: 1px solid var(--card-line);
+  border-radius: 14px;
+  background: var(--dusk-glass);
+  box-shadow: 0 10px 28px #0c061c80;
   zoom: var(--ui, 1);
+  animation: class-come var(--t-come) var(--e-come);
 }
 .class-hud__slip h2 {
-  color: var(--glaze-light);
+  margin: 0;
+  color: var(--marigold);
   font-size: 16px;
 }
 .class-hud dl {
@@ -93,10 +99,11 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  gap: 8px;
 }
 .class-hud dt {
-  color: var(--marble-dim);
-  font-size: 13px;
+  color: var(--paper-dim);
+  font-size: 14px;
 }
 .class-hud dd {
   margin: 0;
@@ -104,84 +111,122 @@
   font-variant-numeric: tabular-nums;
 }
 .class-hud .is-hot dd {
-  color: #ff9d86;
+  color: var(--rose);
 }
 .class-hud__clock {
   position: relative;
   display: flex;
   align-items: baseline;
   gap: 6px;
-  padding-bottom: 8px;
+  margin-top: 4px;
+  padding-bottom: 9px;
 }
 .class-hud__clock b {
-  font: 600 30px/1.1 var(--sign);
+  font: 700 34px/1.1 var(--sign);
   font-variant-numeric: tabular-nums;
 }
 .class-hud__clock span {
-  color: var(--marble-dim);
-  font-size: 13px;
+  color: var(--paper-dim);
+  font-size: 14px;
 }
 .class-hud__clock i {
   position: absolute;
   right: 0;
   bottom: 0;
   left: 0;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--glaze-light);
+  height: 5px;
+  border-radius: 3px;
+  background: var(--tile-blue);
   transform: scaleX(var(--share));
   transform-origin: left;
 }
+/* The last seconds: a beat once a second, and not by colour alone. */
 .class-hud__clock.is-late b {
-  color: var(--sun);
+  color: var(--rose);
+  animation: class-beat-second 1s infinite;
+  transform-origin: left bottom;
 }
 .class-hud__clock.is-late i {
-  background: var(--sun);
+  background: var(--rose);
+}
+.class-hud__clock.is-late span::after {
+  content: ' !';
+  font-weight: 700;
+}
+@keyframes class-beat-second {
+  0%,
+  30% {
+    transform: scale(1.14);
+  }
+  60%,
+  100% {
+    transform: none;
+  }
 }
 
 /* --- meters ---- */
 .class-hud__meters {
   position: absolute;
-  top: 16px;
+  top: 58px;
   left: 50%;
   display: grid;
   gap: 8px;
-  width: 320px;
+  width: 280px;
   transform: translateX(-50%);
   zoom: var(--ui, 1);
 }
 .class-meter {
-  --tone: var(--glaze-light);
+  --tone: var(--tile-blue);
   position: relative;
-  height: 24px;
+  padding: 5px 12px 9px;
   overflow: hidden;
-  border: 1px solid var(--keyline);
-  border-radius: 7px;
-  background: #0c1130e0;
+  border: 1px solid var(--card-line);
+  border-radius: var(--round);
+  background: var(--dusk-glass);
+  transition: opacity var(--t-go);
+}
+/* Nothing noticed yet: it waits, faint. */
+.class-meter.is-idle {
+  opacity: 0.45;
 }
 .class-meter.is-danger {
-  --tone: #f0b34a;
+  --tone: var(--marigold);
 }
 .class-meter.is-danger.is-high {
-  --tone: #ee5a45;
+  --tone: var(--rose);
+  border-color: var(--rose);
+  border-width: 2px;
+}
+.class-meter.is-good {
+  --tone: var(--leaf);
+}
+.class-meter::after {
+  content: '';
+  position: absolute;
+  right: 12px;
+  bottom: 4px;
+  left: 12px;
+  height: 6px;
+  border-radius: 3px;
+  background: #fff7ea1f;
 }
 .class-meter i {
   position: absolute;
-  inset: 0;
+  right: 12px;
+  bottom: 4px;
+  left: 12px;
+  z-index: 1;
+  height: 6px;
+  border-radius: 3px;
   background: var(--tone);
   transform: scaleX(var(--share));
   transform-origin: left;
   transition: transform 0.12s linear;
 }
 .class-meter span {
-  position: relative;
-  z-index: 1;
   display: block;
-  font: 600 14px/22px var(--sign);
+  font: 600 14px/18px var(--sign);
   text-align: center;
-  text-shadow:
-    0 0 4px #060a28,
-    0 1px 2px #060a28;
 }
 
 /* The eye of the silent class: beside the hand with the phone. */
@@ -199,7 +244,7 @@
 }
 .class-eye__lash {
   fill: none;
-  stroke: var(--marble);
+  stroke: var(--paper-white);
   stroke-width: 2.2;
   stroke-linecap: round;
 }
@@ -240,71 +285,80 @@
   justify-items: end;
 }
 .class-hud__talk li {
-  padding: 7px 13px 8px;
-  border-radius: 12px;
-  background: #f7f3eaf2;
-  color: #171b38;
+  padding: 8px 14px 9px;
+  border-radius: 16px 16px 16px 5px;
+  background: var(--paper-white);
+  box-shadow: 0 8px 22px #0c061c66;
+  color: var(--dusk-deep);
   font-size: 17px;
   line-height: 1.35;
-  animation: class-pop 0.18s var(--out);
+  animation: class-come var(--t-come) var(--e-come);
+}
+.class-hud__talk.is-right li {
+  border-radius: 16px 16px 5px;
 }
 .class-hud__talk b {
   margin-right: 7px;
-  color: #7d3a2a;
-  font: 600 14px var(--sign);
+  color: #9a3a20;
+  font: 700 14px var(--sign);
 }
 .class-hud__talk .is-whisper {
-  background: #1d2657f0;
-  color: var(--marble);
+  border: 1px dashed var(--tile-blue);
+  background: var(--dusk-glass);
+  color: var(--paper-white);
   font-style: italic;
 }
 .class-hud__talk .is-whisper b {
-  color: var(--glaze-light);
+  color: #4fe0d6;
   font-style: normal;
 }
 .class-hud__talk .is-shout {
-  background: #b3261e;
+  background: var(--brick-red);
   color: #fff;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 20px;
 }
 .class-hud__talk .is-shout b {
-  color: #ffd9b0;
+  color: #ffe3c2;
 }
 .class-hud__talk .is-sound {
-  background: #0c1130d0;
-  color: var(--sun);
+  border-radius: 999px;
+  background: var(--dusk-glass);
+  color: var(--marigold);
   font-style: italic;
 }
 .class-hud__talk .is-sound b {
-  color: var(--marble-dim);
+  color: var(--paper-dim);
 }
 .class-hud__toast {
   position: absolute;
-  top: 38%;
+  top: 36%;
   right: 0;
   left: 0;
   margin: 0;
-  color: var(--glaze-light);
-  font: 700 46px/1 var(--sign);
+  color: var(--marigold);
+  font: 700 52px/1 var(--sign);
   text-align: center;
   text-shadow:
-    0 2px 0 #0c1130,
-    0 0 14px #0c1130;
+    0 3px 0 var(--dusk-deep),
+    0 0 18px var(--dusk-deep),
+    0 0 6px var(--dusk-deep);
+  pointer-events: none;
   zoom: var(--ui, 1);
-  animation: class-pop 0.22s var(--out);
+  animation: class-pop 0.3s var(--e-pop);
 }
 .class-hud__toast.is-bad {
-  color: #ff8f7a;
+  color: var(--rose);
 }
 /* Over a sheet or a screen that one reads: a plate, not loose letters. */
 .class-hud.is-read .class-hud__toast {
   top: 178px;
   right: auto;
   left: 50%;
-  padding: 9px 18px 10px;
-  border-radius: 10px;
-  background: #0c1130e8;
+  padding: 9px 20px 10px;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  background: var(--dusk-glass);
   font-size: 24px;
   text-shadow: none;
   white-space: nowrap;
@@ -313,7 +367,13 @@
 @keyframes class-pop {
   from {
     opacity: 0;
-    transform: scale(0.8);
+    transform: scale(0.7);
+  }
+}
+@keyframes class-come {
+  from {
+    opacity: 0;
+    translate: 0 8px;
   }
 }
 
@@ -338,9 +398,9 @@
   left: 50%;
   width: 440px;
   height: 34px;
-  border: 1px solid var(--keyline);
-  border-radius: 9px;
-  background: #0c1130e0;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  background: var(--dusk-glass);
   transform: translateX(-50%);
   zoom: var(--ui, 1);
 }
@@ -348,8 +408,8 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  border-radius: 6px;
-  background: #1aa6b4b0;
+  border-radius: 999px;
+  background: #14b3abcc;
 }
 .class-beat__mark {
   position: absolute;
@@ -358,7 +418,8 @@
   width: 5px;
   margin-left: -2.5px;
   border-radius: 3px;
-  background: var(--sun);
+  background: var(--marigold);
+  box-shadow: 0 0 10px var(--marigold);
 }
 .class-beat span {
   position: absolute;
@@ -367,8 +428,8 @@
   width: max-content;
   max-width: 560px;
   padding: 6px 16px 7px;
-  border-radius: 9px;
-  background: #0c1130e0;
+  border-radius: var(--round);
+  background: var(--dusk-glass);
   font: 600 21px/1.25 var(--sign);
   text-align: center;
   transform: translateX(-50%);
@@ -382,9 +443,10 @@
   width: min(640px, 92vw);
   padding: 16px 18px 14px;
   overflow: hidden;
-  border: 1px solid var(--keyline);
-  border-radius: 12px;
-  background: #0c1130f0;
+  border: 1px solid var(--card-line);
+  border-radius: 18px;
+  background: #1d1335ee;
+  box-shadow: 0 18px 44px #0c061c99;
   transform: translateX(-50%);
   zoom: var(--ui, 1);
 }
@@ -394,7 +456,7 @@
   right: 0;
   left: 0;
   height: 5px;
-  background: var(--sun);
+  background: var(--marigold);
   transform: scaleX(var(--share));
   transform-origin: left;
   transition: transform 0.12s linear;
@@ -420,26 +482,39 @@
   height: 100%;
   min-height: 42px;
   padding: 7px 12px;
-  border: 1px solid #5a68b8;
-  border-radius: 8px;
-  background: var(--enamel);
+  border: 2px solid #fff7ea24;
+  border-radius: var(--round);
+  background: #3a2b5e;
   color: inherit;
   font: inherit;
   font-size: 16px;
   text-align: left;
   cursor: pointer;
 }
+.class-question button:not(:disabled):hover {
+  border-color: var(--marigold);
+}
 .class-question button.is-picked {
-  border-color: #ff8f7a;
-  background: #5b1f26;
+  border-color: var(--rose);
+  background: #6a2440;
 }
 .class-question button.is-right {
-  border-color: var(--glaze-light);
-  background: #0c5a5f;
+  border-color: var(--leaf);
+  background: #1f5540;
+}
+.class-question button.is-picked::after {
+  content: '\2715';
+  margin-left: auto;
+  font-weight: 700;
+}
+.class-question button.is-right::after {
+  content: '\2713';
+  margin-left: auto;
+  font-weight: 700;
 }
 .class-question > p {
   margin: 10px 0 0;
-  color: var(--marble);
+  color: var(--paper-white);
   font-size: 15px;
 }
 
@@ -448,7 +523,7 @@
   bottom: 14px;
   width: min(900px, 94vw);
   padding: 13px 14px 11px;
-  background: #0c1130d9;
+  background: var(--dusk-glass);
 }
 .class-question.is-slim pre {
   margin-bottom: 9px;
@@ -499,45 +574,69 @@
   max-height: 92vh;
   padding: 24px 28px 22px;
   overflow-y: auto;
-  border: 1px solid var(--keyline);
-  border-top: 6px solid var(--glaze);
-  border-radius: 12px;
-  background: #0f1640f5;
-  box-shadow: 0 24px 60px #04071cb0;
+  border: 1px solid var(--card-line);
+  border-radius: 22px;
+  background: #1d1335f2;
+  box-shadow: 0 26px 70px #0c061ccc;
+  text-align: center;
   transform: translate(-50%, -50%);
   zoom: var(--ui, 1);
+  animation: class-come var(--t-page) var(--e-come);
 }
 .class-card h2 {
   margin: 2px 0 10px;
-  font-size: 32px;
+  font-size: 38px;
+  line-height: 1.1;
 }
 .class-card p {
-  color: var(--marble);
+  color: var(--paper-white);
   font-size: 16px;
 }
 .class-card .class-card__kicker {
   margin: 0;
-  color: var(--glaze-light);
-  font: 600 15px var(--sign);
+  color: #4fe0d6;
+  font: 700 15px var(--sign);
 }
 .class-card .class-card__stars {
   display: flex;
-  gap: 8px;
+  justify-content: center;
+  gap: 12px;
   margin: 0 0 8px;
-  font-size: 46px;
+  font-size: 52px;
   line-height: 1;
 }
 .class-card__stars span {
-  color: #39427a;
+  color: #4a3a70;
 }
 .class-card__stars .is-on {
-  color: var(--sun);
-  animation: class-pop 0.35s var(--out) backwards;
+  color: var(--marigold);
+  text-shadow: 0 0 18px #ffb22480;
+  animation: class-pop 0.4s var(--e-pop) backwards;
+}
+.class-card .class-card__best {
+  display: inline-block;
+  margin: 4px 0 2px;
+  padding: 5px 14px;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  color: var(--paper-dim);
+  font: 600 16px var(--sign);
+}
+.class-card .class-card__best.is-new {
+  border-color: transparent;
+  background: var(--rose);
+  color: var(--dusk-deep);
+  animation: class-pop 0.4s 0.7s var(--e-pop) backwards;
 }
 .class-card dl {
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   margin: 14px 0;
+}
+.class-card dl > div {
+  padding: 8px 6px;
+  border-radius: var(--round);
+  background: #fff7ea12;
 }
 .class-card dd {
   font-size: 26px;
@@ -548,6 +647,7 @@
   margin: 14px 0;
   padding: 0;
   font-size: 15px;
+  text-align: left;
   list-style: none;
 }
 .class-card__keys li {
@@ -561,26 +661,30 @@
 .class-card__actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 10px;
-  margin-top: 18px;
+  margin-top: 16px;
 }
 .class-card__actions button {
-  min-height: 44px;
-  padding: 8px 16px;
-  border: 1px solid #5a68b8;
-  border-radius: 9px;
-  background: var(--enamel);
-  color: var(--marble);
-  font: 600 17px var(--sign);
+  min-height: 46px;
+  padding: 8px 18px;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  background: #3a2b5e;
+  color: var(--paper-white);
+  font: 700 17px var(--sign);
   cursor: pointer;
 }
 .class-card__actions button.is-first {
   border-color: transparent;
-  background: var(--glaze);
-  color: #04122c;
+  background: var(--marigold);
+  color: var(--dusk-deep);
 }
 .class-card__actions button:hover {
   filter: brightness(1.12);
+}
+.class-card__actions button:active {
+  transform: scale(0.96);
 }
 .class-card__actions kbd {
   margin-left: 6px;
@@ -590,7 +694,10 @@
     padding: 16px 22px;
   }
   .class-card h2 {
-    font-size: 27px;
+    font-size: 30px;
+  }
+  .class-card .class-card__stars {
+    font-size: 40px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
