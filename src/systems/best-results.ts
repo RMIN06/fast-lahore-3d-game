@@ -2,8 +2,9 @@ import { z } from 'zod';
 import type { MiniGameResult } from '../minigames/types';
 import { readKept, writeKept } from './keep';
 
-// The best result of each sport, one for each way to play it, kept in this
-// browser. The games know nothing of it: it is noted from their result.
+// The best result of each sport and class game, one for each way to play it,
+// kept in this browser. It is noted from their result; the two class games with
+// a report card of their own note it when they show the card.
 
 export interface Best {
   /** More is better. */
@@ -30,8 +31,17 @@ const SPORTS = new Set([
   'badminton',
   'tabletennis',
 ]);
+const CLASS = new Set([
+  'paperthrow',
+  'quiz',
+  'presentation',
+  'attendance',
+  'labdebug',
+  'bookhunt',
+  'chairush',
+]);
 /** Does this game keep its best result here? */
-export const keepsBest = (game: string) => SPORTS.has(game);
+export const keepsBest = (game: string) => SPORTS.has(game) || CLASS.has(game);
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
@@ -47,6 +57,53 @@ export function resultValue(
   const some = (value: number, text: string) =>
     value > 0 && Number.isFinite(value) ? { value, text } : undefined;
 
+  if (game === 'paperthrow') {
+    // Whoever was carried out keeps nothing; paper left over breaks a tie.
+    const hits = of('hits'),
+      left = of('left');
+    return of('out') === 0
+      ? some(
+          hits && hits * 100 + left,
+          `${hits} of ${of('all')} hit, ${count(left, 'sheet')} left`,
+        )
+      : undefined;
+  }
+  if (game === 'quiz')
+    return some(of('correct'), `${of('correct')} of ${of('total')} right`);
+  if (game === 'labdebug') {
+    const fixed = of('fixed');
+    return some(fixed, `${count(fixed, 'program')} running`);
+  }
+  if (game === 'bookhunt') {
+    const found = of('found'),
+      spare = of('secondsLeft');
+    return some(
+      found && found * 1000 + spare,
+      found === of('total')
+        ? `all ${found} books, ${spare} s to spare`
+        : `${found} of ${of('total')} books`,
+    );
+  }
+  if (game === 'presentation') {
+    const stars = of('stars');
+    return some(
+      stars && stars * 100 - of('mistakes'),
+      `${stars} of 3 stars`,
+    );
+  }
+  if (game === 'attendance') {
+    const spare = of('spare'),
+      stars = of('stars');
+    return some(
+      stars * 1000 + spare,
+      stars > 1 ? `present, ${spare} s to spare` : 'late, but present',
+    );
+  }
+  // Calm practice has no hurry and no best.
+  if (game === 'chairush')
+    return mode === 'calm'
+      ? undefined
+      : some(of('rupees'), `Rs ${of('rupees')}, ${of('served')} served`);
   if (game === 'cricket') {
     if (mode === 'bowling') {
       const given = of('theirs');

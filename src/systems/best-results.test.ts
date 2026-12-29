@@ -141,3 +141,50 @@ test('a game with friends changes nothing that is kept', () => {
   back();
   expect(page.getItem(KEY)).toBe(before);
 });
+
+test('class games: what counts, and what is not worth keeping', () => {
+  const paper = { hits: 3, all: 5, left: 4, out: 0 };
+  expect(resultValue('paperthrow', 'round', paper)).toEqual({
+    value: 304,
+    text: '3 of 5 hit, 4 sheets left',
+  });
+  expect(
+    resultValue('paperthrow', 'round', { ...paper, out: 1 }),
+  ).toBeUndefined();
+  expect(
+    resultValue('paperthrow', 'round', { ...paper, hits: 0 }),
+  ).toBeUndefined();
+  expect(resultValue('quiz', 'surprise', { correct: 8, total: 10 })?.text).toBe(
+    '8 of 10 right',
+  );
+  expect(resultValue('labdebug', 'lab', { fixed: 1 })?.text).toBe(
+    '1 program running',
+  );
+  const books = { found: 3, total: 3, secondsLeft: 41 };
+  expect(resultValue('bookhunt', 'timed', books)).toEqual({
+    value: 3041,
+    text: 'all 3 books, 41 s to spare',
+  });
+  expect(
+    resultValue('bookhunt', 'timed', { ...books, found: 0 }),
+  ).toBeUndefined();
+  expect(
+    resultValue('presentation', 'talk', { stars: 3, mistakes: 0 })!.value,
+  ).toBeGreaterThan(
+    resultValue('presentation', 'talk', { stars: 2, mistakes: 1 })!.value,
+  );
+  expect(
+    resultValue('presentation', 'talk', { stars: 0, mistakes: 4 }),
+  ).toBeUndefined();
+  expect(
+    resultValue('attendance', 'arrows', { stars: 1, spare: 0 })?.text,
+  ).toBe('late, but present');
+  expect(
+    resultValue('attendance', 'arrows', { stars: 0, spare: 0 }),
+  ).toBeUndefined();
+  const counter = { rupees: 900, served: 22 };
+  expect(resultValue('chairush', 'friday', counter)?.text).toBe(
+    'Rs 900, 22 served',
+  );
+  expect(resultValue('chairush', 'calm', counter)).toBeUndefined();
+});
