@@ -6,7 +6,7 @@ import type { Overlay } from '../../state/app-store';
 // opens again begins at the same place. Kept while the page is open, never saved.
 
 /** Pages that stand inside the pause menu, so the game time stays stopped. */
-export type PausePage = 'games' | 'credits' | undefined;
+export type PausePage = 'games' | 'tasks' | 'credits' | undefined;
 
 interface MenuState {
   page: PausePage;

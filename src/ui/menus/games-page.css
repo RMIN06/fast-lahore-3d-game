@@ -72,8 +72,8 @@
   padding: 18px 22px 22px;
 }
 .games-page__card h3 {
-  font-size: 32px;
-  font-stretch: 80%;
+  font: 400 38px/1 var(--letters);
+  text-transform: uppercase;
 }
 .games-page__card small {
   color: var(--marigold);

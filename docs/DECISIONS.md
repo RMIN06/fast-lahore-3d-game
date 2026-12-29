@@ -1096,3 +1096,11 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Car park:** 118 cars and 263 motorbikes, two of three cars white, silver or black. The rows stay full at night: a parked car has a box, a number in the rooms and a place in the driving code, so taking some away by the hour is a change of its own.
 - **Leaves and worn grass** are one picture of the campus from above (1024 x 1024, drawn at the start from the trees, the lawn edges and `wear` in green.json). The ground shaders read it and draw single leaves near the eye. No download, no draw call.
 - **Rain channels** beside the car park: `drains` in `data/details/south.json`.
+## Cards and pages in one look — 2026-12-30
+
+- **One family:** every card and page is written on the evening of the start screen (`--evening`, `--letters`, `--text` in `look.css`), without a box. The blue side with the seam stays with the ground games.
+- **The choice of a place, the result and the start card** are in `src/ui/cards`. Each game lives in the arch: students of the start screen, an own drawing (`drawn.tsx`) or the picture of the game.
+- **Won, lost, level or done** is worked out from the sentence and the numbers of the result (`outcome.ts`). A game that was left has no card any more, only one line for 3.6 seconds that takes no key and does not free the mouse.
+- **Tasks bring points** (learning 20, exploring 30, the others 10), each one once until the campus is left. The amounts are a guess. **Jummah brings none and is not counted** in the progress of the day, and women do not see it on this page.
+- **A closed task can be reached:** the page sets the clock to the hour it opens (this changes to the fast day, because Lahore time cannot be moved).
+- **On a slow line** the letters and the first picture come before the program of the campus and all other pictures (`first-seen.ts`), but nothing waits longer than 6 seconds.

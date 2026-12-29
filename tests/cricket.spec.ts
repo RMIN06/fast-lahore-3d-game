@@ -7,7 +7,7 @@ import {
   MOST_RUNS,
   needText,
 } from '../src/minigames/cricket/commentary-need';
-import { startNewGame } from './helpers';
+import { startNewGame, putAway } from './helpers';
 
 // The cricket match in the real game: questions, bowling with the bar, batting
 // with aim and calls, and nothing left on the page afterwards.
@@ -225,10 +225,7 @@ test('a match starts with questions; batting has aim, plan and calls', async ({
   await expect(page.getByTestId('cricket-screen')).toHaveCount(0);
 
   // Batting: turn the arrow to the green side, click in the green of the bar.
-  await page
-    .getByTestId('mg-result')
-    .getByRole('button', { name: 'Close' })
-    .click();
+  await putAway(page);
   await page.keyboard.press('KeyP');
   const phone = page.getByRole('dialog', { name: 'Phone' });
   await phone.getByRole('tab', { name: 'Games' }).click();

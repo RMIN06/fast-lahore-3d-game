@@ -535,7 +535,7 @@
       "id": "explorer",
       "title": "Campus explorer",
       "category": "explore",
-      "description": "Visit all six blocks, the campus road, the CBD gardens, the Open Cafe, the F-Block ground and the futsal, basketball and badminton courts. Just a checklist: no rewards.",
+      "description": "Visit all six blocks, the campus road, the CBD gardens, the Open Cafe, the F-Block ground and the futsal, basketball and badminton courts.",
       "steps": [
         {
           "id": "visit",

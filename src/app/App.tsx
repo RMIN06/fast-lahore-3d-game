@@ -5,6 +5,7 @@ import { LoadingSide } from '../ui/LoadingSide';
 import { useAppStore } from '../state/app-store';
 import { fetchBetween } from '../world/downloads';
 import { mayStartEarly, savesData, warmUp } from '../world/warm-up';
+import { firstSeen } from '../ui/title/first-seen';
 import { whenQuiet } from '../ui/title/quiet';
 import { listenForArrows } from '../ui/arrow-focus';
 
@@ -47,7 +48,7 @@ function useHeadStart(): boolean {
   const [early, setEarly] = useState(false);
   useEffect(() => {
     if (!headStart) return;
-    let timer: ReturnType<typeof setTimeout>,
+    let timer: ReturnType<typeof setTimeout> | undefined,
       quiet: (() => void) | undefined,
       live = true;
     const go = () =>
@@ -59,7 +60,9 @@ function useHeadStart(): boolean {
           if (live) timer = setTimeout(go, TRY_AGAIN_MS);
         },
       );
-    timer = setTimeout(go, HEAD_START_AFTER_MS);
+    void firstSeen().then(() => {
+      if (live) timer = setTimeout(go, HEAD_START_AFTER_MS);
+    });
     return () => {
       live = false;
       clearTimeout(timer);
@@ -79,12 +82,16 @@ export function App() {
   useEffect(() => {
     if (!import.meta.env.PROD) return;
     let stop: (() => void) | undefined,
+      timer: ReturnType<typeof setTimeout> | undefined,
       live = true;
     const go = () => {
       if (live) stop ??= playing ? warmUp(undefined, []) : warmUp();
     };
-    void loadGame().then(go, go);
-    const timer = setTimeout(go, WARM_UP_AFTER_MS);
+    void firstSeen().then(() => {
+      if (!live) return;
+      void loadGame().then(go, go);
+      timer = setTimeout(go, WARM_UP_AFTER_MS);
+    });
     return () => {
       live = false;
       clearTimeout(timer);
@@ -94,7 +101,8 @@ export function App() {
   useEffect(() => listenForArrows(), []);
   useEffect(() => {
     // A failure here is not shown: "Start" asks again and has its own message.
-    loadGame()
+    firstSeen()
+      .then(loadGame)
       .then((game) => {
         if (import.meta.env.PROD && !savesData())
           fetchBetween(game.fetchPlayParts);

@@ -79,11 +79,11 @@
   padding: 10px 14px;
 }
 .pause-tile__words strong {
-  font: 700 24px/1 var(--sign);
-  font-stretch: 85%;
+  font: 400 25px/1 var(--letters);
+  text-transform: uppercase;
 }
 .pause-tile--map strong {
-  font-size: 40px;
+  font-size: 46px;
 }
 .pause-tile__words small {
   overflow: hidden;

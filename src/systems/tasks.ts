@@ -377,35 +377,50 @@ export class TaskEngine {
     );
   }
 
+  /** The places as keys "space:X", "area:Y"; those of the running task are filled in. */
+  private keysOf(
+    places: Place[],
+    params = this.active?.params,
+    here = this.active?.here,
+  ): string[] {
+    return places.flatMap((p) => {
+      if (p.param) {
+        const k = p.param === 'here' ? here : params?.[p.param];
+        return k ? [k] : [];
+      }
+      if (p.space) return [`space:${p.space}`];
+      if (p.area) return [`area:${p.area}`];
+      if (p.building) return [`building:${p.building}`];
+      if (p.gate) return [`gate:${p.gate}`];
+      if (p.spaceKind)
+        return [...this.rooms.values()]
+          .filter(
+            (r) =>
+              r.kind === p.spaceKind &&
+              (!p.namePattern ||
+                new RegExp(p.namePattern).test(r.code ?? r.name)),
+          )
+          .map((r) => `space:${r.spaceId}`);
+      if (p.areaKind)
+        return this.world.campus.areas
+          .filter((x) => x.kind === p.areaKind)
+          .map((x) => `area:${x.id}`);
+      return [];
+    });
+  }
+
+  /** Where a task begins, before it is started; `params` for a class or a meeting. */
+  beginsAt(task: TaskDef, params: Record<string, string> = {}): string[] {
+    const first = task.steps[0];
+    return first
+      ? this.keysOf([...list(first.at), ...(first.places ?? [])], params, '')
+      : [];
+  }
+
   hint(): Hint | undefined {
     const a = this.active,
       step = this.step;
     if (!a || !step) return undefined;
-    const keys = (places: Place[]) =>
-      places.flatMap((p) => {
-        if (p.param) {
-          const k = p.param === 'here' ? a.here : a.params[p.param];
-          return k ? [k] : [];
-        }
-        if (p.space) return [`space:${p.space}`];
-        if (p.area) return [`area:${p.area}`];
-        if (p.building) return [`building:${p.building}`];
-        if (p.gate) return [`gate:${p.gate}`];
-        if (p.spaceKind)
-          return [...this.rooms.values()]
-            .filter(
-              (r) =>
-                r.kind === p.spaceKind &&
-                (!p.namePattern ||
-                  new RegExp(p.namePattern).test(r.code ?? r.name)),
-            )
-            .map((r) => `space:${r.spaceId}`);
-        if (p.areaKind)
-          return this.world.campus.areas
-            .filter((x) => x.kind === p.areaKind)
-            .map((x) => `area:${x.id}`);
-        return [];
-      });
     let text = fill(step.text, a.vars);
     if (step.kind === 'sit' && step.minutes && a.seatedFor !== undefined)
       text += ` (${Math.min(step.minutes, Math.floor(a.seatedFor))}/${step.minutes} min)`;
@@ -418,8 +433,8 @@ export class TaskEngine {
       fixtures: this.targets(step).map((f) => f.id),
       places:
         step.kind === 'visit'
-          ? keys(step.places!.filter((_, i) => !a.visited.has(i)))
-          : keys(list(step.at)),
+          ? this.keysOf(step.places!.filter((_, i) => !a.visited.has(i)))
+          : this.keysOf(list(step.at)),
       ...(step.kind === 'talk' ? { actor: step.actor! } : {}),
     };
   }
