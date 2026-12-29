@@ -24,7 +24,7 @@ const { wsServer } = createRequire(import.meta.url)(
 
 const port = Number(process.argv[2] ?? 8788);
 const lobby = new Lobby(() => undefined);
-const http = createServer((_, answer) => answer.writeHead(404).end());
+const http = createServer((_, answer) => answer.writeHead(200).end());
 new wsServer({ server: http, path: '/lobby' }).on('connection', (socket) => {
   let sign = Date.now();
   const line: LobbySocket = {

@@ -31,7 +31,9 @@ function allowed(request: Request, env: Env): boolean {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (new URL(request.url).pathname !== '/lobby')
+    const { pathname } = new URL(request.url);
+    if (pathname === '/') return new Response('Lobby of the campus game');
+    if (pathname !== '/lobby')
       return new Response('Not found', { status: 404 });
     if (!allowed(request, env))
       return new Response('Not allowed', { status: 403 });

@@ -1,20 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { useAppStore } from '../../state/app-store';
-import { useGuideStore } from '../../state/guide-store';
-import type { MiniGameId } from '../../minigames/schema';
+import { useTaskStore } from '../../state/task-store';
 import { keepsKey } from '../../ui/arrow-focus';
-import type { SharedGame } from '../contract';
+import type { MiniGameId } from '../../minigames/schema';
 import { SHARED_GAMES, titleOf } from '../games';
 import { isIn } from '../games/court';
 import { lobbyUrl, useFriendsStore } from '../open';
-import { CODE_LENGTH, codeSchema, GROUP_SIZES, NAME_LENGTH } from '../protocol';
+import {
+  CODE_LENGTH,
+  codeSchema,
+  GROUP_SIZES,
+  NAME_LENGTH,
+  REFUSALS,
+} from '../protocol';
 import type { GroupSize } from '../protocol';
 import { useSideStore } from '../side';
 import { useRoomStore } from '../store';
 import { useVoiceStore } from '../voice/store';
+import { colourOf } from './colours';
+import { goTo, useLastRoom, useWhereabouts } from './company';
 import { useFreeMouse } from './mouse';
-import { useVenue } from './venue';
+import { useLeaderName } from './names';
 import { useWatchable } from './watching';
 import { offerToAll, openLobby } from './start';
 import { firstName, gameWords, inviteLink, me, nameProblem } from './words';
@@ -30,7 +37,11 @@ export function Panel() {
   const inside = useRoomStore((s) => s.status === 'in' || s.status === 'lost');
   const plate = useRef<HTMLElement>(null);
   useFreeMouse();
-  useEffect(() => plate.current?.focus(), [inside]);
+  // Enter is the next step at once: make, join, or copy the link.
+  useEffect(() => {
+    const first = plate.current?.querySelector<HTMLElement>('[data-first]');
+    (first ?? plate.current)?.focus();
+  }, [inside]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const typing = keepsKey(e);
@@ -68,7 +79,10 @@ export function Panel() {
   );
 }
 
-/** No room yet: make one or join one. */
+/** The link goes to the clipboard as soon as the room is there. */
+let copyNext = false;
+
+/** No room yet: one press makes one, or joins the one of a friend. */
 function Door() {
   const joining = useRoomStore((s) => s.status === 'joining');
   const problem = useRoomStore((s) => s.problem);
@@ -76,11 +90,17 @@ function Door() {
   const [name, setName] = useState(
     () => me.name ?? firstName(useAppStore.getState().profile?.displayName),
   );
-  const [code, setCode] = useState(
-    () => useFriendsStore.getState().invited ?? '',
+  const [asked] = useState(() => useFriendsStore.getState().invited);
+  // Thrown out by a bad line: the way back is one press.
+  const [back] = useState(() =>
+    problem && problem !== REFUSALS.removed
+      ? useLastRoom.getState().code
+      : undefined,
   );
+  const [code, setCode] = useState(asked ?? back ?? '');
   const [size, setSize] = useState<GroupSize>(5);
   const [wrong, setWrong] = useState<string>();
+  const [named] = useState(() => !nameProblem(name));
   // The link has done its work.
   useEffect(() => useFriendsStore.setState({ invited: undefined }), []);
 
@@ -94,80 +114,113 @@ function Door() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     go((as) => {
+      copyNext = false;
       if (codeSchema.safeParse(code).success) join(code, as);
       else setWrong(`A code has ${CODE_LENGTH} letters. Look at it again.`);
     });
   };
   const said = wrong ?? problem;
+  const comes = Boolean(asked ?? back);
+  const first = (on: boolean) => (on ? { 'data-first': true } : {});
+
+  const joinPart = (
+    <form
+      key="join"
+      className={comes ? 'friends__big' : 'friends__part'}
+      onSubmit={submit}
+    >
+      <h3>
+        {asked
+          ? 'A friend waits for you'
+          : back
+            ? 'Back to your friends'
+            : 'You have a code?'}
+      </h3>
+      <div className="friends__line">
+        <input
+          aria-label="Room code"
+          placeholder="CODE"
+          value={code}
+          maxLength={CODE_LENGTH}
+          autoComplete="off"
+          spellCheck={false}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+        />
+        <button
+          className={comes ? 'primary' : undefined}
+          {...first(comes && named)}
+        >
+          Join
+        </button>
+      </div>
+    </form>
+  );
+  const makePart = (
+    <div key="make" className={comes ? 'friends__part' : 'friends__big'}>
+      <div className="friends__line">
+        <button
+          className={comes ? undefined : 'primary'}
+          {...first(!comes && named)}
+          onClick={() =>
+            go((as) => {
+              copyNext = true;
+              create(size, as);
+            })
+          }
+        >
+          Make a room
+        </button>
+        <fieldset>
+          <legend className="gone">Size of the group</legend>
+          {GROUP_SIZES.map((n) => (
+            <label key={n}>
+              <input
+                type="radio"
+                name="group-size"
+                checked={size === n}
+                onChange={() => setSize(n)}
+              />
+              Up to {n}
+            </label>
+          ))}
+        </fieldset>
+      </div>
+      <p className="panel__hint">
+        The invite link is copied for you. Paste it to your friends.
+      </p>
+    </div>
+  );
   return (
     <>
-      <label>
-        Your name in the room
-        <input
-          value={name}
-          maxLength={NAME_LENGTH}
-          autoComplete="off"
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
-      <p className="panel__hint">
-        Friends see this name, how you look and where you walk. They hear you
-        only when you turn your microphone on.
-      </p>
       {said && !joining && (
         <p role="alert" className="friends__problem">
           {said}
         </p>
       )}
+      <label className="friends__name">
+        Your name in the room
+        <input
+          value={name}
+          maxLength={NAME_LENGTH}
+          autoComplete="off"
+          {...first(!named)}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
       {joining ? (
-        <>
+        <div className="friends__big">
           <p role="status">Opening the room…</p>
           <button onClick={leave}>Cancel</button>
-        </>
+        </div>
+      ) : comes ? (
+        [joinPart, makePart]
       ) : (
-        <>
-          <form className="friends__part" onSubmit={submit}>
-            <h3>Join a room</h3>
-            <div className="friends__line">
-              <input
-                aria-label="Room code"
-                placeholder="Code"
-                value={code}
-                maxLength={CODE_LENGTH}
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-              />
-              <button className="primary">Join</button>
-            </div>
-          </form>
-          <div className="friends__part">
-            <h3>Make a room</h3>
-            <div className="friends__line">
-              <fieldset>
-                <legend className="gone">Size of the group</legend>
-                {GROUP_SIZES.map((n) => (
-                  <label key={n}>
-                    <input
-                      type="radio"
-                      name="group-size"
-                      checked={size === n}
-                      onChange={() => setSize(n)}
-                    />
-                    Up to {n}
-                  </label>
-                ))}
-              </fieldset>
-              <button
-                className="primary"
-                onClick={() => go((as) => create(size, as))}
-              >
-                Make a room
-              </button>
-            </div>
-          </div>
-        </>
+        [makePart, joinPart]
       )}
+      <p className="panel__hint">
+        Friends see this name, how you look and where you walk. They hear you
+        only when you turn your microphone on.
+      </p>
     </>
   );
 }
@@ -204,6 +257,8 @@ function Room() {
   const { remove, lead, leave } = useRoomStore.getState();
   const leads = leader === you;
   const watchable = useWatchable();
+  const at = useWhereabouts();
+  const [stuck, setStuck] = useState<string>();
   const plays = useSideStore((s) => Boolean(s.solo));
   const busy = useRoomStore((s) => Boolean(s.match && isIn(s.match, s.you)));
   const watch = (whom: string, name: string) =>
@@ -221,7 +276,11 @@ function Room() {
   return (
     <>
       <Code code={code ?? ''} />
-      {status === 'lost' && <p role="status">Connection lost, trying again…</p>}
+      {status === 'lost' && (
+        <p role="status" className="friends__lost">
+          Connection lost, trying again… Your place is kept for a moment.
+        </p>
+      )}
       {problem && (
         <p role="alert" className="friends__problem">
           {problem}
@@ -232,27 +291,46 @@ function Room() {
       </h3>
       <ul className="friends__people">
         <li>
-          <b>{me.name?.trim() || 'You'}</b>
-          <small>
-            {['you', leads && 'leader', talking && 'speaking']
-              .filter(Boolean)
-              .join(' · ')}
-          </small>
-        </li>
-        {peers.map((p) => (
-          <li key={p.id} data-testid="friend">
-            <b>{p.name}</b>
+          <i style={{ background: colourOf(you ?? '') }} aria-hidden />
+          <p>
+            <b>{me.name?.trim() || 'You'}</b>
             <small>
-              {[
-                p.id === leader && 'leader',
-                p.away && 'away',
-                watchable.some((w) => w.whom === p.id) && 'plays alone',
-                speaking[p.id] && !muted[p.id] && 'speaking',
-              ]
+              {['you', leads && 'leader', talking && 'speaking']
                 .filter(Boolean)
                 .join(' · ')}
             </small>
+          </p>
+        </li>
+        {peers.map((p) => (
+          <li key={p.id} data-testid="friend">
+            <i style={{ background: colourOf(p.id) }} aria-hidden />
+            <p>
+              <b>{p.name}</b>
+              <small>
+                {[
+                  p.id === leader && 'leader',
+                  p.away && 'away',
+                  speaking[p.id] && !muted[p.id] && 'speaking',
+                  !p.away && at.get(p.id)?.doing,
+                  !p.away && at.get(p.id)?.place,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
+            </p>
             {watch(p.id, p.name)}
+            {!p.away && (
+              <button
+                aria-label={`Go to ${p.name}`}
+                onClick={() => {
+                  const why = goTo(p.id);
+                  setStuck(why);
+                  if (!why) close();
+                }}
+              >
+                Go there
+              </button>
+            )}
             <button
               aria-pressed={Boolean(muted[p.id])}
               aria-label={`Mute ${p.name}`}
@@ -273,10 +351,16 @@ function Room() {
           </li>
         ))}
       </ul>
+      {stuck && (
+        <p role="alert" className="friends__problem">
+          {stuck}
+        </p>
+      )}
       {peers.length === 0 && (
         <p>Nobody else is here yet. Send the link to your friends.</p>
       )}
       <Now leads={leads} watch={watch('room', 'the game')} />
+      <Together leads={leads} />
       <div className="friends__part friends__line">
         <Microphone />
         <button className="leave" onClick={leave}>
@@ -285,12 +369,11 @@ function Room() {
       </div>
       <details className="friends__part">
         <summary>
-          More <small>games, voice, keys</small>
+          More <small>voice and keys</small>
         </summary>
-        <Together leads={leads} />
         <VoiceMode />
         <p className="panel__hint">
-          <kbd>I</kbd> write to your friends · <kbd>C</kbd> ready phrases ·{' '}
+          <kbd>I</kbd> write to your friends · <kbd>C</kbd> quick calls ·{' '}
           <kbd>Z</kbd> talk
         </p>
       </details>
@@ -301,21 +384,26 @@ function Room() {
 function Code({ code }: { code: string }) {
   const [copied, setCopied] = useState<boolean>();
   const link = inviteLink(code, window.location.href);
+  const copy = (asked: boolean) =>
+    void Promise.resolve(navigator.clipboard?.writeText(link)).then(
+      () => setCopied(Boolean(navigator.clipboard)),
+      // Not asked for by a press: then the button is still there.
+      () => asked && setCopied(false),
+    );
+  // Whoever made the room has the link at once.
+  useEffect(() => {
+    if (!code || !copyNext) return;
+    copyNext = false;
+    copy(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for every new room
+  }, [code]);
   return (
     <>
-      <div className="friends__line">
+      <div className="friends__line friends__ticket">
         <p className="friends__code">
           Code <b data-testid="room-code">{code}</b>
         </p>
-        <button
-          className="primary"
-          onClick={() =>
-            void Promise.resolve(navigator.clipboard?.writeText(link)).then(
-              () => setCopied(Boolean(navigator.clipboard)),
-              () => setCopied(false),
-            )
-          }
-        >
+        <button className="primary" data-first onClick={() => copy(true)}>
           Copy invite link
         </button>
       </div>
@@ -428,59 +516,40 @@ function Now({ leads, watch }: { leads: boolean; watch: ReactNode }) {
   );
 }
 
+/** Every game that friends can play together, one press each, from anywhere. */
 function Together({ leads }: { leads: boolean }) {
   const busy = useRoomStore((s) => Boolean(s.match ?? s.offer));
   const lost = useRoomStore((s) => s.status === 'lost');
   const friends = useRoomStore((s) => s.peers.some((p) => !p.away));
+  const leader = useLeaderName();
+  if (busy) return null;
+  const ask = (game: MiniGameId) => {
+    useRoomStore.getState().wish(game);
+    close();
+    useTaskStore.getState().notify(`${leader} knows what you want.`);
+  };
   return (
-    <>
-      <h3>Play together</h3>
-      {busy ? (
-        <p>The next game can start after this one.</p>
-      ) : !leads ? (
-        <p>
-          The leader starts the games. Then you can join from the line at the
-          left edge.
-        </p>
-      ) : !friends ? (
+    <div className="friends__part">
+      <h3>{leads ? 'Invite all to a game' : 'Ask for a game'}</h3>
+      {!friends ? (
         <p>You choose the games here as soon as a friend is in the room.</p>
       ) : (
         <ul className="friends__games">
           {SHARED_GAMES.map((g) => (
-            <Game key={g.id} game={g} off={lost} />
+            <li key={g.id} data-testid={`shared-${g.id}`}>
+              <button
+                disabled={lost}
+                aria-label={`${titleOf(g.id)}: ${leads ? 'Start with friends' : `ask ${leader}`}`}
+                onClick={() =>
+                  leads ? offerToAll(g.id, g.modes[0]!) : ask(g.id)
+                }
+              >
+                {titleOf(g.id)}
+              </button>
+            </li>
           ))}
         </ul>
       )}
-    </>
-  );
-}
-
-function Game({ game, off }: { game: SharedGame; off: boolean }) {
-  const { here, place } = useVenue(game.id);
-  const [stuck, setStuck] = useState(false);
-  const title = titleOf(game.id);
-  const go = (how: (id: MiniGameId) => boolean) => {
-    if (how(game.id)) close();
-    else setStuck(true);
-  };
-  const { showWay } = useGuideStore.getState();
-  return (
-    <li data-testid={`shared-${game.id}`}>
-      <b>{title}</b>
-      <small>{place}</small>
-      <div className="friends__line">
-        <button
-          className="primary"
-          disabled={off}
-          onClick={() => offerToAll(game.id, game.modes[0]!)}
-        >
-          Start with friends
-        </button>
-        {!here && <button onClick={() => go(showWay)}>Show the way</button>}
-      </div>
-      {stuck && (
-        <p role="alert">There is no free place to stand there right now.</p>
-      )}
-    </li>
+    </div>
   );
 }

@@ -14,6 +14,7 @@ import { mayOpen, useFriendsStore } from './open';
 import { isIn } from './games/court';
 import { useSideStore } from './side';
 import { useRoomStore } from './store';
+import { FriendsList } from './ui/FriendsList';
 import { Lobby, SoloScreen } from './ui/Lobby';
 import {
   OfferLine,
@@ -30,6 +31,7 @@ import { StartCard, WishCard } from './ui/StartCard';
 import { Talk } from './ui/Talk';
 import { isFree } from './ui/talk-rules';
 import { useTalkKeys } from './ui/typing';
+import { useNews } from './ui/use-news';
 import { usePlate } from './ui/use-free-place';
 import { gameWords } from './ui/words';
 import { startVoice, useVoiceStore } from './voice';
@@ -147,6 +149,7 @@ export default function MultiplayerHud() {
   }, [inMatch]);
 
   useTalkKeys(inside);
+  useNews(inside);
 
   const side = useRef<HTMLDivElement>(null);
   usePlate(side, playing);
@@ -194,8 +197,8 @@ export default function MultiplayerHud() {
           </div>
         )}
         {status === 'lost' && (
-          <p className="friends-line" role="status">
-            Connection lost, trying again…
+          <p className="friends-line friends-line--lost" role="status">
+            <b>Connection lost, trying again…</b> Walk on: your place is kept.
           </p>
         )}
         {talking && (
@@ -203,6 +206,7 @@ export default function MultiplayerHud() {
             <i aria-hidden /> Your friends hear you
           </p>
         )}
+        {inside && !playing && !overlay && !view && !start && <FriendsList />}
         {inside && <WatchSign />}
         {playing && !overlay && !watching && view !== 'panel' && <TurnCard />}
         {match && <TeamsLine key={match.id} match={match} />}

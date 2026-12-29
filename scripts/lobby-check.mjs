@@ -47,7 +47,7 @@ const open = (first = true, hello = true) =>
 const key = () => crypto.randomUUID(),
   done = (w) => console.log('ok', w);
 const http = base.replace('ws', 'http');
-assert.equal((await fetch(http + '/')).status, 404);
+assert.equal((await fetch(http + '/')).status, 200);
 assert.equal(
   (await fetch(http + '/lobby', { headers: { Origin: game } })).status,
   426,
