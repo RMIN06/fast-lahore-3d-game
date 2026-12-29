@@ -166,6 +166,9 @@ export const HAZE_GLSL = /* glsl */ `
   vec3 hazeColor = mix(fogColor, uSunColor * 1.6, hazeSun * 0.75);
 `;
 
+/** How strongly a garden lamp shines, in the shaders of walls, ground and plants alike. */
+export const LAMP_POWER = 7;
+
 /** Light of the garden lamps (lampSum) on a surface at `vFogWorld` that faces `lampN`. */
 export const LAMP_GLSL = /* glsl */ `
     vec3 lampSum = vec3(0.0);
@@ -173,11 +176,11 @@ export const LAMP_GLSL = /* glsl */ `
       if (uLamps[i].w <= 0.0) break; // nearestLamps fills the slots from the front
       vec3 toLamp = uLamps[i].xyz - vFogWorld;
       float lampD2 = dot(toLamp, toLamp);
-      if (lampD2 >= 196.0) continue; // its light ends at 14 m
-      float lampFade = 1.0 - lampD2 / 196.0, lampR = inversesqrt(lampD2 + 1e-4);
+      if (lampD2 >= 324.0) continue; // its light ends at 18 m
+      float lampFade = 1.0 - lampD2 / 324.0, lampR = inversesqrt(lampD2 + 1e-4);
       // The hood of the lantern keeps its light off what is above it.
       lampFade *= mix(0.3, 1.0, smoothstep(-0.75, -0.05, toLamp.y * lampR));
-      lampSum += uLamps[i].w * lampFade * lampFade / (lampD2 + 1.2) * max(dot(lampN, toLamp * lampR) * 0.85 + 0.15, 0.0);
+      lampSum += uLamps[i].w * lampFade * lampFade / (lampD2 + 5.0) * max(dot(lampN, toLamp * lampR) * 0.85 + 0.15, 0.0);
     }
 `;
 
@@ -291,7 +294,7 @@ ${WET_PARS_GLSL}
 ${LAMP_GLSL}    #ifdef LAMP_SHARE
       lampSum *= LAMP_SHARE; // plants-material.ts: little of it gets into a crown
     #endif
-    reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.72, 0.43) * lampSum * 6.5;
+    reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.72, 0.43) * lampSum * ${LAMP_POWER.toFixed(1)};
     if (uTorch.w > 0.0) {
 ${TORCH_GLSL}      reflectedLight.directDiffuse += diffuseColor.rgb * torchLight;
     }

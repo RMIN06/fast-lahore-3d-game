@@ -1075,6 +1075,12 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **The mouse wheel zooms** (`src/state/zoom.ts`). On foot and driving it moves the camera, which still stops at walls. In games that lead their own camera it only changes the lens, so nothing about the game itself changes. Every one remembers its own.
 - **One board of carrom is a game.** It ends by itself three seconds after the last coin; the match to 25 over several boards is gone.
 - **The paper bridge has a table of its own** in the Drawing Labs (invented for the case, not a fact about the campus). Taking the case leads there.
+## Outside beside the photos (30 December 2026)
+
+- **Night:** the moon is brighter and soft, and `around` in `src/systems/sky.ts` adds an even light from all sides, so that faces turned away from the lamps can be read. It fades out before sunrise. Lamps reach 18 m.
+- **Lit windows** show a plain room behind the glass (ceiling lamps, walls, shelves), drawn by the shader without extra triangles. Which windows are lit is random.
+- **`fittings`** in `data/details/blocks.json` holds pipes, cables, boxes, cameras and lamps on the walls of blocks A and F (ids). Their places are read off the photos by eye; the south half of F's front repeats the north half.
+- Brick has soot, damp and salt; paths and car park are less red; the parked cars have more dark colours, as in the photos.
 ## 30 December 2026: the wardrobe
 
 - **Colours:** 24 for shirts and dresses, 24 for scarves, 12 for trousers, and a wheel of our own for any other. A colour is kept as `#rrggbb` and checked (`src/systems/wardrobe.ts`). Older saves have no clothes in them and look as before.
