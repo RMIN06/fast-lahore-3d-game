@@ -722,14 +722,6 @@
         "fill": 0.95
       },
       {
-        "id": "yard-c",
-        "area": "bike-parking",
-        "from": [0.07, 0.66],
-        "to": [0.93, 0.66],
-        "nose": "n",
-        "fill": 0.95
-      },
-      {
         "id": "yard-d",
         "area": "bike-parking",
         "from": [0.07, 0.8],
