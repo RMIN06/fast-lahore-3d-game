@@ -355,3 +355,53 @@ export function throwSeats(room: Classroom, bin: Bin, count = 5): Seat[] {
   }
   return out.sort((a, b) => far(a) - far(b));
 }
+
+type Spot3 = { x: number; y: number; z: number };
+
+/** The point of the way from `a` to `b` nearest to `t`, into `out`; returns how far it is. */
+export function passing(a: Spot3, b: Spot3, t: Spot3, out: Spot3): number {
+  const dx = b.x - a.x,
+    dy = b.y - a.y,
+    dz = b.z - a.z;
+  const long = dx * dx + dy * dy + dz * dz;
+  const k = long
+    ? Math.min(
+        1,
+        Math.max(
+          0,
+          ((t.x - a.x) * dx + (t.y - a.y) * dy + (t.z - a.z) * dz) / long,
+        ),
+      )
+    : 0;
+  out.x = a.x + dx * k;
+  out.y = a.y + dy * k;
+  out.z = a.z + dz * k;
+  return Math.hypot(out.x - t.x, out.y - t.y, out.z - t.z);
+}
+
+/** Closer than this to the edge of the target was nearly a hit (m). */
+export const CLOSE = 0.14;
+
+/**
+ * What a missed ball tells the thrower: where it passed the target, seen from
+ * the chair. The biggest of the three errors is the one to mend.
+ */
+export function missWord(
+  from: { x: number; z: number },
+  t: Spot3 & { r: number },
+  p: Spot3,
+): string {
+  if (Math.hypot(p.x - t.x, p.y - t.y, p.z - t.z) < t.r + CLOSE)
+    return 'So close!';
+  const far = Math.hypot(t.x - from.x, t.z - from.z) || 1;
+  const fx = (t.x - from.x) / far,
+    fz = (t.z - from.z) / far;
+  const along = (p.x - t.x) * fx + (p.z - t.z) * fz;
+  const side = (p.z - t.z) * fx - (p.x - t.x) * fz;
+  const up = p.y - t.y;
+  if (Math.abs(side) >= Math.max(Math.abs(along), Math.abs(up)))
+    return side > 0 ? 'Right of it' : 'Left of it';
+  // Over the top, or past it: less power. Under it or before it: more.
+  if (Math.abs(up) > Math.abs(along)) return up > 0 ? 'Too high' : 'Too short';
+  return along > 0 ? 'Too far' : 'Too short';
+}

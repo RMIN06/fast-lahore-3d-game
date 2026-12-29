@@ -31,7 +31,17 @@ import { bounce, setTargets, touches } from './targets';
 import type { Set as Targets, Target, TargetId } from './targets';
 import { TeacherActor } from './teacher';
 import { TEACHERS } from './teachers';
-import { EYES, Flight, RADIUS, binPlace, fly, throwSeats, toss } from './throw';
+import {
+  EYES,
+  Flight,
+  RADIUS,
+  binPlace,
+  fly,
+  missWord,
+  passing,
+  throwSeats,
+  toss,
+} from './throw';
 import type { Air, Ball, Bin, Hit, Person } from './throw';
 
 // Paper throw: the bin, a boy who sleeps, a bottle, the fan, a friend's hand,
@@ -52,12 +62,24 @@ const wave = (t: number) => {
   return k < 1 ? k : 2 - k;
 };
 const was = { x: 0, y: 0, z: 0 };
+const by = { x: 0, y: 0, z: 0 };
+
+const HIT_WORD: Record<TargetId, string> = {
+  bin: 'In the bin!',
+  sleeper: 'Wake up!',
+  bottle: 'Bottle down!',
+  fan: 'The fan!',
+  hand: 'Caught!',
+};
 
 type Phase = 'wait' | 'play' | 'caught' | 'carried' | 'end';
 export interface Flying {
   mesh: Mesh;
   flight: Flight;
   told: boolean;
+  /** What it was thrown at, and where it has passed closest to it. */
+  aim: Target | undefined;
+  near: { d: number; x: number; y: number; z: number };
 }
 
 /** The chair from which most of the targets can be reached. */
@@ -119,6 +141,8 @@ export class PaperThrow implements Session {
   private block = SHEETS;
   private thrownAll = 0;
   private caught = 0;
+  /** Hits without a miss between them. */
+  private row = 0;
   /** Seconds the button has been held; below 0 nothing is held. */
   private held = -1;
   /** Seconds since a press that waits for the next sheet; below 0 none does. */
@@ -159,17 +183,11 @@ export class PaperThrow implements Session {
     stage.frame.add(binModel(stage, this.bin, this.paper, this.shapes[0]!));
     stage.frame.add(oldPapers(this.bin, this.paper, this.shapes));
     this.inHand = new Mesh(this.shapes[0], this.paper);
-    const glow = stage.own(
-      new MeshBasicMaterial({
-        color: '#ffc978',
-        transparent: true,
-        opacity: 0.85,
-        depthWrite: false,
-      }),
-    );
+    // Rose: seen against the white board and against the wall.
+    const glow = stage.own(new MeshBasicMaterial({ color: '#ff2f63' }));
     // Not instances: a buffer that is written in every frame makes the graphics
     // chip wait (see also realism/held).
-    const dot = stage.own(new SphereGeometry(0.014, 8, 6));
+    const dot = stage.own(new SphereGeometry(0.019, 8, 6));
     for (let i = 0; i < DOTS; i += 1) this.dots.add(new Mesh(dot, glow));
     this.dots.visible = false;
     stage.frame.add(this.dots);
@@ -481,6 +499,8 @@ export class PaperThrow implements Session {
     this.flying.push({
       mesh,
       told: false,
+      aim: this.next,
+      near: { d: Infinity, x: 0, y: 0, z: 0 },
       flight: new Flight(
         ball,
         stage.room,
@@ -492,6 +512,8 @@ export class PaperThrow implements Session {
     });
     stage.frame.add(mesh);
     stage.sound('swing', undefined, 0, 0, 0.25 + 0.2 * power);
+    if (this.sheets === 3 && this.next)
+      stage.talk.cheer('3 sheets left!', false, 1.4);
     if (this.sheets > 0)
       stage.sound('paper-crumple', undefined, 0, 0, 0.5, 0.35);
   }
@@ -523,6 +545,12 @@ export class PaperThrow implements Session {
         was.z = ball.z;
         f.flight.update(Math.min(left, 1 / 120), (h) => this.touched(f, h));
         if (!f.told && this.phase === 'play') this.reaches(f);
+        if (f.aim && passing(was, ball, f.aim, by) < f.near.d) {
+          f.near.d = Math.hypot(by.x - f.aim.x, by.y - f.aim.y, by.z - f.aim.z);
+          f.near.x = by.x;
+          f.near.y = by.y;
+          f.near.z = by.z;
+        }
       }
       f.mesh.position.set(ball.x, ball.y, ball.z);
       if (!f.flight.over)
@@ -562,6 +590,7 @@ export class PaperThrow implements Session {
     if (h.what === 'rest') {
       if (!f.told) {
         f.told = true;
+        this.missed(f);
         stage.react('social.sitLaugh', 2, 2.4, this.ctx.random);
       }
       this.check();
@@ -584,6 +613,15 @@ export class PaperThrow implements Session {
       }
     } else if (h.id === 'mate' && h.speed > 1.5)
       stage.talk.say('A classmate', 'Oye!', 'top', 'whisper', 1.2);
+  }
+
+  /** A ball that did nothing says where it went, so the next one is better. */
+  private missed(f: Flying) {
+    this.row = 0;
+    const t = f.aim;
+    if (!t || t.hit || this.phase !== 'play' || f.near.d === Infinity) return;
+    const word = missWord(this.seat, t, f.near);
+    this.stage.talk.cheer(word, false, 1.3);
   }
 
   /** Something was hit: everybody sees what comes of it. */
@@ -626,7 +664,14 @@ export class PaperThrow implements Session {
     // Hit again: it may have been the last sheet.
     if (!first) return this.check();
     const n = this.targets.filter((q) => q.hit).length;
-    stage.talk.cheer(`${n} of ${this.targets.length}`);
+    this.row += 1;
+    stage.talk.cheer(
+      this.row > 1
+        ? `${this.row} in a row! ${n} of ${this.targets.length}`
+        : `${HIT_WORD[t.id]} ${n} of ${this.targets.length}`,
+      true,
+      1.4,
+    );
     this.check();
   }
 
@@ -679,10 +724,17 @@ export class PaperThrow implements Session {
     const n = this.targets.filter((t) => t.hit).length;
     return {
       summary,
-      score: { hits: n, throws: this.thrownAll, caught: this.caught },
+      score: {
+        hits: n,
+        all: this.targets.length,
+        left: this.sheets,
+        throws: this.thrownAll,
+        caught: this.caught,
+        out: Number(this.carriedOut),
+      },
       details: [
         `Hit: ${n} of ${this.targets.length}`,
-        `Paper balls thrown: ${this.thrownAll}`,
+        `Paper balls thrown: ${this.thrownAll}, left over: ${this.sheets}`,
       ],
     };
   }
@@ -787,12 +839,15 @@ export class PaperThrow implements Session {
     this.dots.visible = on;
     if (!on) return;
     const b = this.start(this.dot, wave(this.held));
+    let gone = false;
     for (let i = 0; i < DOTS; i += 1) {
       for (let j = 0; j < 7; j += 1) fly(b, this.still, 0.0085);
-      // Those far away are what one aims with: they are not the smallest.
-      const s = 0.5 + i * 0.055;
       const dot = this.dots.children[i]!;
-      dot.scale.setScalar(s);
+      // Nothing is drawn under the floor or behind the board.
+      gone ||= b.y < 0.03 || b.z < 0.03;
+      dot.visible = !gone;
+      // Those far away are what one aims with: they are not the smallest.
+      dot.scale.setScalar(0.6 + i * 0.065);
       dot.position.set(b.x, b.y, b.z);
     }
   }
