@@ -19,6 +19,8 @@ const at = new Vector3(),
 
 /** From this height only somebody near hides a catch at the rope (m). */
 const OVER = 4.6;
+/** Below the leaves behind the wicket (m). */
+const UNDER = 2.3;
 /** Steps to the side the camera may take for it (m). */
 const ASIDE = [0, 1.4, -1.4, 2.8, -2.8, 4.2, -4.2] as const;
 
@@ -344,11 +346,11 @@ export class Lens {
         // The trees behind the wicket hang low: from there no higher than the
         // place you bat from.
         const under = Math.cos(s.angle) > 0;
-        const d = clamp(room, 2.6, under ? 6 : 7.5);
+        const d = clamp(room, 2.6, under ? 4 : 7.5);
         stage.p(
           ground.crease - Math.cos(back) * d,
           -Math.sin(back) * d,
-          under ? 2.6 : 3.5,
+          under ? UNDER : 3.5,
           at,
         );
         look.copy(shown.position);
@@ -367,8 +369,8 @@ export class Lens {
           // Quickly nearer, without a cut: him, the ball and the ground under it.
           fov = clamp((2 * Math.atan(2.4 / far)) / DEG, 9, 30);
           gaze = 12;
-          this.aside ??= this.freeSight(at, look, under ? 3.1 : OVER);
-          at.y = stage.court.y + (under ? 3.1 : OVER);
+          this.aside ??= this.freeSight(at, look, under ? UNDER : OVER);
+          at.y = stage.court.y + (under ? UNDER : OVER);
           at.x += ((look.z - at.z) / far) * this.aside;
           at.z -= ((look.x - at.x) / far) * this.aside;
         }
