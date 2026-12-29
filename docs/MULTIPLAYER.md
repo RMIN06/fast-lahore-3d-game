@@ -43,6 +43,7 @@ The server passes on what the page of a friend says about him, about four times 
 - **Acts** happen at their moment on the way of the friend; a kick or a jump whose news came too late is still seen.
 - **The words did not change.** Pages from before see newer friends as well as they saw the old ones, and the other way round.
 - **A lost line** (`line.ts`): tries every 0.5 to 3 s for 45 s, with the same place, room and match. Then settings and own games are said again at once, by him and to him. The browser often does not notice when only the way behind the router is cut. So after 8 s of silence the server is asked once by a plain request, and again every 30 s of silence; when it does not answer twice, the line is made anew. The match goes on meanwhile with another host.
+- **Arriving** (`scene/arrive.ts`): everybody comes in at the same door. Whoever stands on a friend then steps aside, to a place that goes by the number of the player: two who arrive together both step aside, and never to the same place.
 - **Alive** (`scene/alive.ts`): a ready phrase comes with a wave, a hand on the heart or a nod, friends look at whoever talks, and at you when you stand beside them. Every page makes this itself, nothing is sent.
 
 `net/bench.ts` is a line that delays, drops and mixes, and a friend whose true way is known. `net/bench.test.ts` measures. 150 ms one way, up to 60 ms more, 3 % lost, the worst of three runs:

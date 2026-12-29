@@ -10,7 +10,6 @@ import { useTaskStore } from '../../state/task-store';
 import { loadedCampus } from '../../world/campus';
 import { CharacterRig } from '../../world/character-mesh';
 import { soleAt } from '../../world/footing';
-import { placeRound } from '../games/aside';
 import { Bundler } from '../net/bundle';
 import { Track } from '../net/track';
 import type { TrackPoint } from '../net/track';
@@ -22,6 +21,7 @@ import { useRoomStore, wire } from '../store';
 import * as driving from '../../driving/api';
 import { SPECS } from '../../driving/specs';
 import { driver } from '../../driving/hook';
+import { stepAside } from './arrive';
 import { atDoor } from './boarding';
 import { actOf, looksAt } from './alive';
 import { motionOf, vehicleOf } from './gait';
@@ -53,8 +53,7 @@ const LOOK_MS = 50;
  * long picture counts only as so much: on a slow computer the news needs longer.
  */
 const ARRIVING_S = 4,
-  LONG_S = 0.1,
-  ON_THE_SPOT = 0.8;
+  LONG_S = 0.1;
 
 interface Friend {
   peer: Peer;
@@ -280,17 +279,21 @@ export class Friends {
     if (this.toMake.length) return;
     this.arriving = 0;
     const feet = player.feet();
-    const free = (at: readonly number[], gap: number) =>
-      there.every(
-        (f) => Math.hypot(f.feet[0] - at[0]!, f.feet[2] - at[2]!) > gap,
-      );
     // Who sits, on a chair or in a car, is not pulled out of it.
-    const sits = driver.seat ?? useTaskStore.getState().seated;
-    if (sits || free(feet, ON_THE_SPOT)) return;
-    usePlayerStore.getState().requestTeleport({
-      position: placeRound(loadedCampus.campus, feet, 1, (at) => free(at, 1)),
-      yaw: player.yaw(),
-    });
+    if (driver.seat ?? useTaskStore.getState().seated) return;
+    const { you } = useRoomStore.getState();
+    const position =
+      you &&
+      stepAside(
+        loadedCampus.campus,
+        you,
+        feet,
+        there.map((f) => f.feet),
+      );
+    if (position)
+      usePlayerStore
+        .getState()
+        .requestTeleport({ position, yaw: player.yaw() });
   }
 
   /** Your own place, twenty times a second, and at once when you do something else. */
