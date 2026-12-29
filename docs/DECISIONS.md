@@ -1074,3 +1074,11 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Lit windows** show a plain room behind the glass (ceiling lamps, walls, shelves), drawn by the shader without extra triangles. Which windows are lit is random.
 - **`fittings`** in `data/details/blocks.json` holds pipes, cables, boxes, cameras and lamps on the walls of blocks A and F (ids). Their places are read off the photos by eye; the south half of F's front repeats the north half.
 - Brick has soot, damp and salt; paths and car park are less red; the parked cars have more dark colours, as in the photos.
+## 30 December 2026: the wardrobe
+
+- **Colours:** 24 for shirts and dresses, 24 for scarves, 12 for trousers, and a wheel of our own for any other. A colour is kept as `#rrggbb` and checked (`src/systems/wardrobe.ts`). Older saves have no clothes in them and look as before.
+- **Prints** (stripes, checks, polo bands, block print, flowers, dots, embroidery) are drawn by the shader from the standing body. They need no picture, no download and no extra draw call.
+- **Haya before looks:** what a woman wears is moved away from every colour that looks like skin, and her scarf also from the colour of her dress, whatever was chosen (`wearable` in `people-covered.ts`, tested with colours from the whole wheel on every skin). All dresses stay as long and as loose as they were.
+- **Rooms:** the server and older players know six colours and refuse anything else. They still get the nearest of the six; the real clothes follow in a note between the players, which older pages drop.
+- **Own picture:** 206 × 256 pixels, drawn anew, so that place and camera are not in it. It has its own key in this browser, is not in the save and is in no message. It is shown on the card and on the first page of the phone.
+- **Lists:** the department list is the browser's own `select` in the look of the card (`appearance: base-select`, Chrome and Edge). Firefox and Safari still show their own list in the card's colours. Scarf and cut are buttons now.

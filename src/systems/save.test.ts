@@ -139,7 +139,7 @@ test('a save of a newer version opens: unknown things are left out', () => {
     profile: {
       ...profile,
       nickname: 'Ash',
-      avatar: { ...DEFAULT_AVATAR, outfitColor: '#123456', cap: true },
+      avatar: { ...DEFAULT_AVATAR, outfitColor: 'blue', cap: true },
     },
     position: { ...save.position, floor: 2 },
     settings: {
