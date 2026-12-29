@@ -225,26 +225,33 @@ describe('the eyes', () => {
 });
 
 describe('going backwards', () => {
-  test('the lines lie where the car really goes', () => {
+  test.each(CARS)('%s: the lines lie where it really goes', (kind) => {
+    const { rear } = SPECS[kind];
     for (const steer of [0, 1, -1]) {
-      const m = new Motion(SPECS.sedan);
+      const m = new Motion(SPECS[kind]);
       const env = flat();
       m.put({ x: 0, y: 0, z: 0, yaw: 0 }, env);
-      m.steer = steer * SPECS.sedan.lock;
-      const bend = bendOf(SPECS.sedan, m.steer);
+      const back = { ...no, brake: 0.3, steer };
+      drive(m, back, 1, env);
+      const [x0, z0, yaw] = [m.x, m.z, m.yaw];
+      const bend = bendOf(SPECS[kind], m.steer);
       let way = 0;
-      while (way < 3) {
-        const x = m.worldX(SPECS.sedan.rear, 0),
-          z = m.worldZ(SPECS.sedan.rear, 0);
-        m.step(1 / 60, { ...no, brake: 0.35, steer }, env);
-        way += Math.hypot(
-          m.worldX(SPECS.sedan.rear, 0) - x,
-          m.worldZ(SPECS.sedan.rear, 0) - z,
-        );
+      while (way < 2.5) {
+        const x = m.worldX(rear, 0),
+          z = m.worldZ(rear, 0);
+        m.step(1 / 60, back, env);
+        way += Math.hypot(m.worldX(rear, 0) - x, m.worldZ(rear, 0) - z);
       }
-      const [x, z] = wayBack(SPECS.sedan, bend, way, 0);
-      expect(m.worldX(SPECS.sedan.rear, 0)).toBeCloseTo(x, 0);
-      expect(Math.abs(m.worldZ(SPECS.sedan.rear, 0) - z)).toBeLessThan(0.45);
+      // Where the back axle is now, in the frame it had.
+      const dx = m.worldX(rear, 0) - x0,
+        dz = m.worldZ(rear, 0) - z0;
+      const [x, z] = wayBack(SPECS[kind], bend, way, 0);
+      expect(
+        Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw) - x),
+      ).toBeLessThan(0.15);
+      expect(
+        Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw) - z),
+      ).toBeLessThan(0.2);
     }
   });
   test('it beeps faster the nearer it gets, and not in the open', () => {

@@ -41,20 +41,20 @@ export function tyreSound(m: {
   scrub: number;
   locked: number;
   spinning: number;
-}): { sing: number; roar: number } {
+}): { slip: number; roar: number } {
   if (m.airborne) {
-    heard.sing = heard.roar = 0;
+    heard.slip = heard.roar = 0;
     return heard;
   }
   const moves = Math.min(1, m.speed / 3);
-  heard.sing = Math.min(
+  heard.slip = Math.min(
     1,
     Math.max(m.slideBack, 0.75 * m.slideFront) * moves + 0.75 * m.spinning,
   );
   heard.roar = Math.min(1, Math.max(m.locked, m.scrub - m.spinning)) * moves;
   return heard;
 }
-const heard = { sing: 0, roar: 0 };
+const heard = { slip: 0, roar: 0 };
 
 interface Place {
   x: number;
@@ -70,7 +70,7 @@ export class VehicleSound {
   private idle: FxLoop | undefined;
   private road: FxLoop | undefined;
   private grass: FxLoop | undefined;
-  /** Rubber that sings when it slides sideways, and roars when a wheel is held. */
+  /** Rubber that squeals when it slides sideways, and roars when a wheel is held. */
   private squeal: FxLoop | undefined;
   private skid: FxLoop | undefined;
   /** Stones and soil thrown about by a wheel that slides on them. */
@@ -195,15 +195,15 @@ export class VehicleSound {
       gain: soft ? touch * Math.min(1, v / 7) : 0,
       rate: 0.7 + v / 22,
     });
-    const { sing, roar } = tyreSound(m);
+    const { slip, roar } = tyreSound(m);
     // It comes softly and dies away: no switch.
-    this.heard += (sing - this.heard) * Math.min(1, dt * 14);
+    this.heard += (slip - this.heard) * Math.min(1, dt * 14);
     // Behind glass the high tones are gone.
     const cutoff = inside ? 2600 : 20000;
     this.squeal?.set({
       at,
       gain: soft ? 0 : this.heard * (inside ? 0.7 : 0.95),
-      // The harder it slides the higher it sings; a heavy car sings lower.
+      // The harder it slides the higher the squeal; lower for a heavy car.
       rate: 0.78 + 0.011 * v + 0.22 * this.heard - 0.05 * (m.spec.mass - 1),
       cutoff,
     });
@@ -215,7 +215,7 @@ export class VehicleSound {
     });
     this.gravel?.set({
       at,
-      gain: soft ? Math.max(sing, roar) * 0.95 : 0,
+      gain: soft ? Math.max(slip, roar) * 0.95 : 0,
       rate: 0.8 + v / 26,
       cutoff,
     });

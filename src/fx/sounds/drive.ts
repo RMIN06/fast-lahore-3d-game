@@ -462,18 +462,24 @@ export default {
   },
   /** Stones and soil that fly from under a sliding wheel. */
   gravel: {
-    lufs: -24,
+    lufs: -26,
     takes: 1,
     loop: true,
     make: (sr, r): Buf => {
       const n = seconds(sr, 5.3);
-      const out = band(pink(n, r, true), sr, 2300, 0.5, true);
+      const out = band(pink(n, r, true), sr, 1150, 0.5, true);
       mix(out, low(pink(n, r, true), sr, 420, 0.7, true), 0, 0.8, true);
       const stones = drift(n, sr, 60, r),
         heaps = drift(n, sr, 5, r);
-      return shape(
-        out,
-        (i) => (0.1 + 1.9 * stones[i]! ** 4) * (0.5 + 0.8 * heaps[i]!),
+      return low(
+        shape(
+          out,
+          (i) => (0.1 + 1.9 * stones[i]! ** 4) * (0.5 + 0.8 * heaps[i]!),
+        ),
+        sr,
+        3200,
+        0.7,
+        true,
       );
     },
   },

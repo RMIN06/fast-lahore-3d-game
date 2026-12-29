@@ -25,8 +25,8 @@ const SIDE = 0.4,
   END = 0.45;
 
 /** Seconds the ways in and out take. */
-const IN = { car: 1.55, bike: 1.15 },
-  OUT = { car: 1.3, bike: 0.95 };
+const IN = { car: 1.4, bike: 1.15 },
+  OUT = { car: 1.2, bike: 0.95 };
 export const secondsIn = ({ kind }: VehicleSpec) =>
   kind === 'bike' ? IN.bike : IN.car;
 export const secondsOut = ({ kind }: VehicleSpec) =>

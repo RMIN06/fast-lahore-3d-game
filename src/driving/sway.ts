@@ -65,7 +65,7 @@ export class Sway {
     turned = Math.atan2(Math.sin(turned), Math.cos(turned));
     this.lastYaw = m.yaw;
     // Put somewhere else at once: nothing to be late for.
-    if (Math.abs(turned) < 0.5) this.lag += turned * 0.4;
+    if (Math.abs(turned) < 0.5) this.lag += turned * 0.6;
     this.lag = clamp(this.lag * Math.exp(-3.6 * dt), 0.24);
     const fast = Math.min(1, Math.max(0, m.ahead - 1.5) / 5);
     this.lead += (clamp(m.spin * 0.34, 0.3) * fast - this.lead) * ease(2.4, dt);

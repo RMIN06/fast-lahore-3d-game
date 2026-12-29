@@ -478,10 +478,12 @@ export class Motion {
         this.spin = near(spun, turn, spec.turnIn * dt);
         // The tyres pull the sideways speed out, as far as they hold.
         const limit = hold * (loose ? 0.42 : 1) * (1 - 0.3 * this.locked) * dt;
-        const wish = -s * ease(bike ? 22 : 15, dt);
+        // The back axle of a car follows its own nose: so its middle moves a little aside.
+        const own = bike ? 0 : this.spin * spec.rear;
+        const wish = (own - s) * ease(bike ? 22 : 15, dt);
         s += clamp(wish, -limit, limit);
         const over = Math.abs(wish) > limit * 1.02 ? 1 : 0;
-        const slip = clamp((Math.abs(s) - 0.5) / 2.6, 0, 1);
+        const slip = clamp((Math.abs(s - own) - 0.5) / 2.6, 0, 1);
         front = rear = Math.max(slip, over * slip);
       }
       if (tyres > 0) {

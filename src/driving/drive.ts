@@ -582,8 +582,11 @@ export class Drive {
     if (this.vehicle && !this.allowed()) this.leave(true);
 
     this.around.wet = Math.min(1, air.uWeather.value.z);
-    beamRests();
-    dashRests();
+    // In a pause everything stays as it was.
+    if (dt > 0) {
+      beamRests();
+      dashRests();
+    }
     this.signs.root.visible = usePlayerStore.getState().position[1] < -1;
     this.gather();
     if (dt > 0) {
