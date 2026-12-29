@@ -21,6 +21,9 @@ export const MOST_LOBBY = 1400;
 
 const personId = z.string().regex(/^[0-9a-f]{16}$/);
 const lineId = z.number().int().min(0);
+/** Id of a game (src/minigames/schema.ts), or 'any'. */
+const looksFor = z.string().regex(/^[a-z0-9]{1,32}$/);
+export const ANY_GAME = 'any';
 
 export const lobbyMessage = z.discriminatedUnion('t', [
   /** First word of everybody. Only counted, not listed. `first`: the first time today in this browser. */
@@ -42,12 +45,24 @@ export const lobbyMessage = z.discriminatedUnion('t', [
     text: z.string().max(LINE_LENGTH).transform(plain).pipe(z.string().min(1)),
   }),
   z.strictObject({ t: z.literal('report'), line: lineId }),
-  z.strictObject({ t: z.literal('invite'), to: personId, code: codeSchema }),
+  /** "I look for players": a sign beside the name; without `game` it is taken down. */
+  z.strictObject({ t: z.literal('look'), game: looksFor.optional() }),
+  z.strictObject({
+    t: z.literal('invite'),
+    to: personId,
+    code: codeSchema,
+    game: looksFor.optional(),
+  }),
   z.strictObject({ t: z.literal('answer'), to: personId, yes: z.boolean() }),
 ]);
 export type LobbyMessage = z.infer<typeof lobbyMessage>;
 
-const person = z.strictObject({ id: personId, name: z.string() });
+const person = z.strictObject({
+  id: personId,
+  name: z.string(),
+  /** Looks for players for this game. */
+  looks: looksFor.optional(),
+});
 export type Person = z.infer<typeof person>;
 const chatLine = z.strictObject({
   id: lineId,
@@ -90,7 +105,17 @@ export const lobbyServerMessage = z.discriminatedUnion('t', [
   /** Enough different people have reported it. */
   z.strictObject({ t: z.literal('hide'), line: lineId }),
   z.strictObject({ t: z.literal('noted') }),
-  z.strictObject({ t: z.literal('invite'), from: person, code: codeSchema }),
+  z.strictObject({
+    t: z.literal('look'),
+    id: personId,
+    game: looksFor.optional(),
+  }),
+  z.strictObject({
+    t: z.literal('invite'),
+    from: person,
+    code: codeSchema,
+    game: looksFor.optional(),
+  }),
   z.strictObject({ t: z.literal('answer'), from: person, yes: z.boolean() }),
   z.strictObject({
     t: z.literal('no'),

@@ -155,6 +155,10 @@
 .friends__people button[aria-pressed='true'] {
   color: #ffb3a1;
 }
+.friends [data-testid='friends-online'] {
+  align-self: start;
+  margin-top: 14px;
+}
 /* All games, one press each. */
 .friends__games {
   display: flex;

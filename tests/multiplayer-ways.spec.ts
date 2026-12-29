@@ -29,6 +29,8 @@ test('three presses to a room, one key to a game', async ({ browser }) => {
       const page = await context.newPage();
       page.on('pageerror', (e) => console.log('page error:', e.message));
       await page.goto(address);
+      // Else startNewGame would load the page again, without the link.
+      await page.getByRole('button', { name: 'New game' }).waitFor();
       await startNewGame(page, { name }).catch(() => waitForGame(page));
       await page.addStyleTag({ content: '.dev-overlay{display:none}' });
       return page;
