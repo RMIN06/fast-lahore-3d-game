@@ -125,6 +125,11 @@ export const air = {
    * so that no other shader has to grow for it.
    */
   uFlood: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** The nearest entrances, whose fronts are washed with light (wall-wash.ts): x, z, brightness, height of the light. */
+  uPortals: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
+  /** Where things meet the ground (foot-shade.ts): the campus from above, its corner (x, z) and 1 / its size. */
+  uFoot: { value: null as THREE.Texture | null },
+  uFootAt: { value: new THREE.Vector4() },
   /** Parts of the campus with their own fuse box: x, z, power 0..1, in use. */
   uPower: {
     value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1, 0)),
@@ -343,8 +348,8 @@ void main(){
   // White haze round the sun by day; a warm band along the horizon where it rises or sets.
   col += uSunColor * vec3(1.0, 0.9, 0.78) * (pow(s, 6.0) * 0.22 + pow(s, 60.0) * 0.9) * uDay;
   float toGlow = max(dot(normalize(d.xz + 1e-4), normalize(uGlow.xz + 1e-4)) * 0.5 + 0.5, 0.0);
-  float band = exp(-h * mix(9.0, 3.5, pow(toGlow, 6.0))) * pow(toGlow, 5.0) * uGlow.w;
-  col = mix(col, vec3(1.0, 0.5, 0.19) * (0.3 + 0.75 * uDay), band * 0.7);
+  float band = exp(-h * mix(8.0, 2.6, pow(toGlow, 6.0))) * pow(toGlow, 3.0) * uGlow.w;
+  col = mix(col, mix(vec3(1.0, 0.26, 0.2), vec3(1.0, 0.52, 0.17), exp(-h * 7.0)) * (0.3 + 0.75 * uDay), band * 0.82);
   if (uStars > 0.01) {
     // The stars themselves are points of their own (stars.ts); this is the light of all that are too faint.
     col += bandLight(d) * uStars * smoothstep(0.03, 0.35, d.y);
@@ -373,7 +378,7 @@ void main(){
     vec3 grey = mix(uHorizon, uMiddle, 0.5) * mix(0.62, 0.4, uCloud.w);
     vec3 cloud = mix(bright, grey, clamp(shade + uCloud.w * 0.5, 0.0, 1.0));
     // After sunset clouds only show against the sky, a little darker, and red towards the glow.
-    vec3 late = mix(mix(uHorizon, uMiddle, 0.6) * 0.84, vec3(0.95, 0.42, 0.26) * (0.25 + 0.6 * uDay), band * 0.7 + 0.06 * uGlow.w);
+    vec3 late = mix(mix(uHorizon, uMiddle, 0.6) * 0.84, vec3(1.0, 0.36, 0.27) * (0.3 + 0.7 * uDay), min(0.9, band * 0.8 + uGlow.w * (0.12 + 0.5 * toGlow * toGlow)));
     cloud = mix(late, cloud, smoothstep(0.55, 1.0, uDay));
     col = mix(col, cloud, cover * max(closed, mix(0.55, 0.96, smoothstep(0.0, 0.3, thick))));
   }

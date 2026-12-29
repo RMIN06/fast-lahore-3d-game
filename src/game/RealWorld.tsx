@@ -32,8 +32,9 @@ import { powerAt, pretend, skyMinutes } from '../state/pretend';
 import { air } from '../realism/atmosphere';
 import { onlyValidColours } from '../realism/glow';
 import { LensPass } from '../realism/lens-pass';
-import { nearestLamps } from '../realism/lamps';
+import { nearestLamps, OUTDOORS } from '../realism/lamps';
 import { time } from '../realism/materials';
+import { nearestPortals, portalsOf } from '../realism/wall-wash';
 import { coloursReady, loadDetails } from '../realism/pictures';
 import { personSample } from '../realism/people';
 import {
@@ -64,6 +65,8 @@ import { partsAtStart } from '../world/start-files';
 import { onNewGame, startPlaces } from '../state/start-places';
 
 // The realistic campus built in Blender (docs/REALISM.md), in the game.
+
+const PORTALS = portalsOf(loadedCampus.campus);
 
 let shapes: Map<string, Shape> | undefined;
 const blockShapes = (): Map<string, Shape> =>
@@ -308,14 +311,18 @@ export function RealWorld({ visible }: { visible: boolean }) {
     timer.lamps -= delta;
     if (timer.lamps > 0) return;
     timer.lamps = 0.25;
+    const bright = skyAt(skyMinutes()).lamps,
+      lamps = [...world.lamps, ...PORTALS.map((p) => p.lamp)];
     nearestLamps(
       pretend.power.length
-        ? world.lamps.filter((l) => powerAt(l[0], l[2]) > 0.5)
-        : world.lamps,
+        ? lamps.filter((l) => powerAt(l[0], l[2]) > 0.5)
+        : lamps,
       camera.position,
-      skyAt(skyMinutes()).lamps,
+      bright,
       air.uLamps.value,
+      OUTDOORS,
     );
+    nearestPortals(PORTALS, camera.position, bright, air.uPortals.value);
   });
 
   return (

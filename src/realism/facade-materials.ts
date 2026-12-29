@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { powered } from './power';
+import { washed } from './wall-wash';
 
 /**
  * Materials of the six block exteriors (built by art/facade.py). Few materials with the variety in vertex
@@ -270,6 +271,42 @@ vec3 keyBand(vec3 teal, vec2 p){
   return teal * mix(mix(0.5, 1.75, on), 1.05, smoothstep(0.014, 0.04, px));
 }`;
 
+/**
+ * Behind every pane lies a plain room at night. No two are the same: some lamps are warm, some white, some
+ * weak, and `dark` of all rooms are off.
+ */
+export function roomsBehind(s: Shader, dark: number): void {
+  s.fragmentShader = s.fragmentShader.replace(
+    '#include <emissivemap_fragment>',
+    `#include <emissivemap_fragment>
+          if (totalEmissiveRadiance.r > 0.0) {
+            // Behind every lit pane lies a plain room, found by following the view ray: ceiling with lamps,
+            // walls with a darker lower part, floor, and something that stands at the back.
+            const vec3 L = vec3(5.2, 3.9, 5.0);
+            vec3 lN = inverseTransformDirection(normalize(vNormal), viewMatrix), lT = normalize(vec3(-lN.z, 0.0, lN.x) + 1e-5);
+            vec3 lD = normalize(vW - cameraPosition), lAt = vec3(dot(vW, lT), vW.y - 0.65, 0.0);
+            vec2 lRoom = floor(lAt.xy / L.xy);
+            lAt.xy -= lRoom * L.xy;
+            lD = vec3(dot(lD, lT), lD.y, max(-dot(lD, lN), 0.04));
+            lD.xy += vec2(lD.x < 0.0 ? -1e-4 : 1e-4, lD.y < 0.0 ? -1e-4 : 1e-4);
+            vec3 lTo = (step(0.0, lD) * L - lAt) / lD;
+            float lNear = min(lTo.x, min(lTo.y, lTo.z));
+            vec3 lHit = lAt + lD * lNear;
+            float lHow = nHash(lRoom + 3.5), lSeen = 0.5 + 0.28 * lHit.y / L.y;
+            if (lNear == lTo.y) {
+              vec2 lGrid = abs(fract(lHit.xz / vec2(1.73, 1.66)) - 0.5);
+              lSeen = lD.y > 0.0 ? mix(0.62, 2.3, step(lGrid.x, 0.36) * step(lGrid.y, 0.13)) : 0.3;
+            } else {
+              lSeen *= mix(0.6, 1.0, smoothstep(1.15, 1.2, lHit.y)) * (lNear == lTo.x ? 0.82 : 1.0);
+              float lShelf = floor(lHit.x / 1.04);
+              if (lNear == lTo.z && lHit.y < 2.2 * nHash(vec2(lShelf, lRoom.x + 5.5))) lSeen *= 0.42;
+            }
+            totalEmissiveRadiance *= mix(vec3(1.05, 1.0, 0.95), vec3(0.72, 1.1, 2.1), step(0.62, nHash(lRoom + 9.5)))
+              * (lHow < ${dark.toFixed(2)} ? 0.05 : 0.5 + 0.75 * lHow) * lSeen;
+          }`,
+  );
+}
+
 export function facadeMaterial(
   name: string,
   { patch, brick }: FacadeTools,
@@ -311,6 +348,7 @@ export function facadeMaterial(
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.34, 0.28), 0.2 * wSalt);`;
       m.onBeforeCompile = (q, renderer) => {
         weathered.call(m, q, renderer);
+        washed(q);
         q.fragmentShader = q.fragmentShader.replace(
           '#include <map_fragment>',
           `#include <map_fragment>${calm}`,
@@ -339,6 +377,7 @@ export function facadeMaterial(
         vertexColors: true,
       });
       patch(m, 'paint', (s) => {
+        washed(s);
         s.fragmentShader = s.fragmentShader.replace(
           '#include <color_fragment>',
           `#include <color_fragment>
@@ -358,6 +397,7 @@ export function facadeMaterial(
         polygonOffsetUnits: -2,
       });
       patch(m, 'pattern', (s) => {
+        washed(s);
         data(s);
         surface(
           s,
@@ -382,8 +422,8 @@ export function facadeMaterial(
         );
         // Sun on glazed tiles shines, but never bleaches the blue to white.
         s.fragmentShader = s.fragmentShader.replace(
-          '#include <lights_fragment_end>',
-          '#include <lights_fragment_end>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.12));',
+          '#ifdef USE_FOG\n  if (uDay < 0.6)',
+          'reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.12));\n#ifdef USE_FOG\n  if (uDay < 0.6)',
         );
       });
       return m;
@@ -436,36 +476,7 @@ export function facadeMaterial(
         envMapIntensity: 1.5,
       });
       patch(m, 'powered', (s) => {
-        // At night no two rooms are the same: some lamps are warm, some white, some weak, some off.
-        s.fragmentShader = s.fragmentShader.replace(
-          '#include <emissivemap_fragment>',
-          `#include <emissivemap_fragment>
-          {
-            // Behind every lit pane lies a plain room, found by following the view ray: ceiling with lamps,
-            // walls with a darker lower part, floor, and something that stands at the back.
-            const vec3 L = vec3(5.2, 3.9, 5.0);
-            vec3 lN = inverseTransformDirection(normalize(vNormal), viewMatrix), lT = normalize(vec3(-lN.z, 0.0, lN.x) + 1e-5);
-            vec3 lD = normalize(vW - cameraPosition), lAt = vec3(dot(vW, lT), vW.y - 0.65, 0.0);
-            vec2 lRoom = floor(lAt.xy / L.xy);
-            lAt.xy -= lRoom * L.xy;
-            lD = vec3(dot(lD, lT), lD.y, max(-dot(lD, lN), 0.04));
-            lD.xy += vec2(lD.x < 0.0 ? -1e-4 : 1e-4, lD.y < 0.0 ? -1e-4 : 1e-4);
-            vec3 lTo = (step(0.0, lD) * L - lAt) / lD;
-            float lNear = min(lTo.x, min(lTo.y, lTo.z));
-            vec3 lHit = lAt + lD * lNear;
-            float lHow = nHash(lRoom + 3.5), lSeen = 0.5 + 0.28 * lHit.y / L.y;
-            if (lNear == lTo.y) {
-              vec2 lGrid = abs(fract(lHit.xz / vec2(1.73, 1.66)) - 0.5);
-              lSeen = lD.y > 0.0 ? mix(0.62, 2.3, step(lGrid.x, 0.36) * step(lGrid.y, 0.13)) : 0.3;
-            } else {
-              lSeen *= mix(0.6, 1.0, smoothstep(1.15, 1.2, lHit.y)) * (lNear == lTo.x ? 0.82 : 1.0);
-              float lShelf = floor(lHit.x / 1.04);
-              if (lNear == lTo.z && lHit.y < 2.2 * nHash(vec2(lShelf, lRoom.x + 5.5))) lSeen *= 0.42;
-            }
-            totalEmissiveRadiance *= mix(vec3(1.05, 1.0, 0.95), vec3(0.72, 1.1, 2.1), step(0.62, nHash(lRoom + 9.5)))
-              * (lHow < 0.12 ? 0.08 : 0.5 + 0.75 * lHow) * lSeen;
-          }`,
-        );
+        roomsBehind(s, 0.12);
         powered(s);
       });
       return m;
@@ -510,6 +521,7 @@ export function facadeMaterial(
         vertexColors: true,
       });
       patch(m, 'wall-f', (s) => {
+        washed(s);
         s.vertexShader = s.vertexShader
           .replace(
             '#include <common>',

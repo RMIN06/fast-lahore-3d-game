@@ -25,6 +25,9 @@ function swapBetween(
   return source.slice(0, a + start.length) + to + source.slice(b);
 }
 
+/** Shadows are looked up as if their map had at most this many texels a side. */
+const SOFT_GRID = '1250.0';
+
 /**
  * Same weights as three.js: a square of 4 x 4 texels. The middle and the corners come first; where all
  * eight agree (most pixels lie well inside light or shade) the other eight are not read. Only a slanted
@@ -32,8 +35,10 @@ function swapBetween(
  * Materials with FEW_SHADOW_READS make do with the middle.
  */
 const SOFT = /* glsl */ `
-			vec2 texelSize = vec2( 1.0 ) / shadowMapSize;
-			vec2 f = fract( shadowCoord.xy * shadowMapSize + 0.5 );
+			// Hazy air blurs a shadow over about a third of a metre, on fine and coarse maps alike.
+			vec2 grid = min( shadowMapSize, vec2( ${SOFT_GRID} ) );
+			vec2 texelSize = vec2( 1.0 ) / grid;
+			vec2 f = fract( shadowCoord.xy * grid + 0.5 );
 			vec2 uv = shadowCoord.xy - f * texelSize;
 			#define SHADOW_READ( x, y ) texture2DCompare( shadowMap, uv + vec2( x, y ) * texelSize, shadowCoord.z )
 			#ifdef FEW_SHADOW_READS

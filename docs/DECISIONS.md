@@ -1097,3 +1097,12 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Tasks bring points** (learning 20, exploring 30, the others 10), each one once until the campus is left. The amounts are a guess. **Jummah brings none and is not counted** in the progress of the day, and women do not see it on this page.
 - **A closed task can be reached:** the page sets the clock to the hour it opens (this changes to the fast day, because Lahore time cannot be moved).
 - **On a slow line** the letters and the first picture come before the program of the campus and all other pictures (`first-seen.ts`), but nothing waits longer than 6 seconds.
+## Light, air and nights, second round — 2026-12-30
+
+- **The moon is not where the real one stands.** It crosses the north, because the real one is behind the fronts of the campus all night. Its light, the light from all sides and the exposure are chosen so that brick, paths and faces can be read; the sky itself is as dark as before.
+- **Fronts are lit from below at night** (`src/realism/wall-wash.ts`): fans of warm light every 5.4 m and a brighter part round every entrance of `data/campus.json`, all in the shader of the walls. The photos show floodlights on Block B, but not where each lamp is: the places are a guess.
+- **Every entrance has a light over its steps.** It uses the eight lamp slots that are there, so nothing is added to the picture. Lamps outdoors are 1.8 times as strong as before (`OUTDOORS`); rooms and games keep their own.
+- **More windows are lit** (about two rooms in five behind plain glass), chosen by chance.
+- **Days are hazy as in the photos:** paler sky near the ground, more haze, misty mornings that clear before noon, redder evenings with pink clouds. The numbers are read off the photos by eye.
+- **Shadows have an edge of about a third of a metre** on every quality step, with the same number of reads.
+- **The foot of walls, hedges, benches and posts is dark** (`src/realism/foot-shade.ts`): one picture of the campus from above, worked out while loading from outlines, solids and plants, read once by the ground. Parked cars keep their own shade.
