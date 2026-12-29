@@ -24,6 +24,17 @@ const LEVEL = 0.65;
 const MOST = 0.73;
 /** Between two lines that belong together (s). */
 const JOIN = 0.04;
+/**
+ * Nobody breathes in for the same time twice: so long nobody says a word after a line
+ * (s, least and most). What cuts in does not wait for it.
+ */
+const PAUSE = [0.06, 0.38] as const;
+/** The loudspeakers of a ground: when the sound comes back from the far side (s), how loud. */
+const ECHOES: readonly (readonly [seconds: number, gain: number])[] = [
+  [0.083, 0.16],
+  [0.147, 0.1],
+  [0.262, 0.055],
+];
 
 type Sport = 'cricket' | 'futsal';
 /** By `sport-style-tongue`. */
@@ -45,6 +56,53 @@ export function levelFor(samples: Float32Array): number {
   let peak = 0;
   for (const v of samples) peak = Math.max(peak, Math.abs(v));
   return Math.min(LEVEL, MOST / Math.max(peak, 1e-6));
+}
+
+/**
+ * From a dry room to the masts of a ground: no rumble, a little less air above, words
+ * brought forward, quiet ends of a sentence lifted, and the far side answering softly.
+ */
+export function loudspeakers(ctx: BaseAudioContext, to: AudioNode): AudioNode {
+  const filter = (type: BiquadFilterType, hz: number, gain = 0, q = 0.7) => {
+    const node = ctx.createBiquadFilter();
+    node.type = type;
+    node.frequency.value = hz;
+    node.gain.value = gain;
+    node.Q.value = q;
+    return node;
+  };
+  const low = filter('highpass', 130);
+  const even = ctx.createDynamicsCompressor();
+  even.threshold.value = -22;
+  even.knee.value = 12;
+  even.ratio.value = 2.6;
+  even.attack.value = 0.006;
+  even.release.value = 0.18;
+  // The node adds gain of its own; this takes it back to what a line had before.
+  const back = ctx.createGain();
+  back.gain.value = 0.72;
+  low
+    .connect(filter('peaking', 2700, 2.5, 0.9))
+    .connect(filter('highshelf', 7500, -4))
+    .connect(even)
+    .connect(back)
+    .connect(to);
+  const far = filter('lowpass', 2300);
+  back.connect(far);
+  for (const [seconds, gain] of ECHOES) {
+    const delay = ctx.createDelay(0.5),
+      level = ctx.createGain();
+    delay.delayTime.value = seconds;
+    level.gain.value = gain;
+    far.connect(delay).connect(level).connect(to);
+  }
+  return low;
+}
+/** One set for the visit; made again when the sound was started anew. */
+let speakers: { to: AudioNode; way: AudioNode } | undefined;
+function wayOut(ctx: AudioContext, to: AudioNode): AudioNode {
+  if (speakers?.to !== to) speakers = { to, way: loudspeakers(ctx, to) };
+  return speakers.way;
 }
 
 export class CommentaryVoice {
@@ -108,7 +166,9 @@ export class CommentaryVoice {
       void this.play(ctx, port, file.data, cue, ctx.currentTime + wait);
       wait += cue[2] + JOIN;
     }
-    return wait || undefined;
+    if (!wait) return undefined;
+    audioEngine.speaking(ctx.currentTime, ctx.currentTime + wait);
+    return wait + PAUSE[0] + Math.random() * (PAUSE[1] - PAUSE[0]);
   }
   private async play(
     ctx: AudioContext,
@@ -129,7 +189,7 @@ export class CommentaryVoice {
     const gain = ctx.createGain();
     source.buffer = buffer;
     gain.gain.value = levelFor(buffer.getChannelData(0));
-    source.connect(gain).connect(port);
+    source.connect(gain).connect(wayOut(ctx, port));
     const one = { source, gain };
     source.onended = () => {
       gain.disconnect();
@@ -147,6 +207,7 @@ export class CommentaryVoice {
     this.round += 1;
     const { ctx } = audioEngine;
     if (!ctx) return;
+    if (this.playing.length) audioEngine.silent();
     for (const { source, gain } of this.playing) {
       gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
       source.stop(ctx.currentTime + 0.15);

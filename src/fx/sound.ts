@@ -3,7 +3,7 @@ import type { PlayOptions } from '../world/audio-engine';
 import { ear } from './ear';
 
 // Sounds of the remade small games. Single sounds and loops are computed
-// (src/fx/sounds/<topic>.ts); voices are recordings in public/audio.
+// (src/fx/sounds/<topic>.ts) until the recording of that name is here; voices are recordings in public/audio.
 // Everything here is silent and safe without a sound card, so also in tests.
 
 /** Compute a topic now; call it when the game starts, so nothing comes late. */
@@ -57,6 +57,8 @@ export function fxLoop(name: string, first: LoopState = {}): FxLoop {
       }
     | undefined;
   let over = false;
+  /** The sound this one began with. */
+  let from: AudioBuffer | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const apply = () => {
@@ -76,6 +78,19 @@ export function fxLoop(name: string, first: LoopState = {}): FxLoop {
       t,
       0.04,
     );
+  };
+  /** The recording has arrived in the meantime: it takes over softly. */
+  const better = () => {
+    const now = nodes && audioEngine.bank?.get(name)?.[0];
+    if (!nodes || !now || now === from) return;
+    const old = nodes;
+    const t = old.gain.context.currentTime;
+    old.gain.gain.cancelScheduledValues(t);
+    old.gain.gain.setTargetAtTime(0, t, 0.12);
+    old.source.onended = () => old.pan.disconnect();
+    old.source.stop(t + 0.8);
+    nodes = undefined;
+    begin();
   };
   const begin = () => {
     timer = undefined;
@@ -98,12 +113,14 @@ export function fxLoop(name: string, first: LoopState = {}): FxLoop {
     source.connect(filter).connect(gain).connect(pan).connect(out);
     source.start(0, Math.random() * buffer.duration);
     nodes = { source, filter, gain, pan };
+    from = buffer;
     apply();
   };
   if (typeof document !== 'undefined') begin();
   return {
     set(next) {
       state = { ...state, ...next };
+      better();
       apply();
     },
     stop(fade = 0.15) {

@@ -21,7 +21,7 @@ export const friendOf = (body: Body): string =>
   body === 'female' ? 'Hira' : 'Ali';
 export const GUARD = 'Chacha Rafiq';
 
-/** On the lock screen of the phone, one after the other, faster and faster. */
+/** On the phone, one after the other, faster and faster. */
 export const chatOf = (body: Body): readonly Message[] => [
   { ur: 'KAHAN HO??', en: 'Where are you??' },
   {
@@ -34,7 +34,7 @@ export const chatOf = (body: Body): readonly Message[] => [
     en: 'I am coming.',
   },
 ];
-/** Fills the screen after them. */
+/** The last one, in red. */
 export const VOW: Message = {
   ur: 'Aaj raat F Block nahi bachega.',
   en: 'Tonight F Block will not survive.',
@@ -143,6 +143,22 @@ export type LineId = keyof ReturnType<typeof linesOf>;
 export const soft = (t: number): number => {
   const k = Math.min(1, Math.max(0, t));
   return k * k * (3 - 2 * k);
+};
+
+/**
+ * A heavy thing on a spring that does not swing: `off` from its goal and `speed`, a
+ * moment later. It falls behind a moving goal by speed / `ease`.
+ */
+export const spring = (
+  off: number,
+  speed: number,
+  ease: number,
+  dt: number,
+): [off: number, speed: number] => {
+  const w = 2 * ease,
+    fade = Math.exp(-w * dt),
+    pull = (speed + w * off) * dt;
+  return [(off + pull) * fade, (speed - w * pull) * fade];
 };
 
 type Point = [number, number, number];

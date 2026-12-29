@@ -12,6 +12,9 @@ export class SoundBank {
   private readonly buffers = new Map<string, AudioBuffer[]>();
   private readonly ordered = new Set<GroupId>();
   private readonly arrived = new Set<GroupId>();
+  /** Sounds that are here as recordings: the computed ones do not replace them. */
+  private readonly real = new Set<string>();
+  private over = false;
   private worker?: Worker | undefined;
   private slow: (() => Delivery)[] = [];
   private timer?: ReturnType<typeof setTimeout> | undefined;
@@ -35,6 +38,21 @@ export class SoundBank {
     const order: Order = { group, sampleRate: this.sampleRate, first };
     if (this.worker) this.worker.postMessage(order);
     else this.later(order);
+    if (group !== 'space') void this.recordings(group);
+  }
+
+  /** Real sounds take over as they arrive; without them the computed ones stay. */
+  private async recordings(group: Exclude<GroupId, 'space'>) {
+    if (typeof OfflineAudioContext === 'undefined') return;
+    try {
+      const { loadRecorded } = await import('./audio-recorded');
+      if (this.over) return;
+      await loadRecorded(group, this.sampleRate, (name, takes) => {
+        if (!this.over) this.add(new Map([[name, takes]]));
+      });
+    } catch (e) {
+      console.warn(`No recorded sounds for ${group}:`, e);
+    }
   }
 
   has(group: GroupId) {
@@ -43,7 +61,10 @@ export class SoundBank {
 
   /** Sounds that were not computed here (recordings). */
   add(sounds: ReadonlyMap<string, AudioBuffer[]>) {
-    for (const [name, takes] of sounds) this.buffers.set(name, takes);
+    for (const [name, takes] of sounds) {
+      this.buffers.set(name, takes);
+      this.real.add(name);
+    }
   }
 
   /** All takes of a sound that have arrived. */
@@ -54,12 +75,18 @@ export class SoundBank {
   /** Megabytes held, for measurements. */
   get size() {
     let bytes = 0;
-    for (const takes of this.buffers.values())
-      for (const b of takes) bytes += b.length * b.numberOfChannels * 4;
+    for (const b of new Set([...this.buffers.values()].flat()))
+      if (b) bytes += b.length * b.numberOfChannels * 4;
     return bytes / 1e6;
   }
 
+  /** Which sounds are recordings by now (dev overlay, tests). */
+  get recorded(): readonly string[] {
+    return [...this.real];
+  }
+
   dispose() {
+    this.over = true;
     this.worker?.terminate();
     this.worker = undefined;
     clearTimeout(this.timer);
@@ -80,6 +107,7 @@ export class SoundBank {
   }
 
   private store({ name, take, rate, channels }: Rendered) {
+    if (this.real.has(name)) return;
     const buffer = new AudioBuffer({
       length: channels[0]!.length,
       numberOfChannels: channels.length,

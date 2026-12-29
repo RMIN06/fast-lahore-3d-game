@@ -1,5 +1,5 @@
-import { createElement, useEffect } from 'react';
-import type { CSSProperties } from 'react';
+import { createElement, Fragment, lazy, Suspense, useEffect } from 'react';
+import type { ComponentType, CSSProperties } from 'react';
 import type { MiniGameId } from '../minigames/schema';
 import { create } from 'zustand';
 import { useAppStore } from '../state/app-store';
@@ -12,10 +12,16 @@ import { keepsKey } from '../ui/arrow-focus';
 // The door to playing with friends, and the only part of it in the first
 // download. Everything behind it is fetched when the player opens it.
 
+/**
+ * Addresses of the lobby server, with commas between them. Not set when the game is
+ * built: there is no lobby, and nothing of it is loaded or shown (docs/LOBBY.md).
+ */
+export const lobbyUrl = import.meta.env.VITE_LOBBY_URL as string | undefined;
+
 interface FriendsState {
   /** The player opened it once: the rest is there and mounted. */
   on: boolean;
-  view: 'panel' | 'phrases' | 'start' | 'solo' | undefined;
+  view: 'panel' | 'phrases' | 'start' | 'solo' | 'online' | undefined;
   /** The start screen of the offered game is open; closed, a small line stands for it. */
   lobby: boolean;
   /** The line for typed talk is open: every key is a letter. */
@@ -97,8 +103,30 @@ const place: CSSProperties = {
 };
 const word: CSSProperties = { fontSize: 15 };
 
-/** The small button at the left edge, key O, and the way in from a link. */
+/** Who is online (docs/LOBBY.md): only in a game that was built with its address. */
+const Lobby = lobbyUrl
+  ? lazy<ComponentType>(() =>
+      // Without it the game is as always.
+      import('./lobby/Lobby').catch(() => ({ default: () => null })),
+    )
+  : undefined;
+
+/** The way to friends, and to everybody when there is a lobby. */
 export function FriendsButton() {
+  const standing = usePlayerStore((s) => s.ready);
+  const button = createElement(Button);
+  if (!Lobby) return button;
+  return createElement(
+    Fragment,
+    null,
+    button,
+    standing &&
+      createElement(Suspense, { fallback: null }, createElement(Lobby)),
+  );
+}
+
+/** The small button at the left edge, key O, and the way in from a link. */
+function Button() {
   const there = useFriendsStore((s) => s.there);
   const code = useFriendsStore((s) => s.invited);
   // The start screens and the panel have the whole left side.

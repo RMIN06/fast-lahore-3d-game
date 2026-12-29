@@ -4,9 +4,9 @@ import type { View } from './control';
 const KEYS: Readonly<Record<View, GameCard['keys']>> = {
   side: [
     ['W A S D', 'run (or the arrow keys)'],
-    ['J', 'pass; without the ball hold it to win the ball'],
+    ['J', 'tap: pass; hold: into the run; without the ball hold: win it'],
     ['K', 'hold and let go: shoot; without the ball slide'],
-    ['Space', 'trick'],
+    ['Space', 'trick; while J or K is held: over them'],
     ['Shift', 'sprint'],
     ['L', 'change player'],
   ],

@@ -52,15 +52,28 @@ vi.mock('./commentary-sheet.json', () => {
     },
   };
 });
+const value = () => ({ value: 0, setTargetAtTime: () => undefined });
 const node = () => ({
-  gain: { value: 0, setTargetAtTime: () => undefined },
+  gain: value(),
+  frequency: value(),
+  Q: value(),
+  threshold: value(),
+  knee: value(),
+  ratio: value(),
+  attack: value(),
+  release: value(),
+  delayTime: value(),
   connect: (to: unknown) => to,
   disconnect: () => undefined,
 });
+/** When the people beside the ground were asked to hush, and until when (s). */
+const hushed: [number, number][] = [];
 vi.mock('../state/audio-store', () => ({
   audioEngine: {
     running: true,
     port: () => ({}),
+    speaking: (from: number, to: number) => hushed.push([from, to]),
+    silent: () => undefined,
     ctx: {
       currentTime: 0,
       decodeAudioData: (data: ArrayBuffer) =>
@@ -68,6 +81,9 @@ vi.mock('../state/audio-store', () => ({
           Object.assign(data, { getChannelData: () => new Float32Array(1) }),
         ),
       createGain: node,
+      createBiquadFilter: node,
+      createDynamicsCompressor: node,
+      createDelay: node,
       createBufferSource: () => {
         const source = {
           ...node(),
@@ -85,7 +101,7 @@ vi.mock('../state/audio-store', () => ({
 let voice: typeof Voice;
 const soon = () => new Promise((done) => setTimeout(done));
 beforeEach(async () => {
-  asked.length = stopped.length = heard.length = 0;
+  asked.length = stopped.length = heard.length = hushed.length = 0;
   here = 100;
   vi.resetModules();
   voice = await import('./commentary-voice');
@@ -194,4 +210,17 @@ test('penalties after a draw have the voices of the match at once', () => {
   expect(stopped).toEqual([]);
   penalties.leave();
   expect(stopped).toHaveLength(1);
+});
+
+test('the crowd hushes for a line, and no two pauses are alike', () => {
+  const v = new voice.CommentaryVoice('futsal', 'standard');
+  v.want(['en']);
+  const long = [1, 2, 3, 4].map(() => v.say('en', ['goal-0'])!);
+  expect(new Set(long).size).toBe(4);
+  for (const seconds of long) {
+    expect(seconds).toBeGreaterThan(2.05);
+    expect(seconds).toBeLessThan(2.5);
+  }
+  expect(hushed).toHaveLength(4);
+  expect(hushed[0]![1] - hushed[0]![0]).toBeCloseTo(2.04);
 });

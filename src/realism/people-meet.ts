@@ -140,6 +140,7 @@ export function reachArm(
   tz: number,
   out: Float32Array,
   to: number,
+  stretch = STRETCH,
 ): void {
   const [s, e, h] = [arm[0] * 3, arm[1] * 3, arm[2] * 3];
   const sx = points[s]!;
@@ -162,7 +163,7 @@ export function reachArm(
   nz /= far;
   const d = Math.min(
     Math.max(far, Math.abs(la - lb) + 0.02),
-    (la + lb) * STRETCH,
+    (la + lb) * stretch,
   );
   // The elbow: as far along the line as the lengths want, out to its own side.
   const along = (la * la - lb * lb + d * d) / (2 * d);

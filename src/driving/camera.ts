@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import type { PerspectiveCamera } from 'three';
+import { smear } from '../fx/lens';
 import { fx } from '../fx/screen';
 import { FOV } from '../state/camera-store';
 import { physicsRef, useMiniGameStore } from '../state/minigame-store';
@@ -154,6 +155,8 @@ export class RideCamera {
       fast * fast * (inside ? 6 : 11) + (inside && bike ? ON_BIKE.wide : 0);
     this.wide += (wide - this.wide) * blend(3, dt);
     this.fov(this.wide);
+    // From about 30 km/h the road smears a little (only on high quality, src/fx/lens.ts).
+    if (sitting && m.speed > 8) smear((m.speed - 8) / 14, inside ? 2.5 : 8);
 
     camera.rotation.order = 'YXZ';
     if (inside && v.model) {

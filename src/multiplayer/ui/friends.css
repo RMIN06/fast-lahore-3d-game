@@ -434,9 +434,21 @@ html:has(.friends-side > .talk[data-open='true'])
     .friends-line:nth-last-child(n + 2) {
     display: none;
   }
-  /* The keys at the left leave room for the talk or for who is next. */
+  /* The left edge is full there, however long the signs of the keys and the line are:
+     what is said stands at the top, between the clock and the confidence. */
   html:has(.keys-bar.at-left)
-    .friends-side[data-playing='true']:has(.talk .friends-line)
+    .friends-side[data-playing='true']
+    > .talk[data-open='false'] {
+    position: fixed;
+    top: 14px;
+    left: 232px;
+    width: min(330px, calc(100vw / var(--ui) - 620px));
+  }
+  /* While one writes there is room for the line or for who is next. */
+  html:has(.keys-bar.at-left)
+    .friends-side[data-playing='true']:has(
+      .talk[data-open='true'] .friends-line
+    )
     .friends-turn
     p
     + p:not(.friends-turn__captain) {

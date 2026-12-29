@@ -249,8 +249,12 @@
 .ground__list button > * {
   transform: skewX(calc(-1 * var(--slant)));
 }
-.ground__list button:hover,
+/* The next step is yellow, as everywhere. */
 .ground__list li:first-child button {
+  background: var(--lamp);
+  color: var(--ink);
+}
+.ground__list button:hover {
   background: var(--chalk);
   color: var(--ink);
 }

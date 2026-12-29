@@ -7,7 +7,7 @@ import { keepsKey } from '../../ui/arrow-focus';
 import type { SharedGame } from '../contract';
 import { SHARED_GAMES, titleOf } from '../games';
 import { isIn } from '../games/court';
-import { useFriendsStore } from '../open';
+import { lobbyUrl, useFriendsStore } from '../open';
 import { CODE_LENGTH, codeSchema, GROUP_SIZES, NAME_LENGTH } from '../protocol';
 import type { GroupSize } from '../protocol';
 import { useSideStore } from '../side';
@@ -55,6 +55,14 @@ export function Panel() {
     >
       <h2>Play with friends</h2>
       {inside ? <Room /> : <Door />}
+      {lobbyUrl && (
+        <button
+          data-testid="friends-online"
+          onClick={() => useFriendsStore.setState({ view: 'online' })}
+        >
+          Who is online
+        </button>
+      )}
       <button onClick={close}>Close</button>
     </section>
   );

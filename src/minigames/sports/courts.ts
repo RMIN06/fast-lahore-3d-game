@@ -171,9 +171,18 @@ export function futsalCourt(venue: Venue): Court {
   );
 }
 
+/**
+ * The goals of a match are a little bigger than the ones on the campus: from
+ * the side line it is a game of goals. While it runs, futsal/pitch.ts draws
+ * them in their place.
+ */
+const WIDER = 1.133,
+  HIGHER = 1.122;
+const cm = (n: number) => Math.round(n * 100) / 100;
+
 export const FUTSAL_GOAL = {
-  width: south.futsal.goal.w,
-  height: south.futsal.goal.h,
+  width: cm(south.futsal.goal.w * WIDER),
+  height: cm(south.futsal.goal.h * HIGHER),
   depth: south.futsal.goal.d,
   roof: sports.futsal.drawn.roof,
   post: sports.futsal.drawn.post,

@@ -1,8 +1,15 @@
 import { useEffect } from 'react';
 import { useTaskStore } from '../state/task-store';
+import { useSide } from './side';
 
 /** Scripted conversation (GAMEPLAY_SPEC §2: 1–9 choose, Esc walks away: PlayerRig). */
 export function DialogueBox() {
+  const dialogue = useTaskStore((s) => s.dialogue);
+  return dialogue ? <Conversation /> : null;
+}
+
+function Conversation() {
+  const box = useSide<HTMLElement>('fade', 120);
   const dialogue = useTaskStore((s) => s.dialogue);
   const choose = useTaskStore((s) => s.choose);
 
@@ -23,6 +30,7 @@ export function DialogueBox() {
   const { speaker, text, options } = dialogue.runner.current;
   return (
     <section
+      ref={box}
       className="dialogue"
       role="dialog"
       aria-label="Conversation"

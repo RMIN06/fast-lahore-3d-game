@@ -22,7 +22,7 @@ import {
 } from 'recast-navigation';
 import { CharacterRig } from '../world/character-mesh';
 import { NpcGeometryCache, npcLook } from '../world/npc-meshes';
-import { Footing } from '../world/footing';
+import { Footing, soleAt } from '../world/footing';
 import { createNpcSim, wayBetween } from '../world/npc-world';
 import { loadFile } from '../world/packed';
 import { loadedCampus } from '../world/campus';
@@ -426,6 +426,7 @@ export function Npcs() {
         if (!s) {
           const { body, look, key } = npcLook(npc.day);
           const rig = new CharacterRig(body, look, cache.get(body, look, key));
+          rig.ground = soleAt;
           rig.group.name = `npc:${npc.day.id}`;
           root.add(rig.group);
           const habit = rng(hash(`habit:${npc.day.id}`))();

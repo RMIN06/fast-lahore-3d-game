@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { GameErrorBoundary } from '../ui/ReleaseScreens';
-import { TitleScreen } from '../ui/TitleScreen';
-import { RegisterScreen } from '../ui/RegisterScreen';
+import { Front } from '../ui/Front';
+import { LoadingSide } from '../ui/LoadingSide';
 import { useAppStore } from '../state/app-store';
 import { fetchBetween } from '../world/downloads';
 import { mayStartEarly, savesData, warmUp } from '../world/warm-up';
@@ -111,23 +111,10 @@ export function App() {
     );
   return (
     <>
-      {screen === 'title' && <TitleScreen />}
-      {screen === 'register' && <RegisterScreen />}
+      {screen !== 'game' && <Front screen={screen} />}
       {(playing || early) && (
         <GameErrorBoundary quiet={!playing}>
-          <Suspense
-            fallback={
-              playing && (
-                <section
-                  className="loading-screen"
-                  role="status"
-                  aria-label="Loading"
-                >
-                  <h2>Loading campus…</h2>
-                </section>
-              )
-            }
-          >
+          <Suspense fallback={playing && <LoadingSide share={0} />}>
             {/* "Start" and "Continue" count one up: the campus that got ready is theirs. */}
             <GameScreen key={playing ? session : session + 1} />
           </Suspense>

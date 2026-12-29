@@ -868,6 +868,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **At most one lightning in 1.4 s**, as everywhere in the game.
 - **The save is written before the opening** and not during it: whoever closes the page in the night finds the first morning with Continue, and does not see the opening again.
 - **Three students still wait at the first place** (`npcWaits`), so that the morning is not empty.
+
 ## MP friends play for and against each other — 2026-12-28
 
 - **A friends' game is always the class of the single player game**, extended through small `protected` hooks whose defaults change nothing alone. A new version of a game is so the new version for friends as well.
@@ -889,3 +890,68 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Voices go before notes.** The server lets only three speakers through at a time, so a watched match is sent less often while two talk and waits while three talk. A chat line that did not get through within 8 seconds says "not sent". When three talk without any pause, chat waits; only a change of the server could help there.
 - **Who walked away is not kept in the room by notes:** after 8 minutes without a key or the mouse, or with a hidden page, nothing is said again and watching ends.
 - **Basketball between friends: a ball may be kept for 20 seconds,** then the other side gets it, and who stands with it for 1.5 seconds dribbles, so that it can be stolen. Before, a match could stand still for ever. Both numbers are a guess (`LIMIT` and `STANDS` in `basketball-duel.ts`); alone against the computer nothing changed.
+
+## MP beside the ground, thrown up, and the lobby — 2026-12-29
+
+- **Who watches or waits stands beside the ground**, on the places of the invented crowd (`games/beside.ts`). Whoever stands on the pitch while friends play there is brought to its edge with one line of explanation, before he presses anything. The picture is dark for a moment, so that nobody is seen jumping.
+- **A car throws a friend up a little; nobody is hurt.** The page of the driver decides that he was hit and says it as a note (`toss`), so the room server did not change. The others play it 0.4 s later, because they see the car so much later. Below 2 m/s it is a step aside. The push goes far to the side, so that the car drives past him and not through him. After a fall nothing hits him for 3 seconds. Not hit: who sits, prays, plays a match or is in a vehicle. The numbers in `src/driving/bump.ts` are a guess.
+- **An old page does not know the note:** there the friend is only seen moving by himself, as before.
+- **In chess in a small window the talk stands at the top**, between the clock and the confidence: the left edge is full of keys.
+- **The lobby is a Worker of its own** (`docs/LOBBY.md`), off until `VITE_LOBBY_URL` is set. It is the first chat with strangers, therefore: rules before the first word, no links and numbers, a word list on the server, mute, and silence after three reports. Nothing of the chat is stored.
+## Bodies move with weight — 2026-12-29
+
+- **A new motion begins where the body is** and the difference dies away (inertialised change) instead of two clips that are mixed. Setting off, stopping and turning have no frozen or gliding moment any more.
+- **A foot that carries is held to its place on the ground,** whatever the clip does; legs and hips follow. Whoever stands wrongly takes a small step. On the straight stairs inside every foot has its own step and the steps are shorter (`soleAt` in `src/world/footing.ts`). The big hall stair and the curved one have a ramp under the feet as before.
+- **People up to 22 m away are posed 30 times a second** (before: 15), farther ones 10 times (before: 8). Cost per person and picture on the development laptop: near 26 µs (before 16), middle 8 µs (before 2.5), far 1.6 µs (before 1.1).
+- **Athletes take walk and run from a small table of the recorded clips** (`src/minigames/sports/gait-table.ts`, made by `src/dev/people/gait-bake.ts`), not from formulas. Basketball, badminton and table tennis keep the bodies of before to the last digit: `stage.feel = 'plain'`.
+- **Whoever is run into is tossed up a little, lands or rolls and stands up, never hurt** (`rig.knock`, `src/systems/bodies/knock.ts`). At most 5 m/s and about 0.9 m high, whatever hits him.
+- **No motion matching:** with four gaits and few turns it would choose among almost nothing; it needs many more recordings first.
+- **Clothes do not swing by themselves.** Springs for hems and scarf ends were tried and taken out again: in a run the shirt came through the scarf. The scarf has to lie as it does now; swinging clothes need more room between the layers of the bodies first.
+## Graphics: the picture one step better — 2026-12-29
+
+- **No new files are downloaded.** Grain on ground and walls, the noise and the light on skin are made in code when the game starts.
+- **Grain only in the last nine metres before the eye** (`src/realism/grain.ts`): there the pictures of the materials are too coarse, further away nobody sees it.
+- **Four layers of noise lie ready in one picture** (`uLayers` in `atmosphere.ts`), so `nFbm` reads one texel in the big shaders and not four. Patterns made with it look a little different from before; `puddleAt` is not made with it and is unchanged.
+- **Colour: a little more strength for weak colours, after the film curve** (`src/realism/grade.ts`), the same with and without the film pass.
+- **The sports ground is grass and not forest soil,** with the picture of the lawn. How dry it is and where, is a guess from the photos.
+- **Grass: half of the tufts stand in a small field near the feet.** How many there are was cut back on the cheaper steps after measuring.
+- **Light shafts, motion blur and soft background only on "High" and "Ultra"** (`src/realism/lens-pass.ts`), one pass that is skipped when nothing is asked for. A game asks with `smear` or `focusOn` (`src/fx/lens.ts`) in every picture. Today only fast driving does.
+- **Motion blur and soft background are off for people whose computer asks for less motion,** and there is a switch in the settings.
+- **The mirror of wet ground, pools and polished floors existed already** and stayed. Screen-space reflection was not tried: the mirror already shows more than that could.
+## Futsal feels like the big football games — 2026-12-29
+
+- **The keys stay, holding them gives more:** J tapped plays to the feet, J held plays into the run (the ring runs ahead to the place). K let go early bends the ball with the inside of the foot, later it is hit with the laces and dips. Space while J or K is held lifts the ball.
+- **What you do with the ball is never decided for you.** Before, the computer could pass it on in the very picture in which you got it.
+- **The goal of a match is 3.40 m wide and 2.30 m high** (`FUTSAL_GOAL`, before 3.00 and 2.05; owner: "a little bigger"). The match draws its own frames and hides those of the campus. Outside a match the campus still has the old size: its part is baked (`art/south.py`, `data/details/south.json`).
+- **What a room sends is unchanged.** The page of the leader decides every goal; a friend with an old page plays along and only sees the smaller goal. A bent shot is worked out from the kind of kick, so nothing new is sent.
+- **A kick of a guest that the leader cannot play at once is tried again for 0.3 s** (`OWED`), and after a pause of the page the clock of the others catches up at up to five times the speed.
+- **How well it plays is measured:** `QUALITY=8 npx vitest run --reporter=verbose src/minigames/futsal/quality.test.ts` lets the computer play against itself and counts passes, shots, goals and crowding; `LEVELS=8` does the same for the three levels (`level.test.ts`).
+- **The picture stands still for 0.02 to 0.05 s when a shot is hit hard**, only alone: in a room the time of the others goes on.
+## Cricket: field lock, time limit and new screen — 2026-12-29
+
+- **The field is closed from the first step of the run-up until the ball is dead** (owner's wish). Before that the bowler waits at his mark until everybody stands. There were four causes: alone, nobody waited for men who still walked after a change; in rooms the new field came only with the run-up, the men arrived when the ball left the hand, and a late word still moved a man in the middle of the run-up.
+- **The keeper takes his place when the ball is chosen,** up for spin and back for pace, and not when it leaves the hand. The batter can read that from him, as in real cricket.
+- **Time:** 20 s before an over, 8 s between balls, at least 12 s after a change, 20 s with the field plan open. A clock over the score shows it to everybody, red in the last 5 s. At zero the field stands as it is and the bowler runs in by himself with a fair ball. A paused game does not count. The computer bowls after 0.3 s. The numbers are a guess (`time-limit.ts`).
+- **In rooms the clock of the host counts.** Three new words: `plan` (the field as it stands, and that it is closed), `clock` and `sets` (somebody looks at his map). The old words did not change. A page from before does not know them and leaves them out: it still plays, but sees a new field as late as before.
+- **A captain who changes a role at the very moment of the run-up calls it off** for everybody: the order of the server decides.
+- **The screen is a strip on the lower edge** with the seam of the ball. The bar for the right moment runs on it and not over the batter; results come in from the right edge, because the friends of a room stand at the left. The clock and the confidence of the campus are hidden during a match.
+- **The pitch is painted in the browser** (`pitch.ts`), nothing is downloaded. The clay strip is made up for the match: on the campus there is a slab. It is only there while a game runs.
+## Real sounds — 2026-12-29
+
+- **Recordings take the place of computed sounds of the same name** (`src/world/audio-recorded.ts`): same name, same loudness, same moment, so no game had to change for it. The computed sound stays and is heard until the recording has arrived, or when it never comes.
+- **One small file for each group** (`public/audio/sfx-*.bin`), fetched when the group is wanted. Together about 5 MB. The limit of all files together went from 50 to 60 MB (`scripts/check-bundle.ts`).
+- **Only CC0 and CC BY**, with title, author, licence and address in `scripts/sfx-credits.json`, `docs/ASSET_LICENSES.md` and `public/licences.txt`.
+- **The calm rule holds for recordings too:** the sheet knows how loud each one is between 2 and 6 kHz, and a test compares it with the same limits.
+- **A hit begins with its first sample**, cut in the browser after unpacking, because every decoder leaves another gap in front.
+- **An engine has two sounds:** one that turns over at rest and one that pulls. The second was recorded at changing speed and brought to one speed.
+- **Kept as computed sounds:** birds other than the crow, the cricket close by, tyres that squeal, table tennis, the ring and net of basketball, room tones, everything with a rhythm. No recording was found that is free, fits Lahore and is clearly better.
+- **The crowd gives way to the commentators** while they speak. In futsal the people round the court now react.
+## Feel: one front from the title to play — 2026-12-29
+
+- **One form everywhere: "the side".** The blue of the ground games' start screen with its stitched red seam stands at the left edge of every page: title, registration, loading, pause, settings, map, time, start card and Esc menu. A page that follows a page only changes its words; the blue stays. Tiles, arches, signs on chains and enamel plates in the menus are gone. The key signs of the single games keep their own materials, because they belong to those games.
+- **Yellow means one thing: the next step.** At most one action is yellow, and it comes first. What cannot be used yet is not shown (Continue without a save).
+- **Times:** a press 0.05 s, a change 0.14 s, a page 0.28 s. A page that leaves is a copy without focus or names (`src/ui/side.ts`), so the next page and play never wait for it. With reduced motion there is none.
+- **The picture behind the menus is one camera** that walks nearer from page to page and is not built anew.
+- **Colours, times and slabs are variables** at the head of `src/app/styles.css`. The old names point to the new ones, so that signs in other areas fit without a change there.
+- **The first keys come in three steps** (look and walk, then E and V, then phone and Esc), and the display steps back while a page is open.
+- **The last night, second cut:** the same story and texts, about ten seconds shorter. The camera has a weight (a spring without swinging) and is in the movement right after a cut. The messages are on a phone. The film ends in the eyes of the player and its bars open into play, without black.
