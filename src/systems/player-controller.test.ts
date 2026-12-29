@@ -14,9 +14,12 @@ import type { Rapier } from './physics';
 import {
   cameraArmLength,
   DEFAULT_PLAYER,
+  faceWay,
   FixedStepper,
+  FreeWalk,
   PlayerController,
   speedOf,
+  WALK_FEEL,
 } from './player-controller';
 import type { MoveInput } from './player-controller';
 
@@ -192,6 +195,178 @@ describe('kinematic capsule (synthetic world)', () => {
     const stepper = new FixedStepper(1 / 60, 5);
     expect(stepper.advance(1 / 30)).toBe(2);
     expect(stepper.advance(1)).toBe(5);
+  });
+});
+
+// ---- The free walk: weight in the speed, and still at once on the keys ----
+
+describe('free walk', () => {
+  const WALK = DEFAULT_PLAYER.walkSpeed,
+    RUN = DEFAULT_PLAYER.sprintSpeed;
+  /** Seconds until `done`, and the way gone by then (m). */
+  const until = (
+    walk: FreeWalk,
+    done: () => boolean,
+    dx: number,
+    dz: number,
+    speed: number,
+  ) => {
+    let t = 0,
+      way = 0;
+    while (!done() && t < 5) {
+      walk.step(DT, dx, dz, speed);
+      way += walk.speed * DT;
+      t += DT;
+    }
+    return { t, way };
+  };
+
+  test('the first step moves at once, walking pace comes in a quarter of a second, a run in under half', () => {
+    const walk = new FreeWalk(WALK, RUN);
+    walk.step(DT, 0, -1, WALK);
+    expect(walk.vz).toBeLessThan(-WALK * WALK_FEEL.kick);
+    expect(walk.vx).toBe(0);
+    const a = until(walk, () => walk.speed >= WALK - 1e-6, 0, -1, WALK);
+    expect(a.t).toBeGreaterThan(0.15);
+    expect(a.t).toBeLessThan(0.3);
+    const run = new FreeWalk(WALK, RUN);
+    const b = until(run, () => run.speed >= RUN - 1e-6, 0, -1, RUN);
+    expect(b.t).toBeGreaterThan(0.3);
+    expect(b.t).toBeLessThan(0.5);
+    // Never faster than asked for.
+    for (let i = 0; i < 60; i += 1) run.step(DT, 0, -1, RUN);
+    expect(run.speed).toBeCloseTo(RUN, 6);
+  });
+
+  test('letting go brakes on a short way', () => {
+    for (const [speed, most, time] of [
+      [WALK, 0.2, 0.28],
+      [RUN, 0.6, 0.4],
+    ] as const) {
+      const walk = new FreeWalk(WALK, RUN);
+      walk.set(0, -speed);
+      const { t, way } = until(walk, () => walk.speed === 0, 0, 0, 0);
+      expect(way).toBeLessThan(most);
+      expect(t).toBeLessThan(time);
+    }
+  });
+
+  test('at a run the way bends, slower the faster one is, and never jumps', () => {
+    const turnOf = (speed: number) => {
+      const walk = new FreeWalk(WALK, RUN);
+      walk.set(0, -speed);
+      let t = 0;
+      let last = Math.atan2(-walk.vx, -walk.vz);
+      let most = 0;
+      // Now to the west: a quarter turn.
+      while (Math.abs(walk.vz) > 0.05 * speed && t < 3) {
+        walk.step(DT, -1, 0, speed);
+        const way = Math.atan2(-walk.vx, -walk.vz);
+        most = Math.max(most, Math.abs(way - last) / DT);
+        last = way;
+        t += DT;
+        // The pace is kept: nobody stops to turn.
+        expect(walk.speed).toBeGreaterThan(speed * 0.6);
+      }
+      return { t, most };
+    };
+    const slow = turnOf(WALK),
+      fast = turnOf(RUN);
+    expect(slow.t).toBeLessThan(0.2);
+    expect(fast.t).toBeGreaterThan(slow.t * 1.5);
+    expect(fast.t).toBeLessThan(0.4);
+    expect(fast.most).toBeLessThan(WALK_FEEL.turnWalk + 0.01);
+    expect(slow.most).toBeLessThanOrEqual(WALK_FEEL.turnWalk + 0.01);
+  });
+
+  test('straight back is a planted foot and a push: no way to the side', () => {
+    const walk = new FreeWalk(WALK, RUN);
+    walk.set(0, -RUN);
+    let x = 0,
+      z = 0,
+      furthest = 0,
+      planted = 0;
+    for (let t = 0; t < 1; t += DT) {
+      walk.step(DT, 0, 1, RUN);
+      if (walk.planting) planted += DT;
+      x += walk.vx * DT;
+      z += walk.vz * DT;
+      furthest = Math.min(furthest, z);
+    }
+    expect(Math.abs(x)).toBeLessThan(1e-6);
+    expect(planted).toBeGreaterThan(0.1);
+    expect(planted).toBeLessThan(0.25);
+    // Half a metre more at most, then back the way one came.
+    expect(furthest).toBeGreaterThan(-0.5);
+    expect(walk.vz).toBeCloseTo(RUN, 3);
+  });
+
+  test('looks the same at 30 and at 120 steps a second', () => {
+    const way = (hz: number) => {
+      const walk = new FreeWalk(WALK, RUN);
+      let z = 0;
+      for (let i = 0; i < hz; i += 1) {
+        walk.step(1 / hz, 0, -1, RUN);
+        z -= walk.vz / hz;
+      }
+      return z;
+    };
+    expect(way(30)).toBeCloseTo(way(120), 0);
+    expect(Math.abs(way(30) - way(120))).toBeLessThan(0.25);
+  });
+
+  test('the body comes round to the way it goes, quickly and without a jump', () => {
+    let yaw = 0;
+    let most = 0;
+    let t = 0;
+    for (; Math.abs(yaw - Math.PI) > 0.05 && t < 2; t += DT) {
+      const next = faceWay(yaw, Math.PI, DT);
+      most = Math.max(most, Math.abs(next - yaw) / DT);
+      yaw = next;
+    }
+    expect(t).toBeGreaterThan(0.25);
+    expect(t).toBeLessThan(0.6);
+    expect(most).toBeLessThan(10.01);
+    // The short way round.
+    expect(faceWay(3, -3, DT)).toBeGreaterThan(3);
+  });
+
+  test('the capsule gathers speed, stops within reach, and keeps no speed against a wall', () => {
+    const wall = box('wall', [0, 1.25, -3], [10, 1.25, 0.125]);
+    const player = new PlayerController(R, testWorld([wall]), [0, 0, 0]);
+    run(player, 0.3, {});
+    player.step(DT, { forward: 1, right: 0, sprint: true, jump: false, yaw: 0 });
+    // Already under way in the first step.
+    expect(player.feet()[2]).toBeLessThan(-0.015);
+    run(player, 2, { forward: 1, sprint: true });
+    expect(player.feet()[2]).toBeGreaterThan(-3 + 0.125 + 0.29);
+    // Nobody stores a run against a wall.
+    expect(player.walk.speed).toBeLessThan(2.5);
+    // Along the wall one slides on.
+    const along = player.feet()[0];
+    run(player, 1, { forward: 1, right: 1, sprint: true });
+    expect(player.feet()[0] - along).toBeGreaterThan(2);
+    const from = player.feet();
+    run(player, 1, {});
+    expect(Math.hypot(player.feet()[0] - from[0], player.feet()[2] - from[2])).toBeLessThan(0.6);
+    expect(player.walk.speed).toBe(0);
+  });
+
+  test('between two steps the picture shows a place between them', () => {
+    const player = new PlayerController(R, testWorld([]), [0, 0, 0]);
+    run(player, 0.5, { forward: 1 });
+    const before = player.feet();
+    player.step(DT, { forward: 1, right: 0, sprint: false, jump: false, yaw: 0 });
+    const after = player.feet();
+    const out: [number, number, number] = [0, 0, 0];
+    expect(player.feetAt(0, out)[2]).toBeCloseTo(before[2], 6);
+    expect(player.feetAt(1, out)[2]).toBeCloseTo(after[2], 6);
+    expect(player.feetAt(0.5, out)[2]).toBeCloseTo((before[2] + after[2]) / 2, 6);
+    player.teleport([5, 0, 5]);
+    expect(player.feetAt(0, out)).toEqual([5, 0, 5]);
+    const stepper = new FixedStepper(1 / 60, 5);
+    stepper.advance(1 / 60 + 1 / 240);
+    expect(stepper.share).toBeCloseTo(0.25, 6);
   });
 });
 
