@@ -958,3 +958,14 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **The first keys come in three steps** (look and walk, then E and V, then phone and Esc), and the display steps back while a page is open.
 - **The last night, second cut:** the same story and texts, about ten seconds shorter. The camera has a weight (a spring without swinging) and is in the movement right after a cut. The messages are on a phone. The film ends in the eyes of the player and its bars open into play, without black.
 - **The last night is never lost to a slow computer:** it waits as long as the walking map is being made (up to four minutes; before, 25 seconds) and asks up to six times for its file. It is given up only when there is no place for it.
+
+## Indoor: only what shows is drawn — 2026-12-29
+
+- **Rooms and openings are one graph from the data** (`src/realism/outlook.ts`): from the eye through every open door, glass, passage and stair hole, each time narrower. What it does not reach is left out of the picture: rooms, furniture, people, vehicles in the basement, the other floors and the campus outside.
+- **A shut wooden door closes the view.** Only the pane over it stays open: the room behind it is drawn, and in it what hangs high (fans, projector, clock), but no tables and people. The moment the leaf moves, everything behind it is there, in the same picture.
+- **Rooms stay joined into one mesh for each material and floor.** The triangles of a room lie together in it, rooms along a corridor beside each other, and one stretch of the mesh is drawn (`rooms-cull/ranges.ts`). So nothing is sent to the graphics card when the view changes.
+- **Furniture follows the place, not the look:** its lists change when the player walks or a door moves, never when he only turns his head (`rooms-cull/around.ts`).
+- **The full model of furniture goes over into the simple one point by point** within a metre, so nothing jumps. That made room for the full model up to 9 m (14 m for big things) instead of 6.5 and 10.
+- **Furniture has the light of its place**, worked out once for each floor from the same lamps and windows as walls and floors: bright at the window, darker in the corner, dark between the legs of tables. A soft wide shade lies round it on the floor. It costs no time in play.
+- **Shadows of the sun are not made anew in rooms without a view out.** They are when the player has walked ten metres or something outside shows again.
+- **Order of drawing:** furniture, walls, floors and ceilings, then the rest, so that what is hidden is not worked out.

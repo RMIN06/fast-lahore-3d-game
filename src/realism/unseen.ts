@@ -121,6 +121,8 @@ export function leaveOutUnseen(
     hidden.length = 0;
   };
   let own: Outlook | undefined;
+  const whole = (view: Narrowing) => view.whole(),
+    narrowRooms = (view: Narrowing) => view.narrow(own!, hide);
   /** Where the sun aimed when the shadows were made, and whether they are older than they should be. */
   const aim = { x: Infinity, z: Infinity, old: false };
   const before = scene.onBeforeRender,
@@ -129,7 +131,7 @@ export function leaveOutUnseen(
     shadows = shadowMap.render;
   scene.onBeforeRender = (_gl, _scene, eye) => {
     if (eye !== camera) {
-      for (const view of rooms.values()) view.whole();
+      rooms.forEach(whole);
       return;
     }
     outsideShows.now = true;
@@ -146,7 +148,7 @@ export function leaveOutUnseen(
     }
     if (!own) return;
     outsideShows.now = own.outside;
-    for (const view of rooms.values()) view.narrow(own, hide);
+    rooms.forEach(narrowRooms);
     const room = `${ROOMS}${own.layout.buildingId}`;
     for (let i = 0; i < scene.children.length; i += 1) {
       const top = scene.children[i]!;
@@ -176,7 +178,7 @@ export function leaveOutUnseen(
     }
   };
   scene.onAfterRender = () => {
-    for (const view of rooms.values()) view.whole();
+    rooms.forEach(whole);
   };
   // Comes right after the collecting, in the same call of `render`.
   shadowMap.render = (lights, of, eye) => {

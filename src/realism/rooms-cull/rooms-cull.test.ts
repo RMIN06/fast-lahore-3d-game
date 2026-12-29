@@ -9,7 +9,7 @@ import { outlooksOf } from '../outlook';
 import { buildFloor } from '../rooms-build';
 import { leaves } from '../rooms-doors';
 import { planFloor } from '../rooms-plan';
-import { signSheet } from '../rooms-signs';
+import type { SignSheet } from '../rooms-signs';
 import { Around } from './around';
 import { roomsOf } from './places';
 import { CellRanges } from './ranges';
@@ -53,11 +53,16 @@ describe('ranges of a joined mesh', () => {
   });
 });
 
+/** Texts and pictures need a browser; where they stand on the sheet does not matter here. */
+const sheet = {
+  places: { get: () => ({ u0: 0, u1: 1, v0: 0, v1: 1 }) },
+} as unknown as SignSheet;
+
 test('every triangle behind the doors belongs to the room it lies in', () => {
   for (const l of layouts)
     for (const floor of l.floors.slice(0, 3)) {
       const cells = planFloor(l, floor),
-        model = atOnce(buildFloor(l, floor, signSheet(l)));
+        model = atOnce(buildFloor(l, floor, sheet));
       expect(model.cells).toBe(cells.length);
       for (const { part, geometry, ranges } of model.pieces) {
         if (part !== 'rooms') continue;
@@ -109,9 +114,12 @@ describe('what somebody could see who turns round', () => {
     expect(around.look(here)).toBe(true);
     expect(around.shows('D', '2', corridor)).toBe(false);
     expect(around.shows('D', '2', here.at)).toBe(true);
+    // Only what hangs high behind it shows through the pane.
+    expect(around.shows('D', '2', corridor, true)).toBe(true);
     // Over the leaf there is a pane: from higher up it shows what stands behind.
     around.look({ ...here, y: here.y + 0.7 });
     expect(around.shows('D', '2', corridor)).toBe(true);
+    around.look(here);
     leaves.shut = () => false;
     expect(around.look(here)).toBe(true);
     expect(around.shows('D', '2', corridor)).toBe(true);

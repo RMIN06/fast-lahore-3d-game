@@ -653,6 +653,8 @@ const {
   door: DOOR,
 } = details.lod;
 
+/** Hangs so high that the pane over a shut door shows it. */
+const HIGH = new Set<FurnitureKind>(['fan_ceiling', 'projector', 'wall_clock']);
 /** Seen through a door, the full model is only worth it close by (m). */
 const NEAR_OTHER = 7;
 /** Furniture of other floors and of the next block is drawn up to here (m). */
@@ -1033,7 +1035,7 @@ export class FurnitureField {
 
   /** The same for somebody inside: what stands in the rooms that show from there, on every floor. */
   private scanSeen(view: Viewpoint, around: Around): void {
-    for (const [, scope] of this.scopes) {
+    for (const scope of this.scopes.values()) {
       const { buildingId, floorId } = scope;
       if (!buildingId || !floorId || !around.floorShows(buildingId, floorId))
         continue;
@@ -1041,8 +1043,12 @@ export class FurnitureField {
       const here = buildingId === view.buildingId && floorId === view.floorId;
       for (let i = scope.from; i < scope.to; i += 1) {
         const cell = this.cells[i]!;
-        if (cell >= 0 && !around.shows(buildingId, floorId, cell)) continue;
         const item = this.items[i]!;
+        if (
+          cell >= 0 &&
+          !around.shows(buildingId, floorId, cell, HIGH.has(item.model))
+        )
+          continue;
         if (this.hidden.has(item.model)) continue;
         if (gaps.size && isAway(item)) continue;
         const d = Math.hypot(

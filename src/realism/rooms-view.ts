@@ -56,6 +56,10 @@ export function flatOf(
 const WALLS_ORDER = -2,
   FLATS_ORDER = -1;
 const PARTS = ['core', 'rooms', 'upper', 'link'] as const;
+const wholeFloor = ({ pieces }: FloorView) => {
+  for (let i = 0; i < pieces.length; i += 1)
+    pieces[i]!.mesh.geometry.setDrawRange(0, Infinity);
+};
 /** Work on a floor nobody sees yet, for each frame (ms); one room can take longer. */
 const SLICE = 3;
 
@@ -314,41 +318,45 @@ export class BlockView {
    * `hide` keeps what it hides until the picture is drawn; `whole` brings the rest back.
    */
   narrow(own: Outlook, hide: (o: THREE.Object3D) => void): void {
-    const { buildingId } = this.layout;
-    for (const [floorId, view] of this.floors) {
-      const first = own.firstOf(buildingId, floorId);
-      if (first < 0) continue;
-      this.own = own;
-      this.first = first;
-      let any = false;
-      for (let i = view.model.cells - 1; i >= 0 && !any; i -= 1)
-        any = own.seenAt(first + i);
-      if (!any) {
-        for (const name of PARTS) hide(view.parts[name]);
-        continue;
-      }
-      for (let i = 0; i < view.pieces.length; i += 1) {
-        const { mesh, ranges } = view.pieces[i]!;
-        if (!mesh.visible || !mesh.parent!.visible) continue;
-        if (ranges.pick(this.shows))
-          mesh.geometry.setDrawRange(ranges.from, ranges.count);
-        else hide(mesh);
-      }
-    }
+    this.own = own;
+    this.hide = hide;
+    this.floors.forEach(this.narrowFloor);
     this.narrowed = true;
   }
+
+  // Kept and not made anew: this runs in every picture.
+  private readonly narrowFloor = (view: FloorView, floorId: string) => {
+    const own = this.own!,
+      hide = this.hide!,
+      first = own.firstOf(this.layout.buildingId, floorId);
+    if (first < 0) return;
+    this.first = first;
+    let any = false;
+    for (let i = view.model.cells - 1; i >= 0 && !any; i -= 1)
+      any = own.seenAt(first + i);
+    if (!any) {
+      for (let i = 0; i < PARTS.length; i += 1) hide(view.parts[PARTS[i]!]);
+      return;
+    }
+    for (let i = 0; i < view.pieces.length; i += 1) {
+      const { mesh, ranges } = view.pieces[i]!;
+      if (!mesh.visible || !mesh.parent!.visible) continue;
+      if (ranges.pick(this.shows))
+        mesh.geometry.setDrawRange(ranges.from, ranges.count);
+      else hide(mesh);
+    }
+  };
 
   /** Every room is drawn again, for mirrors and photographs. */
   whole(): void {
     if (!this.narrowed) return;
     this.narrowed = false;
-    for (const { pieces } of this.floors.values())
-      for (let i = 0; i < pieces.length; i += 1)
-        pieces[i]!.mesh.geometry.setDrawRange(0, Infinity);
+    this.floors.forEach(wholeFloor);
   }
 
   private narrowed = false;
   private own?: Outlook;
+  private hide?: (o: THREE.Object3D) => void;
   private first = 0;
   private readonly shows = (cell: number) =>
     this.own!.seenAt(this.first + cell);

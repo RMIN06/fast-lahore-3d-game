@@ -49,7 +49,7 @@ export function seesHall(
 }
 
 /** Is this wooden door quite shut, so that only the pane over it lets one look in? Set by Fixtures. */
-export const leaves = { shut: (_id: string): boolean => false };
+export const leaves: { shut: (id: string) => boolean } = { shut: () => false };
 
 /** Black frame round clear glass, or one frosted sheet with a long steel handle. */
 export type GlassLook = 'clear' | 'frosted';

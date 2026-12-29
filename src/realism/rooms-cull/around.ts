@@ -40,20 +40,27 @@ export class Around {
     this.own = undefined;
   }
 
-  /** Can what stands in this cell show? Not through the pane over a shut door. */
-  shows(buildingId: string, floorId: string, cell: number): boolean {
+  /** Can what is in this cell show? Through the pane over a shut door only what hangs `high`. */
+  shows(
+    buildingId: string,
+    floorId: string,
+    cell: number,
+    high = false,
+  ): boolean {
     const first = this.own?.firstOf(buildingId, floorId) ?? -1;
-    return first >= 0 && this.shown[first + cell] === 1;
+    if (first < 0) return false;
+    const how = this.shown[first + cell]!;
+    return how === 1 || (high && how === 2);
   }
 
-  /** Does anything of this floor show? */
+  /** Does anything of this floor show, if only through a pane? */
   floorShows(buildingId: string, floorId: string): boolean {
     const { own } = this;
     if (!own) return false;
     const first = own.firstOf(buildingId, floorId);
     if (first < 0) return false;
     for (let i = own.cellsOf(first) - 1; i >= 0; i -= 1)
-      if (this.shown[first + i] === 1) return true;
+      if (this.shown[first + i]) return true;
     return false;
   }
 }
