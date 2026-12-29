@@ -44,6 +44,10 @@ test('only the map while one walks; parts come, stay and go; Tab calls all back'
   expect(box.y + box.height).toBeGreaterThan(720 - 40);
   expect(box.width).toBeGreaterThan(box.height * 1.3);
 
+  // The first look: once the campus and its people stand, everything is shown.
+  await expect
+    .poll(() => seen(page, '.hud-time'), { timeout: 60_000 })
+    .toBe(true);
   // The first look is over: nothing but the map.
   const parts = [
     '.hud-time',
@@ -68,7 +72,8 @@ test('only the map while one walks; parts come, stay and go; Tab calls all back'
   await page.keyboard.down('Tab');
   for (const p of parts) await expect.poll(() => seen(page, p), p).toBe(true);
   await expect(page.getByTestId('hud-clock')).toHaveText(/^\w{3} \d\d:\d\d$/);
-  await expect(page.getByTestId('hud-location')).toHaveText('Gate-5');
+  // A student of computer science begins before the CBD.
+  await expect(page.getByTestId('hud-location')).toHaveText('CBD gardens');
   await page.screenshot({ path: 'test-results/hud-all.png' });
   await page.keyboard.up('Tab');
   await expect

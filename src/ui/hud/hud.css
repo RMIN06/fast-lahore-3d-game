@@ -112,6 +112,11 @@
   top: var(--hud-edge);
   left: var(--hud-edge);
 }
+/* A game outside has its plate in that corner: the bars stand over the map instead. */
+:root:has(.world-plate) .hud-meters {
+  top: auto;
+  bottom: calc(var(--over-map) + 204px);
+}
 .meter {
   --c: var(--paper-white);
   --from-x: -8px;
