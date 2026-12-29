@@ -30,7 +30,9 @@ import {
 } from '../sports/commentary-setup';
 import { CHOICES, Commentary, shotSlot } from './commentary';
 import { Asking } from './asking';
-import { Bodies, CLAY, MOTIONS, runLeft } from './bodies';
+import { Bodies, CLAY, GRASS, MOTIONS, runLeft } from './bodies';
+import { Fans } from './fans';
+import { breaksAfter } from './moves';
 import { Lens, TAKE } from './camera';
 import type { Choice } from './commentary';
 import { Entrance } from './entrance';
@@ -136,7 +138,9 @@ import {
   verdict,
 } from './match';
 import type { Match, Side } from './match';
-import { isNight, lightOf, lightRow, lightUp } from './night';
+import { isNight, lightOf, lightsAlone, lightUp } from './night';
+import { Grass } from './grass';
+import { Moments } from './moments';
 import type { Light } from './night';
 import { BOWLERS, THEM, US } from './people';
 import type { Batter, Bowler } from './people';
@@ -184,8 +188,7 @@ const QUICK = 0.45;
 const SHOWN = 0.7;
 /** The wave after a hit (s). */
 const WAVE = 0.32;
-const GRASS = 0x6f7a3c,
-  CHALK = 0xf2efe6;
+const CHALK = 0xf2efe6;
 /** The bat may be this far short of the line, with a hand's breadth more (m). */
 const SHORT = 0.9;
 /** Seconds to find the mouse again after the pause. */
@@ -342,7 +345,10 @@ export class Cricket implements Session {
   private readonly streak: Streak;
   private readonly wickets: Debris[] = [];
   private readonly pitch: Pitch;
+  private readonly grass: Grass;
   readonly bodies: Bodies;
+  /** The people round the ground. */
+  readonly crowd: Fans;
   private readonly lens = new Lens(this);
   protected readonly announcer = new Announcer(this);
   readonly asking = new Asking(this);
@@ -376,7 +382,7 @@ export class Cricket implements Session {
     this.editor = new FieldEditor(this.ground);
     this.fetchVoices();
     stage.hidePlayer();
-    stage.watch('cricket');
+    this.crowd = stage.crowd = new Fans(stage.root, court, shop);
     stage.equip('cricket', () => {
       const m = this.match;
       if (!m) return { left: '0/0', line: 'Overs 0.0' };
@@ -414,6 +420,7 @@ export class Cricket implements Session {
       'cricket-bricks',
     );
     this.pitch = new Pitch(stage, this.ground);
+    this.grass = new Grass(stage, this.ground);
     for (const end of [-1, 1]) {
       const w = shop.wicket(CRICKET.drawn.stumpGap);
       stage.p(end * half, 0, 0, w.group.position);
@@ -614,10 +621,14 @@ export class Cricket implements Session {
   }
   /** The lights to choose from; none before they are joined. */
   private get lights() {
-    return JOINED.light ? lightRow(isNight()) : [];
+    return JOINED.light ? lightsAlone(isNight()) : [];
   }
   private get light(): Light {
-    return lightOf(this.chosen.light, isNight());
+    const night = isNight();
+    // Friends have three lights to choose from, and those stay theirs.
+    return this.glides
+      ? lightOf(this.chosen.light, night)
+      : lightOf(this.chosen.light, night, lightsAlone(night));
   }
   protected lamps() {
     if (!JOINED.light) return;
@@ -1146,6 +1157,8 @@ export class Cricket implements Session {
     });
     this.dress();
     this.wickets.forEach((w) => w.reset());
+    this.falls = this.taker = undefined;
+    this.moments.stop();
     this.carried = true;
     this.off.set(0, 0, 0);
     this.streak.clear();
@@ -1339,7 +1352,11 @@ export class Cricket implements Session {
     const d =
       this.phase === 'review'
         ? this.asking.slow(dt)
-        : dt * (this.phase === 'replay' ? SLOW : 1);
+        : this.phase === 'replay'
+          ? dt * SLOW
+          : this.slowly && (this.phase === 'play' || this.phase === 'result')
+            ? this.moments.step(dt, this.play, this.ground.crease)
+            : dt;
     this.noise(dt);
     this.talk.update(dt);
     this.steer(dt);
@@ -1418,6 +1435,11 @@ export class Cricket implements Session {
     }
     if (this.done) return;
     this.bodies.update(d);
+    const { falls } = this;
+    if (falls && this.clock >= falls.at) {
+      this.falls = undefined;
+      this.breakWicket(falls.end, falls.line, false);
+    }
     for (const w of this.wickets) w.update(d);
     this.stage.update(d, this.shown.position);
     if (!this.bodies.geared)
@@ -1428,6 +1450,16 @@ export class Cricket implements Session {
     else this.lens.film(dt);
     this.tell(dt);
   }
+  /** Only for whoever plays alone, and who does not mind such pictures. */
+  private get slowly() {
+    return !this.glides && !this.calm;
+  }
+  private readonly calm =
+    globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ??
+    false;
+  readonly moments = new Moments();
+  /** Where the last catch or run-out was (m along and across the pitch). */
+  readonly scene = { x: 0, z: 0 };
   /** Seconds until the next piece of the crowd's hum. */
   private humAt = 0;
   /** How excited they are just now, 0..1; a boundary lifts it, it sinks slowly. */
@@ -1450,6 +1482,8 @@ export class Cricket implements Session {
       // They hush a little for the loudspeakers.
       strength:
         CROWD *
+        // The whole ground holds its breath.
+        (this.moments.now ? 0.35 : 1) *
         clamp(0.5 + close + run + this.heat * 0.4, 0, 1) *
         (this.talk.busy ? 0.5 : 1),
     });
@@ -1784,6 +1818,8 @@ export class Cricket implements Session {
             CHALK,
           );
         }
+        // Up and away: some of them are on their feet already.
+        if (live && s.sure === 6 && this.weBat) this.crowd.hopes();
         // A clean one: they know it at once.
         if (live && s.grade === 'perfect' && s.shot !== 'block')
           this.roar('crowd-ooh', 0.5, 0.15);
@@ -1799,23 +1835,45 @@ export class Cricket implements Session {
         }
         break;
       case 'stumps':
+        this.scene.x = e.end * this.ground.crease;
+        this.scene.z = 0.9;
         if (live && e.end === -1)
           stage.sound('cricket-appeal', where, { delay: 0.1 });
-        this.breakWicket(e.end, e.line, play.done === undefined && e.end === 1);
+        {
+          const hard = play.done === undefined && e.end === 1;
+          // With the ball in his hands he still has to get down to the bails.
+          const later =
+            this.taker && breaksAfter(this.bodies.plays(this.taker));
+          if (later)
+            this.falls = {
+              at: play.t + later,
+              end: e.end,
+              line: e.line,
+            };
+          else this.breakWicket(e.end, e.line, hard);
+        }
+        break;
+      case 'run':
+      case 'back':
+        this.bodies.calls(e.type === 'run');
         break;
       case 'pick':
         if (play.steers(e.man) && this.claims !== this.bodies.men[e.man])
           this.bodies.grabs(this.bodies.men[e.man]!, e.air);
         stage.sound('ball-catch', where, { strength: 0.7 });
-        if (e.dive) this.scrapes(where, 0.9, GRASS);
+        this.scene.x = ball.x;
+        this.scene.z = ball.z;
+        if (e.dive && !e.air) this.scrapes(where, 0.7, GRASS);
         // A ball out of the air: the whole ground holds its breath.
         if (live && e.air) this.lens.jolt(0.6);
         break;
       case 'take':
         stage.sound('ball-catch', where, { strength: 0.7 });
+        this.taker = this.bodies.men[e.man];
         break;
       case 'spill':
         stage.sound('ball-catch', where, { strength: 0.5 });
+        this.bodies.drops(e.man);
         if (live) {
           this.word = 'Dropped!';
           this.talk.say('dropped', { now: true });
@@ -1880,6 +1938,10 @@ export class Cricket implements Session {
     else if (speed > 2.5)
       stage.dust.crumbs(p.x, stage.court.y, p.z, 0.35, GRASS, ctx.random);
   }
+  /** Who has taken the last throw. */
+  private taker: Athlete | undefined;
+  /** A wicket that is about to be broken by hand. */
+  private falls: { at: number; end: 1 | -1; line: number } | undefined;
   private breakWicket(end: 1 | -1, line: number, hard: boolean) {
     const { stage, ctx } = this;
     const w = this.wickets[end === 1 ? 1 : 0]!;
@@ -1998,7 +2060,11 @@ export class Cricket implements Session {
     this.wait = (real.out ? 3.2 : real.boundary ? 2.8 : 1.5) - known;
     this.skipAt = this.wait - 0.3;
     this.calls = '';
-    if (good !== undefined) stage.crowd?.react(good ? 0 : 1, true);
+    if (good !== undefined)
+      this.crowd.cheers(
+        real.out ? 'wicket' : real.boundary === 6 ? 'six' : 'four',
+        good ? 0 : 1,
+      );
     else if (real.runs) stage.crowd?.react(batting ? 0 : 1);
     const { umpire } = this.bodies;
     this.bodies.sighs = !real.out && d.stroke?.grade === 'miss';
@@ -2044,11 +2110,16 @@ export class Cricket implements Session {
     this.replayed = true;
     const old = this.play;
     // A run out is worth seeing at its end, everything else at the bat.
+    const { out, by } = old.done ?? {};
+    const far = out === 'caught' && by !== 'keeper';
     this.rewind(
       'replay',
-      old.done?.out === 'runout'
-        ? Math.max(0, old.t - 1.4)
-        : old.plan.bat - 0.4,
+      out === 'runout'
+        ? Math.max(0, old.t - 1.1)
+        : far
+          ? // A catch in the field: him, not the bat.
+            Math.max(old.plan.bat - 0.4, old.t - 0.95)
+          : old.plan.bat - 0.4,
     );
     this.wait = old.done?.boundary ? 3.4 : 3;
     this.lens.view(at, look);
@@ -2089,6 +2160,7 @@ export class Cricket implements Session {
         tone: won === 'you' ? 'good' : won ? 'bad' : 'plain',
       };
       this.phase = 'end';
+      this.crowd.empties(0.5);
       this.talk.say(won === 'you' ? 'won' : won ? 'lost' : 'tie', {
         now: true,
       });
@@ -2100,6 +2172,8 @@ export class Cricket implements Session {
       if (won === 'you') playSound('duff-win', { delay: 0.6 });
     } else if (inningsOver(m)) {
       const i = now(m);
+      // Some have only come for the first half.
+      this.crowd.empties(0.18);
       const { teams } = this;
       const other = i.side === 'you' ? 'them' : 'you';
       const next = i.side === 'you' ? 'Now you bowl.' : 'Now you bat.';
@@ -2589,6 +2663,8 @@ export class Cricket implements Session {
       m.material.dispose();
     }
     this.pitch.dispose();
+    this.grass.dispose();
+    this.crowd.dispose();
     this.stage.dispose();
   }
 }

@@ -959,6 +959,14 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **The last night, second cut:** the same story and texts, about ten seconds shorter. The camera has a weight (a spring without swinging) and is in the movement right after a cut. The messages are on a phone. The film ends in the eyes of the player and its bars open into play, without black.
 - **The last night is never lost to a slow computer:** it waits as long as the walking map is being made (up to four minutes; before, 25 seconds) and asks up to six times for its file. It is given up only when there is no place for it.
 
+## Cricket: bodies, crowd, evening — 2026-12-29
+
+- **Pictures only.** Who reaches a ball, who holds it and who is out is decided as before (`play.ts`). `moves.ts` chooses the move that fits: a catch low, high, over the shoulder or at full stretch to three sides, a stop headlong or sliding, a ball that jumps out of the hands. One small change in the logic: a man who dropped a ball cannot pick it up in the same instant (0.55 s), which was the time he needed already for the next try.
+- **The keeper breaks the wicket by hand** when somebody runs for his end: the bails fly 0.15 s after the catch. The decision still falls at the catch.
+- **Three moments are slow** (`moments.ts`): a clean six at the bat, a catch at full stretch, a run-out by a step. Only for whoever plays alone; with friends the clock is one for all. Not with "reduced motion". It does not give away whether the catch is held.
+- **By day a match alone begins in the late afternoon** (16:02, sun between long shadows, lamps on). Later the trees put the whole ground into the shade. "As outside" and the night are still there, and friends keep their three lights.
+- **The front row has chairs.** People get up at a six (nine of ten), at a wicket (six) and at a four (a third), some early and some late. Between the balls some wave, look at the phone or walk over to others. After the first half and at the end some go home along the rope; they stop at the last group, because behind them is the wall.
+- **The mown stripes are one see-through sheet** over the grass of the campus (`grass.ts`): one draw call, no texture.
 ## Menus of the campus: glass, tiles, one step back — 2026-12-29
 
 - **The blue side with the seam belongs to the ground games now.** All other menus are rounded cards in the colours of `src/ui/look.css`. Marigold is the one next step and the focus, rose is the way, white is what is chosen. `src/ui/side.ts` knows both families, so a card never counts as the side of a match.
