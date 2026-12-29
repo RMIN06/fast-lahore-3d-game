@@ -6,7 +6,16 @@ import { Robot } from '../sports/robot';
 import { PaperThrow, SHEETS } from './paperthrow';
 import { classroomOf } from './room';
 import { campus, layouts, roomContext } from './testing';
-import { EYES, Flight, TERMINAL_SPEED, RADIUS, fly, toss } from './throw';
+import {
+  EYES,
+  Flight,
+  TERMINAL_SPEED,
+  RADIUS,
+  fly,
+  missWord,
+  passing,
+  toss,
+} from './throw';
 import type { Air } from './throw';
 import { touches } from './targets';
 
@@ -253,4 +262,27 @@ test('30 and 60 pictures per second throw the same', () => {
     }
   expect(bins).toBeGreaterThan(0);
   game.dispose();
+});
+
+test('a miss says where the ball went past, seen from the chair', () => {
+  // The chair at z = 6, the target 4 m ahead of it.
+  const from = { x: 0, z: 6 },
+    t = { x: 0, y: 0.5, z: 2, r: 0.16 };
+  const say = (x: number, y: number, z: number) =>
+    missWord(from, t, { x, y, z });
+  expect(say(0.2, 0.5, 2)).toBe('So close!');
+  expect(say(0.8, 0.5, 2)).toBe('Right of it');
+  expect(say(-0.8, 0.5, 2)).toBe('Left of it');
+  expect(say(0, 0.05, 3.4)).toBe('Too short');
+  expect(say(0, 0.6, 0.9)).toBe('Too far');
+  expect(say(0, 1.6, 2)).toBe('Too high');
+  // A throw to the side of the room: left and right turn with the eyes.
+  expect(missWord(from, { ...t, x: 4, z: 6 }, { x: 4, y: 0.5, z: 7 })).toBe(
+    'Right of it',
+  );
+  const near = { x: 0, y: 0, z: 0 };
+  expect(
+    passing({ x: -1, y: 0.5, z: 2 }, { x: 1, y: 0.5, z: 2 }, t, near),
+  ).toBeCloseTo(0);
+  expect(near.x).toBeCloseTo(0);
 });
