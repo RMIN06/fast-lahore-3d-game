@@ -17,6 +17,11 @@ const at = new Vector3(),
   look = new Vector3(),
   ball = new Vector3();
 
+/** From this height only somebody near hides a catch at the rope (m). */
+const OVER = 4.6;
+/** Steps to the side the camera may take for it (m). */
+const ASIDE = [0, 1.4, -1.4, 2.8, -2.8, 4.2, -4.2] as const;
+
 /** The camera of the broadcast: behind the bowler's stumps, above the ground (m). */
 const TV = { back: 15, high: 6.4, fov: 26, frame: 8.5 };
 
@@ -159,6 +164,37 @@ export class Lens {
     stage.p(end * (ground.crease + 0.5), -5.2, 0.8, from);
     stage.p(end * (ground.crease - 0.2), 0.5, 0.62, to);
   }
+  /** How far to the side the camera went for this catch (m). */
+  private aside: number | undefined;
+  /** The smallest step to the side from which nobody stands before the catcher. */
+  private freeSight(from: Vector3, to: Vector3, high: number): number {
+    const { stage, play } = this.g;
+    const far = Math.hypot(to.x - from.x, to.z - from.z);
+    const catcher = this.g.bodies.men[play.chaser];
+    let best = 0,
+      least = Infinity;
+    for (const step of ASIDE) {
+      const x = from.x + ((to.z - from.z) / far) * step,
+        z = from.z - ((to.x - from.x) / far) * step;
+      const dx = to.x - x,
+        dz = to.z - z,
+        l = Math.hypot(dx, dz);
+      let hides = 0;
+      for (const who of stage.athletes) {
+        if (who === catcher || !who.root.visible) continue;
+        const k = ((who.at.x - x) * dx + (who.at.z - z) * dz) / (l * l);
+        if (k < 0.02 || k > 0.96) continue;
+        const beside = Math.abs((who.at.x - x) * dz - (who.at.z - z) * dx) / l;
+        if (beside < 0.9 && high * (1 - k) + 0.3 * k < 2) hides += 1;
+      }
+      const cost = hides * 10 + Math.abs(step);
+      if (cost < least) {
+        least = cost;
+        best = step;
+      }
+    }
+    return best;
+  }
   /** The place of a run-out that is just coming. */
   private atLine = false;
 
@@ -233,6 +269,7 @@ export class Lens {
     if (this.g.taking) return stage.film(dt, at, look, 46, 4, 4);
     const s = play.stroke;
     const moment = this.g.moments.now;
+    if (moment !== 'catch') this.aside = undefined;
     if (moment !== 'runout' && this.atLine) {
       this.atLine = false;
       this.cutIn = 0.001;
@@ -330,6 +367,10 @@ export class Lens {
           // Quickly nearer, without a cut: him, the ball and the ground under it.
           fov = clamp((2 * Math.atan(2.4 / far)) / DEG, 9, 30);
           gaze = 12;
+          this.aside ??= this.freeSight(at, look, under ? 3.1 : OVER);
+          at.y = stage.court.y + (under ? 3.1 : OVER);
+          at.x += ((look.z - at.z) / far) * this.aside;
+          at.z -= ((look.x - at.x) / far) * this.aside;
         }
         if (this.cutIn < 99 && this.cutIn > 0) {
           this.cutIn = -1;

@@ -2160,6 +2160,7 @@ export class Cricket implements Session {
         tone: won === 'you' ? 'good' : won ? 'bad' : 'plain',
       };
       this.phase = 'end';
+      this.crowd.empties(0.5);
       this.talk.say(won === 'you' ? 'won' : won ? 'lost' : 'tie', {
         now: true,
       });
@@ -2171,6 +2172,8 @@ export class Cricket implements Session {
       if (won === 'you') playSound('duff-win', { delay: 0.6 });
     } else if (inningsOver(m)) {
       const i = now(m);
+      // Some have only come for the first half.
+      this.crowd.empties(0.18);
       const { teams } = this;
       const other = i.side === 'you' ? 'them' : 'you';
       const next = i.side === 'you' ? 'Now you bowl.' : 'Now you bat.';

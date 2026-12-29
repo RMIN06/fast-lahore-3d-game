@@ -59,7 +59,7 @@ test('whoever plays alone by day begins in the late afternoon', () => {
   expect(lightOf(undefined, false, row)).toBe('evening');
   expect(lightOf('outside', false, row)).toBe('outside');
   expect(lightsAlone(true)).toEqual(lightRow(true));
-  // The sun is low but up, and the lamps glare already.
+  // Shadows twice as long as people, sun between them, and the lamps glare already.
   gameClock.minutes = noon;
   const root = new Group(),
     before = state();
@@ -67,8 +67,8 @@ test('whoever plays alone by day begins in the late afternoon', () => {
   expect(skyMinutes()).toBe(EVENING);
   expect(isNight(skyMinutes())).toBe(false);
   const { direction } = skyAt(EVENING);
-  expect(direction[1]).toBeGreaterThan(0.12);
-  expect(direction[1]).toBeLessThan(0.3);
+  expect(direction[1]).toBeGreaterThan(0.3);
+  expect(direction[1]).toBeLessThan(0.5);
   expect(root.children.length).toBe(1);
   undo();
   expect(state()).toEqual(before);

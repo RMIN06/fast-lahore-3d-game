@@ -24,10 +24,16 @@ export type Light = 'evening' | 'dark' | 'lit' | 'outside';
 
 /** Hour of a night match that is played by day: the sky is black, the stars are out. */
 export const NIGHT = 21 * 60;
-/** An hour before sunset: gold light, long shadows, and the lamps are just on. */
-export const EVENING = 17 * 60 + 14;
+/**
+ * Late in the afternoon: gold light on the trees and houses, their long shadows
+ * over the grass with some sun between them. Later than this the whole ground
+ * lies in the shade.
+ */
+export const EVENING = 16 * 60 + 2;
 /** How bright the ground gets. White paint in the midday sun is about 1.6 on this scale. */
 const STRENGTH = 0.85;
+/** The lamps are on already then, and lift the players out of the shade. */
+const EARLY = 0.26;
 /**
  * Height of the one lamp (m) and the cosine at the edge of its beam: from up there the light is even over
  * the ground, half gone 25 m behind the boundary and dark after 60 m.
@@ -190,31 +196,31 @@ export function lightUp(
     undo.push(
       pretendNow({ minutes: night ? gameClock.minutes : NIGHT, hold: true }),
     );
-  if (light === 'lit') {
+  if (light === 'lit' || light === 'evening') {
+    const strength = light === 'lit' ? STRENGTH : EARLY;
     const [x, z, r] = lightCircle(ground);
     const { uTorch, uTorchDir, uTorchShade, uFlood } = air;
     const was = [uTorch.value.clone(), uTorchDir.value.clone()] as const,
       shade = uTorchShade.value;
-    uTorch.value.set(x, HIGH, z, STRENGTH / TAKEN);
+    uTorch.value.set(x, HIGH, z, strength / TAKEN);
     uTorchDir.value.set(0, -1, 0, BEAM);
     uTorchShade.value = -AROUND;
-    uFlood.value.set(x, z, r, STRENGTH);
+    uFlood.value.set(x, z, r, strength);
     undo.push(() => {
       uTorch.value.copy(was[0]);
       uTorchDir.value.copy(was[1]);
       uTorchShade.value = shade;
       uFlood.value.set(0, 0, 0, 0);
     });
-  }
-  if (root && (light === 'lit' || light === 'evening')) {
-    const [x, z] = lightCircle(ground);
-    const m = glare(mastHeads(x, z));
-    root.add(m);
-    undo.push(() => {
-      m.removeFromParent();
-      m.geometry.dispose();
-      (m.material as ShaderMaterial).dispose();
-    });
+    if (root) {
+      const m = glare(mastHeads(x, z));
+      root.add(m);
+      undo.push(() => {
+        m.removeFromParent();
+        m.geometry.dispose();
+        (m.material as ShaderMaterial).dispose();
+      });
+    }
   }
   const back = () => {
     if (last === back) last = undefined;

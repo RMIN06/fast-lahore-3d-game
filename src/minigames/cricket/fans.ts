@@ -89,6 +89,8 @@ interface More {
   /** Where he walks to, and how far he has come (m); back again after a talk. */
   way?: { x: number; z: number; far: number; gone: number; back: boolean };
   rests: number;
+  /** Seconds before he sets off. */
+  waits?: number;
 }
 
 export class Fans extends Watchers {
@@ -119,6 +121,33 @@ export class Fans extends Watchers {
     for (const w of this.people)
       if (w.fan === 0 && w.place.seat !== undefined && w.habit < 0.3)
         this.of(w).stands = 3.2;
+  }
+
+  /**
+   * It is over, or as good as over: some of those who stand have seen enough and
+   * go home along the rope, behind the others.
+   */
+  empties(share: number) {
+    let n = 0;
+    for (const w of this.people) {
+      if (w.place.seat !== undefined || (w.habit * 9.1) % 1 > share) continue;
+      const m = this.of(w);
+      if (m.way) continue;
+      const to = this.friendOf(w, true);
+      if (!to) continue;
+      // Everybody stops a step before the one who went first.
+      const k = Math.max(0.2, 1 - (n++ * 0.8) / to.far);
+      m.way = {
+        x: w.place.x + (to.x - w.place.x) * k,
+        z: w.place.z + (to.z - w.place.z) * k,
+        far: to.far * k,
+        gone: 0,
+        back: false,
+      };
+      // Not all on the same beat.
+      m.rests = Infinity;
+      m.waits = 0.6 + ((w.habit * 13.7) % 1) * 5;
+    }
   }
 
   private of(w: Watcher): More {
@@ -186,6 +215,7 @@ export class Fans extends Watchers {
       m.way = { ...to, gone: 0, back: false };
     }
     const { way } = m;
+    if (m.waits && (m.waits = Math.max(0, m.waits - dt))) return;
     if (way.gone >= way.far) {
       input.activity = 'talk';
       if ((m.rests -= dt) > 0) return;
@@ -215,11 +245,12 @@ export class Fans extends Watchers {
     input.distance = step;
     input.act = undefined;
     input.activity = 'none';
-    if (arrives) m.rests = 7 + w.habit * 8;
+    // Whoever goes home does not come back.
+    if (arrives && m.rests < Infinity) m.rests = 7 + w.habit * 8;
   }
 
-  /** A place behind the nearest other group on the same side of the ground. */
-  private friendOf(w: Watcher) {
+  /** A place behind the nearest other group on the same side of the ground, or the farthest. */
+  private friendOf(w: Watcher, farthest = false) {
     let best: { x: number; z: number; far: number } | undefined;
     const behind = 0.9;
     for (const o of this.people) {
@@ -230,7 +261,8 @@ export class Fans extends Watchers {
       const x = p.x + Math.sin(p.yaw) * behind,
         z = p.z + Math.cos(p.yaw) * behind;
       const far = Math.hypot(x - w.place.x, z - w.place.z);
-      if (far < 26 && (!best || far < best.far)) best = { x, z, far };
+      if (far < (farthest ? 60 : 26) && (!best || far < best.far !== farthest))
+        best = { x, z, far };
     }
     return best;
   }
