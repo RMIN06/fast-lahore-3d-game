@@ -143,10 +143,10 @@ export const drapes = { still: false };
 const RATE = 10,
   DAMP = 0.38;
 /** A leg that moves at 1 m/s leaves the cloth so far behind (m). */
-const LEG = 0.016;
+const LEG = 0.028;
 /** Air at 1 m/s takes it along so far, and never further than `BLOWN` (m). */
-const DRAG = 0.011,
-  BLOWN = 0.034;
+const DRAG = 0.016,
+  BLOWN = 0.05;
 /** A turn of 1 rad/s opens a hem so far (m). */
 const OPENS = 0.004;
 const STEP = 1 / 90;

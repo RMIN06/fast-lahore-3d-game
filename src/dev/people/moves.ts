@@ -15,6 +15,9 @@ import { RUN_FROM, WALK_FROM } from '../../systems/character';
 import { Players } from '../../minigames/sports/players';
 import { Athlete } from '../../minigames/sports/athlete';
 import { extra, prepare } from './moves-extra';
+import { actFor } from '../../realism/acts';
+import type { ActName } from '../../realism/acts';
+import type { ClipSet } from '../../realism/people-clips';
 import { Track, TRACKS } from './tracks';
 import { breeze, drapes } from '../../realism/people-cloth';
 
@@ -114,7 +117,10 @@ if (params.get('as') === 'athlete') {
   rig.forceLevel = 0;
   scene.add((body = rig.group));
   prepare(scene, params, rig);
-  ready = () => rig.ready;
+  // Reach in on purpose, as the viewer does: the strip waits until the act is loaded.
+  const act = params.get('act')?.split(',')[0] as ActName | undefined;
+  const inner = rig as unknown as { clips: ClipSet };
+  ready = () => rig.ready && (!act || !!actFor(act, inner.clips));
   let last = [0, 0];
   let speed = 0;
   move = (t) => {
@@ -175,6 +181,8 @@ const frame = () => {
     requestAnimationFrame(frame);
     return;
   }
+  // Seen once before anything moves: until then a figure counts as far away.
+  if (!time) shoot(0);
   if (params.has('play')) {
     move((time += dt));
     shoot(0);
