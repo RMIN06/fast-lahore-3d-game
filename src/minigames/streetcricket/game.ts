@@ -33,6 +33,8 @@ import { lookSpeed } from '../../state/look-speed';
 import { aimWithMouse, freeMouse } from '../../state/mouse-lock';
 import type { Venue } from '../venue';
 import { streetKeys } from './keys';
+import { AGAIN_HINT } from '../../ui/world/again';
+import { ownBest } from '../world/best';
 import {
   count,
   finished,
@@ -1050,12 +1052,14 @@ export class StreetSession implements Session {
     };
   }
 
+  private made?: MiniGameResult;
   result(): MiniGameResult | undefined {
     if (this.phase !== 'done') return undefined;
-    return {
+    return (this.made ??= {
       summary: verdict(this.roundsWon, this.total),
       score: { rounds: this.roundsWon, runs: this.total },
-    };
+      details: [ownBest('streetcricket', this.total, 'runs'), AGAIN_HINT],
+    });
   }
 
   dispose() {
