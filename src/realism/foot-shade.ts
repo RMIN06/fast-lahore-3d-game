@@ -24,7 +24,7 @@ export interface FootMap {
   z: number;
   wide: number;
   deep: number;
-  data: Uint8Array;
+  data: Uint8Array<ArrayBuffer>;
 }
 
 type Point = readonly [number, number];
