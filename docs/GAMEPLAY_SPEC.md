@@ -49,7 +49,7 @@ Controls live in one table in `src/systems/input-map.ts`, layered by context (ex
 - Night: very few NPCs (guards, a few late students), cafes closed.
 
 ## 5. HUD and phone
-- HUD: crosshair/dot (first person), interaction prompt, time and weekday, small compass, active task line.
+- HUD: walking about, only the small map (lower left) and the dot in the middle. Health, stamina, confidence, DC notices, news, task and place come when they change and go again; what E does stands beside the middle. Holding Tab shows everything, with day, time and direction. New parts write to `src/ui/hud/store.ts` (`tell`, `setStamina`, `setHunt`).
 - Phone (P): **Map** (current position, block labels), **Timetable** (generated class schedule for the player's department), **Messages** (friend NPCs invite you to meet), **Tasks** (list of available/active tasks), **Settings shortcut**.
 
 ## 6. Tasks (all data-driven in `data/tasks.json`)
