@@ -89,6 +89,12 @@ import { lookSpeed } from '../state/look-speed';
 const MAX_PITCH = 1.45;
 /** The ray of the arm stops so far before a wall (m). */
 const ARM_MARGIN = 0.25;
+/** Scratch of the camera: where it looks, the way back, to the right, the head and the shoulder. */
+const lookWay: Vec3 = [0, 0, 0],
+  armWay: Vec3 = [0, 0, 0],
+  aside: Vec3 = [0, 0, 0],
+  head: Vec3 = [0, 0, 0],
+  pivot: Vec3 = [0, 0, 0];
 /** Overlays that pause game time while open. */
 
 interface Sim {
@@ -700,12 +706,13 @@ export function PlayerRig() {
       // On a planted foot the body already comes round to where the keys want to go.
       const sin = Math.sin(look.current.yaw),
         cos = Math.cos(look.current.yaw);
-      const to = s.player.walk.planting
+      const planted = s.player.walk.planting;
+      const to = planted
         ? Math.atan2(sin * forward - cos * right, cos * forward + sin * right)
         : way;
       bodyYaw.current = pace
         ? towards(bodyYaw.current, way, delta)
-        : faceWay(bodyYaw.current, to, delta);
+        : faceWay(bodyYaw.current, to, delta, planted);
     } else if (current === 'first') bodyYaw.current = look.current.yaw;
     else if (arrowTurn.turning)
       bodyYaw.current = towards(bodyYaw.current, look.current.yaw, delta);
@@ -771,15 +778,17 @@ export function PlayerRig() {
         camera.rotation.set(pitch, yaw, 0);
       } else {
         // Shoulder-follow spring arm that shortens before hitting walls.
-        const view: Vec3 = [
-          -Math.sin(yaw) * Math.cos(pitch),
-          Math.sin(pitch),
-          -Math.cos(yaw) * Math.cos(pitch),
-        ];
-        const back: Vec3 = [-view[0], -view[1], -view[2]];
-        const rx = Math.cos(yaw),
-          rz = -Math.sin(yaw);
-        const head: Vec3 = [ex, ey + config.eyeHeight - 0.05, ez];
+        lookWay[0] = -Math.sin(yaw) * Math.cos(pitch);
+        lookWay[1] = Math.sin(pitch);
+        lookWay[2] = -Math.cos(yaw) * Math.cos(pitch);
+        armWay[0] = -lookWay[0];
+        armWay[1] = -lookWay[1];
+        armWay[2] = -lookWay[2];
+        const rx = (aside[0] = Math.cos(yaw)),
+          rz = (aside[2] = -Math.sin(yaw));
+        head[0] = ex;
+        head[1] = ey + config.eyeHeight - 0.05;
+        head[2] = ez;
         // Beside a wall the shoulder comes in, so that the eye is never in it.
         const room = CAMERA_FEEL.shoulder + ARM_MARGIN;
         const side = eye.beside(
@@ -787,7 +796,7 @@ export function PlayerRig() {
             s.R,
             s.world,
             head,
-            [rx, 0, rz],
+            aside,
             room,
             s.player.collider,
             ARM_MARGIN,
@@ -795,13 +804,15 @@ export function PlayerRig() {
           delta,
         );
         const out = side + eye.ahead;
-        const pivot: Vec3 = [head[0] + rx * out, head[1], head[2] + rz * out];
+        pivot[0] = head[0] + rx * out;
+        pivot[1] = head[1];
+        pivot[2] = head[2] + rz * out;
         const arm = eye.reach(
           cameraArmLength(
             s.R,
             s.world,
             pivot,
-            back,
+            armWay,
             CAMERA_FEEL.arm + CAMERA_FEEL.armRun,
             s.player.collider,
             ARM_MARGIN,
@@ -809,14 +820,14 @@ export function PlayerRig() {
           delta,
         );
         camera.position.set(
-          pivot[0] + back[0] * arm,
-          pivot[1] + back[1] * arm,
-          pivot[2] + back[2] * arm,
+          pivot[0] + armWay[0] * arm,
+          pivot[1] + armWay[1] * arm,
+          pivot[2] + armWay[2] * arm,
         );
         camera.lookAt(
-          pivot[0] + view[0],
-          pivot[1] + view[1],
-          pivot[2] + view[2],
+          pivot[0] + lookWay[0],
+          pivot[1] + lookWay[1],
+          pivot[2] + lookWay[2],
         );
       }
       // At a run the lens is a little wider. The phone has a lens of its own.

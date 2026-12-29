@@ -79,6 +79,7 @@ export class FollowCamera {
     const { x, y, z, at } = this;
     const wasX = x.x,
       wasZ = z.x;
+    const began = this.fresh;
     const far =
       Math.abs(feet[0] - x.x) + Math.abs(feet[2] - z.x) > F.elsewhere ||
       Math.abs(feet[1] - y.x) > F.elsewhere;
@@ -107,7 +108,7 @@ export class FollowCamera {
     at[1] = y.x;
     at[2] = z.x;
     // Speed of the eye itself: no jerk of one step is in it.
-    const here = !first && !far && dt > 0;
+    const here = !began && !far && dt > 0;
     const vx = here ? (x.x - wasX) / dt : 0,
       vz = here ? (z.x - wasZ) / dt : 0;
     const speed = Math.hypot(vx, vz);
@@ -121,7 +122,7 @@ export class FollowCamera {
       1,
     );
     this.widen = F.widen * this.pace;
-    const right = vx * Math.cos(yaw) - vz * Math.sin(yaw);
+    const right = first ? 0 : vx * Math.cos(yaw) - vz * Math.sin(yaw);
     this.ahead = this.side.to(
       clamp(right * F.ahead, -F.aheadMost, F.aheadMost),
       F.pace,

@@ -194,17 +194,27 @@ export class FreeWalk {
   }
 }
 
-/** The body turns to the way it goes at most so fast (rad/s), and so eagerly (1/s). */
+/**
+ * The body turns to the way it goes at most so fast (rad/s), and so eagerly
+ * (1/s); round on a planted foot it is quicker.
+ */
 const FACE_MOST = 10,
-  FACE_EAGER = 14;
+  FACE_EAGER = 14,
+  FACE_PLANTED = 15;
 /**
  * Where the body looks a moment later, on the short way round to `to`. The
  * hips follow the way; head and shoulders are ahead of them (the rig does that).
  */
-export const faceWay = (from: number, to: number, dt: number): number => {
+export const faceWay = (
+  from: number,
+  to: number,
+  dt: number,
+  planted = false,
+): number => {
   const off = Math.atan2(Math.sin(to - from), Math.cos(to - from));
-  const turn = off * (1 - Math.exp(-FACE_EAGER * dt));
-  const most = FACE_MOST * dt;
+  const turn =
+    off * (1 - Math.exp(-(planted ? FACE_EAGER * 2 : FACE_EAGER) * dt));
+  const most = (planted ? FACE_PLANTED : FACE_MOST) * dt;
   return from + Math.min(Math.max(turn, -most), most);
 };
 

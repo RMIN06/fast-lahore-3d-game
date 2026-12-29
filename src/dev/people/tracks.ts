@@ -92,7 +92,12 @@ export class Track {
     at.z += at.vz * dt;
     at.y = this.ground(at.x, at.z);
     if (free && at.speed > 0.3)
-      at.yaw = faceWay(at.yaw, Math.atan2(-at.vx, -at.vz), dt);
+      at.yaw = faceWay(
+        at.yaw,
+        this.walk.planting ? way : Math.atan2(-at.vx, -at.vz),
+        dt,
+        this.walk.planting,
+      );
     else
       at.yaw +=
         Math.atan2(Math.sin(turn - at.yaw), Math.cos(turn - at.yaw)) *

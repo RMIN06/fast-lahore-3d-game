@@ -590,7 +590,17 @@ export class PersonMotion {
     this.sits = sits;
     this.stands = stands;
     this.walks = walks;
-    applyStyle(out, this.set, this.style, stands, walks, free, this.bend);
+    applyStyle(
+      out,
+      this.set,
+      this.style,
+      stands,
+      walks,
+      free,
+      this.bend,
+      this.phase,
+      walks * this.jog(),
+    );
     if (this.cut > 0) {
       // A gait has a swing of its own; everything else takes over the old one.
       this.inertia.start(out, this.cut, walks > 0 ? 0 : 0.6);
