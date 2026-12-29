@@ -7,6 +7,8 @@ import { useWhereabouts } from './company';
 
 /** So long the list stays after somebody came, left or came back (ms). */
 const NEWS_MS = 5000;
+/** Who stood there last: a list that only comes back after a menu is no news. */
+let told = '';
 
 /** Who is here: for a moment when it changes, and with the key that calls the HUD back. */
 export function FriendsList() {
@@ -16,6 +18,8 @@ export function FriendsList() {
   );
   const [fresh, setFresh] = useState(false);
   useEffect(() => {
+    if (who === told) return;
+    told = who;
     if (!who) return setFresh(false);
     setFresh(true);
     const timer = window.setTimeout(() => setFresh(false), NEWS_MS);
@@ -52,7 +56,7 @@ function List({ keys }: { keys: boolean }) {
       </ul>
       {keys && (
         <p>
-          <kbd>I</kbd> write <kbd>C</kbd> call <kbd>O</kbd> friends and games
+          <kbd>I</kbd> write <kbd>C</kbd> call <kbd>O</kbd> games
         </p>
       )}
     </section>

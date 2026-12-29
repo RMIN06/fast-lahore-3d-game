@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { startNewGame, waitForGame } from './helpers';
+import { startNewGame, toMenu, waitForGame } from './helpers';
 import { enterRoom, startRooms } from './multiplayer-helpers';
 
 // The way to friends: a room with one press, the link in the clipboard, the list of
@@ -30,7 +30,7 @@ test('three presses to a room, one key to a game', async ({ browser }) => {
       page.on('pageerror', (e) => console.log('page error:', e.message));
       await page.goto(address);
       // Else startNewGame would load the page again, without the link.
-      await page.getByRole('button', { name: 'New game' }).waitFor();
+      await toMenu(page);
       await startNewGame(page, { name }).catch(() => waitForGame(page));
       await page.addStyleTag({ content: '.dev-overlay{display:none}' });
       return page;

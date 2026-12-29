@@ -360,13 +360,13 @@ function Room() {
         <p>Nobody else is here yet. Send the link to your friends.</p>
       )}
       <Now leads={leads} watch={watch('room', 'the game')} />
-      <Together leads={leads} />
       <div className="friends__part friends__line">
         <Microphone />
         <button className="leave" onClick={leave}>
           Leave the room
         </button>
       </div>
+      <Together leads={leads} />
       <details className="friends__part">
         <summary>
           More <small>voice and keys</small>
@@ -516,12 +516,16 @@ function Now({ leads, watch }: { leads: boolean; watch: ReactNode }) {
   );
 }
 
+/** So many stand there at first: the grounds and the tables. */
+const FIRST_GAMES = 10;
+
 /** Every game that friends can play together, one press each, from anywhere. */
 function Together({ leads }: { leads: boolean }) {
   const busy = useRoomStore((s) => Boolean(s.match ?? s.offer));
   const lost = useRoomStore((s) => s.status === 'lost');
   const friends = useRoomStore((s) => s.peers.some((p) => !p.away));
   const leader = useLeaderName();
+  const [all, setAll] = useState(false);
   if (busy) return null;
   const ask = (game: MiniGameId) => {
     useRoomStore.getState().wish(game);
@@ -535,7 +539,7 @@ function Together({ leads }: { leads: boolean }) {
         <p>You choose the games here as soon as a friend is in the room.</p>
       ) : (
         <ul className="friends__games">
-          {SHARED_GAMES.map((g) => (
+          {SHARED_GAMES.slice(0, all ? undefined : FIRST_GAMES).map((g) => (
             <li key={g.id} data-testid={`shared-${g.id}`}>
               <button
                 disabled={lost}
@@ -548,6 +552,13 @@ function Together({ leads }: { leads: boolean }) {
               </button>
             </li>
           ))}
+          {!all && (
+            <li>
+              <button className="friends__all" onClick={() => setAll(true)}>
+                All {SHARED_GAMES.length} games
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </div>

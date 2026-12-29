@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
-import { startNewGame } from './helpers';
+import { startNewGame, toMenu } from './helpers';
 import { openFriends, startRooms, startTeams } from './multiplayer-helpers';
 
 // Every button and key of "Play with friends", with a real room on this computer.
@@ -161,6 +161,8 @@ test('two friends press every button', async ({ browser }) => {
     // The link starts the game normally, then the panel has the code.
     const b = await newPage(browser, link);
     b.on('pageerror', (e) => errors.push(e.message));
+    // Past the first picture: else the page is loaded again without the link.
+    await toMenu(b);
     await startNewGame(b, { name: 'Bilal' });
     await expect(panel(b)).toBeVisible({ timeout: 20_000 });
     await expect(panel(b).getByLabel('Room code')).toHaveValue(code!);
