@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { StartArch } from '../ui/cards/CardArch';
+import '../ui/cards/cards.css';
 import { useAppStore } from '../state/app-store';
 import { BadgeMark, Keys, Paper, Sign } from './parts';
 import { CASES, CAT, ITEMS, STORY } from './data';
@@ -84,35 +86,31 @@ function Card({ id }: { id: string }) {
   );
   const title = things ? 'Hidden things' : titleOf(id);
   return (
-    <Sign title={title} testId="mystery-card">
-      <img
-        className="start-card__picture"
-        src="/games/cards/mystery.webp"
-        alt=""
-        width={640}
-        height={360}
-      />
-      <p>
-        {things
-          ? `${ITEMS.length} small things glitter somewhere on the campus. Find them all.${items ? ` You have ${items}.` : ''}`
-          : goesOn
-            ? `Find the places on the torn photo, then open the brass box. You have ${Math.min(PIECES, resting.step + 1)} of the ${PIECES} pieces already.`
-            : 'Find the four places on a torn photo, then open the brass box.'}
-      </p>
-      <Keys keys={things ? KEYS_THINGS : KEYS_PHOTO} />
-      <div className="menu start-card__go">
-        <button className="primary" data-testid="card-start" onClick={begin}>
-          {goesOn ? 'Go on' : 'Start'} <kbd>E</kbd>
-        </button>
-        <button
-          className="start-card__leave"
-          data-testid="card-leave"
-          onClick={close}
-        >
-          Leave <kbd>Esc</kbd>
-        </button>
-      </div>
-    </Sign>
+    <>
+      <StartArch picture="/games/cards/mystery.webp" />
+      <Sign title={title} testId="mystery-card">
+        <p>
+          {things
+            ? `${ITEMS.length} small things glitter somewhere on the campus. Find them all.${items ? ` You have ${items}.` : ''}`
+            : goesOn
+              ? `Find the places on the torn photo, then open the brass box. You have ${Math.min(PIECES, resting.step + 1)} of the ${PIECES} pieces already.`
+              : 'Find the four places on a torn photo, then open the brass box.'}
+        </p>
+        <Keys keys={things ? KEYS_THINGS : KEYS_PHOTO} />
+        <div className="menu start-card__go">
+          <button className="primary" data-testid="card-start" onClick={begin}>
+            {goesOn ? 'Go on' : 'Start'} <kbd>E</kbd>
+          </button>
+          <button
+            className="start-card__leave"
+            data-testid="card-leave"
+            onClick={close}
+          >
+            Leave <kbd>Esc</kbd>
+          </button>
+        </div>
+      </Sign>
+    </>
   );
 }
 

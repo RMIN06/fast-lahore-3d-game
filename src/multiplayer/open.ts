@@ -135,6 +135,8 @@ function Button() {
   );
   const busy = useAppStore((s) => s.overlay !== null);
   const playing = useMiniGameStore((s) => Boolean(s.active));
+  // The words of a result stand there too.
+  const result = useMiniGameStore((s) => Boolean(s.last?.finished));
   const standing = usePlayerStore((s) => s.ready);
 
   useEffect(() => {
@@ -156,7 +158,7 @@ function Button() {
   }, [code, standing]);
 
   // In a game the friends have their own small button (MultiplayerHud.tsx).
-  if (!standing || busy || playing || panel) return null;
+  if (!standing || busy || playing || panel || result) return null;
   return createElement(
     'button',
     {

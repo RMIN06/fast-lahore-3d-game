@@ -91,6 +91,12 @@ export function noteResult(
   return before && { best: before, isNew: false };
 }
 
+/** The best so far for one way to play; undefined when there is none. */
+export const bestSoFar = (game: string, mode: string): Best | undefined =>
+  keepsBest(game)
+    ? readKept<Record<string, Best>>(NAME, schema, {})[`${game}:${mode}`]
+    : undefined;
+
 /** After a draw the score of a futsal match is the one of its penalties. */
 const BY_PENALTIES = /after the golden goal\. /;
 
