@@ -434,10 +434,24 @@ describe('on the campus', () => {
     expect(ends[1]).toEqual(ends[0]);
   });
 
+  /** Those of a kind, the one with the most room around it first: the rows are packed. */
+  const roomy = (kind: string) => {
+    const all = yard();
+    const room = (p: (typeof all)[number]) =>
+      Math.min(
+        ...all.map((q) => (q === p ? 99 : Math.hypot(q.x - p.x, q.z - p.z))),
+      );
+    return all
+      .filter((p) => p.kind === kind)
+      .map((p) => ({ p, room: room(p) }))
+      .sort((a, b) => b.room - a.room)
+      .map(({ p }) => p);
+  };
+
   /** Drives into the first car that has room before it. */
   const ram = (speed: number, kind: 'bike' | 'sedan' = 'sedan') => {
     const v = wheel('sedan');
-    for (const p of yard())
+    for (const p of kind === 'bike' ? yard() : roomy(kind))
       if (p.kind === kind)
         for (let k = 0; k < 8; k += 1)
           if (aim(v, p, p.yaw + (k * Math.PI) / 4, speed)) {
@@ -475,7 +489,7 @@ describe('on the campus', () => {
 
   test('a parking bump moves nothing', () => {
     const v = wheel('sedan'),
-      p = yard().find((q) => q.kind === 'suv')!;
+      p = roomy('suv')[0]!;
     for (let k = 0; k < 16; k += 1) if (aim(v, p, (k * Math.PI) / 8, 1)) break;
     for (let i = 0; i < 240; i += 1) {
       v.motion.vx *= 1;
@@ -526,7 +540,7 @@ describe('on the campus', () => {
   });
 
   test('a pushed car stops before the player on foot', () => {
-    const p = yard().find((q) => q.kind === 'sedan')!;
+    const p = roomy('sedan')[0]!;
     const a = fleet.wake(p.id)!,
       m = a.motion;
     let far = 9;

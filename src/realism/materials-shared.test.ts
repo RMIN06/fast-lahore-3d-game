@@ -31,7 +31,8 @@ test('surfaces that share a shader have the same text, and stains of their own',
     expect(texts.get(key) ?? text).toBe(text);
     texts.set(key, text);
   }
-  expect(texts.size).toBe(6);
+  // Ground with fallen leaves on it is one of its own.
+  expect(texts.size).toBe(7);
   expect(all.slice(0, 5).map((s) => s.stains)).toEqual([
     0.45, 0.45, 0.15, 0.3, 0.5,
   ]);

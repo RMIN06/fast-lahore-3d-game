@@ -987,7 +987,7 @@ def lattice(q, n, w0, w1, h, step, r, mat="metal"):
 
 g = M["guyed"]
 q = at(*g["campus"])
-lattice(q, 3, .24, .24, g["height"], 1.5, .028)
+lattice(q, 3, .34, .34, g["height"], 1.5, .05)
 for fx, fz, fy in g["feet"]:
     foot = Vector((fx - g["campus"][0], g["campus"][1] - fz, fy))
     out = Vector((foot.x, foot.y, 0)).normalized() * .2

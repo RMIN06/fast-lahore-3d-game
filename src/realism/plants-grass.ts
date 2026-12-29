@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FAST_NOISE_GLSL } from './atmosphere';
 import { LAWN_GLSL } from './lawn';
+import { litter } from './litter';
 import type { P2, Walk } from './manifest';
 import { patch, time } from './materials';
 import { seeded } from './plants-lod';
@@ -114,6 +115,7 @@ export function makeGrass(
       value: (mask ??= lawnMask(lawns, sq, low, rough)).texture,
     };
     s.uniforms.uRadius = radius;
+    Object.assign(s.uniforms, litter);
     s.vertexShader = s.vertexShader
       .replace(
         '#include <common>',
@@ -148,6 +150,8 @@ export function makeGrass(
         float ang = (seed.z + b * 0.27) * 6.2831853, lean = mix(0.2, 0.95, r1) + straw * 2.2;
         float clump = smoothstep(0.5, 0.8, nValue(base * 2.7));
         float hgt = mix(0.026, 0.056, r2) * mix(1.0, 0.7, lawn.x) * (1.0 - lawn.y) * in01 * near;
+        float weed = wild > 0.5 ? 0.0 : lawnClover(base) * (1.0 - lawn.x) * 0.8;
+        hgt *= 1.0 + 0.5 * weed;
         // On the sports ground single bunches grew longer than the rest.
         hgt *= 1.0 + 0.45 * clump + wild * 1.1 * clump * clump * smoothstep(0.55, 0.8, nValue(base * 0.9 + 7.0));
         vec2 dirv = vec2(cos(ang), sin(ang));
@@ -160,9 +164,9 @@ export function makeGrass(
         transformed.xz += (vec2(r1, r2) - 0.5) * 0.09 + vec2(-dirv.y, dirv.x) * position.x * wide + (dirv * lean + gust) * position.y * hgt;
         transformed.y += position.y * hgt * mix(1.0, 0.25, straw) + 0.004 * straw * hgt / 0.05;
         vec3 fresh = LAWN_MEAN * mix(vec3(0.80, 0.86, 0.75), vec3(1.35, 1.25, 1.30), r2);
-        vec3 ground = LAWN_MEAN * mix(vec3(1.0), LAWN_DRY, lawn.x) * lawn.z;
+        vec3 ground = LAWN_MEAN * mix(vec3(1.0), LAWN_DRY, lawn.x) * lawn.z * mix(vec3(1.0), LAWN_CLOVER, weed);
         // Dark at the root, where the blades stand in each other's shade.
-        vec3 blade = fresh * mix(vec3(1.0), LAWN_DRY, clamp(lawn.x + (r1 - 0.6) * 0.5, 0.0, 1.0)) * lawn.z * mix(0.6, 1.5, position.y);
+        vec3 blade = fresh * mix(vec3(1.0), LAWN_DRY, clamp(lawn.x + (r1 - 0.6) * 0.5, 0.0, 1.0)) * lawn.z * mix(0.6, 1.5, position.y) * mix(vec3(1.0), LAWN_CLOVER, weed);
         blade = mix(blade, vec3(0.36, 0.29, 0.15), straw * 0.8);
         vBlade = mix(blade, ground, smoothstep(0.3, 1.0, dist / (uRadius * 1.5)));
         vGlow = position.y * near;`,
