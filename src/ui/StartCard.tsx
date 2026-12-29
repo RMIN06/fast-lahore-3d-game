@@ -16,8 +16,8 @@ import { rowsOf } from './keys-parse';
 import { useSide } from './side';
 import './start-card.css';
 
-// Everything a small game says before and around the play stands on the one side
-// of the game (side.ts): the start card and the Esc menu. The line that says what to
+// Everything a small game says before and around the play stands on one glass card at
+// the left (side.ts): the start card and the Esc menu. The line that says what to
 // do now stands at the top of the picture.
 
 const TutorialPlayer = lazy(() => import('../tutorials/TutorialPlayer'));

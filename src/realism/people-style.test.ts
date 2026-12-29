@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
 import { CLIP_NAMES, createPose, mixClip } from './people-clips';
 import type { ClipName, PoseBuffer } from './people-clips';
@@ -134,6 +134,69 @@ describe('styles', () => {
       for (const bone of names)
         expect(a.at(bone).distanceTo(b.at(bone)), bone).toBeLessThan(0.004);
     }
+  });
+});
+
+describe('running hard', () => {
+  const HARD = { ...PLAIN_STYLE, drive: 1 };
+  const yaw = (q: Quaternion) => new Euler().setFromQuaternion(q, 'YXZ').y;
+  const both = (name: ClipName, share: number, runs: number) => {
+    const clip = clips.clips[name];
+    return [PLAIN_STYLE, HARD].map((style) => {
+      const pose = createPose(names.length);
+      mixClip(pose, clip, share * clip.duration, 1);
+      applyStyle(pose, clips, style, 1, 1, 1, 0, share, runs);
+      return place(pose);
+    }) as [ReturnType<typeof place>, ReturnType<typeof place>];
+  };
+
+  test('shoulders against the hips, knees up, elbows bent; feet on the ground stay and the eyes look ahead', () => {
+    let twist = 0,
+      knee = 0,
+      elbow = 0;
+    for (let i = 0; i < 24; i += 1) {
+      const [a, b] = both('Run', i / 24, 1);
+      const across = (p: typeof a) =>
+        yaw(p.turn('spine_03')) - yaw(p.turn('pelvis'));
+      twist = Math.max(twist, Math.abs(across(b) - across(a)));
+      for (const side of ['l', 'r']) {
+        const ball = `ball_${side}`;
+        if (a.at(ball).y < 0.022)
+          expect(
+            a.at(ball).distanceTo(b.at(ball)),
+            `${i} ${ball}`,
+          ).toBeLessThan(0.004);
+        knee = Math.max(knee, b.at(`calf_${side}`).y - a.at(`calf_${side}`).y);
+        // The hand is nearer to the shoulder: the elbow is bent further.
+        const span = (p: typeof a) =>
+          p.at(`hand_${side}`).distanceTo(p.at(`upperarm_${side}`));
+        elbow = Math.max(elbow, span(a) - span(b));
+      }
+      expect(
+        Math.abs(yaw(b.turn('head')) - yaw(a.turn('head'))),
+        `head ${i}`,
+      ).toBeLessThan(0.06);
+    }
+    expect(twist).toBeGreaterThan(0.15);
+    expect(twist).toBeLessThan(0.25);
+    expect(knee).toBeGreaterThan(0.05);
+    expect(elbow).toBeGreaterThan(0.02);
+  });
+
+  test('walking is as recorded, and so is everybody with a plain style', () => {
+    for (let i = 0; i < 8; i += 1) {
+      const [a, b] = both('Walk', i / 8, 0);
+      for (const bone of names)
+        expect(a.at(bone).distanceTo(b.at(bone)), bone).toBeLessThan(1e-6);
+    }
+    for (const { style } of everyone) {
+      expect(style.drive).toBeGreaterThanOrEqual(0.2);
+      expect(style.drive).toBeLessThanOrEqual(1);
+    }
+    // The young run harder than the old and those on duty.
+    const of = (who: string) => styleOf(buildOf(who), 1.74, 0.5).drive;
+    expect(of('student_m1')).toBeGreaterThan(of('gardener') + 0.3);
+    expect(of('student_m1')).toBeGreaterThan(of('guard') + 0.2);
   });
 });
 

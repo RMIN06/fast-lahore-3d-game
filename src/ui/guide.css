@@ -1,28 +1,46 @@
 /* "Take me there": the card with the way, the prompt and the choice at a venue. */
 .guide-card {
   position: fixed;
-  bottom: 26px;
-  left: 50%;
+  bottom: calc((var(--hud-edge) + var(--map-h) - 34px) * var(--ui));
+  left: calc((var(--hud-edge) + var(--map-w) + 16px) * var(--ui));
   z-index: 6;
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 0;
-  padding: 7px 16px 7px 10px;
-  border: 0 solid transparent;
-  border-width: 0 6px;
-  border-image: var(--slab-night) 0 100 fill / 0 6px;
-  color: #dfe3f7;
+  padding: 6px 14px 6px 8px;
+  border-radius: var(--round);
+  background: var(--dusk-glass);
+  box-shadow: inset 0 0 0 1px #fff7ea1f;
+  color: var(--paper-white);
   font-size: 15px;
   white-space: nowrap;
   pointer-events: none;
-  transform: translateX(-50%);
   zoom: var(--ui);
+  animation: guide-in var(--t-come) var(--e-come);
+}
+/* The map says it already. */
+:root.has-map .guide-card__far {
+  display: none;
+}
+.guide-card.comes {
+  --from-x: -8px;
+  --from-y: 0px;
+}
+@keyframes guide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
 }
 .guide-card svg {
-  width: 26px;
-  height: 26px;
-  fill: var(--lamp);
+  width: 24px;
+  height: 24px;
+  fill: var(--is-route);
+  stroke: var(--dusk-deep);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 .guide-card path {
   transform-origin: 12px 12px;
@@ -30,17 +48,32 @@
 }
 .guide-card strong {
   color: #fff;
-  font: 600 17px var(--sign);
+  font: 700 17px var(--sign);
 }
 .guide-card span {
   min-width: 48px;
-  color: var(--lamp);
-  font: 600 17px var(--sign);
+  color: #fff;
+  font: 700 17px var(--sign);
   font-variant-numeric: tabular-nums;
 }
 .guide-card small {
-  color: var(--marble-dim);
-  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--paper-dim);
+  font-size: 14px;
+}
+.guide-card kbd {
+  margin: 0;
+  border-radius: 6px;
+  background: var(--paper-white);
+  box-shadow: 0 2px 0 #0009;
+  color: var(--dusk-deep);
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-card {
+    animation: none;
+  }
 }
 .travel-fade {
   position: fixed;
