@@ -841,6 +841,7 @@ describe('one pitch, several computers', () => {
       const ball = shown(guest!).clone();
       const did = new Set<string>(),
         saw = new Set<string>();
+      const long = new Map<string, { from: number; now: number }>();
       const steps: number[] = [];
       let most = 0,
         quickest = 0,
@@ -858,11 +859,17 @@ describe('one pitch, several computers', () => {
           for (const m of f.game.men) {
             const { motion, t, waiting } = m.who;
             if (!motion || motion.seconds < 0.5 || waiting) continue;
-            // A touch that a kick cuts off is a little shorter for the others.
-            if (f === host && t < 0.2) continue;
             // What begins at the very end is still on its way.
             if (m.n === own(guest!).n || (f === host && r.now() > 74)) continue;
-            all.add(`${m.n} ${MOTION_NAMES.get(motion) ?? '?'}`);
+            const what = `${m.n} ${MOTION_NAMES.get(motion) ?? '?'}`;
+            // Twelve words a second: what a kick cuts off sooner is never told.
+            if (f === host) {
+              const l = long.get(what);
+              const from = l && r.now() - l.now < 0.02 ? l.from : r.now();
+              long.set(what, { from, now: r.now() });
+              if (t < 0.2 || r.now() - from < 0.1) continue;
+            }
+            all.add(what);
           }
         if (guest!.last === seen) return;
         const took = guest!.last - seen;

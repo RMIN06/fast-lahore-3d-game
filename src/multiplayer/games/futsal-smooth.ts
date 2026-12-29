@@ -30,7 +30,8 @@ const SHIFTED = 5,
 /** Nobody runs faster; a small gap is never closed faster than this (m/s). */
 export const SPRINT = 5.5;
 /** From here on it is more important to be at the right place (m), more and more (1/s). */
-const FAR = 0.5;
+const FAR = 0.8,
+  FAR_PAUSED = 0.5;
 const HURRY = 9;
 /** So long after a pause of your own page everybody may be quicker than people run (s). */
 const PAUSED = 0.5;
@@ -273,8 +274,8 @@ export function stride(
   paused = false,
 ): void {
   const gap = Math.hypot(dx, dz);
-  const hurry = Math.max(0, gap - FAR) * HURRY;
-  const top = Math.max(SPRINT, speed * 1.15) + hurry;
+  const hurry = Math.max(0, gap - (paused ? FAR_PAUSED : FAR)) * HURRY;
+  const top = Math.max(SPRINT, speed * 1.05) + hurry;
   const most = Math.min(FAST + (paused ? 4 : 0), top) * dt;
   const k = gap > most ? most / gap : 1;
   out.x = dx * k;
