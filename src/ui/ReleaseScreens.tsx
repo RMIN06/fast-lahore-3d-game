@@ -1,11 +1,11 @@
 import { Component, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { controlsTable, loadingShare, settling, TIPS } from './release-helpers';
+import { loadingShare, settling, TIPS } from './release-helpers';
 import { secondsLeft, shareArrived } from '../world/downloads';
 import { keepFirstView } from '../state/first-look';
 import { useAppStore } from '../state/app-store';
 import { LoadingSide } from './LoadingSide';
-import { useSide } from './side';
+import { MenuPage } from './menus/MenuPage';
 import { useNpcStore } from '../state/npc-store';
 import { usePlayerStore } from '../state/player-store';
 import { useSceneStore } from '../state/scene-store';
@@ -14,129 +14,85 @@ import { useSceneStore } from '../state/scene-store';
 // error handling, credits and the controls help (built from the one input
 // map, so it never drifts from the real bindings).
 
-const TABLES = {
-  explore: 'On campus',
-  drive: 'In a car or on a motorbike',
-  minigame: 'In a mini-game',
-};
-
-export function ControlsPanel({ onClose }: { onClose: () => void }) {
-  const arrowsTurn = useAppStore((s) => s.settings.arrowKeysTurn ?? false);
-  const side = useSide<HTMLElement>();
-  return (
-    <section ref={side} className="panel" role="dialog" aria-label="Controls">
-      <h2>Controls</h2>
-      {(['explore', 'drive', 'minigame'] as const).map((context) => (
-        <table key={context} className="controls-table">
-          <caption>{TABLES[context]}</caption>
-          <tbody>
-            {controlsTable(context, arrowsTurn).map((row) => (
-              <tr key={row.action}>
-                <th>{row.keys}</th>
-                <td>{row.action}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ))}
-      <p className="panel__hint">
-        Mouse looks around (click the view to capture it). 1–9 answer in
-        conversations, quizzes and menus. G answers a salam. O opens Play with
-        friends; in a room C says a ready phrase and Z is held to talk.
-      </p>
-      <p className="panel__hint">
-        In the phone and in menus the arrows move from button to button and
-        Enter presses it. On a slider, a list or a text field the arrows change
-        its value; Tab moves on.
-      </p>
-      <button onClick={onClose}>Back</button>
-    </section>
-  );
-}
+export { ControlsPanel } from './menus/ControlsPanel';
 
 export function CreditsPanel({ onClose }: { onClose: () => void }) {
-  const side = useSide<HTMLElement>();
   return (
-    <section
-      ref={side}
-      className="panel credits"
-      role="dialog"
-      aria-label="Credits"
-    >
-      <h2>Credits</h2>
-      <p>
-        <strong>FAST Lahore Campus</strong>: a fan-made, single-player
-        walkthrough of the FAST NUCES Lahore campus. Not an official FAST NUCES
-        product. Registration is fictional and stays in your browser.
-      </p>
-      <h3>Campus data</h3>
-      <ul>
-        <li>
-          Student campus map by <strong>Abdul Moiez</strong> (FAST CS&apos;22),
-          used to lay out the campus.
-        </li>
-        <li>Map data © OpenStreetMap contributors (ODbL 1.0).</li>
-        <li>
-          Building and ground outlines traced from imagery. Source: Esri, Maxar,
-          Earthstar Geographics, and the GIS User Community.
-        </li>
-        <li>
-          Real weather:{' '}
-          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-            Weather data by Open-Meteo.com
-          </a>{' '}
-          (CC BY 4.0), turned into clouds, fog and rain by the game. Only the
-          place of the campus is asked for, never yours.
-        </li>
-        <li>
-          Quran text:{' '}
-          <a href="https://tanzil.net" target="_blank" rel="noreferrer">
-            Tanzil.net
-          </a>{' '}
-          (CC BY 3.0), shown unchanged. Translations via quran.com. Both, and
-          the duas, through{' '}
-          <a href="https://ummahapi.com" target="_blank" rel="noreferrer">
-            UmmahAPI
-          </a>
-          . Arabic typeface: Amiri Quran (SIL Open Font License 1.1).
-        </li>
-        <li>
-          Buildings, gardens and signs follow photos shared by the campus
-          community. Floor plans, room interiors, timetables and opening hours
-          are realistic guesses.
-        </li>
-      </ul>
-      <h3>Made with</h3>
-      <ul>
-        <li>three.js, React Three Fiber and drei (MIT)</li>
-        <li>Rapier physics (Apache-2.0) · recast-navigation (MIT)</li>
-        <li>React, Zustand, Zod, Vite (MIT)</li>
-        <li>
-          <a href="/licences.txt" target="_blank" rel="noreferrer">
-            Licence texts of all libraries
-          </a>
-        </li>
-      </ul>
-      <h3>Art and sound</h3>
-      <p>
-        Buildings, gardens, vehicles and furniture were modelled for this game
-        in Blender. The match commentators and the callers of the campus radio
-        are invented people with computer voices. All other sound except the
-        footsteps and the salams is made in code. Everyone on campus is
-        invented: no real student was photographed or copied.
-      </p>
-      <ul>
-        <li>People: MakeHuman and MPFB (CC0)</li>
-        <li>Movement: Quaternius Universal Animation Library (CC0)</li>
-        <li>Ground, wood and stone photo textures: Poly Haven (CC0)</li>
-        <li>
-          Footsteps: recordings from OpenGameArt by Fantozzi and Raassh (CC0)
-        </li>
-        <li>Salam voices: friends of the team, used with their permission</li>
-        <li>Model compression: Draco (Apache-2.0)</li>
-      </ul>
-      <button onClick={onClose}>Back</button>
-    </section>
+    <MenuPage title="Credits" className="credits" back={onClose}>
+      <div className="page__list">
+        <p>
+          <strong>FAST Lahore Campus</strong>: a fan-made, single-player
+          walkthrough of the FAST NUCES Lahore campus. Not an official FAST
+          NUCES product. Registration is fictional and stays in your browser.
+        </p>
+        <h3>Campus data</h3>
+        <ul>
+          <li>
+            Student campus map by <strong>Abdul Moiez</strong> (FAST
+            CS&apos;22), used to lay out the campus.
+          </li>
+          <li>Map data © OpenStreetMap contributors (ODbL 1.0).</li>
+          <li>
+            Building and ground outlines traced from imagery. Source: Esri,
+            Maxar, Earthstar Geographics, and the GIS User Community.
+          </li>
+          <li>
+            Real weather:{' '}
+            <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+              Weather data by Open-Meteo.com
+            </a>{' '}
+            (CC BY 4.0), turned into clouds, fog and rain by the game. Only the
+            place of the campus is asked for, never yours.
+          </li>
+          <li>
+            Quran text:{' '}
+            <a href="https://tanzil.net" target="_blank" rel="noreferrer">
+              Tanzil.net
+            </a>{' '}
+            (CC BY 3.0), shown unchanged. Translations via quran.com. Both, and
+            the duas, through{' '}
+            <a href="https://ummahapi.com" target="_blank" rel="noreferrer">
+              UmmahAPI
+            </a>
+            . Arabic typeface: Amiri Quran (SIL Open Font License 1.1).
+          </li>
+          <li>
+            Buildings, gardens and signs follow photos shared by the campus
+            community. Floor plans, room interiors, timetables and opening hours
+            are realistic guesses.
+          </li>
+        </ul>
+        <h3>Made with</h3>
+        <ul>
+          <li>three.js, React Three Fiber and drei (MIT)</li>
+          <li>Rapier physics (Apache-2.0) · recast-navigation (MIT)</li>
+          <li>React, Zustand, Zod, Vite (MIT)</li>
+          <li>
+            <a href="/licences.txt" target="_blank" rel="noreferrer">
+              Licence texts of all libraries
+            </a>
+          </li>
+        </ul>
+        <h3>Art and sound</h3>
+        <p>
+          Buildings, gardens, vehicles and furniture were modelled for this game
+          in Blender. The match commentators and the callers of the campus radio
+          are invented people with computer voices. All other sound except the
+          footsteps and the salams is made in code. Everyone on campus is
+          invented: no real student was photographed or copied.
+        </p>
+        <ul>
+          <li>People: MakeHuman and MPFB (CC0)</li>
+          <li>Movement: Quaternius Universal Animation Library (CC0)</li>
+          <li>Ground, wood and stone photo textures: Poly Haven (CC0)</li>
+          <li>
+            Footsteps: recordings from OpenGameArt by Fantozzi and Raassh (CC0)
+          </li>
+          <li>Salam voices: friends of the team, used with their permission</li>
+          <li>Model compression: Draco (Apache-2.0)</li>
+        </ul>
+      </div>
+    </MenuPage>
   );
 }
 

@@ -5,11 +5,11 @@ interface PhoneState {
   /** Undefined: the home screen. */
   app: string | undefined;
   openApp: (app: string | undefined) => void;
-  /** Where the tapped tile was (share of the screen): the app grows out of it. */
-  from: { x: number; y: number };
+  /** The app that was used last: the home screen begins there. */
+  last: string | undefined;
 }
 export const usePhoneStore = create<PhoneState>((set) => ({
   app: undefined,
-  from: { x: 0.5, y: 0.5 },
-  openApp: (app) => set({ app }),
+  last: undefined,
+  openApp: (app) => set((s) => ({ app, last: app ?? s.last })),
 }));

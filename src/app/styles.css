@@ -159,9 +159,60 @@ p {
   outline-offset: 2px;
 }
 
-/* --- Slabs you can press, keys, fields -------------------------------------- */
-:where(.menu, .panel, .time-panel, .phone, .minigame-hud--result)
-  :where(button) {
+/* --- What you can press: rounded glass, marigold for the one next step ---------- */
+:where(.menu, .panel, .time-panel, .phone, .page) :where(button) {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--round);
+  background: #fff7ea17;
+  box-shadow: inset 0 0 0 1px #fff7ea1c;
+  color: var(--paper-white);
+  font: 600 18px / 1.15 var(--sign);
+  cursor: pointer;
+  /* Down at once, up again softly. */
+  transition: transform var(--t-pop) var(--e-come);
+}
+:where(.menu, .panel, .time-panel, .phone, .page) :where(button:hover:enabled) {
+  background: #fff7ea30;
+}
+:where(.menu, .panel, .time-panel, .phone, .page)
+  :where(button:active:enabled) {
+  transform: scale(0.97);
+  transition-duration: 0s;
+}
+/* Where the keys are. */
+.menu
+  button:not(.primary, .link, .start-card__leave):is(
+    :focus-visible,
+    [data-menu-ring]:focus
+  ) {
+  background: var(--paper-white);
+  color: var(--dusk);
+}
+:where(.menu, .panel, .time-panel, .phone, .page) button.primary {
+  background: var(--marigold);
+  box-shadow: none;
+  color: var(--dusk);
+  font-weight: 700;
+}
+:where(.menu, .panel, .time-panel, .phone, .page) button.primary:hover:enabled {
+  background: #ffcb66;
+}
+:where(.time-panel, .page) button[aria-pressed='true'] {
+  background: var(--paper-white);
+  color: var(--dusk);
+}
+:where(.menu, .panel, .phone, .page) button.leave:hover:enabled {
+  background: var(--brick-red);
+}
+:where(.menu, .panel, .time-panel, .phone, .page, .minigame-hud)
+  button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* The result of a game belongs to the games: it keeps their slabs. */
+.minigame-hud--result button {
   min-height: 42px;
   padding: 0 14px;
   border: 0 solid transparent;
@@ -171,57 +222,30 @@ p {
   color: var(--chalk);
   font: 600 18px / 1.15 var(--sign);
   cursor: pointer;
-}
-:where(.menu, .panel, .time-panel, .phone, .minigame-hud--result)
-  :where(button:hover:enabled) {
-  border-image-source: var(--slab-light);
-}
-/* Down at once, up again softly. */
-:where(.menu, .panel, .time-panel, .phone, .minigame-hud--result)
-  :where(button) {
   transition: transform var(--ui-move) var(--out);
 }
-:where(.menu, .panel, .time-panel, .phone, .minigame-hud--result)
-  :where(button:active:enabled) {
+.minigame-hud--result button:hover:enabled {
+  border-image-source: var(--slab-light);
+}
+.minigame-hud--result button:active:enabled {
   transform: translateY(2px) scale(0.985);
   transition-duration: 0s;
 }
-/* Where the keys are: chalk, as the chosen value on a start screen. */
-.menu
-  button:not(.primary, .link, .start-card__leave):is(
-    :focus-visible,
-    [data-menu-ring]:focus
-  ) {
-  border-image-source: var(--slab-chalk);
-  color: var(--ink);
-}
-/* The one next step. */
-:where(.menu, .panel, .time-panel, .phone, .minigame-hud) button.primary {
+.minigame-hud button.primary {
   border-image-source: var(--slab-lamp);
   color: var(--ink);
   font-weight: 700;
 }
-:where(.menu, .panel, .time-panel, .phone, .minigame-hud)
-  button.primary:hover:enabled {
+.minigame-hud button.primary:hover:enabled {
   border-image-source: var(--slab-chalk);
-}
-.time-panel button[aria-pressed='true'] {
-  border-image-source: var(--slab-chalk);
-  color: var(--ink);
-}
-:where(.menu, .panel, .phone) button.leave:hover:enabled {
-  border-image-source: var(--slab-red);
-}
-:where(.menu, .panel, .time-panel, .phone, .minigame-hud) button:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 .menu button.link {
   min-height: 0;
   padding: 6px 0;
   border: 0;
-  border-image: none;
-  color: var(--pale);
+  background: none;
+  box-shadow: none;
+  color: var(--paper-dim);
   font-size: 15px;
   justify-self: start;
   text-decoration: underline;
@@ -233,7 +257,7 @@ p {
 .menu {
   display: grid;
   gap: 8px;
-  margin: 26px 0;
+  margin: 22px 0;
 }
 .menu--row {
   grid-auto-flow: column;
@@ -242,8 +266,8 @@ p {
 .menu--row button {
   min-width: 128px;
 }
-/* Lists of a side: one word a line, large enough to be read from the chair. */
-:is(.pause, .title-screen, .game-chooser, .start-card__plate) .menu button {
+/* Lists of a card: one word a line, large enough to be read from the chair. */
+:is(.title-screen, .game-chooser, .start-card__plate) .menu button {
   text-align: left;
 }
 
@@ -263,42 +287,43 @@ kbd {
 
 .register label,
 .panel label,
-.time-panel label {
+.time-panel label,
+.page label {
   display: grid;
   gap: 5px;
   margin: 12px 0;
-  color: var(--pale);
+  color: var(--paper-dim);
   font-size: 15px;
 }
 .register input:not([type='radio']),
 .register select,
 .panel select,
 .time-panel select,
-.time-panel input {
+.time-panel input:not([type='radio']) {
   width: 100%;
   height: 44px;
   padding: 0 12px;
   border: 0;
-  border-bottom: 2px solid #7d9be0;
-  border-radius: 0;
-  background: var(--kit-deep);
-  color: var(--chalk);
+  border-radius: var(--round-small);
+  background: #0c0719b3;
+  box-shadow: inset 0 0 0 1px #fff7ea2e;
+  color: var(--paper-white);
   font: 600 18px var(--sign);
 }
 .register :is(input:not([type='radio']), select):hover,
 .panel select:hover,
 .time-panel :is(select, input):hover {
-  border-bottom-color: var(--chalk);
+  box-shadow: inset 0 0 0 1px var(--paper-dim);
 }
 .register input::placeholder {
-  color: #a5b7e6;
+  color: #b7a6c6;
 }
-/* Radio choices are one row of slabs; the real radio stays inside. */
+/* Radio choices are one row of pills; the real radio stays inside. */
 .pills,
 .panel fieldset {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 2px;
+  gap: 6px;
 }
 .pills label,
 .panel fieldset label {
@@ -309,27 +334,26 @@ kbd {
   justify-content: center;
   min-height: 40px;
   margin: 0;
-  padding: 0 9px;
-  border: 0 solid transparent;
-  border-width: 0 5px;
-  border-image: var(--slab-deep) 0 100 fill / 0 5px;
-  color: var(--chalk);
+  padding: 0 12px;
+  border-radius: var(--round);
+  background: #fff7ea17;
+  color: var(--paper-white);
   font: 600 17px var(--sign);
   white-space: nowrap;
   cursor: pointer;
 }
 .pills label:hover,
 .panel fieldset label:hover {
-  border-image-source: var(--slab-light);
+  background: #fff7ea30;
 }
 .pills label:has(:checked),
 .panel fieldset label:has(:checked) {
-  border-image-source: var(--slab-chalk);
-  color: var(--ink);
+  background: var(--paper-white);
+  color: var(--dusk);
 }
 .pills label:has(:focus-visible),
 .panel fieldset label:has(:focus-visible) {
-  outline: 3px solid var(--lamp);
+  outline: 3px solid var(--marigold);
   outline-offset: 2px;
 }
 .pills input,
@@ -342,44 +366,77 @@ kbd {
   opacity: 0;
   cursor: pointer;
 }
-/* A lamp that is on is filled up to the knob. */
+/* Filled up to the knob. */
 input[type='range'] {
   appearance: none;
-  height: 16px;
-  margin: 2px 0;
+  height: 14px;
+  margin: 3px 0;
   overflow: hidden;
-  background: var(--kit-deep);
-  transform: skewX(var(--slant));
+  border-radius: 7px;
+  background: #0c0719b3;
   cursor: pointer;
 }
 input[type='range']::-webkit-slider-thumb {
   appearance: none;
   width: 14px;
-  height: 16px;
+  height: 14px;
+  border-radius: 7px;
   background: #fff;
-  box-shadow: -1000px 0 0 993px var(--lamp);
+  box-shadow: -1000px 0 0 993px var(--marigold);
 }
 input[type='range']::-moz-range-progress {
-  height: 16px;
-  background: var(--lamp);
+  height: 14px;
+  background: var(--marigold);
 }
 input[type='range']::-moz-range-thumb {
   width: 14px;
-  height: 16px;
+  height: 14px;
   border: 0;
-  border-radius: 0;
+  border-radius: 7px;
   background: #fff;
 }
 .panel label:has(> input[type='range']):hover {
-  color: var(--chalk);
+  color: var(--paper-white);
 }
 
-/* --- The side: every menu ---------------------------------------------------- */
-.side,
+/* --- The card: every menu ---------------------------------------------------- */
+.glass,
 .panel,
 .time-panel,
-.map-overlay__side,
 .start-card__plate {
+  border-radius: 16px;
+  background: linear-gradient(170deg, #2c1b4ff0, #180e30f0);
+  box-shadow:
+    inset 0 0 0 1px #fff7ea1f,
+    0 18px 50px #0007;
+  color: var(--paper-white);
+}
+.panel,
+.time-panel,
+.start-card__plate {
+  position: fixed;
+  inset: var(--hud-edge) auto var(--hud-edge) var(--hud-edge);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: calc(var(--side-w) - var(--ui-free));
+  height: fit-content;
+  max-height: calc(var(--screen-h) - 2 * var(--hud-edge));
+  margin: auto 0;
+  padding: 24px 26px;
+  overflow: hidden auto;
+  scrollbar-color: #fff7ea55 transparent;
+  scrollbar-width: thin;
+  animation: card-comes var(--t-come) var(--e-come);
+}
+@media (max-width: 1000px) {
+  .panel,
+  .time-panel,
+  .start-card__plate {
+    padding: 18px 20px;
+  }
+}
+.side {
   position: fixed;
   inset: 0 auto auto 0;
   z-index: 30;
@@ -391,28 +448,33 @@ input[type='range']::-moz-range-thumb {
   padding: 28px calc(var(--ui-free) + var(--screen-h) * 0.042) 28px
     var(--ui-edge);
   overflow: hidden auto;
-  background: url('../ui/assets/side.svg') 100% 0 / auto 100% no-repeat;
+  background: linear-gradient(90deg, #160c2bf5 55%, #1d133500);
   scrollbar-width: none;
   animation: side-comes var(--ui-come) var(--out);
 }
 .side > *,
 .panel > *,
-.time-panel > *,
-.map-overlay__side > * {
+.time-panel > * {
   flex: none;
+}
+@keyframes card-comes {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
 }
 @keyframes side-comes {
   from {
     transform: translateX(-100%);
   }
 }
-/* The side was there already: only its words change. */
+/* It was there already: only its words change. */
 .is-swap,
-.is-swap > :is(.map-overlay__side, .ground__side) {
+.is-swap > .ground__side {
   animation: none;
 }
 .is-swap > .ground__side > *,
-.is-swap:not(.map-overlay, .start-card, .ground) > * {
+.is-swap:not(.start-card, .ground) > * {
   animation: words-come var(--ui-move) ease-out;
 }
 @keyframes words-come {
@@ -426,7 +488,7 @@ input[type='range']::-moz-range-thumb {
 .leaving * {
   pointer-events: none !important;
 }
-:is(.side, .panel, .time-panel, .map-overlay__side, .start-card__plate) > h2 {
+:is(.side, .panel, .time-panel, .start-card__plate) > h2 {
   margin-bottom: 4px;
   font: 700 var(--ui-title) / 0.95 var(--sign);
   font-stretch: 75%;
@@ -434,34 +496,23 @@ input[type='range']::-moz-range-thumb {
 }
 .panel > p,
 .time-panel p,
-.map-overlay__side p {
-  color: var(--pale);
+.page p {
+  color: var(--paper-dim);
 }
 /* Long lists scroll behind the way back; the focus never hides there. */
 .panel:has(> button:last-child) {
-  scroll-padding-bottom: 106px;
+  scroll-padding-bottom: 76px;
 }
 .panel > button:last-child {
   position: sticky;
   bottom: 0;
   z-index: 1;
   align-self: start;
-  min-width: 190px;
-  min-height: 48px;
-  margin-top: 22px;
+  min-width: 170px;
+  min-height: 46px;
+  margin-top: 20px;
+  background: #4a3472;
   font-size: 20px;
-  background: var(--kit);
-  /* Its last shadow hides the list around the button. */
-  box-shadow:
-    0 0 0 6px var(--kit),
-    var(--cover-half) 0 0 6px var(--kit),
-    var(--cover) 0 0 6px var(--kit),
-    0 34px 0 6px var(--kit),
-    var(--cover-half) 34px 0 6px var(--kit),
-    var(--cover) 34px 0 6px var(--kit),
-    0 -10px 10px 4px var(--kit),
-    var(--cover-half) -10px 10px 4px var(--kit),
-    var(--cover) -10px 10px 4px var(--kit);
 }
 @media (max-height: 600px) {
   .panel > button:last-child {
@@ -472,7 +523,8 @@ input[type='range']::-moz-range-thumb {
 }
 .panel fieldset,
 .time-panel fieldset,
-.register fieldset {
+.register fieldset,
+.page fieldset {
   min-width: 0;
   margin: 14px 0 6px;
   padding: 0;
@@ -480,12 +532,13 @@ input[type='range']::-moz-range-thumb {
 }
 .panel legend,
 .time-panel legend,
-.register legend {
+.register legend,
+.page legend {
   float: left;
   width: 100%;
   margin-bottom: 7px;
   padding: 0;
-  color: var(--pale);
+  color: var(--paper-dim);
   font:
     400 15px/1.2 'Segoe UI Variable Text',
     'Segoe UI',
@@ -493,32 +546,18 @@ input[type='range']::-moz-range-thumb {
     sans-serif;
 }
 .panel__hint {
-  color: var(--pale);
+  color: var(--paper-dim);
   font-size: 14px;
 }
-/* Settings: a part has a name, what belongs together stands together. */
 .panel h3 {
-  margin: 30px 0 4px;
-  font: 700 26px/1 var(--sign);
+  margin: 26px 0 4px;
+  font: 700 24px/1 var(--sign);
   font-stretch: 85%;
 }
 .panel h2 + h3 {
-  margin-top: 18px;
+  margin-top: 16px;
 }
-.speed {
-  margin: 10px 0;
-  padding: 9px 14px;
-  border-left: 4px solid var(--lamp);
-  background: #070c1a8c;
-  font-size: 14px;
-}
-.speed b {
-  margin-right: 6px;
-  color: var(--chalk);
-  font: 700 18px var(--sign);
-  font-variant-numeric: tabular-nums;
-}
-.panel label.check {
+:is(.panel, .page, .phone) label.check {
   display: flex;
   flex-direction: row-reverse;
   align-items: center;
@@ -526,7 +565,7 @@ input[type='range']::-moz-range-thumb {
   gap: 14px;
   min-height: 38px;
   margin: 4px 0 0;
-  color: var(--chalk);
+  color: var(--paper-white);
   font: 600 18px var(--sign);
   cursor: pointer;
 }
@@ -537,47 +576,29 @@ input[type='range']::-moz-range-thumb {
   appearance: none;
   position: relative;
   flex: none;
-  width: 52px;
+  width: 48px;
   height: 26px;
   margin: 0;
-  background: var(--kit-deep);
-  transform: skewX(var(--slant));
+  border-radius: 13px;
+  background: #0c0719b3;
+  box-shadow: inset 0 0 0 1px #fff7ea2e;
   cursor: pointer;
 }
 .check input::before {
   content: '';
   position: absolute;
   inset: 4px auto 4px 4px;
-  width: 20px;
-  background: #8ba4de;
-  transition: transform var(--ui-move) var(--out);
+  width: 18px;
+  border-radius: 9px;
+  background: var(--paper-dim);
+  transition: transform var(--t-pop) var(--e-come);
 }
 .check input:checked {
-  background: var(--lamp);
+  background: var(--marigold);
 }
 .check input:checked::before {
-  background: var(--ink);
-  transform: translateX(24px);
-}
-.check:hover input:not(:checked) {
-  background: var(--kit-light);
-}
-.fine-tune {
-  margin: 10px 0 14px;
-}
-.fine-tune summary {
-  padding: 8px 0;
-  color: var(--chalk);
-  font: 600 18px var(--sign);
-  cursor: pointer;
-}
-.fine-tune summary::marker {
-  color: var(--lamp);
-}
-.panel .fine-tune label {
-  grid-template-columns: 1fr 1.25fr;
-  align-items: center;
-  margin: 6px 0;
+  background: var(--dusk);
+  transform: translateX(22px);
 }
 .fps-meter {
   position: fixed;
@@ -593,40 +614,39 @@ input[type='range']::-moz-range-thumb {
 }
 .controls-table {
   width: 100%;
-  margin: 18px 0 0;
+  margin: 0;
   border-collapse: collapse;
   font-size: 15px;
 }
 .controls-table caption,
 .credits h3 {
   padding: 0 0 7px;
-  color: var(--chalk);
-  font: 700 26px/1 var(--sign);
+  color: var(--paper-white);
+  font: 700 24px/1 var(--sign);
   font-stretch: 85%;
   text-align: left;
 }
 .controls-table th {
-  width: 36%;
-  padding: 5px 12px 5px 0;
-  color: var(--chalk);
+  width: 40%;
+  padding: 6px 12px 6px 6px;
+  color: var(--paper-white);
   font: 600 16px var(--sign);
   text-align: left;
-  vertical-align: baseline;
 }
 .controls-table td {
-  padding: 5px 0;
-  color: var(--pale);
+  padding: 6px 0;
+  color: var(--paper-dim);
 }
 .controls-table tr + tr {
-  border-top: 1px solid #c9d7ff2e;
+  border-top: 1px solid #fff7ea1f;
 }
 .credits h3 {
-  margin: 26px 0 0;
+  margin: 24px 0 0;
 }
 .credits ul {
   margin: 0;
   padding-left: 18px;
-  color: var(--pale);
+  color: var(--paper-dim);
   font-size: 14px;
   line-height: 1.45;
 }
@@ -636,13 +656,14 @@ input[type='range']::-moz-range-thumb {
 .credits p strong,
 .credits li strong,
 .credits li a {
-  color: var(--chalk);
+  color: var(--paper-white);
 }
 .error-detail {
   padding: 10px 12px;
-  background: var(--kit-deep);
-  color: var(--chalk);
-  font-size: 12px;
+  border-radius: var(--round-small);
+  background: #0c0719b3;
+  color: var(--paper-white);
+  font-size: 14px;
   white-space: pre-wrap;
 }
 
@@ -998,45 +1019,32 @@ input[type='range']::-moz-range-thumb {
   }
 }
 
-/* --- Pause menu and time --------------------------------------------------- */
-.pause .menu {
-  margin: 28px 0 22px;
-}
-.pause .menu button {
-  min-height: 48px;
-  padding: 0 18px;
-  font-size: 22px;
-}
-.pause .menu button.primary {
-  min-height: 64px;
-  margin-bottom: 6px;
-  font-size: 29px;
-}
-.time-panel > .sky-window {
-  width: 132px;
+/* --- Time ------------------------------------------------------------------- */
+.time-panel__sky {
+  width: calc(100% + 52px);
   height: 104px;
-  margin: 0 0 20px 6px;
+  margin: -24px -26px 14px;
 }
 .time-panel h2 {
-  margin-bottom: 14px;
+  margin-bottom: 10px;
   font: 700 var(--ui-title) / 0.95 var(--sign);
   font-stretch: 75%;
 }
 .time-panel h2 b {
   margin-left: 4px;
-  color: var(--lamp);
+  color: var(--marigold);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .time-panel__row {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
   align-items: end;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 .time-panel form.time-panel__row {
-  gap: 12px;
+  gap: 10px;
 }
 .time-panel__row[role='group'] button {
   flex: 1 1 auto;
@@ -1049,6 +1057,11 @@ input[type='range']::-moz-range-thumb {
 .time-panel__row button.primary {
   min-height: 44px;
 }
+@media (max-height: 700px) {
+  .time-panel__sky {
+    display: none;
+  }
+}
 @media (max-height: 600px) {
   .time-panel h2 {
     margin-bottom: 6px;
@@ -1057,7 +1070,7 @@ input[type='range']::-moz-range-thumb {
   .time-panel__row label {
     margin: 6px 0;
   }
-  .time-panel :is(select, input) {
+  .time-panel :is(select, input):not([type='radio']) {
     height: 36px;
   }
   .time-panel button {
@@ -1065,7 +1078,7 @@ input[type='range']::-moz-range-thumb {
   }
 }
 .time-panel [role='alert'] {
-  color: var(--blush);
+  color: #ffb3a0;
 }
 
 /* --- Dialogue ---------------------------------------------------------------
@@ -1173,6 +1186,22 @@ input[type='range']::-moz-range-thumb {
 }
 
 /* --- The phone in your hand ------------------------------------------------- */
+/* Its apps use the old names of the colours: here they mean those of dusk. */
+.phone,
+.buzz {
+  --kit: #3b2763;
+  --kit-deep: #24163f;
+  --kit-light: #5a3f8c;
+  --glaze: #a98be0;
+  --glaze-light: #ffb0c0;
+  --marble: var(--paper-white);
+  --chalk: var(--paper-white);
+  --marble-dim: var(--paper-dim);
+  --pale: var(--paper-dim);
+  --sun: var(--marigold);
+  --lamp: var(--marigold);
+  --ink: var(--dusk);
+}
 .phone {
   --turn: -7deg;
   --lean: 2deg;
@@ -1183,7 +1212,7 @@ input[type='range']::-moz-range-thumb {
   width: min(372px, calc(var(--screen-w) - 32px));
   height: min(760px, calc(var(--screen-h) - 40px));
   perspective: 1500px;
-  animation: phone-up var(--ui-come) var(--out);
+  animation: phone-up 0.28s linear;
 }
 /* Held up to read: it turns to face you. */
 .phone:hover,
@@ -1205,10 +1234,15 @@ input[type='range']::-moz-range-thumb {
   transition: transform 0.35s var(--out);
   animation: phone-turn var(--ui-come) var(--out);
 }
+/* Lifted out of the pocket: fast, a little too high, then it rests in the hand. */
 @keyframes phone-up {
   from {
-    opacity: 0;
-    transform: translate(30px, 46vh) rotate(7deg);
+    transform: translate(110px, 88vh) rotate(15deg);
+    animation-timing-function: cubic-bezier(0.15, 0.7, 0.35, 1);
+  }
+  68% {
+    transform: translate(-4px, -13px) rotate(-1.4deg);
+    animation-timing-function: ease-in-out;
   }
 }
 @keyframes phone-turn {
@@ -1251,7 +1285,7 @@ input[type='range']::-moz-range-thumb {
   position: absolute;
   inset: 10px 8px;
   border-radius: 42px;
-  background: linear-gradient(#17409c, #0d2c73 34%, #0a1f52);
+  background: linear-gradient(#3b2763, #24163f 34%, #160d2c);
 }
 .phone__body > * {
   position: relative;
@@ -1283,9 +1317,8 @@ input[type='range']::-moz-range-thumb {
   margin: 0 -4px;
   padding: 0 8px 12px;
   overflow: hidden auto;
-  scrollbar-color: #5a68b8 transparent;
+  scrollbar-color: #7a5fae transparent;
   scrollbar-width: thin;
-  animation: line-in 0.22s ease-out;
 }
 .phone__app--map {
   padding: 0 4px 4px;
@@ -1310,7 +1343,7 @@ input[type='range']::-moz-range-thumb {
   background: none;
   box-shadow: none;
   color: var(--marble-dim);
-  font-size: 11px;
+  font-size: 14px;
   text-shadow: none;
 }
 .phone__tabs [aria-selected='true'] {
@@ -1324,7 +1357,7 @@ input[type='range']::-moz-range-thumb {
   background: var(--kit-light);
   box-shadow:
     inset 0 1px 0 #ffffff4d,
-    0 2px 0 #071c4c;
+    0 2px 0 #160d2c;
   color: var(--marble);
 }
 .phone__tabs [aria-selected='true'] .phone-icon {
@@ -1335,8 +1368,8 @@ input[type='range']::-moz-range-thumb {
   color: var(--ink);
 }
 .phone__close {
-  margin: 4px 0 0;
-  font-size: 12px;
+  margin: 2px 0 0;
+  font-size: 14px;
   text-align: center;
 }
 /* Window light sliding over the glass as the phone turns. */
@@ -1377,7 +1410,7 @@ input[type='range']::-moz-range-thumb {
   padding: 11px 13px 14px;
   border: 1px solid #f3eee41f;
   border-radius: 6px;
-  background: #071c4cb3;
+  background: #120b24b3;
 }
 .task-list strong {
   display: block;
@@ -1386,7 +1419,7 @@ input[type='range']::-moz-range-thumb {
 .task-list small,
 .messages small {
   color: var(--glaze-light);
-  font-size: 13px;
+  font-size: 14px;
 }
 .task-list .closed small {
   color: var(--marble-dim);
@@ -1438,7 +1471,7 @@ input[type='range']::-moz-range-thumb {
   color: var(--marble-dim);
 }
 .phone-timetable .today td {
-  background: #2c5cc44d;
+  background: #ffb22433;
 }
 .phone-timetable .now td {
   background: var(--lamp);
@@ -1473,7 +1506,7 @@ input[type='range']::-moz-range-thumb {
   margin: 4px 0 8px;
   padding: 9px 13px;
   border-radius: 4px 14px 14px;
-  background: #2a4fa8;
+  background: #5a3f8c;
   color: var(--marble);
   font-size: 15px;
 }
@@ -1533,7 +1566,7 @@ input[type='range']::-moz-range-thumb {
   stroke-linejoin: round;
 }
 .map-sign rect {
-  fill: var(--enamel);
+  fill: var(--dusk);
   stroke: #fff;
   stroke-width: 0.6;
 }
@@ -1560,12 +1593,30 @@ input[type='range']::-moz-range-thumb {
   stroke-linejoin: round;
 }
 .map-goal path {
-  fill: #e4472b;
+  fill: var(--is-route);
   stroke: #fff;
   stroke-width: 0.9;
 }
 .map-goal circle {
   fill: #fff;
+}
+/* A ring that opens calmly: here is where you are going. */
+.map-goal .map-goal__pulse {
+  fill: none;
+  stroke: var(--is-route);
+  stroke-width: 1.8;
+  transform-origin: 0 0;
+  animation: goal-pulse 1.6s ease-out infinite;
+}
+@keyframes goal-pulse {
+  from {
+    opacity: 1;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
 }
 .map-player circle {
   fill: #0b6fd8;
@@ -1587,83 +1638,6 @@ input[type='range']::-moz-range-thumb {
   stroke: var(--enamel);
   stroke-width: 1.5;
 }
-.map-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  display: grid;
-  place-items: center;
-  padding: 24px 24px 24px calc((var(--side-w) + 20px) * var(--ui));
-  background: #070c1ab8;
-  animation: dim var(--ui-move) ease-out;
-}
-@keyframes dim {
-  from {
-    background: #070c1a00;
-  }
-}
-.campus-map--large {
-  width: auto;
-  height: calc(100vh - 56px);
-  max-width: 100%;
-  border-radius: 0;
-  animation: map-in 0.24s var(--out);
-}
-@keyframes map-in {
-  from {
-    opacity: 0;
-    transform: translateY(26px) scale(0.97);
-  }
-}
-.map-legend h2 {
-  font: 700 var(--ui-title) / 0.95 var(--sign);
-  font-stretch: 75%;
-}
-.map-legend ul {
-  display: grid;
-  gap: 9px;
-  margin: 20px 0;
-  padding: 0;
-  font-size: 17px;
-  list-style: none;
-}
-.map-legend li {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.map-legend li b {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 34px;
-  background: var(--chalk);
-  color: var(--ink);
-  font: 700 20px var(--sign);
-  transform: skewX(var(--slant));
-}
-.map-legend__marks {
-  padding-top: 18px !important;
-  border-top: 1px solid #c9d7ff40;
-}
-.mark {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  margin: 0 12px;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: #0b6fd8;
-}
-.mark--goal {
-  background: #e4472b;
-}
-.mark--gate {
-  border-color: #3a2208;
-  background: var(--lamp);
-}
-
 /* --- Mini-game HUD (M11) --------------------------------------------------------
    The frame of a small game: a card of dusk glass with its name, the score in large
    numbers and one line of what goes on. The ground games bring their own. */
@@ -1862,7 +1836,7 @@ input[type='range']::-moz-range-thumb {
 .dialogue,
 .phone,
 .minigame-hud,
-.map-overlay__side {
+.page {
   zoom: var(--ui);
 }
 
@@ -1874,8 +1848,7 @@ input[type='range']::-moz-range-thumb {
   }
 }
 @media (max-width: 860px) {
-  .register__stage,
-  .campus-map--large {
+  .register__stage {
     display: none;
   }
   .controls-hint__look {
@@ -1925,17 +1898,6 @@ input[type='range']::-moz-range-thumb {
     min-height: 50px;
     font-size: 23px;
   }
-  .pause .menu {
-    margin: 18px 0 14px;
-  }
-  .pause .menu button {
-    min-height: 44px;
-    font-size: 20px;
-  }
-  .pause .menu button.primary {
-    min-height: 54px;
-    font-size: 25px;
-  }
 }
 @media (max-height: 640px) {
   .title-letters {
@@ -1957,18 +1919,6 @@ input[type='range']::-moz-range-thumb {
   .phone h2 {
     padding: 4px 8px 6px;
     font-size: 20px;
-  }
-  .pause .menu {
-    margin: 10px 0;
-  }
-  .pause .menu button {
-    min-height: 38px;
-  }
-  .pause .menu button.primary {
-    min-height: 46px;
-  }
-  .time-panel > .sky-window {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
