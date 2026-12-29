@@ -936,3 +936,13 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **A captain who changes a role at the very moment of the run-up calls it off** for everybody: the order of the server decides.
 - **The screen is a strip on the lower edge** with the seam of the ball. The bar for the right moment runs on it and not over the batter; results come in from the right edge, because the friends of a room stand at the left. The clock and the confidence of the campus are hidden during a match.
 - **The pitch is painted in the browser** (`pitch.ts`), nothing is downloaded. The clay strip is made up for the match: on the campus there is a slab. It is only there while a game runs.
+## Real sounds — 2026-12-29
+
+- **Recordings take the place of computed sounds of the same name** (`src/world/audio-recorded.ts`): same name, same loudness, same moment, so no game had to change for it. The computed sound stays and is heard until the recording has arrived, or when it never comes.
+- **One small file for each group** (`public/audio/sfx-*.bin`), fetched when the group is wanted. Together about 5 MB. The limit of all files together went from 50 to 60 MB (`scripts/check-bundle.ts`).
+- **Only CC0 and CC BY**, with title, author, licence and address in `scripts/sfx-credits.json`, `docs/ASSET_LICENSES.md` and `public/licences.txt`.
+- **The calm rule holds for recordings too:** the sheet knows how loud each one is between 2 and 6 kHz, and a test compares it with the same limits.
+- **A hit begins with its first sample**, cut in the browser after unpacking, because every decoder leaves another gap in front.
+- **An engine has two sounds:** one that turns over at rest and one that pulls. The second was recorded at changing speed and brought to one speed.
+- **Kept as computed sounds:** birds other than the crow, the cricket close by, tyres that squeal, table tennis, the ring and net of basketball, room tones, everything with a rhythm. No recording was found that is free, fits Lahore and is clearly better.
+- **The crowd gives way to the commentators** while they speak. In futsal the people round the court now react.

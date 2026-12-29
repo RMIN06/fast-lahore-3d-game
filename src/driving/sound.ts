@@ -15,6 +15,15 @@ const REVS: Record<VehicleKind, readonly [number, number]> = {
   suv: [0.62, 2.5],
   bike: [0.95, 3.9],
 };
+/**
+ * How much is heard of the engine that only turns over and of the one that pulls,
+ * for a speed of the loop: one gives way to the other as the revs rise.
+ */
+export function layers(rate: number, idle: number): readonly [number, number] {
+  const k = Math.min(1, Math.max(0, (rate / idle - 1.05) / 0.85));
+  // Some of the valves and belts stays under the exhaust.
+  return [0.3 + 0.7 * Math.cos((k * Math.PI) / 2), Math.sin((k * Math.PI) / 2)];
+}
 const HORN: Record<VehicleKind, string> = {
   hatch: 'fx-drive-horn-car',
   sedan: 'fx-drive-horn-car',
@@ -33,6 +42,8 @@ export const wantDriveSounds = () => fxWant('drive');
 
 export class VehicleSound {
   private engine: FxLoop | undefined;
+  /** The same engine at rest; the motorbike has one sound for both. */
+  private idle: FxLoop | undefined;
   private road: FxLoop | undefined;
   private grass: FxLoop | undefined;
   private squeal: FxLoop | undefined;
@@ -71,6 +82,13 @@ export class VehicleSound {
       at,
       ref: 4,
     });
+    if (this.kind !== 'bike')
+      this.idle ??= fxLoop(`fx-drive-idle-${this.kind}`, {
+        gain: 0,
+        rate: 0.7,
+        at,
+        ref: 4,
+      });
     this.road ??= fxLoop('fx-drive-road', { gain: 0, at, ref: 5 });
     this.grass ??= fxLoop('fx-drive-grass', { gain: 0, at, ref: 5 });
     this.squeal ??= fxLoop('fx-drive-squeal', { gain: 0, at, ref: 5 });
@@ -81,8 +99,9 @@ export class VehicleSound {
     const wear = wears.get(m);
     if (wear?.dead && this.engine) {
       this.engine.stop(0.7);
+      this.idle?.stop(0.7);
       this.rattle?.stop(0.2);
-      this.engine = this.rattle = undefined;
+      this.engine = this.idle = this.rattle = undefined;
     }
     if (this.engine && wear && wear.damage >= 30) {
       this.rattle ??= fxLoop('fx-drive-rattle', { gain: 0, at, ref: 3.5 });
@@ -102,10 +121,19 @@ export class VehicleSound {
         low + (high - low) * m.revs * (0.86 + 0.14 * gas) + 0.5 * this.catching;
       this.rate += (want - this.rate) * Math.min(1, dt * 14);
       // Under load it is louder and brighter than when it only rolls.
+      const rate = this.rate * (1 + 0.006 * Math.sin(performance.now() / 90)),
+        gain = (0.5 + 0.35 * m.revs + 0.4 * gas) * (inside ? 0.62 : 1);
+      const [rests, pulls] = this.idle ? layers(this.rate, low) : ALONE;
+      this.idle?.set({
+        at,
+        rate,
+        gain: gain * rests,
+        cutoff: inside ? 1400 : 6000,
+      });
       this.engine.set({
         at,
-        rate: this.rate * (1 + 0.006 * Math.sin(performance.now() / 90)),
-        gain: (0.5 + 0.35 * m.revs + 0.4 * gas) * (inside ? 0.62 : 1),
+        rate,
+        gain: gain * pulls,
         cutoff: inside ? 900 + 1500 * gas : 3000 + 5000 * gas + 3000 * m.revs,
       });
       if (m.gear !== this.gear) {
@@ -169,6 +197,7 @@ export class VehicleSound {
     this.blow(false, noWhere);
     for (const l of [
       this.engine,
+      this.idle,
       this.road,
       this.grass,
       this.squeal,
@@ -176,6 +205,7 @@ export class VehicleSound {
     ])
       l?.stop(0.35);
     this.engine =
+      this.idle =
       this.road =
       this.grass =
       this.squeal =
@@ -188,4 +218,5 @@ export class VehicleSound {
     this.alarm = undefined;
   }
 }
+const ALONE: readonly [number, number] = [0, 1];
 const noWhere: Place = { x: 0, y: 0, z: 0 };

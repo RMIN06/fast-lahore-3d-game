@@ -19,7 +19,7 @@ import {
   white,
 } from '../../world/audio-dsp';
 import type { Buf, Mode, Rng } from '../../world/audio-dsp';
-import type { Recipes } from '../recipe';
+import type { Recipe, Recipes } from '../recipe';
 
 // Cars and motorbikes one drives (src/driving/sound.ts). Engines are loops of
 // whole firing strokes at a fixed speed; the game plays them faster and slower.
@@ -231,6 +231,93 @@ const OH = [520, 900, 2450] as const,
 const higher = (m: readonly [number, number, number], k: number) =>
   [m[0] * k, m[1] * k, m[2] * k] as const;
 
+/** Four small cylinders. */
+const hatch: Recipe = {
+  lufs: -22,
+  takes: 1,
+  loop: true,
+  half: true,
+  make: (sr, r): Buf =>
+    engine(sr, r, {
+      fires: 30,
+      strokes: 168,
+      pipe: [
+        [88, 1, 0.09],
+        [176, 0.55, 0.07],
+        [342, 0.3, 0.05],
+        [610, 0.14, 0.03],
+      ],
+      rough: 0.4,
+      rasp: 0.5,
+      beat: 4,
+      hiss: 0.09,
+    }),
+};
+const sedan: Recipe = {
+  lufs: -23,
+  takes: 1,
+  loop: true,
+  half: true,
+  make: (sr, r): Buf =>
+    engine(sr, r, {
+      fires: 28,
+      strokes: 152,
+      pipe: [
+        [70, 1, 0.11],
+        [141, 0.6, 0.08],
+        [262, 0.3, 0.06],
+        [480, 0.1, 0.03],
+      ],
+      rough: 0.24,
+      rasp: 0.28,
+      beat: 4,
+      hiss: 0.07,
+    }),
+};
+/** Three cylinders under the seat: it chugs. */
+const van: Recipe = {
+  lufs: -21,
+  takes: 1,
+  loop: true,
+  half: true,
+  make: (sr, r): Buf =>
+    engine(sr, r, {
+      fires: 24,
+      strokes: 129,
+      pipe: [
+        [104, 1, 0.08],
+        [226, 0.7, 0.07],
+        [415, 0.45, 0.05],
+        [890, 0.22, 0.03],
+      ],
+      rough: 0.75,
+      rasp: 0.75,
+      beat: 3,
+      hiss: 0.12,
+    }),
+};
+const suv: Recipe = {
+  lufs: -21,
+  takes: 1,
+  loop: true,
+  half: true,
+  make: (sr, r): Buf =>
+    engine(sr, r, {
+      fires: 26,
+      strokes: 144,
+      pipe: [
+        [56, 1, 0.13],
+        [113, 0.8, 0.1],
+        [198, 0.4, 0.07],
+        [390, 0.16, 0.04],
+      ],
+      rough: 0.5,
+      rasp: 0.55,
+      beat: 4,
+      hiss: 0.08,
+    }),
+};
+
 export default {
   /** The starter turns the engine over, three or four times, and it catches. */
   starter: {
@@ -290,92 +377,16 @@ export default {
       return out;
     },
   },
-  /** Four small cylinders. */
-  hatch: {
-    lufs: -22,
-    takes: 1,
-    loop: true,
-    half: true,
-    make: (sr, r): Buf =>
-      engine(sr, r, {
-        fires: 30,
-        strokes: 168,
-        pipe: [
-          [88, 1, 0.09],
-          [176, 0.55, 0.07],
-          [342, 0.3, 0.05],
-          [610, 0.14, 0.03],
-        ],
-        rough: 0.4,
-        rasp: 0.5,
-        beat: 4,
-        hiss: 0.09,
-      }),
-  },
-  sedan: {
-    lufs: -23,
-    takes: 1,
-    loop: true,
-    half: true,
-    make: (sr, r): Buf =>
-      engine(sr, r, {
-        fires: 28,
-        strokes: 152,
-        pipe: [
-          [70, 1, 0.11],
-          [141, 0.6, 0.08],
-          [262, 0.3, 0.06],
-          [480, 0.1, 0.03],
-        ],
-        rough: 0.24,
-        rasp: 0.28,
-        beat: 4,
-        hiss: 0.07,
-      }),
-  },
-  /** Three cylinders under the seat: it chugs. */
-  van: {
-    lufs: -21,
-    takes: 1,
-    loop: true,
-    half: true,
-    make: (sr, r): Buf =>
-      engine(sr, r, {
-        fires: 24,
-        strokes: 129,
-        pipe: [
-          [104, 1, 0.08],
-          [226, 0.7, 0.07],
-          [415, 0.45, 0.05],
-          [890, 0.22, 0.03],
-        ],
-        rough: 0.75,
-        rasp: 0.75,
-        beat: 3,
-        hiss: 0.12,
-      }),
-  },
-  suv: {
-    lufs: -21,
-    takes: 1,
-    loop: true,
-    half: true,
-    make: (sr, r): Buf =>
-      engine(sr, r, {
-        fires: 26,
-        strokes: 144,
-        pipe: [
-          [56, 1, 0.13],
-          [113, 0.8, 0.1],
-          [198, 0.4, 0.07],
-          [390, 0.16, 0.04],
-        ],
-        rough: 0.5,
-        rasp: 0.55,
-        beat: 4,
-        hiss: 0.08,
-      }),
-  },
+  hatch,
+  sedan,
+  van,
+  suv,
+  // The same four when they stand and the engine turns over by itself: heard below
+  // the others at low revs. Recordings take their place (world/audio-recorded.ts).
+  'idle-hatch': hatch,
+  'idle-sedan': sedan,
+  'idle-van': van,
+  'idle-suv': suv,
   /** One cylinder: tuk tuk tuk. */
   bike: {
     lufs: -20,

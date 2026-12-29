@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
-// Writes public/licences.txt: the licences of the libraries that players
-// download with the game. Run after a change of the libraries.
+// Writes public/licences.txt: the licences of the libraries and of the recorded
+// sounds that players download with the game. Run after a change of either.
 
 interface Library {
   /** Its folder in node_modules. */
@@ -79,6 +79,29 @@ const chapter = (title: string, licence: string, note?: string) =>
     '\n\n',
   );
 
+interface Credit {
+  title: string;
+  author: string;
+  licence: string;
+  page: string;
+}
+/** Everybody whose recording is in the game, once for each recording. */
+export function soundCredits(): Credit[] {
+  const groups = JSON.parse(read('scripts/sfx-credits.json')) as Record<
+    string,
+    Credit[]
+  >;
+  const all = new Map(
+    Object.values(groups)
+      .flat()
+      .map((c) => [c.page, c]),
+  );
+  return [...all.values()].sort(
+    (a, b) =>
+      b.licence.localeCompare(a.licence) || a.page.localeCompare(b.page),
+  );
+}
+
 export function licencesText(): string {
   const about = (at: string) =>
     JSON.parse(read(`node_modules/${at}/package.json`)) as {
@@ -104,6 +127,13 @@ export function licencesText(): string {
       'Draco decoder (Apache-2.0)',
       read('public/draco/LICENSE.txt'),
       `Copyright The Draco Authors, https://github.com/google/draco. The files in /draco/, unchanged as they come with three ${about('three').version}.`,
+    ),
+    chapter(
+      'Recorded sounds (CC BY 4.0, CC BY 3.0 and CC0 1.0)',
+      soundCredits()
+        .map((c) => `"${c.title}" by ${c.author}, ${c.licence}\n${c.page}`)
+        .join('\n\n'),
+      'Cut, cleaned, layered and brought to one loudness for this game. Each recording is the copyright of its author, who offers it under the licence named here (CC0: given to the public domain).\n\nhttps://creativecommons.org/licenses/by/4.0/\nhttps://creativecommons.org/licenses/by/3.0/\nhttps://creativecommons.org/publicdomain/zero/1.0/',
     ),
   ].join('\n\n\n')}\n`;
 }

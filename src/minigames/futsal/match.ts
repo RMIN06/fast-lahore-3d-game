@@ -3,6 +3,7 @@ import type { Mesh } from 'three';
 import type { Look } from '../../systems/input-map';
 import { aimWithMouse, freeMouse } from '../../state/mouse-lock';
 import { writeKept } from '../../systems/keep';
+import { Stands } from '../../world/audio-stands';
 import { CommentaryVoice, stylesOf } from '../../world/commentary-voice';
 import { lighterPicture } from '../cricket/sharpness';
 import { Charger } from '../kit';
@@ -389,6 +390,8 @@ export class FutsalMatch implements Session {
   /** What the commentators say. */
   readonly talk = new Commentary(savedVoice(), this.voice, undefined, true);
   protected readonly booth = new Booth(this.talk, this.voice, VOICES);
+  /** What the people round the court shout; they give way to a speaking voice. */
+  protected readonly stands = new Stands(() => Math.max(0.5, this.booth.crowd));
   protected readonly people = new Map<string, Athlete>();
   /** Those who are on the court now, with the referee. */
   private readonly playing: Athlete[] = [];
@@ -897,6 +900,7 @@ export class FutsalMatch implements Session {
   protected tell(e: FutsalEvent) {
     this.onEvent?.(e);
     this.talk.hear(e);
+    this.stands.hear(e);
     const said = feedback(e);
     if (said) {
       this.told = said;
@@ -4139,6 +4143,7 @@ export class FutsalMatch implements Session {
       return;
     }
     this.talk.update(dt, match.phase === 'play', this.running);
+    this.stands.update(dt, match.phase === 'play');
     // At once: hud() comes ten times a second only, later than the voice.
     this.booth.write(this.screen);
     if (this.intro) return this.walkIn(dt);

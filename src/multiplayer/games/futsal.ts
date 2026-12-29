@@ -1526,6 +1526,7 @@ export class SharedFutsal extends FutsalMatch {
     this.messageTime -= dt;
     this.sense();
     this.talk.update(dt, playing, this.running);
+    this.stands.update(dt, playing);
     // What they do meanwhile is told, too.
     this.lively = 9;
     this.smallThings(dt);
