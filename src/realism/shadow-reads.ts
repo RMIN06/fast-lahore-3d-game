@@ -45,7 +45,11 @@ const SOFT = /* glsl */ `
 			// On plants, their trunks and pots nobody sees that an edge is a little less soft.
 			shadow = mix( mix( SHADOW_READ( 0.0, 0.0 ), SHADOW_READ( 1.0, 0.0 ), f.x ), mix( SHADOW_READ( 0.0, 1.0 ), SHADOW_READ( 1.0, 1.0 ), f.x ), f.y );
 			#else
-			float middle = SHADOW_READ( 0.0, 0.0 ) + SHADOW_READ( 1.0, 0.0 ) + SHADOW_READ( 0.0, 1.0 ) + SHADOW_READ( 1.0, 1.0 );
+			// The weak shadows of the moon (Environment.tsx) make do with that as well.
+			vec4 inner = vec4( SHADOW_READ( 0.0, 0.0 ), SHADOW_READ( 1.0, 0.0 ), SHADOW_READ( 0.0, 1.0 ), SHADOW_READ( 1.0, 1.0 ) );
+			if ( shadowIntensity < 0.72 ) shadow = mix( mix( inner.x, inner.y, f.x ), mix( inner.z, inner.w, f.x ), f.y );
+			else {
+			float middle = dot( inner, vec4( 1.0 ) );
 			vec4 corner = vec4( SHADOW_READ( -1.0, -1.0 ), SHADOW_READ( 2.0, -1.0 ), SHADOW_READ( -1.0, 2.0 ), SHADOW_READ( 2.0, 2.0 ) );
 			float lit = middle + dot( corner, vec4( 1.0 ) );
 			shadow = step( 4.0, lit );
@@ -57,6 +61,7 @@ const SOFT = /* glsl */ `
 				mix( SHADOW_READ( 1.0, -1.0 ), SHADOW_READ( 1.0, 2.0 ), f.y ) +
 				mix( mix( corner.x, corner.y, f.x ), mix( corner.z, corner.w, f.x ), f.y )
 			) * ( 1.0 / 9.0 );
+			}
 			#endif
 `;
 

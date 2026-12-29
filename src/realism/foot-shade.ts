@@ -138,7 +138,10 @@ export function setFootShade(map: FootMap): void {
     THREE.RedFormat,
   );
   t.unpackAlignment = 1;
-  t.minFilter = t.magFilter = THREE.LinearFilter;
+  // Smaller copies for the ground far away: without them a small chip reads all over the picture.
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
   t.needsUpdate = true;
   air.uFoot.value = t;
   air.uFootAt.value.set(
@@ -152,7 +155,7 @@ export function setFootShade(map: FootMap): void {
 /** For the ground, after its colour is known; needs `vW`. */
 export const FOOT_PARS = 'uniform sampler2D uFoot; uniform vec4 uFootAt;';
 export const FOOT_GLSL = /* glsl */ `
-    if (vW.y < 1.2) {
-      float footDark = textureLod(uFoot, (vW.xz - uFootAt.xy) * uFootAt.zw, 0.0).r;
+    {
+      float footDark = texture2D(uFoot, (vW.xz - uFootAt.xy) * uFootAt.zw).r;
       diffuseColor.rgb *= 1.0 - 0.62 * smoothstep(0.0, 0.72, footDark) * smoothstep(1.2, 0.8, vW.y);
     }`;
