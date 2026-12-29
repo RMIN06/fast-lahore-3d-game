@@ -1,6 +1,8 @@
 import { CylinderGeometry, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { heartbeat, fx, lookTo, mayScare, shake } from '../../fx/screen';
 import { fxLoop, fxPlay, fxWant } from '../../fx/sound';
+import { noteResult } from '../../systems/best-results';
+import type { Noted } from '../../systems/best-results';
 import type { FxLoop } from '../../fx/sound';
 import { reward } from '../../state/conduct-store';
 import type { Athlete } from '../sports/athlete';
@@ -289,7 +291,14 @@ export class Presentation implements Session {
     this.cut = true;
   }
 
+  /** The best in this browser, noted when the report card comes. */
+  private noted: Noted | undefined;
   private go(phase: Phase) {
+    if (phase === 'end')
+      this.noted = noteResult('presentation', 'talk', {
+        stars: starsOf(this.nerves),
+        mistakes: this.nerves.mistakes,
+      });
     this.phase = phase;
     this.t = 0;
     this.done = 0;
@@ -1154,6 +1163,10 @@ export class Presentation implements Session {
           : 'It happens to everybody. Read the title of the slide, breathe, and say what fits.',
       ],
       stars,
+      best: this.noted && {
+        isNew: this.noted.isNew,
+        text: this.noted.best.text,
+      },
       stats: [
         { label: 'Right sentences', value: String(told) },
         { label: 'Slips', value: String(mistakes) },

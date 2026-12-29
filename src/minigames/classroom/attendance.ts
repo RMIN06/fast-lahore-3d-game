@@ -12,6 +12,8 @@ import type { Object3D, PerspectiveCamera } from 'three';
 import { fxLoop, fxPlay, fxWant } from '../../fx/sound';
 import type { FxLoop } from '../../fx/sound';
 import { heartbeat, shake, slowMotion } from '../../fx/screen';
+import { noteResult } from '../../systems/best-results';
+import type { Noted } from '../../systems/best-results';
 import { useAppStore } from '../../state/app-store';
 import { reward } from '../../state/conduct-store';
 import { flat } from '../../state/flat';
@@ -462,7 +464,14 @@ export class AttendanceRush implements Session {
     return p;
   }
 
+  /** The best in this browser, noted when the report card comes. */
+  private noted: Noted | undefined;
   private go(phase: Phase) {
+    if (phase === 'end')
+      this.noted = noteResult('attendance', this.mode, {
+        stars: rollStars(this.roll, this.spare),
+        spare: Math.round(this.spare),
+      });
     this.phase = phase;
     this.t = 0;
     this.done = 0;
@@ -1816,6 +1825,10 @@ export class AttendanceRush implements Session {
         { label: 'Falls', value: String(this.falls) },
       ],
       stars: rollStars(this.roll, this.spare),
+      best: this.noted && {
+        isNew: this.noted.isNew,
+        text: this.noted.best.text,
+      },
       actions: [
         {
           id: 'again',

@@ -17,6 +17,8 @@ export interface Card {
   stats?: { label: string; value: string }[] | undefined;
   /** Out of three. */
   stars?: number | undefined;
+  /** The best kept in this browser, and whether this go made it. */
+  best?: { isNew: boolean; text: string } | undefined;
   /** Buttons; the session's `act` gets the id. */
   actions: { id: string; label: string; key: string }[];
 }

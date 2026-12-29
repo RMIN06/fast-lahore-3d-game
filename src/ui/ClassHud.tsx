@@ -83,7 +83,7 @@ export default function ClassHud({
           {hud.meters.map((m) => (
             <div
               key={m.id}
-              className={`class-meter is-${m.tone}${m.tone === 'danger' && m.value > 0.6 ? ' is-high' : ''}`}
+              className={`class-meter is-${m.tone}${m.tone === 'danger' && m.value > 0.6 ? ' is-high' : ''}${m.tone === 'danger' && m.value < 0.02 ? ' is-idle' : ''}`}
               style={share(m.value)}
               role="meter"
               aria-label={m.label}
@@ -307,6 +307,15 @@ function ReportCard({ card }: { card: Card }) {
       {card.lines.map((l) => (
         <p key={l}>{l}</p>
       ))}
+      {card.best && (
+        <p
+          className={`class-card__best${card.best.isNew ? ' is-new' : ''}`}
+          data-testid="mg-card-best"
+        >
+          {card.best.isNew ? 'New best!' : 'Your best so far:'}{' '}
+          {card.best.text}
+        </p>
+      )}
       {card.stats && (
         <dl>
           {card.stats.map((s) => (
