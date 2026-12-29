@@ -43,6 +43,38 @@ function taken(screen: Size): Box[] {
 }
 
 /**
+ * The games outside have a box of their own at the left edge, as high as what it says.
+ * Its lower edge is given to friends.css as `--plate`: the row begins under it.
+ */
+export function usePlate(
+  ref: RefObject<HTMLElement | null>,
+  on: boolean,
+): void {
+  useLayoutEffect(() => {
+    const side = ref.current;
+    if (!on || !side) return;
+    let last = 0;
+    const look = () => {
+      const plate = document.querySelector('.world-plate');
+      const ui =
+        parseFloat(getComputedStyle(side).getPropertyValue('--ui')) || 1;
+      const under = plate
+        ? Math.ceil(plate.getBoundingClientRect().bottom / ui)
+        : 0;
+      if (under === last) return;
+      last = under;
+      side.style.setProperty('--plate', `${under}px`);
+    };
+    look();
+    const timer = window.setInterval(look, LOOK);
+    return () => {
+      window.clearInterval(timer);
+      side.style.removeProperty('--plate');
+    };
+  }, [ref, on]);
+}
+
+/**
  * During a game the talk stands where nothing else is. It stays there while that is
  * so, and looks for its own row again when it was closed or `what` begins anew.
  */
