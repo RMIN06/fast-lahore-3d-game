@@ -1,0 +1,32 @@
+name: Measure
+on:
+  push:
+    branches: ['feature/check-games-table-q']
+permissions:
+  contents: read
+concurrency:
+  group: feature/check-games-table-q
+  cancel-in-progress: true
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: QUALITY=10 npx vitest run src/minigames/futsal/quality.test.ts --testTimeout=3600000 --disableConsoleIntercept
+  levels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: LEVELS=16 npx vitest run src/minigames/futsal/level.test.ts --testTimeout=3600000 --disableConsoleIntercept
