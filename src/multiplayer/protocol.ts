@@ -1,10 +1,7 @@
 import { z } from 'zod';
-import {
-  BODIES,
-  HAIR_STYLES,
-  OUTFIT_COLORS,
-  SKIN_TONES,
-} from '../systems/save';
+import { BODIES, HAIR_STYLES, SKIN_TONES } from '../systems/save';
+import type { Avatar } from '../systems/save';
+import { FIRST_COLORS } from '../systems/wardrobe';
 
 // The words that a game and the room server say to each other. Both sides
 // check what they get with these schemas; whatever does not fit is dropped.
@@ -35,13 +32,17 @@ export const nameSchema = z
   )
   .pipe(z.string().min(1).max(NAME_LENGTH));
 
+/** As it goes through the room server, which knows six colours; the rest follows in a note (net/wear.ts). */
 export const lookSchema = z.strictObject({
   body: z.enum(BODIES),
   skinTone: z.enum(SKIN_TONES),
   hair: z.enum(HAIR_STYLES),
-  outfitColor: z.enum(OUTFIT_COLORS),
+  outfitColor: z.enum(FIRST_COLORS),
 });
-export type PeerLook = z.infer<typeof lookSchema>;
+/** What the server knows of a look. */
+export type LineLook = z.infer<typeof lookSchema>;
+/** What a game draws: any colour, and all that is worn. */
+export type PeerLook = Avatar;
 
 /** Order matters: the number is what travels. */
 export const POSE_STATES = [
@@ -187,7 +188,11 @@ export const peerSchema = z.strictObject({
   away: z.boolean(),
   last: sampleSchema.optional(),
 });
-export type Peer = z.infer<typeof peerSchema>;
+/** The same on the line to the server. */
+export type LinePeer = z.infer<typeof peerSchema>;
+export type Peer = Omit<z.infer<typeof peerSchema>, 'look'> & {
+  look: PeerLook;
+};
 
 /** Game events are small; the games check them with schemas of their own. */
 export const MAX_EVENT = 4096;

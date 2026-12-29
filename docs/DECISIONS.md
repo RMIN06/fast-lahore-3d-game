@@ -1075,3 +1075,11 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **The mouse wheel zooms** (`src/state/zoom.ts`). On foot and driving it moves the camera, which still stops at walls. In games that lead their own camera it only changes the lens, so nothing about the game itself changes. Every one remembers its own.
 - **One board of carrom is a game.** It ends by itself three seconds after the last coin; the match to 25 over several boards is gone.
 - **The paper bridge has a table of its own** in the Drawing Labs (invented for the case, not a fact about the campus). Taking the case leads there.
+## 30 December 2026: the wardrobe
+
+- **Colours:** 24 for shirts and dresses, 24 for scarves, 12 for trousers, and a wheel of our own for any other. A colour is kept as `#rrggbb` and checked (`src/systems/wardrobe.ts`). Older saves have no clothes in them and look as before.
+- **Prints** (stripes, checks, polo bands, block print, flowers, dots, embroidery) are drawn by the shader from the standing body. They need no picture, no download and no extra draw call.
+- **Haya before looks:** what a woman wears is moved away from every colour that looks like skin, and her scarf also from the colour of her dress, whatever was chosen (`wearable` in `people-covered.ts`, tested with colours from the whole wheel on every skin). All dresses stay as long and as loose as they were.
+- **Rooms:** the server and older players know six colours and refuse anything else. They still get the nearest of the six; the real clothes follow in a note between the players, which older pages drop.
+- **Own picture:** 206 × 256 pixels, drawn anew, so that place and camera are not in it. It has its own key in this browser, is not in the save and is in no message. It is shown on the card and on the first page of the phone.
+- **Lists:** the department list is the browser's own `select` in the look of the card (`appearance: base-select`, Chrome and Edge). Firefox and Safari still show their own list in the card's colours. Scarf and cut are buttons now.

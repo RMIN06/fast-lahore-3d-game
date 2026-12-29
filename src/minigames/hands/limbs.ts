@@ -11,9 +11,10 @@ import {
   Vector3,
 } from 'three';
 import type { Camera } from 'three';
-import { loadClips, loadPerson, PEOPLE } from '../../realism/people';
+import { loadClips, loadPerson, PEOPLE, SCARF_AT } from '../../realism/people';
 import type { PersonAsset, PersonId } from '../../realism/people';
 import type { ClipSet } from '../../realism/people-clips';
+import { writeWear } from '../../realism/people-wear';
 import type { Body } from '../../systems/character';
 import type { Avatar } from '../../systems/save';
 import { personFor } from '../../world/character-mesh';
@@ -250,7 +251,15 @@ export function cutLimbs(
     }
   }
   const out = new BufferGeometry();
-  for (const name of ['position', 'normal', 'uv', 'mask', 'skinIndex']) {
+  for (const name of [
+    'position',
+    'normal',
+    'uv',
+    'mask',
+    'wear',
+    'skinIndex',
+  ]) {
+    if (!geometry.hasAttribute(name)) continue;
     const from = geometry.getAttribute(name) as BufferAttribute;
     const array = new (from.array.constructor as Float32ArrayConstructor)(
       order.length * from.itemSize,
@@ -459,7 +468,7 @@ export class OwnLimbs {
   readonly person: PersonId;
 
   constructor(
-    avatar: Avatar,
+    private readonly avatar: Avatar,
     private readonly shirt: string = avatar.outfitColor,
   ) {
     this.root.name = 'own-limbs';
@@ -519,8 +528,25 @@ export class OwnLimbs {
     skeleton.computeBoneTexture();
     const data = skeleton.boneMatrices as Float32Array;
     const own = PEOPLE[this.person].skin,
-      cloth = new Color(this.shirt).toArray(),
       tone = new Color(this.skin).toArray();
+    const { wear, outfitColor } = this.avatar;
+    const cloth = writeWear(
+      data,
+      SCARF_AT,
+      {
+        person: this.person,
+        outfit: new Color(this.shirt),
+        skin: new Color(this.skin),
+        // A borrowed shirt has no print.
+        wear: this.shirt === outfitColor ? wear : { ...wear, cloth: undefined },
+        own: true,
+      },
+      {
+        shoulder: joints.subarray(id('upperarm_l') * 3),
+        elbow: joints.subarray(id('lowerarm_l') * 3),
+        wrist: joints.subarray(id('hand_l') * 3),
+      },
+    ).cloth.toArray();
     // Hands may go below the feet: far under zero means "no floor" here.
     data[TINT_AT + 3] = -1000;
     for (let k = 0; k < 3; k += 1) {

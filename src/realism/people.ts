@@ -57,9 +57,17 @@ import {
   isCovered,
   isWoman,
   OWN_SCARF,
-  scarfOf,
   STAND_BY,
 } from './people-covered';
+import {
+  markWear,
+  WEAR_FRAGMENT,
+  WEAR_FRAGMENT_HEAD,
+  WEAR_VERTEX,
+  WEAR_VERTEX_HEAD,
+  writeWear,
+} from './people-wear';
+import type { Wear } from '../systems/wardrobe';
 import { markScalp, SCALP } from './people-scalp';
 
 // Realistic people (art/people.py). One skinned draw call per person: the three
@@ -313,7 +321,7 @@ export function mergeLevels(
   geometry.setAttribute('skinWeight', new BufferAttribute(skinWeight, 4, true));
   geometry.setIndex(new BufferAttribute(index, 1));
   markScalp(geometry);
-  return { geometry, ranges };
+  return markWear({ geometry, ranges });
 }
 
 /** How much denser hair gets with every halving of its picture. */
@@ -330,7 +338,7 @@ const BAKED = new Color('#d9cbb8')
 /**
  * Skin, cloth and hair in one material. The mask says what a vertex is
  * (r roughness, g skin, b tinted cloth, a 1 for a sock, less than a half for a scarf). The three tints travel in the bone
- * texture, so people in different colours still share one material.
+ * texture, the rest of the clothes behind them (people-wear.ts), so people in different colours still share one material.
  */
 export function personSurface(
   map: Texture | null,
@@ -352,7 +360,7 @@ export function personSurface(
       .replace(
         '#include <common>',
         `#include <common>
-        attribute vec4 mask; varying vec4 vMask; varying vec3 vCloth; varying vec3 vSkinTone; varying vec3 vScarf;`,
+        attribute vec4 mask; varying vec4 vMask; varying vec3 vCloth; varying vec3 vSkinTone; varying vec3 vScarf;${WEAR_VERTEX_HEAD}`,
       )
       .replace(
         '#include <skinning_vertex>',
@@ -366,13 +374,14 @@ export function personSurface(
           vec3 scarf = texelFetch(boneTexture, ivec2(2, 15), 0).rgb;
           float chosen = scarf.r + scarf.g + scarf.b; // all 0 or all 1: whoever made these bones knows no scarf
           if (chosen > 0.001 && chosen < 2.999) vScarf = scarf;
-        #endif`,
+        #endif
+        ${WEAR_VERTEX}`,
       );
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-        varying vec4 vMask; varying vec3 vCloth; varying vec3 vSkinTone; varying vec3 vScarf;`,
+        varying vec4 vMask; varying vec3 vCloth; varying vec3 vSkinTone; varying vec3 vScarf;${WEAR_FRAGMENT_HEAD}`,
       )
       .replace(
         '#include <map_fragment>',
@@ -386,12 +395,13 @@ export function personSurface(
           diffuseColor.a *= 1.0 + ${HAIR_STAYS} * small;
         }
         #endif
+        ${WEAR_FRAGMENT}
         // The scalp (people-scalp.ts) keeps only the shade of the hair above it.
         float scalp = vMask.g > 0.5 ? saturate((1.0 - vMask.g) / ${(1 - SCALP / 255).toFixed(3)}) : 0.0;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))), scalp);
         float added = step(0.7, vMask.a), scarfed = step(${(OWN_SCARF / 510).toFixed(3)}, vMask.a) * (1.0 - added);
-        diffuseColor.rgb *= mix(vec3(1.0), vCloth, vMask.b * (1.0 - added)) * mix(vec3(1.0), vSkinTone, vMask.g);
-        diffuseColor.rgb *= mix(vec3(1.0), vScarf / vec3(${BAKED}), scarfed);
+        diffuseColor.rgb *= mix(vec3(1.0), dyed, vMask.b * (1.0 - added)) * mix(vec3(1.0), vSkinTone, vMask.g);
+        diffuseColor.rgb *= mix(vec3(1.0), veiled / vec3(${BAKED}), scarfed);
         diffuseColor = mix(diffuseColor, vec4(${SOCK}, 1.0), added);`,
       )
       .replace(
@@ -609,6 +619,9 @@ export class PersonRig {
   private mesh: SkinnedMesh | undefined;
   private asset: PersonAsset | undefined;
   private colours: Parameters<PersonRig['tint']> | undefined;
+  /** Prints, trousers, scarf and sunglasses. */
+  private wearing: Wear | undefined;
+  private sleeve: Parameters<typeof writeWear>[3];
   /** Whose body it is: another one than asked for when her scarf could not be loaded. */
   private get body(): PersonId {
     return this.asset?.person ?? this.person;
@@ -769,7 +782,16 @@ export class PersonRig {
     const n = names.length;
     asset.users += 1;
     this.asset = this.shown = asset;
-    if (this.colours && this.body !== this.person) this.tint(...this.colours);
+    const side = (name: string) => {
+      const i = names.indexOf(name) * 3;
+      return asset.joints.subarray(i, i + 3);
+    };
+    this.sleeve = {
+      shoulder: side('upperarm_l'),
+      elbow: side('lowerarm_l'),
+      wrist: side('hand_l'),
+    };
+    if (this.colours) this.tint(...this.colours);
     this.clips = clips;
     this.pose = createPose(n);
     this.isLed = new Uint8Array(n);
@@ -1022,25 +1044,39 @@ export class PersonRig {
 
   /**
    * Colours: `outfit` for the tinted cloth, `skin` as a tone; `amount` how far skin moves
-   * to it. A scarf gets a colour that suits both, unless one is chosen.
+   * to it. A scarf gets a colour that suits both, unless one is chosen. No cloth of a
+   * woman passes for skin: such a colour is moved a little (people-covered.ts).
    */
-  tint(
-    outfit: Color,
-    skin: Color,
-    amount = 1,
-    scarf: Readonly<Color> = scarfOf(this.person, outfit, skin),
-  ): void {
+  tint(outfit: Color, skin: Color, amount = 1, scarf?: Readonly<Color>): void {
     const { data } = this.bones;
     this.colours = [outfit, skin, amount, scarf];
     const own = personInfo(this.body).skin;
-    scarf.toArray(data, SCARF_AT);
-    [outfit.r, outfit.g, outfit.b].forEach((v, k) => {
+    const { cloth } = writeWear(
+      data,
+      SCARF_AT,
+      {
+        person: this.body,
+        outfit,
+        skin,
+        scarf,
+        wear: this.wearing,
+        own: amount === 1,
+      },
+      this.sleeve,
+    );
+    [cloth.r, cloth.g, cloth.b].forEach((v, k) => {
       data[TINT_AT + k] = v / NEUTRAL;
     });
     [skin.r, skin.g, skin.b].forEach((v, k) => {
       data[TINT_AT + 4 + k] = 1 + (v / own[k]! - 1) * amount;
     });
     this.bones.boneTexture!.needsUpdate = true;
+  }
+
+  /** What is worn beside the colour of the shirt or dress. */
+  dress(wear: Wear | undefined): void {
+    this.wearing = wear;
+    if (this.colours) this.tint(...this.colours);
   }
 
   /** Casting shadows costs a second draw call. */

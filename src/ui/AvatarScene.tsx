@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
+import { Color } from 'three';
 import type { Group } from 'three';
 import { proportions, statePose } from '../systems/character';
 import type { Avatar } from '../systems/save';
@@ -18,13 +19,21 @@ const PHOTO_EVERY = 0.1;
 /** Head and shoulders in the picture of the whole figure: middle, top and height of the cut. */
 const FACE = { x: 0.5, y: 0.075, h: 0.27 };
 
-/** The same character the game uses, breathing, turned a little by the mouse. */
+/** Another body needs the turn; colours, prints and glasses are put on at once. */
+const sameBody = (a: Avatar, b: Avatar) =>
+  a.body === b.body && a.hair === b.hair;
+/** Pulled so far across (px) the figure has turned once. */
+const PULL = 420;
+
+/** The same character the game uses, breathing, turned a little by the mouse; pulled, it turns round. */
 function Person({
   avatar,
   photo,
+  pulled,
 }: {
   avatar: Avatar;
   photo?: RefObject<HTMLCanvasElement> | undefined;
+  pulled?: RefObject<number> | undefined;
 }) {
   const still = useMemo(prefersStill, []);
   const [worn, setWorn] = useState(avatar);
@@ -37,8 +46,16 @@ function Person({
   const since = useRef(0);
   useEffect(() => () => rig.dispose(), [rig]);
   useEffect(() => {
-    if (next.current === avatar) return;
+    if (!sameBody(avatar, worn)) return;
+    rig.dress(avatar.wear);
+    rig.tint(new Color(avatar.outfitColor), new Color(avatar.skinTone));
+  }, [rig, worn, avatar]);
+  useEffect(() => {
+    const before = next.current;
+    if (before === avatar) return;
     next.current = avatar;
+    const print = (a: Avatar) => `${a.wear?.cloth}${a.wear?.print}`;
+    if (sameBody(before, avatar) && print(before) === print(avatar)) return;
     if (still) setWorn(avatar);
     // A second choice during the turn is taken along, not queued.
     else if (spin.current >= CHANGE_AT) spin.current = 0;
@@ -58,10 +75,11 @@ function Person({
       const before = spin.current;
       spin.current = Math.min(1, before + delta / TURN_S);
       if (before < CHANGE_AT && spin.current >= CHANGE_AT)
-        setWorn(next.current);
+        setWorn((was) => (sameBody(was, next.current) ? was : next.current));
       const k = 1 - (1 - spin.current) ** 3;
       const lean = still ? 0 : mouse.current * 0.4;
-      g.rotation.y = AHEAD - lean + (k - 1) * Math.PI * 2;
+      const by = ((pulled?.current ?? 0) / PULL) * Math.PI * 2;
+      g.rotation.y = AHEAD - lean + by + (k - 1) * Math.PI * 2;
     }
     gl.render(scene, camera);
     since.current += delta;
@@ -96,9 +114,12 @@ function Person({
 export default function AvatarScene({
   avatar,
   photo,
+  pulled,
 }: {
   avatar: Avatar;
   photo?: RefObject<HTMLCanvasElement> | undefined;
+  /** How far the figure was pulled to the right (px). */
+  pulled?: RefObject<number> | undefined;
 }) {
   // Before the figure below asks for its body.
   useLayoutEffect(() => favour('world/people/'), []);
@@ -128,7 +149,7 @@ export default function AvatarScene({
         <circleGeometry args={[0.36, 40]} />
         <meshBasicMaterial color="#1a1024" transparent opacity={0.4} />
       </mesh>
-      <Person avatar={avatar} photo={photo} />
+      <Person avatar={avatar} photo={photo} pulled={pulled} />
     </Canvas>
   );
 }

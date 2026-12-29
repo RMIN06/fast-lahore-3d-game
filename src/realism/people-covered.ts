@@ -1,6 +1,8 @@
 import { Color } from 'three';
 import type { MeshStandardMaterial } from 'three';
 import type { PersonAsset, PersonId } from './people';
+import { hsvToRgb, rgbToHsv } from '../systems/wardrobe';
+import type { Rgb } from '../systems/wardrobe';
 import { hairOf, headCloth } from './people-socks';
 
 // Every woman of the game has her head covered: always, everywhere (owner's
@@ -102,4 +104,79 @@ export function scarfOf(
       return colour;
   }
   return LINEAR[from]!;
+}
+
+// ---------------------------------------------------------------- colours that somebody chose
+
+const shown = (c: Color): Rgb => [picture(c.r), picture(c.g), picture(c.b)];
+/** Tan, beige and brown as people have it, whoever the wearer is. */
+export function likeSkin(c: Color): boolean {
+  const { h, s, v } = rgbToHsv(shown(c));
+  if (s < 0.17 || v < 0.27) return false;
+  // Rosy and fair, or anything from fair to dark brown.
+  if (h > 346 || h < 14) return s < 0.5 && v > 0.6;
+  return h < 44 && s < 0.7;
+}
+
+/** Steps away from a chosen colour, in hue (degrees), saturation and brightness. */
+const HUES = [0, -10, 10, -22, 22, -36, 36];
+const STEPS = [
+  0, -0.07, 0.07, -0.14, 0.14, -0.22, 0.22, -0.32, 0.32, -0.45, 0.45,
+];
+const found = new Map<string, Color>();
+
+/**
+ * The chosen colour, or the nearest one that may be worn: apart from every colour in
+ * `from`, and with `strict` nothing that could pass for skin at all (all cloth of women).
+ */
+export function wearable(
+  chosen: Readonly<Color>,
+  from: readonly Readonly<Color>[],
+  strict = true,
+): Readonly<Color> {
+  const good = (c: Color) =>
+    from.every((f) => apart(c, f) > APART) && !(strict && likeSkin(c));
+  if (good(chosen)) return chosen;
+  const key = `${[chosen, ...from].map((c) => c.getHexString()).join()}${strict}`;
+  let best = found.get(key);
+  if (best) return best;
+  const is = shown(chosen);
+  const { h, s, v } = rgbToHsv(is);
+  let least = Infinity;
+  for (const dh of HUES)
+    for (const ds of STEPS)
+      for (const dv of STEPS) {
+        const rgb = hsvToRgb({
+          h: (h + dh + 360) % 360,
+          s: Math.min(Math.max(s + ds, 0), 1),
+          v: Math.min(Math.max(v + dv, 0.02), 1),
+        });
+        const far = rgb.reduce((sum, x, k) => sum + (x - is[k]!) ** 2, 0);
+        if (far >= least) continue;
+        const c = new Color(...rgb.map((x) => x ** 2.2));
+        if (!good(c)) continue;
+        least = far;
+        best = c;
+      }
+  // Nobody's skin is this dark or this light: one of the two is always free.
+  best ??= [new Color(0.01, 0.01, 0.015), new Color(0.92, 0.92, 0.9)].find(
+    good,
+  );
+  found.set(key, (best ??= new Color(0.05, 0.08, 0.2)));
+  return best;
+}
+
+/** Thread and ink on a cloth: light on dark, dark on light, and never like skin. */
+export function printOn(cloth: Readonly<Color>, skin: Readonly<Color>): Color {
+  const { h, s, v } = rgbToHsv(shown(cloth));
+  const light = 0.3 * cloth.r + 0.6 * cloth.g + 0.1 * cloth.b > 0.3;
+  const ink = light
+    ? {
+        h: s < 0.12 ? 212 : h,
+        s: Math.min(1, Math.max(s, 0.45) + 0.2),
+        v: v * 0.5,
+      }
+    : { h: s < 0.12 ? 205 : h, s: Math.min(s, 0.55) * 0.22, v: 0.96 };
+  const c = new Color(...hsvToRgb(ink).map((x) => x ** 2.2));
+  return wearable(c, [skin, cloth]).clone();
 }

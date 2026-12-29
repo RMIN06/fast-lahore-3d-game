@@ -80,12 +80,11 @@ test('registration: fields keep their arrows, buttons and choices use them', asy
   // It has the focus from the start (tests/menus.spec.ts looks at every menu).
   await expect(page.getByRole('button', { name: 'New game' })).toBeFocused();
   await press(page, 'ArrowDown');
-  // The middle one of the three below the wide button.
-  expect(await focused(page)).toBe('Controls');
-  await press(page, 'ArrowRight');
-  expect(await focused(page)).toBe('Credits');
+  expect(await focused(page)).toBe('Play with friends');
   await press(page, 'ArrowUp', 'Enter');
-  await expect(page.getByRole('heading', { name: 'Register' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Card, please' }),
+  ).toBeVisible();
 
   const roll = page.getByLabel('Roll number *');
   await roll.fill('3L-1234');
@@ -98,25 +97,28 @@ test('registration: fields keep their arrows, buttons and choices use them', asy
 
   const department = page.getByLabel('Department *');
   await department.focus();
+  // The list opens, the arrows go through it, and Esc closes only the list.
   await press(page, 'ArrowDown');
+  await press(page, 'ArrowDown', 'Enter');
+  await expect(department).not.toHaveValue('');
   await expect(department).toBeFocused();
-  // On a Mac the arrow opens the list instead of taking the next one.
-  if (process.platform !== 'darwin')
-    await expect(department).not.toHaveValue('');
+  await press(page, 'ArrowDown', 'Escape');
+  await expect(department).toBeFocused();
 
   await page.getByRole('radio', { name: 'Male', exact: true }).focus();
   await press(page, 'ArrowRight');
   await expect(page.getByRole('radio', { name: 'Female' })).toBeChecked();
 
+  await page.getByRole('tab', { name: 'Skin' }).click();
   await page.getByRole('radio', { name: 'Skin tone 1' }).focus();
   await press(page, 'ArrowRight', 'ArrowRight', 'Enter');
   await expect(page.getByRole('radio', { name: 'Skin tone 3' })).toBeChecked();
-  await press(page, 'ArrowRight', 'ArrowRight'); // on to the colours beside
-  expect(await focused(page)).toBe('Outfit colour 1');
   // Enter on a choice chooses it; it does not send the form.
   await page.getByRole('radio', { name: 'Fast day' }).focus();
   await press(page, 'Enter');
-  await expect(page.getByRole('heading', { name: 'Register' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Card, please' }),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });
 

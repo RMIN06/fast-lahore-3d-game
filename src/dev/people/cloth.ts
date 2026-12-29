@@ -4,6 +4,7 @@ import { CLIP_NAMES, mixClip } from '../../realism/people-clips';
 import type { ClipName, ClipSet, PoseBuffer } from '../../realism/people-clips';
 import { onMat, PersonRig } from '../../realism/people';
 import type { PersonAsset, PersonId } from '../../realism/people';
+import { SHADES } from '../../realism/people-wear';
 import { PRAYER_POSES } from '../../realism/people-prayer';
 
 // Dev-only: do clothes stay on in every pose? A finished person is posed by the
@@ -111,8 +112,13 @@ export function dressed(
   const mask = array('mask') as Uint8Array;
   const skinIndex = array('skinIndex') as Uint8Array;
   const skinWeight = array('skinWeight') as Uint8Array;
+  const wear = geometry.getAttribute('wear')?.array;
+  // Sunglasses that nobody wears are folded to nothing in the picture, not in the data.
   const index = Uint32Array.from(
-    geometry.getIndex()!.array.slice(range.start, range.start + range.count),
+    geometry
+      .getIndex()!
+      .array.slice(range.start, range.start + range.count)
+      .filter((v) => wear?.[v * 4 + 1] !== SHADES),
   );
   // Corners at the same place are one point, whatever the picture says.
   const at = new Map<string, number>();

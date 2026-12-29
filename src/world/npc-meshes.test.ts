@@ -81,3 +81,20 @@ test('NPCs wearing the same look share one entry, and the cache frees their rigs
   expect(disposed).toBe(1);
   expect(cache.size).toBe(0);
 });
+
+test('students wear the new clothes, the staff keep the colour of their role', () => {
+  const students = plans.filter((p) => p.archetype === 'student').map(npcLook);
+  const some = (is: (n: (typeof students)[number]) => unknown) =>
+    students.filter(is).length;
+  expect(new Set(students.map((n) => n.look.outfitColor)).size).toBeGreaterThan(
+    12,
+  );
+  expect(some((n) => n.look.wear?.cloth)).toBeGreaterThan(5);
+  expect(some((n) => n.look.wear?.scarf)).toBeGreaterThan(3);
+  // Only a few with sunglasses.
+  expect(some((n) => n.look.wear?.shades)).toBeLessThan(students.length / 5);
+  for (const n of students)
+    if (n.body === 'male') expect(n.look.wear?.scarf).toBeUndefined();
+  for (const p of plans.filter((p) => p.archetype !== 'student'))
+    expect(npcLook(p).look.wear).toBeUndefined();
+});
