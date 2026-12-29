@@ -1024,6 +1024,7 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **"Play with friends" opens the room as soon as one stands on the campus** (`with-friends.ts`), with the saved game or after the card.
 - **"Delete save" is in the menu and asks once more.**
 - **Typefaces:** Protest Strike for titles and names, Figtree for small text; both are files of the game.
+- **The campus gets ready behind the pages only while nobody presses anything** (`src/ui/title/quiet.ts`): building it stops the page for moments, and every press has to answer at once.
 - **Less movement in the system settings:** still pictures, no ways between the pages.
 - **Tests go through `toMenu()`** in `tests/helpers.ts`; the order in the menu changed with the wish.
 ## Rooms on a bad line — 2026-12-29
