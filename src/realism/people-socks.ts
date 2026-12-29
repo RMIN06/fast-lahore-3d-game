@@ -146,6 +146,7 @@ export function withoutShoes(
   const mask = grow('mask', new Uint8Array(total * 4));
   const skinIndex = grow('skinIndex', new Uint8Array(total * 4));
   const skinWeight = grow('skinWeight', new Uint8Array(total * 4));
+  if (geometry.hasAttribute('wear')) grow('wear', new Uint8Array(total * 4));
   grow('uv', new Uint16Array(total * 2)); // one point of the picture for all of it: no pattern
 
   const source = geometry.getIndex()!.array;

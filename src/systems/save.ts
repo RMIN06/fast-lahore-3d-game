@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { photoChoicesSchema } from './photo-choices';
+import { hexColour, OUTFIT_COLORS, wearSchema } from './wardrobe';
+
+export { OUTFIT_COLORS };
 
 // Local save (ARCHITECTURE §6): nothing leaves the browser. Versioned schema
 // with step-by-step migrations; bad or unknown data never crashes the game.
@@ -21,14 +24,6 @@ export const rollNumberWarning = (roll: string): string | undefined =>
 export const BODIES = ['male', 'female'] as const;
 export const SKIN_TONES = ['#f1c9a5', '#d9a47c', '#b07a52', '#7a4e33'] as const;
 export const HAIR_STYLES = ['short', 'long', 'tied', 'covered'] as const;
-export const OUTFIT_COLORS = [
-  '#3a6ea5',
-  '#2f7d5b',
-  '#a5473a',
-  '#6b4fa0',
-  '#d9d4c7',
-  '#2d2f33',
-] as const;
 /** Automatic measures the computer and adjusts itself (src/systems/quality.ts). */
 export const GRAPHICS = [
   'auto',
@@ -51,11 +46,14 @@ export const DETAILS = [
 ] as const;
 export const DETAIL_LEVELS = ['smooth', 'low', 'medium', 'high'] as const;
 
-const avatarSchema = z.strictObject({
+export const avatarSchema = z.strictObject({
   body: z.enum(BODIES),
   skinTone: z.enum(SKIN_TONES),
   hair: z.enum(HAIR_STYLES),
-  outfitColor: z.enum(OUTFIT_COLORS),
+  /** Any colour (src/systems/wardrobe.ts). */
+  outfitColor: hexColour,
+  /** Prints, trousers, scarf and sunglasses; missing in older saves. */
+  wear: wearSchema.optional(),
 });
 export const profileSchema = z.strictObject({
   rollNumber: z.string().trim().min(1).max(20),
