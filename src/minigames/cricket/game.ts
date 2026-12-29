@@ -150,6 +150,10 @@ import { TimeLimit } from './time-limit';
 import type { Bar, Clock, Tone } from './screen';
 import { lighterPicture } from './sharpness';
 import { Announcer } from './talk';
+import { Repeats } from './repeat';
+import { dayCounts } from './day-counts';
+import { noteDaily } from '../../systems/daily';
+import { replayPick } from '../sports/replay';
 
 // Cricket on the cricket ground: a short match against another side. You bat
 // (aim with the mouse, click when the ball is at the bat, call the runs) and
@@ -339,7 +343,11 @@ export class Cricket implements Session {
 
   // ---- what is drawn
   readonly shown: Object3D;
-  private readonly streak: Streak;
+  readonly streak: Streak;
+  /** Stumps and bails of both ends. */
+  readonly sticks: Object3D[] = [];
+  /** Slow replays; only when one plays alone (repeat.ts). */
+  private readonly repeats: Repeats | undefined;
   private readonly wickets: Debris[] = [];
   private readonly pitch: Pitch;
   readonly bodies: Bodies;
@@ -422,6 +430,7 @@ export class Cricket implements Session {
       const d = new Debris();
       w.stumps.forEach((s) => d.add(s, 0.02));
       w.bails.forEach((b) => d.add(b, 0.01));
+      this.sticks.push(...w.stumps, ...w.bails);
       this.wickets.push(d);
     }
     this.shown = shop.ball('cricket');
@@ -493,6 +502,7 @@ export class Cricket implements Session {
         if (this.asks || this.sets || this.editor.open) freeMouse();
       });
 
+    this.repeats = Repeats.for(this);
     this.lamps();
     this.begin();
   }
@@ -862,6 +872,7 @@ export class Cricket implements Session {
             ] as [string, () => void],
           ]
         : []),
+      ...(this.repeats ? [replayPick(() => this.pauseMenu())] : []),
       ['Leave match', () => (this.left = true)],
     ];
     this.paused = {
@@ -1342,6 +1353,16 @@ export class Cricket implements Session {
         : dt * (this.phase === 'replay' ? SLOW : 1);
     this.noise(dt);
     this.talk.update(dt);
+    const repeat = this.repeats?.update(dt);
+    if (repeat === 'shows') {
+      this.phase = 'replay';
+      return;
+    }
+    if (repeat === 'over') {
+      this.quick = this.repeats!.skipped;
+      this.skips();
+      return this.onwards();
+    }
     this.steer(dt);
     this.coming =
       this.phase === 'ready' &&
@@ -1423,6 +1444,7 @@ export class Cricket implements Session {
     if (!this.bodies.geared)
       for (const o of this.bodies.gear) o.visible = false;
     this.draw(d);
+    this.repeats?.record(d);
     // The review has a camera of its own.
     if (this.phase === 'review') this.asking.film(dt);
     else this.lens.film(dt);
@@ -1952,6 +1974,7 @@ export class Cricket implements Session {
     const free = now(m).freeHit;
     const were = now(m).batters.filter((b) => !b.out);
     const real = count(m, d);
+    noteDaily('cricket', dayCounts(m));
     const gone = were.find((b) => b.out);
     const { weBat: batting, stage } = this;
     this.last = { word: d.word, stroke: d.stroke, by: d.by };
@@ -2035,7 +2058,8 @@ export class Cricket implements Session {
   }
 
   private after() {
-    if (this.replayed) this.onwards();
+    if (!this.replayed && this.repeats?.begin()) return;
+    if (this.replayed || this.repeats) this.onwards();
     else this.replay();
   }
 
@@ -2578,6 +2602,7 @@ export class Cricket implements Session {
     this.ctx.player.setYaw(this.ctx.player.yaw());
     this.lampsOff?.();
     this.asking.close();
+    this.repeats?.dispose();
     this.editor.dispose();
     this.sharpAgain();
     this.talk.silence();
