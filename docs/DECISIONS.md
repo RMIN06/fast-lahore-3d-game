@@ -1093,7 +1093,7 @@ The owner chose from three concepts: the first picture and the loading of A, the
 ## 30 December 2026: old trees, a full car park, worn lawns
 
 - **Close-standing trees** come from a plan, not from single places: `data/details/green.json` names areas and kinds, `npm run build:green` puts them only on loose ground, away from walls, benches and other trunks, and writes `public/world/green.json`. After it: `npm run build:outdoor` and `npm run build:navmesh`. It is a part without a model of its own (`model: false`).
-- **Car park:** 118 cars and 231 motorbikes, two of three cars white, silver or black. The rows stay full at night: a parked car has a box, a number in the rooms and a place in the driving code, so taking some away by the hour is a change of its own.
+- **Car park:** 118 cars and 200 motorbikes, two of three cars white, silver or black. The rows stay full at night: a parked car has a box, a number in the rooms and a place in the driving code, so taking some away by the hour is a change of its own.
 - **Leaves and worn grass** are one picture of the campus from above (1024 x 1024, drawn at the start from the trees, the lawn edges and `wear` in green.json). The ground shaders read it and draw single leaves near the eye. No download, no draw call.
 - **Rain channels** beside the car park: `drains` in `data/details/south.json`.
 ## Cards and pages in one look — 2026-12-30

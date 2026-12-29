@@ -722,14 +722,6 @@
         "fill": 0.95
       },
       {
-        "id": "yard-d",
-        "area": "bike-parking",
-        "from": [0.07, 0.8],
-        "to": [0.93, 0.8],
-        "nose": "s",
-        "fill": 0.93
-      },
-      {
         "id": "gate-3",
         "note": "Left of the way in from Gate-3, noses to the wall (owner, 24 December).",
         "from": [58.2, 84.55],
