@@ -27,9 +27,11 @@ test(
     for (const minutes of [11 * 60 + 25, 12 * 60 + 50]) {
       for (let t = 0; t < 40; t += 0.05)
         sim.update(0.05, { day: 0, minutes: minutes + t / 60 }, player);
-      for (const { position, day, status } of sim.present) {
+      for (const { position, day, status, index } of sim.present) {
         const [x, y, z] = position;
         if (status !== 'dwell' || Math.hypot(x - 32, z - 94) > 30) continue;
+        // A teacher in a room of the basement is not on the lawns.
+        if (day.activities[index]?.spaceId) continue;
         const ground = outdoorGroundAt(x, z);
         if (ground === undefined || y > 2) continue;
         seen += 1;

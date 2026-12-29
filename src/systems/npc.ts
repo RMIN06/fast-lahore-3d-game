@@ -1464,8 +1464,8 @@ export function* planDaySteps(
   /** When somebody means to be in class: most of them in time, a few run for it. */
   const comesAt = (who: string, bell: number) => {
     const dice = rng(hash(`comes:${who}:${bell}:${day}`));
-    const late = dice() < LATE_SHARE;
-    return { bell, from: bell + between(dice, ...(late ? LATE : COMES)) };
+    const [least, most] = dice() < LATE_SHARE ? LATE : COMES;
+    return { bell, from: bell + between(dice, least, most) };
   };
   /** A chair at a desk; in a full room a spot of one's own as before. */
   const sitDown = (

@@ -30,7 +30,7 @@ import { interiorLayouts } from '../world/interiors';
 import type { Activity, MotionInput } from '../realism/people-motion';
 import { RUN_FROM, WALK_FROM } from '../systems/character';
 import { ACTIVE_CAP, ACTIVE_RADIUS } from '../systems/npc-sim';
-import type { NpcState } from '../systems/npc-sim';
+import type { NpcSim, NpcState } from '../systems/npc-sim';
 import { hash, lunchSpots, rng } from '../systems/npc';
 import { Manners, Movement } from '../systems/npc-manners';
 import type { Bystander } from '../systems/npc-manners';
@@ -102,6 +102,13 @@ const NOTICE = 4.5;
 const TALK = 1.7;
 /** Someone who turns to a friend takes a moment for it (rad/s). */
 const TURN_SPEED = 3;
+declare global {
+  interface Window {
+    /** Development and tests: everybody on the campus, also those who are not drawn. */
+    __crowd?: NpcSim;
+  }
+}
+
 /** Nobody turns faster than this, also while walking (rad/s). */
 const FASTEST_TURN = 7;
 /** Friends who walk side by side get into step this quickly (cycles/s). */
@@ -422,6 +429,7 @@ export function Npcs() {
           },
         };
         walkMap.query = sim.query;
+        if (import.meta.env.DEV) window.__crowd = sim.sim;
         setWorld(created);
         walkMap.route = sim.sim.route;
         walkRef.find = (from, to) => wayBetween(sim.query, from, to);
