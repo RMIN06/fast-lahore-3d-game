@@ -79,7 +79,7 @@ export function wrapBox(
 // ---------------------------------------------------------------- the page
 
 const TEXT =
-  'textarea, select, [contenteditable], input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="range"])';
+  'textarea, select, option, [contenteditable], input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="range"])';
 const OWN = '[data-arrows="own"]';
 const FOCUSABLE =
   'button, a[href], input, select, textarea, summary, [tabindex]';
