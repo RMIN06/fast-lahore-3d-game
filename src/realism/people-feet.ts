@@ -19,6 +19,8 @@ export interface Stand {
   /** How much of the picture has feet that stand or walk, 0..1. */
   weight: number;
   walks: boolean;
+  /** Just down from a jump: no foot is lifted now. */
+  lands?: boolean;
 }
 
 /** The ball of the foot is no higher than this over its rest when it carries (m). */
@@ -163,7 +165,7 @@ export class Plant {
           s.walks && by < DOWN * 3 && drift > slow * 1.5
             ? Math.min((drift - slow) * CLEAR, CLEARS)
             : 0;
-        const up = comes ? Math.min(drift * 0.035, 0.05) : clear;
+        const up = s.lands ? 0 : comes ? Math.min(drift * 0.035, 0.05) : clear;
         this.lift[i] = s.walks
           ? this.lift[i]! + (up - this.lift[i]!) * (1 - Math.exp(-dt / 0.03))
           : up;
