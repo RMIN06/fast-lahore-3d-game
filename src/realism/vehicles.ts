@@ -3,6 +3,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { patch } from './materials';
 import { loadFile } from '../world/downloads';
+import { VEHICLE_SHADE } from './contact-shade';
 import {
   VEHICLE_KINDS,
   type VehicleColour,
@@ -27,14 +28,6 @@ const FAR: Record<VehicleKind, number> = {
   van: 34,
   suv: 34,
   bike: 20,
-};
-/** Length and width of the soft shade under each kind. */
-const SHADE: Record<VehicleKind, [number, number]> = {
-  hatch: [4.0, 2.0],
-  sedan: [4.95, 2.1],
-  van: [3.8, 1.85],
-  suv: [4.75, 2.2],
-  bike: [1.9, 0.6],
 };
 /** The lists are sorted again after the camera has moved this far. */
 const STEP = 1.5;
@@ -175,7 +168,9 @@ function shadeMaterial(): THREE.MeshBasicMaterial {
         '#include <map_fragment>',
         `
       vec2 q = abs(vUv * 2.0 - 1.0);
-      diffuseColor.a = 0.72 * smoothstep(1.0, 0.45, q.x) * smoothstep(1.0, 0.3, q.y);`,
+      // An oval with full sides: a car is no circle, and its shade has no corners.
+      float r = pow(q.x * q.x * q.x + q.y * q.y * q.y, 1.0 / 3.0);
+      diffuseColor.a = 0.72 * (1.0 - smoothstep(0.45, 1.0, r));`,
       )
       // Dark stays dark: fade out with distance instead of turning into pale haze.
       .replace(
@@ -402,7 +397,7 @@ export function makeVehicles(
       p = places.get(nameOf(s));
     o.position.set(p?.x ?? s.x, (p?.y ?? s.y ?? 0.05) + 0.012, p?.z ?? s.z);
     o.rotation.set(0, p?.r ?? s.r, 0, 'YXZ');
-    o.scale.set(SHADE[s.kind][0], 1, SHADE[s.kind][1]);
+    o.scale.set(VEHICLE_SHADE[s.kind][0], 1, VEHICLE_SHADE[s.kind][1]);
     o.updateMatrix();
     if (taken.has(nameOf(s))) o.matrix.copy(NOWHERE);
     shade.setMatrixAt(i, o.matrix);

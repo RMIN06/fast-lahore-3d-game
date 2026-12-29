@@ -1080,6 +1080,10 @@ export class PersonRig {
     this.plant.ground = ground;
   }
 
+  get ground(): Ground | undefined {
+    return this.plant.ground;
+  }
+
   /**
    * A hand goes to this place in the world, as far as the arm reaches. Call it
    * before `move`, in every picture as long as it is wanted; it comes back by itself.
