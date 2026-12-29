@@ -233,6 +233,8 @@ export class LastNight extends WorldGame {
   private along = 0;
   private aside = 1;
   private readonly cover: Cover;
+  /** The camera of the last run, seen from its runner. */
+  private readonly front: Vec3;
   private readonly home: { position: Vec3; yaw: number };
   private night?: (() => void) | undefined;
   private readonly loops: FxLoop[] = [];
@@ -342,6 +344,7 @@ export class LastNight extends WorldGame {
     this.long = wayLength(this.way);
     this.last = rounded(walk(query, to, line) ?? [to, line]);
     this.cover = this.findCover();
+    this.front = this.findFront();
 
     this.you = new You(this.root);
     this.hero = new Hero(this.root);
@@ -459,6 +462,45 @@ export class LastNight extends WorldGame {
           best = { along: from, aside };
         }
       }
+    return best;
+  }
+  /**
+   * Where the camera runs in front of the last run (ahead, up, aside): no parked car
+   * near the lens or between it and the runner. The low one is the best picture, so it
+   * wins where it is as free as a higher one.
+   */
+  private findFront(): Vec3 {
+    const run = (SECONDS.chase / 2) * PACE * 1.1;
+    let best: Vec3 = [5.2, 0.7, 0.7],
+      most = -Infinity;
+    for (const up of [0.7, 1.3, 1.8])
+      for (const ahead of [5.2, 4.2])
+        for (const aside of [0.7, -0.7, 0.2, 1.4, -1.4]) {
+          let free = 0;
+          for (let n = 0; n <= 8; n += 1) {
+            const { at, yaw } = pointAlong(this.last, BEHIND + (run * n) / 8),
+              [fx, fz] = forward(yaw);
+            at[1] = outdoorBaseAt(at[0], at[2]);
+            const eye: Vec3 = [
+              at[0] + fx * ahead + fz * aside,
+              at[1] + up,
+              at[2] + fz * ahead - fx * aside,
+            ];
+            // To both sides of the lens, and past both shoulders of the runner.
+            const clear =
+              this.room(eye, fz, 0, -fx, 1) >= 1 &&
+              this.room(eye, -fz, 0, fx, 1) >= 1 &&
+              [-0.5, 0, 0.5].every((x) =>
+                this.sees(eye, [at[0] + fz * x, at[1], at[2] - fx * x]),
+              );
+            if (clear) free += 1;
+          }
+          const score = free - up * 0.4 - Math.abs(ahead - 5.2) * 0.2;
+          if (score > most) {
+            most = score;
+            best = [ahead, up, aside];
+          }
+        }
     return best;
   }
   /** Something low beside the way (a car, a wall) with room behind it for the guard. */
@@ -1004,13 +1046,15 @@ export class LastNight extends WorldGame {
       // The face; the light goes over it.
       if (this.now(HIDE.face, dt)) this.cut = true;
       const k = (this.s - HIDE.face) / (HIDE.goes - HIDE.face);
+      // Near, with a wide lens: a post of the rope fence stands a metre away.
+      const far = 0.94 - 0.06 * k;
       this.eye.set(
-        at[0] + fx * 0.25 + this.side[0] * (0.95 - 0.15 * k),
+        at[0] + fx * 0.35 + this.side[0] * far,
         at[1] + 1,
-        at[2] + fz * 0.25 + this.side[1] * (0.95 - 0.15 * k),
+        at[2] + fz * 0.35 + this.side[1] * far,
       );
-      this.aim.set(at[0] + fx * 0.22, at[1] + 0.9, at[2] + fz * 0.22);
-      this.shoot(dt, 36, 2);
+      this.aim.set(at[0] + fx * 0.2, at[1] + 0.92, at[2] + fz * 0.2);
+      this.shoot(dt, 54, 2);
     } else {
       if (this.now(HIDE.goes, dt)) this.cut = true;
       this.from(at, yaw, -3.1, 1.9, -0.8, 0.95, 4);
@@ -1137,7 +1181,8 @@ export class LastNight extends WorldGame {
     const turn = this.you.yaw;
     if (this.s < half) {
       // In front of the runner, with a long lens: he comes nearer.
-      this.from(at, turn, 5.2, 0.7, 0.7, 1.15);
+      const [ahead, up, aside] = this.front;
+      this.from(at, turn, ahead, up, aside, 1.15);
       this.steps(0.8);
       this.shoot(dt, 30, 4, 10, 0.03);
     } else {
@@ -1396,11 +1441,11 @@ export class LastNight extends WorldGame {
     this.friend.update(dt);
     switch (b.shot) {
       case 'theirs': // over the player's shoulder
-        this.from(you, toIt, -0.8 + 0.16 * k, 1.66, -0.5, 1.5);
+        this.shoulder(you, toIt, k, -1);
         this.aim.set(it[0], it[1] + 1.5, it[2]);
         return this.shoot(dt, 38, 1);
       case 'mine': // over the shoulder of the other one
-        this.from(it, toYou, -0.75 + 0.14 * k, 1.64, 0.5, 1.5);
+        this.shoulder(it, toYou, k, 1);
         this.aim.set(you[0], you[1] + 1.48, you[2]);
         return this.shoot(dt, 36, 1);
       case 'two': // half round both of them
@@ -1411,22 +1456,26 @@ export class LastNight extends WorldGame {
         this.aim.set(it[0], it[1] + 1.46, it[2]);
         return this.shoot(dt, 46 - 5 * k, 1);
       case 'hands': {
-        // The hands, and up to the faces.
-        const up = soft((this.s - 1) / 1.4);
-        this.from(
-          mid,
-          toIt + Math.PI / 2,
-          0.95 + 1.1 * up,
-          1.02 + 0.4 * up,
-          0,
-          1 + 0.34 * up,
-        );
+        // The hands and both faces above them, a little nearer when they meet.
+        this.from(mid, toIt + Math.PI / 2, 2.25 - 0.3 * k, 1.4, 0, 1.33);
         return this.shoot(dt, 40, 1);
       }
-      case 'close': // nearer and nearer
-        this.from(it, toYou, 1.15 - 0.3 * k, 1.55, 0.16, 1.53);
+      case 'close': {
+        // Nearer and nearer. She is smaller than he is.
+        const face = this.body === 'female' ? 1.47 : 1.57;
+        this.from(it, toYou, 1.15 - 0.25 * k, face, 0.16, face);
         return this.shoot(dt, 30 - 5 * k, 1.2);
+      }
     }
+  }
+  /**
+   * Over a shoulder. A head without hair to be seen, under a hijab, is a large smooth
+   * shape from behind: there the camera stands so that it only cuts the edge.
+   */
+  private shoulder(at: Vec3, yaw: number, k: number, side: 1 | -1) {
+    if (this.body === 'female')
+      this.from(at, yaw, -0.42 + 0.1 * k, 1.6, side * 0.66, 1.5);
+    else this.from(at, yaw, -0.78 + 0.15 * k, 1.65, side * 0.5, 1.5);
   }
   private farewell() {
     heartbeat(0);

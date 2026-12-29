@@ -10,7 +10,7 @@ import { useSceneStore } from '../state/scene-store';
 import { playSound } from '../systems/audio-events';
 import { prefersStill } from '../ui/motion';
 import { useSide } from '../ui/side';
-import { chatOf, friendOf, LAST_NIGHT, VOW, WAITING } from './script';
+import { chatOf, filmNext, friendOf, LAST_NIGHT, VOW, WAITING } from './script';
 import { useOpeningStore } from './store';
 import './opening.css';
 
@@ -28,8 +28,6 @@ const HITS_MS = [500, 1450, 2950, 3950],
   AHEAD_MS = 2500,
   /** Under the name of whoever calls, the words change. */
   WAIT_MS = 2600;
-/** Without a way for the guard there is no last night: the first day begins at once. */
-const PATIENCE_MS = 25_000;
 
 const useBody = () =>
   useAppStore((s) => s.profile?.avatar.body) ?? ('male' as const);
@@ -216,32 +214,42 @@ function Phone() {
 function useFilm() {
   const world = useSceneStore((s) => s.worldReady);
   const ground = usePlayerStore((s) => s.ready);
-  const people = useNpcStore((s) => s.status) !== 'loading';
   useEffect(() => {
     if (!world || !ground) return;
-    const end = () => useOpeningStore.getState().end();
-    let ran = false;
+    let tries = 0;
     const since = performance.now();
     const timer = window.setInterval(() => {
-      const games = useMiniGameStore.getState();
-      if (games.active) {
-        ran = true;
-        // It could not be downloaded.
-        if (games.hud?.score.startsWith('This game could not')) games.exit();
-        return;
-      }
-      if (ran) return end();
-      if (games.request) return;
+      const games = useMiniGameStore.getState(),
+        opening = useOpeningStore.getState();
+      // The film has ended it, and this page goes in a moment.
+      if (!opening.on) return;
+      // It could not be downloaded.
+      if (games.active && games.hud?.score.startsWith('This game could not'))
+        return games.exit();
       const { venue } = venueHere('bombfblock');
-      if (walkMap.query && venue)
+      const next = filmNext({
+        busy: Boolean(games.active || games.request),
+        began: opening.stage !== 'load',
+        tries,
+        mapComes: useNpcStore.getState().status === 'loading',
+        place: Boolean(walkMap.query && venue),
+        waited: performance.now() - since,
+      });
+      if (next === 'end') {
+        // Nobody asked for a game, so nobody hears that one did not come.
+        if (opening.stage === 'load')
+          useMiniGameStore.setState({ last: undefined });
+        opening.end();
+      } else if (next === 'ask' && venue) {
+        tries += 1;
         useMiniGameStore.setState({
           request: { id: 'bombfblock', mode: LAST_NIGHT, venue },
           last: undefined,
         });
-      else if (performance.now() - since > PATIENCE_MS) end();
+      }
     }, 100);
     return () => window.clearInterval(timer);
-  }, [world, ground, people]);
+  }, [world, ground]);
 }
 
 function Words() {
