@@ -268,8 +268,10 @@ const free = (root: THREE.Object3D): void =>
     if (o instanceof THREE.InstancedMesh) o.dispose();
   });
 
+/** The part whose grass lies on `grass_dry` (art/south.py), not on the mown lawn. */
+const ROUGH = 'south';
 /** Most grass blades any quality step asks for; lower steps draw fewer of them. */
-const MAX_GRASS = 130_000;
+const MAX_GRASS = 140_000;
 
 /**
  * Loads the parts and grows plants, grass and water from their manifests, side by side.
@@ -341,7 +343,14 @@ export async function loadWorld(
     q.plants,
   );
   await breathe();
-  const grass = makeGrass(all('lawns'), MAX_GRASS, all('low'));
+  const grass = makeGrass(
+    all('lawns'),
+    MAX_GRASS,
+    all('low'),
+    described
+      .filter((p) => p.name === ROUGH)
+      .flatMap((p) => p.manifest.lawns ?? []),
+  );
   grass.layers.set(1); // left out of the water mirror
   await breathe();
   const pools = makePools(all('pools'), q.mirror);

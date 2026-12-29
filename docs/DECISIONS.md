@@ -899,3 +899,14 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Whoever is run into is tossed up a little, lands or rolls and stands up, never hurt** (`rig.knock`, `src/systems/bodies/knock.ts`). At most 5 m/s and about 0.9 m high, whatever hits him.
 - **No motion matching:** with four gaits and few turns it would choose among almost nothing; it needs many more recordings first.
 - **Clothes do not swing by themselves.** Springs for hems and scarf ends were tried and taken out again: in a run the shirt came through the scarf. The scarf has to lie as it does now; swinging clothes need more room between the layers of the bodies first.
+## Graphics: the picture one step better — 2026-12-29
+
+- **No new files are downloaded.** Grain on ground and walls, the noise and the light on skin are made in code when the game starts.
+- **Grain only in the last nine metres before the eye** (`src/realism/grain.ts`): there the pictures of the materials are too coarse, further away nobody sees it.
+- **Four layers of noise lie ready in one picture** (`uLayers` in `atmosphere.ts`), so `nFbm` reads one texel in the big shaders and not four. Patterns made with it look a little different from before; `puddleAt` is not made with it and is unchanged.
+- **Colour: a little more strength for weak colours, after the film curve** (`src/realism/grade.ts`), the same with and without the film pass.
+- **The sports ground is grass and not forest soil,** with the picture of the lawn. How dry it is and where, is a guess from the photos.
+- **Grass: half of the tufts stand in a small field near the feet.** How many there are was cut back on the cheaper steps after measuring.
+- **Light shafts, motion blur and soft background only on "High" and "Ultra"** (`src/realism/lens-pass.ts`), one pass that is skipped when nothing is asked for. A game asks with `smear` or `focusOn` (`src/fx/lens.ts`) in every picture. Today only fast driving does.
+- **Motion blur and soft background are off for people whose computer asks for less motion,** and there is a switch in the settings.
+- **The mirror of wet ground, pools and polished floors existed already** and stayed. Screen-space reflection was not tried: the mirror already shows more than that could.

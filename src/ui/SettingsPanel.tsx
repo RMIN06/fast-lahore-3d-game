@@ -165,6 +165,17 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         />
         Screen shake
       </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          data-testid="set-motion-blur"
+          checked={settings.motionBlur ?? true}
+          onChange={(event) =>
+            setSettings({ motionBlur: event.target.checked })
+          }
+        />
+        Motion blur (high quality only)
+      </label>
       <p className="panel__hint">
         Without scary scenes the same moments are bright and short.
       </p>

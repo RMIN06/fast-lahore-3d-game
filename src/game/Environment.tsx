@@ -224,7 +224,9 @@ export function Environment() {
         s.shade = quality.shadows
           ? Math.min(1, Math.max(0, (l.strength - 0.05) * 10))
           : 0;
-        sun.current.shadow.intensity = s.shade;
+        // Moonlight comes from the whole bright sky around the moon as well: its shadows are never black.
+        sun.current.shadow.intensity =
+          s.shade * (0.62 + 0.38 * Math.min(1, Math.max(0, l.strength - 0.6)));
       }
       const moved = Math.abs(skyMinutes() - s.reflected);
       s.since += 1;

@@ -423,7 +423,20 @@ export function facadeMaterial(
         metalness: 0.55,
         envMapIntensity: 1.5,
       });
-      patch(m, 'powered', powered);
+      patch(m, 'powered', (s) => {
+        // At night no two rooms are the same: some lamps are warm, some white, some weak, some off.
+        s.fragmentShader = s.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          {
+            vec2 lRoom = floor(vec2((vW.x + vW.z) / 5.2, (vW.y - 0.65) / 3.9));
+            float lHow = nHash(lRoom + 3.5), lUp = fract((vW.y - 0.65) / 3.9);
+            totalEmissiveRadiance *= mix(vec3(1.05, 1.0, 0.95), vec3(0.72, 1.1, 2.1), step(0.62, nHash(lRoom + 9.5)))
+              * (lHow < 0.2 ? 0.06 : 0.35 + 0.85 * lHow) * (0.45 + 0.75 * lUp);
+          }`,
+        );
+        powered(s);
+      });
       return m;
     }
     case 'glass_green': {
