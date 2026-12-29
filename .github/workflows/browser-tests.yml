@@ -1,4 +1,51 @@
-# All browser te          - part: cricket cricket-field cricket-review
+# All browser tests on GitHub's own computers, many at the same time.
+# Runs only when the branch feature/rooms-check is pushed. Macs, because they
+# have a real graphics chip; Linux and Windows there draw in software.
+name: Browser tests
+on:
+  push:
+    branches: [feature/rooms-check]
+permissions:
+  contents: read
+concurrency:
+  group: rooms-check
+  cancel-in-progress: true
+jobs:
+  unit:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.part }}/3
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run validate:campus
+      - run: npm run build
+      - run: npm run check:bundle
+  part:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: cricket cricket-field cricket-review
             os: macos-26
           - part: cricket-night cricket-shots
             os: macos-26
