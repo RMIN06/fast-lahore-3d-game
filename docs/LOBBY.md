@@ -2,12 +2,13 @@
 
 **State: built and tested on one computer, not deployed, switched off.** Without `VITE_LOBBY_URL` the published game loads and shows nothing of it. Playing alone and the rooms for friends do not depend on it.
 
-Tested: the rules (unit tests), two browsers with the plain local server, and on 29 December 2026 the real program `lobby-worker.ts` on Cloudflare's own software on this computer (`wrangler dev`): `scripts/lobby-check.mjs` passed, and two browsers met, talked and played in one room. **Not yet tested:** many people at once, and the server on the internet.
+Tested on 30 December 2026 with the real program `lobby-worker.ts` on Cloudflare's own software on this computer (`wrangler dev`): `scripts/lobby-check.mjs` passed, and `scripts/lobby-load.mjs` with **150 people who talk**: 451 lines in 45 seconds, all 67,650 copies arrived, half of them within 6 ms, 95 of 100 within 23 ms, the slowest after 49 ms, no line closed. Two browsers meet, talk and play in one room (`tests/multiplayer-lobby.spec.ts`). **Not yet tested:** the server on the internet.
 
 ## What it does
 
-- At the left edge, beside "Friends", stands **Online 12**. The number counts everybody who has the game open. The screen also says how many there were today. Both are plain numbers.
+- Beside the map, over "Friends", stands **Online 12**. The number counts everybody who has the game open. The screen also says how many there were today. Both are plain numbers.
 - One is **in the list only after typing a name** and agreeing to five short rules. A roll number, a link or "admin" is no name.
+- **Look for players:** choose a game (or "any game") and everybody in the list sees the sign beside your name, on top of the list; it is also told once in the news. "Play together" invites you to exactly that game. The sign goes when you join somebody, or after 15 minutes.
 - **One open chat** for all in the list, 160 letters a line.
 - **Invite** somebody: a room is made (or yours is used) and its panel shows the code and the link, also for friends outside the game. The other one gets a card: **Y** join, **N** not now. No answer in 45 seconds is a no.
 - **Mute** hides a person for you, until the page is closed. **Report** goes to the server: three different people within 15 minutes, and the person is silent for 30 minutes and the lines are gone for everybody.
@@ -33,6 +34,7 @@ It is a **Worker of its own** (`fast-lahore-lobby`), not a part of the rooms (`f
 | Messages of one connection          | 1 a second, 20 at once; more closes the line                                                                 |
 | Names of one connection             | 3, then one every 20 seconds                                                                                 |
 | Invitations                         | 5, then one every 10 seconds; the same person after 30 seconds                                               |
+| Signs "looks for players"           | 4, then one every 10 seconds; taking it down is always possible                                              |
 | Reports                             | 5, then one a minute; only after 20 seconds in the list                                                      |
 | Connections                         | 600 in all, 80 from one address, 60 new ones a minute from one address (a whole campus can have one address) |
 | Lines somebody sees who comes later | the last 40                                                                                                  |
@@ -54,7 +56,13 @@ VITE_LOBBY_URL=ws://127.0.0.1:8788 npm run dev
 
 In PowerShell the last line is `$env:VITE_LOBBY_URL='ws://127.0.0.1:8788'; npm run dev`. The test is `tests/multiplayer-lobby.spec.ts`, with the same variable; without it the test is skipped.
 
-The real Worker runs here without an account, too: `npx wrangler@4.177.0 dev --config src/multiplayer/server/lobby.jsonc --port 8788 --local`.
+The real Worker runs here without an account, too, and these two checks must end with `ALL OK`:
+
+```sh
+npx wrangler@4.177.0 dev --config src/multiplayer/server/lobby.jsonc --port 8788 --local
+node scripts/lobby-check.mjs                            # every rule once, about 50 seconds
+node scripts/lobby-load.mjs ws://127.0.0.1:8788 150     # 150 people who talk, about a minute; never against the internet
+```
 
 ## Switching it on
 

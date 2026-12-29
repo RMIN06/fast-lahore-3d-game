@@ -90,7 +90,13 @@ export default function MultiplayerHud() {
   // With the panel closed, what went wrong is one line of the game.
   useEffect(() => {
     if (problem && useFriendsStore.getState().view !== 'panel')
-      useTaskStore.getState().notify(problem);
+      useTaskStore
+        .getState()
+        .notify(
+          useRoomStore.getState().status === 'off'
+            ? `${problem} Your friends: key O.`
+            : problem,
+        );
   }, [problem]);
 
   useEffect(() => {

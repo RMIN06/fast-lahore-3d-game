@@ -93,7 +93,7 @@ function Door() {
   const [asked] = useState(() => useFriendsStore.getState().invited);
   // Thrown out by a bad line: the way back is one press.
   const [back] = useState(() =>
-    problem && problem !== REFUSALS.removed
+    problem && problem !== REFUSALS.removed && problem !== REFUSALS['no-room']
       ? useLastRoom.getState().code
       : undefined,
   );
