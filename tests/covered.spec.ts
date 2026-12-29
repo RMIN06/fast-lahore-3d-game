@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { goToPlace, startBasketball, startNewGame } from './helpers';
+import { goToPlace, startBasketball, startNewGame, toMenu } from './helpers';
 
 // No uncovered woman, in no place and in no single picture (owner's rule). This test
 // looks over the shoulder of the renderer: before every picture it reads every drawn
@@ -159,6 +159,7 @@ test('the avatar page: four scarves, no hair to choose', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 640 });
   const errors = await setup(page);
   await page.goto('/');
+  await toMenu(page);
   await page.getByRole('button', { name: 'New game' }).click();
   await page.getByRole('radio', { name: 'Female', exact: true }).check();
   const scarf = page.getByLabel('Scarf');

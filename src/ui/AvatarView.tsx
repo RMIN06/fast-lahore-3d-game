@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type { Avatar } from '../systems/save';
 import { webglAvailable } from './release-helpers';
 
@@ -36,13 +36,15 @@ function Figure({ avatar }: { avatar: Avatar }) {
   );
 }
 
-/** The player's character standing in front of Block B, with its height. */
+/** The player's character standing at the gate, with its height; `photo` gets its face. */
 export function AvatarView({
   avatar,
   height,
+  photo,
 }: {
   avatar: Avatar;
   height: number;
+  photo?: RefObject<HTMLCanvasElement>;
 }) {
   const [webgl] = useState(webglAvailable);
   const drawn = <Figure avatar={avatar} />;
@@ -52,7 +54,7 @@ export function AvatarView({
         {webgl ? (
           <DrawnInstead drawn={drawn}>
             <Suspense fallback={null}>
-              <AvatarScene avatar={avatar} />
+              <AvatarScene avatar={avatar} photo={photo} />
             </Suspense>
           </DrawnInstead>
         ) : (

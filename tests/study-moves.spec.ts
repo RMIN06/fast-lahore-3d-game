@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { startNewGame, teleport } from './helpers';
+import { startNewGame, teleport, toMenu } from './helpers';
 
 test.use({ viewport: { width: 960, height: 540 } });
 
@@ -23,6 +23,7 @@ test('Studying: the library reads, the class writes and the lab types', async ({
     (r) => /acts-study\.glb/.test(r.url()) && packs.push(r.url()),
   );
   await page.goto('/');
+  await toMenu(page);
   await expect(page.getByRole('button', { name: 'New game' })).toBeVisible();
   // Not part of the first load: only once somebody studies within sight.
   expect(packs).toEqual([]);

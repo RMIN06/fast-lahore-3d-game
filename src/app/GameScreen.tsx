@@ -52,6 +52,7 @@ import { loadedCampus } from '../world/campus';
 import { campusCamera } from '../systems/campus-geometry';
 import { workBeside } from '../systems/slices';
 import { FriendsButton, useFriendsStore } from '../multiplayer/open';
+import { FriendsWish } from '../ui/title/with-friends';
 
 // Asked for after the campus stands, so the way into the game stays as short.
 const Mystery = lazy(() => import('../mystery/MysteryScene'));
@@ -249,6 +250,7 @@ function Screens() {
         </Suspense>
       )}
       {worldReady && <FriendsButton />}
+      {worldReady && <FriendsWish />}
       {worldReady && friends && (
         <Suspense fallback={null}>
           <MultiplayerHud />

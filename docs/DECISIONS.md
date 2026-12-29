@@ -987,3 +987,17 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **Boards and menus of the table games** (`minigame-hud.css`) are dusk glass now instead of the blue of the ground games. The signs with the keys keep the material of each game.
 - **Two new settings are stored, without a switch yet:** `hudScale` (0.8 to 1.6, size of the words) and `hudAlways` (everything stays). The settings page belongs to the menus.
 - **Tests that looked for the old places were changed with the wish:** `tests/minimap.spec.ts` (the map may not leave the screen at any edge; more parts are checked for lying on each other) and the unit tests of the map (rectangle instead of dial). `tests/hud.spec.ts` is new.
+
+## The new start screen (29 December 2026)
+
+The owner chose from three concepts: the first picture and the loading of A, the menu of B, the card of C.
+
+- **Four pages, one day:** FAST LAHORE behind the domes, the arcade with the menu, Gate 3 with the student card, and your name in the sky while a day goes by. Every page opens out of the picture of the one before (`src/ui/title/travel.ts`). Any key or click ends a movement; the next page answers under it already.
+- **The first picture comes once per visit.** Any key or click goes on. From the game one comes back to the menu at once.
+- **Pictures fill the window, words fit into it:** both are drawn on a sheet of 1600 x 900 (`stage.ts`).
+- **All pictures and clips come from the game's own figures and campus.** Only the chosen arch plays. No pattern lies behind the menu.
+- **"Play with friends" opens the room as soon as one stands on the campus** (`with-friends.ts`), with the saved game or after the card.
+- **"Delete save" is in the menu and asks once more.**
+- **Typefaces:** Protest Strike for titles and names, Figtree for small text; both are files of the game.
+- **Less movement in the system settings:** still pictures, no ways between the pages.
+- **Tests go through `toMenu()`** in `tests/helpers.ts`; the order in the menu changed with the wish.

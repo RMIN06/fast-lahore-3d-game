@@ -59,6 +59,15 @@ export async function waitForGame(page: Page) {
     .toBe('true');
 }
 
+/** From the first picture into the menu; already there it does nothing. */
+export async function toMenu(page: Page) {
+  const first = page.getByTestId('first-picture');
+  const list = page.getByRole('navigation', { name: 'Main menu' });
+  await expect(first.or(list).first()).toBeVisible({ timeout: 60_000 });
+  if (await first.isVisible()) await page.keyboard.press('Space');
+  await expect(list).toBeVisible();
+}
+
 /** Title → New game → Register → in game (fresh browser storage per test). */
 export async function startNewGame(page: Page, options: NewGame = {}) {
   await page.addInitScript(
@@ -71,6 +80,7 @@ export async function startNewGame(page: Page, options: NewGame = {}) {
   );
   if (!(await page.getByRole('button', { name: 'New game' }).isVisible()))
     await page.goto('/');
+  await toMenu(page);
   await page.getByRole('button', { name: 'New game' }).click();
   await page.getByLabel('Roll number *').fill(options.roll ?? '23L-1234');
   if (options.name)
