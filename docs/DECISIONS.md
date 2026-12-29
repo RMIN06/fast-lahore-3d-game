@@ -1128,3 +1128,6 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Days are hazy as in the photos:** paler sky near the ground, more haze, misty mornings that clear before noon, redder evenings with pink clouds. The numbers are read off the photos by eye.
 - **Shadows have an edge of about a quarter of a metre** on every quality step, with the same number of reads.
 - **The foot of walls, hedges, benches and posts is dark** (`src/realism/foot-shade.ts`): one picture of the campus from above, worked out while loading from outlines, solids and plants, read once by the ground. Parked cars keep their own shade.
+- **Setting off at a run** the legs take up the real speed at once (`PICK_UP`), and the last 4 % of a leg's length are stretched slowly (`SNAP`), so that no knee snaps.
+- **After a jump** the deep crouch of the clip is not played any more: the body goes on down as fast as it fell, into the knees, over feet that stay (`land` in `people.ts`).
+- **Turning back at a run** the body gathers its turn (`Facing`) and goes round on the ball of the foot that is down; the free foot is lifted over the ground.

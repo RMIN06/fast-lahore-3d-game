@@ -19,6 +19,8 @@ export interface Stand {
   /** How much of the picture has feet that stand or walk, 0..1. */
   weight: number;
   walks: boolean;
+  /** Just down from a jump: no foot is lifted now. */
+  lands?: boolean;
 }
 
 /** The ball of the foot is no higher than this over its rest when it carries (m). */
@@ -38,6 +40,16 @@ const ELSEWHERE = 0.7;
 /** How soon a foot that is let go is where the clip has it (1/s), and the most speed it makes up for (m/s). */
 const RATE = 24,
   SWINGS = 5;
+/**
+ * Turning faster than this while walking (rad/s) one goes round on the foot that is
+ * down: it is held so far (m), and its toes come along beyond this angle (rad).
+ */
+const ROUND = 4,
+  PIVOT = 0.42,
+  TOES = 0.7;
+/** A free foot that is near the ground but not in step with it is lifted: so much per m/s, and at most (m). */
+const CLEAR = 0.03,
+  CLEARS = 0.07;
 const FREE = 0,
   HELD = 1,
   STEPS = 2;
@@ -78,6 +90,7 @@ export class Plant {
   /** How high a foot is that comes up to the other one (m). */
   private readonly lift = new Float64Array(2);
   private bodyX = Number.NaN;
+  private wasYaw = 0;
   private bodyZ = 0;
   private fresh = true;
 
@@ -113,6 +126,9 @@ export class Plant {
       sin = Math.sin(s.yaw);
     const speed = dt > 0 ? moved / dt : 0;
     const slow = STILL + SHARE * speed;
+    const spin = dt > 0 ? angle(s.yaw - this.wasYaw) / dt : 0;
+    this.wasYaw = s.yaw;
+    const round = s.walks && Math.abs(spin) > ROUND;
     const fade = Math.exp(-rateOf(0.055) * dt * 0.5);
     for (let i = 0; i < 2; i += 1) {
       const bx = balls[i * 3]!,
@@ -144,8 +160,16 @@ export class Plant {
         // Whoever has just stopped brings this foot up to the other, not both at once.
         const comes =
           !s.walks && drift > COMES && drift < 9 && mode[1 - i] === HELD;
-        this.lift[i] = comes ? Math.min(drift * 0.035, 0.05) : 0;
-        if (by < DOWN && (s.walks ? drift < slow : !comes))
+        // Whoever turns at a run swings the free foot round over the ground, not on it.
+        const clear =
+          s.walks && by < DOWN * 3 && drift > slow * 1.5
+            ? Math.min((drift - slow) * CLEAR, CLEARS)
+            : 0;
+        const up = s.lands ? 0 : comes ? Math.min(drift * 0.035, 0.05) : clear;
+        this.lift[i]! +=
+          (up - this.lift[i]!) * (1 - Math.exp(-dt / (s.walks ? 0.03 : 0.015)));
+        const stays = drift < (round && mode[1 - i] !== HELD ? SWINGS : slow);
+        if (by < DOWN && (s.walks ? stays : !comes))
           this.hold(i, ax + wx[i]!, az + wz[i]!, s.yaw + this.turn[i]!);
       }
       if (mode[i] === HELD) {
@@ -163,7 +187,15 @@ export class Plant {
         this.turn[i] = angle(this.holdYaw[i]! - s.yaw);
         const off = Math.hypot(wx[i]!, wz[i]!);
         if (by >= DOWN * (s.walks ? 1 : 1.6)) mode[i] = FREE;
-        else if (s.walks && (off > HOLD || Math.abs(this.turn[i]!) > 0.8))
+        else if (round) {
+          // On the ball of this foot; the toes come round with the body.
+          const over = Math.abs(this.turn[i]!) - TOES;
+          if (over > 0) {
+            this.turn[i]! -= Math.sign(this.turn[i]!) * over;
+            this.holdYaw[i] = s.yaw + this.turn[i]!;
+          }
+          if (off > PIVOT) mode[i] = FREE;
+        } else if (s.walks && (off > HOLD || Math.abs(this.turn[i]!) > 0.8))
           mode[i] = FREE;
       }
     }
@@ -243,7 +275,8 @@ export class Plant {
     let worst = -1,
       most = 1;
     for (let i = 0; i < 2; i += 1) {
-      if (mode[i] !== HELD) continue;
+      // Not while the other one is still in the air.
+      if (mode[i] !== HELD || mode[1 - i] === FREE) continue;
       const need =
         Math.hypot(wx[i]!, wz[i]!) / STEP + Math.abs(this.turn[i]!) / TWIST;
       if (need > most) {
