@@ -137,7 +137,9 @@
     .futsal-power,
     .keys-bar,
     .hud-clock,
-    .conduct,
+    .hud-meters,
+    .notices,
+    .feed,
     .mini-map
   ) {
   visibility: hidden;
