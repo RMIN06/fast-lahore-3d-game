@@ -53,7 +53,7 @@ const KEYS: readonly Key[] = [
     middle: [0.023, 0.031, 0.068],
     zenith: [0.009, 0.013, 0.038],
     light: [0.62, 0.72, 0.95],
-    strength: 1.5,
+    strength: 1.0,
     haze: 0.003,
     exposure: 1.5,
   },
