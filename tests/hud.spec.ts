@@ -87,10 +87,20 @@ test('only the map while one walks; parts come, stay and go; Tab calls all back'
     '(m) => m.useHealthStore.setState({ health: 40 })',
   );
   await expect.poll(() => seen(page, '[data-testid=health]')).toBe(true);
-  await expect(page.getByTestId('health')).toHaveAttribute(
-    'aria-valuenow',
-    '40',
-  );
+  // Health comes back by itself after a rest: the bar says what is true now.
+  await expect
+    .poll(() =>
+      run(
+        page,
+        '/src/state/health-store.ts',
+        `(m) => {
+          const shown = Number(document.querySelector('[data-testid=health]').getAttribute('aria-valuenow'));
+          const { health } = m.useHealthStore.getState();
+          return health >= 40 && health < 100 && Math.abs(shown - Math.ceil(health)) <= 1;
+        }`,
+      ),
+    )
+    .toBe(true);
   expect(await seen(page, '[data-testid=stamina]')).toBe(false);
 
   // News: the same line twice counts up and stands there once.
