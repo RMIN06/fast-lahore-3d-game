@@ -25,17 +25,20 @@ export interface Skill {
   nose: number;
 }
 
-/** Your friends, on every level: normal students. */
+/**
+ * Your friends, on every level: good students. They shoot worse than the
+ * others, so the goals stay yours; behind and in the passing they hold up.
+ */
 export const FRIENDS: Skill = {
-  run: 3.5,
-  chase: 3.9,
-  tackle: 0.5,
-  think: 0.3,
+  run: 3.6,
+  chase: 4.05,
+  tackle: 0.4,
+  think: 0.25,
   aim: 0.62,
-  pass: 0.06,
-  doubt: 0.12,
-  slow: -0.06,
-  nose: 0.7,
+  pass: 0.042,
+  doubt: 0.1,
+  slow: -0.108,
+  nose: 0.85,
 };
 /** The others. */
 export const SKILLS: Record<Level, Skill> = {
