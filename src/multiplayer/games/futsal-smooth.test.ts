@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { rng } from '../../systems/npc';
-import { Line, SPRINT, Track, newMark, stride } from './futsal-smooth';
+import { ahead, Line, newMark, SPRINT, stride, Track } from './futsal-smooth';
 
 /** Messages of somebody who runs `at(t)`, over a line of 80 to 150 ms. */
 function letters(
@@ -95,7 +95,8 @@ function frozen(at: (t: number) => { x: number; z: number }, freeze: number) {
     own += by;
     line.step(by, own);
     if (!track.read(now)) continue;
-    stride(now.x - x, now.z - z, by, Math.hypot(now.vx, now.vz), step);
+    const { paused } = line;
+    stride(now.x - x, now.z - z, by, Math.hypot(now.vx, now.vz), step, paused);
     x += step.x;
     z += step.z;
     const is = at(time);
@@ -181,5 +182,22 @@ describe('friends without jumps', () => {
     expect(line.hear(0.5, 11)).toBe(false);
     line.step(0.01, 11);
     expect(line.at).toBeLessThan(0.51);
+  });
+});
+
+describe('a runner is drawn a little ahead', () => {
+  test('more on a slow line, but never far', () => {
+    expect(ahead(0, 9)).toBe(0);
+    expect(ahead(0.1, 9)).toBeLessThan(0.1);
+    expect(ahead(0.2, 9)).toBeGreaterThan(ahead(0.1, 9));
+    expect(ahead(0.45, 9)).toBeLessThan(0.2);
+    // The way is guessed already: not twice.
+    expect(ahead(0.2, 9, 0.05) + 0.05).toBeCloseTo(ahead(0.2, 9));
+    expect(ahead(0.2, 9, 1)).toBe(0);
+  });
+  test('at the ball he is where he was told, and it comes evenly', () => {
+    expect(ahead(0.2, 0.5)).toBe(0);
+    for (let d = 0; d < 4; d += 0.05)
+      expect(ahead(0.2, d + 0.05) - ahead(0.2, d)).toBeLessThan(0.012);
   });
 });
