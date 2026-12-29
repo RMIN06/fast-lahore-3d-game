@@ -125,6 +125,8 @@ test('walking, turning, menus, the phone and talks', async ({ page }) => {
   // Shown for the first seconds only, so look before anything else.
   await expect(page.getByTestId('controls-hint')).toContainText(
     'or arrows to walk',
+    // It waits for the people, who come after the campus.
+    { timeout: 30_000 },
   );
   await teleport(page, 'gate:origin');
 
