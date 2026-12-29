@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { air, FAST_NOISE_GLSL } from './atmosphere';
-import { facadeMaterial } from './facade-materials';
+import { facadeMaterial, roomsBehind } from './facade-materials';
+import { FOOT_GLSL, FOOT_PARS } from './foot-shade';
 import { GRAIN_M } from './grain';
 import { LAWN_GLSL } from './lawn';
 import { picture } from './pictures';
@@ -463,6 +464,10 @@ export function worldMaterial(
       if (!SOFT.test(name)) fine(wall)(s);
       if (extra) inject(s, 'map_fragment', extra);
       if (amount) weather(amount, wall)(s);
+      if (!wall && kind !== 'even') {
+        inject(s, 'common', FOOT_PARS);
+        inject(s, 'map_fragment', FOOT_GLSL);
+      }
     });
     return m;
   }
@@ -522,14 +527,21 @@ export function worldMaterial(
     brick: () => worldMaterial('brick', aniso, 0.18),
   });
   if (facade) return facade;
-  if (name === 'glass')
-    return new THREE.MeshStandardMaterial({
+  if (name === 'glass') {
+    const m = new THREE.MeshStandardMaterial({
       name,
       color: 0x0b1114,
       roughness: 0.06,
       metalness: 0.55,
       envMapIntensity: 1.5,
     });
+    // Behind some of these panes somebody works late as well.
+    patch(m, 'glass-late', (s) => {
+      roomsBehind(s, 0.58);
+      powered(s);
+    });
+    return m;
+  }
   if (name === 'lamp') {
     const m = new THREE.MeshStandardMaterial({
       name,
