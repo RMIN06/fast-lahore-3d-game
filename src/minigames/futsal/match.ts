@@ -3417,12 +3417,12 @@ export class FutsalMatch implements Session {
           if (fa > 0) {
             a.at.x += (sx - dx * way) * fa;
             a.at.z += (sz - dz * way) * fa;
-            this.pitch.keepInside(a.at, 0.3);
+            this.pitch.keepInside(a.at, 0.3, 0.08);
           }
           if (fa < 1) {
             b.at.x += (dx * way + sx) * (1 - fa);
             b.at.z += (dz * way + sz) * (1 - fa);
-            this.pitch.keepInside(b.at, 0.3);
+            this.pitch.keepInside(b.at, 0.3, 0.08);
           }
         }
   }
