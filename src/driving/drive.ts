@@ -39,6 +39,7 @@ import { HURRY_OUT, isBurning, isDead } from './burn';
 import { Backing, HEARS } from './backing';
 import { beamOff, beamRests, headBeam } from './beam';
 import { bushes } from './bushes';
+import { evenings } from './evening';
 import { RideCamera, wrap } from './camera';
 import type { RideNow } from './camera';
 import { damage } from './damage';
@@ -185,7 +186,7 @@ export class Drive {
       people: this.around.people,
       camera,
     };
-    this.parts = [pushing, bushes, panes, damage].map((make) =>
+    this.parts = [pushing, bushes, panes, damage, evenings].map((make) =>
       make(this.shown),
     );
     const floors = rampFloors(layouts, this.around, this.fleet.parked);

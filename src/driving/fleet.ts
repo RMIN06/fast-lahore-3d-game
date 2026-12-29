@@ -37,6 +37,8 @@ export interface Parked {
   /** Name of the piece of furniture in a basement. */
   model?: string;
   gone: boolean;
+  /** Gone because its owner has driven home (evening.ts), not because somebody drives it. */
+  away?: boolean;
   /** A motorbike that has fallen leans so far (rad). */
   lean?: number;
 }
@@ -319,6 +321,24 @@ export class Fleet implements LooseVehicles {
     }
     return v;
   }
+  /** Its owner drives home: neither picture nor box until `back`. Then `fresh`. */
+  sendAway(p: Parked): void {
+    if (p.gone || p.field === undefined) return;
+    p.gone = p.away = true;
+    parkedField.current?.take(p.field);
+    this.unbox(p);
+  }
+  /** Does nothing else stand on the parking place of this one? */
+  placeFree(p: Parked): boolean {
+    const mine = boxAt(SPECS[p.kind], p);
+    return (
+      !this.onStart(p.id).length &&
+      !this.real.some((v) => {
+        boxOf(v.motion, there);
+        return boxOnBox(mine, there, touch);
+      })
+    );
+  }
   private ownBox(p: Parked): void {
     const made = this.box(SPECS[p.kind], p, p.lean);
     this.owner.set(made.handle, [p]);
@@ -524,7 +544,7 @@ export class Fleet implements LooseVehicles {
     this.starts.delete(p);
     this.moved.delete(p);
     p.lean = 0;
-    p.gone = false;
+    p.gone = p.away = false;
     this.stale = true;
     if (p.field !== undefined) parkedField.current?.back(p.field);
     this.undo.get(p)?.();
