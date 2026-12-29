@@ -868,6 +868,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **At most one lightning in 1.4 s**, as everywhere in the game.
 - **The save is written before the opening** and not during it: whoever closes the page in the night finds the first morning with Continue, and does not see the opening again.
 - **Three students still wait at the first place** (`npcWaits`), so that the morning is not empty.
+
 ## MP friends play for and against each other — 2026-12-28
 
 - **A friends' game is always the class of the single player game**, extended through small `protected` hooks whose defaults change nothing alone. A new version of a game is so the new version for friends as well.
