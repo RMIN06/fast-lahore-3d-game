@@ -15,13 +15,13 @@ export interface Circle {
 }
 
 /** A visit lasts from … to … (minutes); two friends greet again after three. */
-const VISIT = [4, 6] as const,
+const VISIT = [3.4, 5] as const,
   /** So many in the time that friends stand there. */
-  VISITS = 2;
+  VISITS = 4;
 /** Time to come, to greet and to talk before the first visit, and after it (minutes). */
 const SETTLED = 4;
 /** One guest after the other: the last one is well away by then (minutes). */
-const BETWEEN = 2;
+const BETWEEN = 1.5;
 /** Nobody crosses the whole campus for it (m). */
 const NEARBY = 45;
 /** From leaving a room to standing with the others (minutes). */

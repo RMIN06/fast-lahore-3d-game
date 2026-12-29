@@ -694,6 +694,8 @@ export class NpcSim {
       const next = this.activity(other, other.index + 1);
       // Nobody is called away from a prayer, or hurried to one.
       if (!next || now?.prayer || next.prayer || next.queue) continue;
+      // Who only goes over to another circle of friends goes alone.
+      if (now?.kind === 'lunch' && next.kind === 'lunch') continue;
       if (
         Math.abs(other.position[1] - npc.position[1]) > 1 ||
         dist2(other.position, npc.position) > TOGETHER_NEAR ||
@@ -1092,6 +1094,8 @@ export class NpcSim {
         ? lead
         : npc;
     if (ahead === lead && d < WAITS[0]) return;
+    // Not in a door, where others want to pass.
+    if (this.inDoor(ahead.position)) return;
     ahead.waitsUntil = this.elapsed + 0.3;
     ahead.waitsLong = d > WAITS_LONG;
   }

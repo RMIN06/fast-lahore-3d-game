@@ -1039,6 +1039,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 
 - **On Lahore time the lessons have a change of rooms:** they end at 9:50 and 11:20, the next bell is at 10:00 and 11:30. People leave one after the other, most are there in time, about one in seven comes at the last moment and runs. How many and how late is a guess.
 - **Friends who go the same way walk side by side and in step** (`npc-sim.ts`), men with men and women with women, one behind the other where it is narrow. Whoever is ahead waits. Everybody goes alone to the own chair, and nobody is called away from a prayer.
+- **Friends on the lawns visit the next circle more often** (`npc-friends.ts`: up to four visits of 3.4 to 5 minutes, before two of 4 to 6), because those who leave together no longer say goodbye to each other.
 - **Good manners are a layer over the plan of the day** (`npc-manners.ts`): looking up, stepping aside for a runner, a push and a friendly word when the player runs into somebody, eyes that follow a fast car. Plan and ways do not change, so nobody gets lost by it. People at prayer do not move and do not look.
 - **Staff at work:** a guard walks from gate to gate, gardeners go from bed to bed, cleaners sweep the halls between two doors (`npc-staff.ts`). Which guard goes where is a guess (invented people).
 - **When it rains** each one notices it a little later than the next, and most of them run for a roof.
