@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HomeSky } from './HomeSky';
 import { fetchAhead } from './scenes';
-import { frontWindow } from './Arches';
+import { frontWindow } from './arcade';
 import { useSheet } from './stage';
 import { travel, useFarewell } from './travel';
 import { SeeThrough } from './SeeThrough';

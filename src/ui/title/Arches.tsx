@@ -1,36 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { archPath } from './arch';
-import type { Rect } from './arch';
+import { APART, HEIGHT, MIDDLE, SIZE } from './arcade';
 import { FootballIcon } from './FootballIcon';
 import { SCENES } from './scenes';
 import type { Scene, SceneId } from './scenes';
 import { SeeThrough } from './SeeThrough';
-import { scales, SHEET } from './stage';
 
 /** How a scene rests before it begins again (ms). */
 const REST_MS = 700;
 /** The frame lies 30 outside the window on every side. */
 const FRAME = archPath({ x: 30, y: 58, w: 360, h: 612 });
-
-/** Middle of the chosen arch on the sheet, its neighbours beside it. */
-const MIDDLE = 1180;
-const APART = [0, 326, 536];
-const SIZE = [1.2, 0.74, 0.5];
-const HEIGHT = [214, 160, 150];
-
-/** Where the window of the chosen arch comes to rest, in pixels of the screen. */
-export function frontWindow(): Rect {
-  const { words: k } = scales();
-  const w = 360 * SIZE[0]!,
-    h = 612 * SIZE[0]!;
-  return {
-    x: window.innerWidth - (SHEET.width - MIDDLE + w / 2) * k,
-    y: window.innerHeight - (SHEET.height - HEIGHT[0]! - 640 + h) * k,
-    w: w * k,
-    h: h * k,
-  };
-}
 
 export interface ArchItem {
   id: string;

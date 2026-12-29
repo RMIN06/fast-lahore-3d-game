@@ -20,6 +20,15 @@ const focus = (page: Page) =>
       e && getComputedStyle(e).outlineStyle !== 'none'
         ? parseFloat(getComputedStyle(e).outlineWidth)
         : 0;
+    // The start screen shows the choice in its own way: a bar beside the large word,
+    // a thick red line under what one writes on the card.
+    const markOf = (e: HTMLElement) =>
+      e.matches('.title-line.is-on')
+        ? parseFloat(getComputedStyle(e, '::before').width)
+        : e.matches('.card__lines :is(input, select)') &&
+            getComputedStyle(e).boxShadow !== 'none'
+          ? parseFloat(getComputedStyle(e).borderBottomWidth)
+          : 0;
     return {
       name: (
         el.getAttribute('aria-label') ??
@@ -30,7 +39,7 @@ const focus = (page: Page) =>
       )
         .replace(/\s+/g, ' ')
         .trim(),
-      ring: Math.max(ringOf(el), ringOf(el.closest('label'))),
+      ring: Math.max(ringOf(el), ringOf(el.closest('label')), markOf(el)),
       seen: box.top >= -1 && box.bottom <= innerHeight + 1 && box.height > 0,
     };
   });

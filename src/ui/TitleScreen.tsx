@@ -4,7 +4,8 @@ import { SettingsPanel } from './SettingsPanel';
 import { ControlsPanel, CreditsPanel } from './ReleaseScreens';
 import { loadedCampus } from '../world/campus';
 import { DAYS, formatTime } from '../systems/time';
-import { Arches, frontWindow } from './title/Arches';
+import { frontWindow } from './title/arcade';
+import { Arches } from './title/Arches';
 import { fetchAhead } from './title/scenes';
 import type { SceneId } from './title/scenes';
 import { useSheet } from './title/stage';
@@ -249,6 +250,7 @@ function MenuLine({
       ref={ref}
       className={`title-line ${small ? 'title-line--small' : ''} ${on ? 'is-on' : ''} ${primary ? 'primary' : ''}`}
       data-testid={testId}
+      aria-label={label}
       onFocus={onChoose}
       // The mouse and the keys choose the same way; there is only ever one.
       onPointerMove={() => ref.current?.focus({ preventScroll: true })}
