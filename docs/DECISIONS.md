@@ -958,6 +958,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **The first keys come in three steps** (look and walk, then E and V, then phone and Esc), and the display steps back while a page is open.
 - **The last night, second cut:** the same story and texts, about ten seconds shorter. The camera has a weight (a spring without swinging) and is in the movement right after a cut. The messages are on a phone. The film ends in the eyes of the player and its bars open into play, without black.
 - **The last night is never lost to a slow computer:** it waits as long as the walking map is being made (up to four minutes; before, 25 seconds) and asks up to six times for its file. It is given up only when there is no place for it.
+
 ## The HUD of the walk — 2026-12-29
 
 - **Walking about, only the small map is on the screen.** Every other part has one corner, comes when it changes or matters (180 ms, 8 px), stays about 3.5 s and goes (400 ms): the three bars top left with the task under them, the DC notices top right with the news under them, the place over the map, and day, time and direction only when called. This is how the big open-world games behave; no picture, sign or word of them is used.
@@ -968,5 +969,7 @@ Measured with the built game, a new browser profile and 4.5 Mbit/s (Intel laptop
 - **What E does stands at the lower middle right** in white words with the key, never over the player; the first keys stand beside the map, a salam beside the prompt.
 - **A number that changes pops to 1.08, counts for 0.6 s and a small "+40" floats off** (`src/ui/hud/CountUp.tsx`). The counting writes the text itself, so React draws once.
 - **The news** (`tell()` in the same store) takes what `notify()` of the tasks said in the middle of the picture: at the right edge, at most four lines, and the same line again counts up.
+- **The card with the name of the goal goes after 7 s**, because the map has the way and the metres; Tab brings it back, X always stops it. Without the map (switched off) it stays and tells the metres.
+- **Boards and menus of the table games** (`minigame-hud.css`) are dusk glass now instead of the blue of the ground games. The signs with the keys keep the material of each game.
 - **Two new settings are stored, without a switch yet:** `hudScale` (0.8 to 1.6, size of the words) and `hudAlways` (everything stays). The settings page belongs to the menus.
 - **Tests that looked for the old places were changed with the wish:** `tests/minimap.spec.ts` (the map may not leave the screen at any edge; more parts are checked for lying on each other) and the unit tests of the map (rectangle instead of dial). `tests/hud.spec.ts` is new.
