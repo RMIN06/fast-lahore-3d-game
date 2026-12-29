@@ -586,6 +586,26 @@ test('nothing on anything in the other kinds of games', async ({ browser }) => {
       await a.keyboard.press('Enter');
       await both(`${game}-play`);
       await a.keyboard.press('Escape');
+      // The worst moment: a long line has just been said and the keys have their words.
+      for (const page of pages) {
+        await page.evaluate(async () => {
+          const side = '/src/multiplayer/side.ts';
+          const { useSideStore } = (await import(
+            /* @vite-ignore */ side
+          )) as typeof import('../src/multiplayer/side');
+          useSideStore.setState(({ chat }) => ({
+            chat: chat.map((l) => ({
+              ...l,
+              text: 'Well played, now I must think about it for a while',
+              // Not over while the pictures are taken on a slow computer.
+              at: performance.now() + 60_000,
+            })),
+          }));
+        });
+        if (await page.locator('.keys-bar.is-slim').count())
+          await page.keyboard.press('Slash');
+        await both(`${game}-said`, [page]);
+      }
       await a.evaluate(() => window.__room!.store.getState().endMatch());
       for (const page of pages)
         await expect(page.getByTestId('friends-play')).toHaveCount(0, {

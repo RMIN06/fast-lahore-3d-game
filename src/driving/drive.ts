@@ -40,6 +40,7 @@ import { RideCamera, wrap } from './camera';
 import type { RideNow } from './camera';
 import { damage } from './damage';
 import { dashOff } from './dash';
+import { bump, kept, onFoot } from './bump';
 import { Crowd, safeSpeed } from './dodge';
 import type { Walker } from './dodge';
 import { DriveEffects } from './effects';
@@ -791,6 +792,7 @@ export class Drive {
       const pieces = Math.ceil(dt * 60 - 0.01);
       for (let i = 0; i < pieces; i += 1)
         m.step(dt / pieces, keys, this.around);
+      this.meet(v);
     } else m.rest(dt);
     this.knocks.driven(v, dt, this.keys.gas + this.keys.brake);
 
@@ -807,6 +809,21 @@ export class Drive {
     }
     this.draw(v, dt, sits);
     if (v.engine) this.effects.trail(m, dt, m.gas, this.around.wet);
+  }
+
+  /** Friends on foot are not walls: they are thrown up a little, or pushed aside. */
+  private meet(v: Vehicle): void {
+    if (!onFoot.list || !onFoot.hit) return;
+    const { motion: m } = v;
+    for (const p of onFoot.list()) {
+      const push = bump(m, p);
+      if (!push) continue;
+      onFoot.hit(p.id, push);
+      const k = kept(m);
+      if (k < 1) shake(Math.min(0.05, 0.004 * m.speed), 0.25);
+      m.vx *= k;
+      m.vz *= k;
+    }
   }
 
   /** Is there something solid close before the nose (1) or behind (-1)? */

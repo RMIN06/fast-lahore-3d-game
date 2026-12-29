@@ -15,6 +15,8 @@ import { Track } from '../net/track';
 import type { TrackPoint } from '../net/track';
 import { PHRASES, SAMPLE_MS } from '../protocol';
 import type { Peer, Sample } from '../protocol';
+import { isIn } from '../games/court';
+import { useSideStore } from '../side';
 import { useRoomStore, wire } from '../store';
 import * as driving from '../../driving/api';
 import { SPECS } from '../../driving/specs';
@@ -28,6 +30,8 @@ import { takenAlong } from './taken';
 import { driverSample, ownSample } from './sample';
 import { givesWay, SAME_CHAIR } from './seat';
 import { Sign } from './sign';
+import { knockedOf, Tosses } from './toss';
+import type { Body } from './toss';
 
 /** A ready phrase stays over the head this long (ms). */
 const PHRASE_MS = 6000;
@@ -79,6 +83,12 @@ export class Friends {
   /** Who sits in the vehicles of others, you too. */
   private along: Passengers | undefined;
   private body: Object3D | undefined;
+  /** Who is thrown up by the vehicle of a friend. */
+  private readonly tosses = new Tosses(
+    () => this.onFoot(),
+    (id) => this.list.find((f) => f.peer.id === id)?.point,
+    () => this.body,
+  );
   private readonly stops: (() => void)[];
 
   constructor(
@@ -105,6 +115,7 @@ export class Friends {
   update(dt: number, camera: Camera): void {
     const now = performance.now();
     this.tell(now);
+    this.tosses.update(dt, camera);
     const { peers, said, you } = useRoomStore.getState();
     const { seated, notify } = useTaskStore.getState();
     if (peers !== this.peers) this.sync(peers, now);
@@ -122,7 +133,11 @@ export class Friends {
       }
       const taken = takenAlong(f.point);
       const inside = Boolean(taken || vehicleOf(f.point.state));
-      this.move(f, dt, inside);
+      const sitting = f.point.state === 'sit' || f.point.state === 'pray';
+      if (inside || sitting) this.tosses.forget(f.peer.id);
+      const flies = this.tosses.place(f.peer.id, dt, f.point);
+      this.move(f, dt, inside, flies);
+      this.tosses.lift(f.peer.id, f.rig);
       const drives = this.ride(f, dt, camera);
       if (!inside) f.foot = Object.assign(f.foot ?? { ...f.point }, f.point);
       // His vehicle is still being fetched: he waits at the door, or is not seen.
@@ -181,6 +196,20 @@ export class Friends {
     else this.openCurtain();
   }
 
+  /** Friends on their own feet whom a vehicle can hit: not those who sit, pray or play a match. */
+  private *onFoot(): Iterable<Body> {
+    const { match } = useRoomStore.getState();
+    const { solos } = useSideStore.getState();
+    for (const f of this.list) {
+      const { id } = f.peer;
+      const { state } = f.point;
+      if (!f.known || !f.rig.group.visible || state === 'sit') continue;
+      if (state === 'pray' || vehicleOf(state) || solos[id]) continue;
+      if ((match && isIn(match, id)) || hiddenFriends.has(id)) continue;
+      yield { id, rig: f.rig, feet: f.feet };
+    }
+  }
+
   /** For tests: who is drawn where. */
   seen() {
     return this.list.map((f) => ({
@@ -190,6 +219,10 @@ export class Friends {
       state: f.point.state,
       clip: f.rig.motion?.clip,
       visible: f.rig.group.visible && f.rig.ready,
+      /** Seconds until he stands again after a push. */
+      knocked: knockedOf(f.rig),
+      /** Height of the head above the feet, a little late (m). */
+      head: f.head,
       drives: this.scene.getObjectByName(`ride:${f.peer.id}`) !== undefined,
       /** 0 beside the door … 1 sits. */
       boards:
@@ -201,6 +234,7 @@ export class Friends {
 
   dispose(): void {
     for (const stop of this.stops) stop();
+    this.tosses.dispose();
     while (this.list.length) this.drop(this.list.length - 1);
     this.along?.dispose();
     if (this.rides instanceof Object) this.rides.dispose();
@@ -353,7 +387,7 @@ export class Friends {
     }
   }
 
-  private move(f: Friend, dt: number, inside: boolean): void {
+  private move(f: Friend, dt: number, inside: boolean, flies: boolean): void {
     const { rig, motion, feet, point } = f;
     // In a vehicle the walking body waits unseen where he got in.
     const waits = inside && f.foot !== undefined;
@@ -363,7 +397,8 @@ export class Friends {
       p.x - rig.group.position.x,
       p.z - rig.group.position.z,
     );
-    if (moved > 2) moved = 0; // a teleport is not a step
+    // Neither a teleport nor a flight is a step.
+    if (moved > 2 || flies) moved = 0;
     feet[0] = point.x;
     feet[1] = point.y;
     feet[2] = point.z;
@@ -372,7 +407,7 @@ export class Friends {
     rig.group.position.set(p.x, p.y, p.z);
     rig.group.rotation.y = p.yaw;
     const praying = state === 'pray';
-    motion.state = motionOf(state, f.speed);
+    motion.state = flies ? 'idle' : motionOf(state, f.speed);
     motion.distance = moved;
     motion.dt = dt;
     motion.turning =
@@ -414,6 +449,7 @@ export class Friends {
     this.forget(f);
     if (this.rides instanceof Object) this.rides.leave(f.peer.id);
     this.along?.forget(f.peer.id);
+    this.tosses.forget(f.peer.id);
     f.rig.group.removeFromParent();
     f.rig.dispose();
     f.sign.dispose();

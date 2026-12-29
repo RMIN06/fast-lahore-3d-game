@@ -1,0 +1,18 @@
+{
+  // The lobby: who is online, open chat, invitations (docs/LOBBY.md). A program of
+  // its own; the rooms (wrangler.jsonc) do not know of it.
+  "name": "fast-lahore-lobby",
+  "main": "lobby-worker.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [{ "name": "LOBBY", "class_name": "CampusLobby" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CampusLobby"] }],
+  // Nothing about players is written down.
+  "observability": { "enabled": false },
+  "vars": {
+    "ALLOWED_ORIGINS": "https://fast-lahore-3d-game.vercel.app",
+    // "off" closes the lobby for everybody; the rooms go on.
+    "OPEN": "on",
+  },
+}
