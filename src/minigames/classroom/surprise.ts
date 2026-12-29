@@ -1089,6 +1089,13 @@ export class SurpriseQuiz implements Session {
     this.penTo(0.8, 0.12);
     const good = right >= PASS;
     this.say(remark(right), 'say', 5);
+    // The number once more, big, with the stars it is worth.
+    const stars = starsOf(right);
+    stage.talk.cheer(
+      `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}  ${right} of ${COUNT}`,
+      good,
+      3.2,
+    );
     fxPlay('fx-quiz-sheet', this.atDesk());
     if (good) {
       stage.react('crowd.sitApplaud', 11, 2.8, this.ctx.random);
@@ -1137,7 +1144,12 @@ export class SurpriseQuiz implements Session {
     this.pay();
     this.outcome = {
       summary: `${right} of ${COUNT} right. ${remark(right)}`,
-      score: { correct: right, caught: this.caught, stars: starsOf(right) },
+      score: {
+        correct: right,
+        total: COUNT,
+        caught: this.caught,
+        stars: starsOf(right),
+      },
       details: [
         `Paper: ${quizSets()[this.set]!.name}`,
         right >= PASS
@@ -1392,7 +1404,10 @@ export class SurpriseQuiz implements Session {
     const live = phase === 'write';
     const classroom: ClassroomHud = {
       chips: live
-        ? [{ label: 'Ticked', value: `${answers.done} of ${COUNT}` }]
+        ? [
+            { label: 'Ticked', value: `${answers.done} of ${COUNT}` },
+            { label: 'To pass', value: `${PASS} right` },
+          ]
         : [],
       clock: live
         ? { left: this.left, total: SECONDS, label: 'seconds left' }
