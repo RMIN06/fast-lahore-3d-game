@@ -216,6 +216,12 @@ export class BookHunt implements Session {
   private readonly facts: number[] = [];
   private done?: MiniGameResult;
 
+  /** The book that is wanted now, and the time that is left. */
+  get wanted(): { call: string; shelf: string; left: number } | undefined {
+    const t = this.hunt.targets[this.hunt.found];
+    return t && !this.done ? { ...t, left: this.hunt.clock } : undefined;
+  }
+
   constructor(
     private ctx: MiniGameContext,
     books: number,

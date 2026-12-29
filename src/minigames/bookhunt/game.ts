@@ -1,3 +1,4 @@
+import { heartbeat } from '../../fx/screen';
 import { BookHunt } from '../rounds-game';
 import type {
   MiniGameContext,
@@ -9,6 +10,9 @@ import type {
 // Library book hunt: find the books by call number before time runs out
 // (counts and time from data/minigames.json). Played in the library.
 
+/** From this many seconds on the hunt is in a hurry. */
+const HURRY = 15;
+
 class LibraryHunt extends BookHunt {
   constructor(
     private readonly library: MiniGameContext,
@@ -18,6 +22,22 @@ class LibraryHunt extends BookHunt {
     super(library, books, seconds, () =>
       import('./library').then((m) => m.startLibrary),
     );
+  }
+
+  private hurry = false;
+  override update(dt: number) {
+    super.update(dt);
+    // The last seconds are felt: the heart beats faster.
+    const t = this.wanted;
+    const hurry = t !== undefined && t.left <= HURRY;
+    if (hurry === this.hurry) return;
+    this.hurry = hurry;
+    heartbeat(hurry ? 104 : 0, 0.45);
+  }
+
+  override dispose() {
+    if (this.hurry) heartbeat(0);
+    super.dispose();
   }
 
   /** With lines of its own the card offers "Play again". */
@@ -39,8 +59,13 @@ class LibraryHunt extends BookHunt {
   /** E is in the list only in front of a shelf: anywhere else it does nothing. */
   override hud(): MiniGameHud {
     const f = this.library.focus();
+    const t = this.wanted;
     return {
       ...super.hud(),
+      // One line at the top says what to do, without reading anything else.
+      goal: t
+        ? `${this.hurry ? 'Hurry! ' : ''}Find ${t.call}: go to shelf ${t.shelf}`
+        : undefined,
       keys: [
         ...(f?.kind === 'shelf' && f.code
           ? [['E', `search shelf ${f.code}`] as const]
