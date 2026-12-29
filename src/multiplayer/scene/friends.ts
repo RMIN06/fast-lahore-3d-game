@@ -8,6 +8,7 @@ import { usePlayerStore } from '../../state/player-store';
 import { useTaskStore } from '../../state/task-store';
 import { loadedCampus } from '../../world/campus';
 import { CharacterRig } from '../../world/character-mesh';
+import { soleAt } from '../../world/footing';
 import { placeRound } from '../games/aside';
 import { Bundler } from '../net/bundle';
 import { Track } from '../net/track';
@@ -290,6 +291,7 @@ export class Friends {
 
   private make(peer: Peer): Friend {
     const rig = new CharacterRig(peer.look.body, peer.look);
+    rig.ground = soleAt;
     rig.group.name = `friend:${peer.id}`;
     rig.group.visible = false;
     const sign = new Sign();

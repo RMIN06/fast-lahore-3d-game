@@ -52,6 +52,7 @@ export class LateSteps extends Steps {
 
   constructor(private readonly size: number) {
     super(size);
+    this.full = false;
   }
 
   override reset(

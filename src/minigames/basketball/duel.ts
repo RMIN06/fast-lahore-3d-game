@@ -225,6 +225,7 @@ export class Duel implements Session {
   constructor(protected readonly ctx: MiniGameContext) {
     const court = basketballCourt(ctx.venue);
     const stage = (this.stage = new Stage(ctx, court, 5));
+    stage.feel = 'plain';
     stage.watch('basketball');
     stage.equip('basketball', () => ({
       left: String(this.match.you),

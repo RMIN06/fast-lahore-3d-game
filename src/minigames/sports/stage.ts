@@ -67,6 +67,8 @@ export class Stage {
   private readonly camLook = new Vector3();
   private camFov = 0;
   private filming = false;
+  /** How the players of this court move (`Athlete.feel`). */
+  feel: 'full' | 'plain' = 'full';
 
   constructor(
     readonly ctx: MiniGameContext,
@@ -146,6 +148,7 @@ export class Stage {
       }),
       stance,
     );
+    a.feel = this.feel;
     this.athletes.push(a);
     this.root.add(a.root);
     return a;
