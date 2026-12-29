@@ -97,7 +97,7 @@ const inGame = () =>
  */
 const place: CSSProperties = {
   bottom:
-    'calc((var(--hud-edge) + min(78px, var(--map-h) - 64px)) * var(--ui))',
+    'calc((var(--hud-edge) + min(72px, var(--map-h) - 66px)) * var(--ui))',
   gap: 8,
   padding: '4px 6px 4px 12px',
   transform: 'none',
