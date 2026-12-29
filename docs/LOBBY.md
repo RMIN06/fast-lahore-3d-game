@@ -2,6 +2,8 @@
 
 **State: built and tested on one computer, not deployed, switched off.** Without `VITE_LOBBY_URL` the published game loads and shows nothing of it. Playing alone and the rooms for friends do not depend on it.
 
+Tested: the rules (unit tests), and two browsers with the plain local server. **Not yet tested:** the thin layer `lobby-worker.ts` on the real Cloudflare software; so far only with a stand-in (`lobby-worker.test.ts`). So before step 2 of "Switching it on" start it once with `wrangler dev` as below.
+
 ## What it does
 
 - At the left edge, beside "Friends", stands **Online 12**. The number counts everybody who has the game open. The screen also says how many there were today. Both are plain numbers.
