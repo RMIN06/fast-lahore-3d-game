@@ -17,6 +17,8 @@ export interface Recorded {
   takes: readonly Take[];
   /** A loop: its last seconds are laid over its first ones. */
   loop?: number;
+  /** Unpacked at half the rate, also where the computed sound is not: less memory. */
+  half?: boolean;
   /** Loudness between 2 and 6 kHz once it is at its level, for the calm rule. */
   sharp: number;
 }
@@ -113,7 +115,7 @@ export async function loadRecorded(
   for (const [name, sound] of Object.entries(pack.sounds)) {
     const recipe = recipeOf(name);
     if (!recipe) continue;
-    const ctx = recipe.half ? half : full;
+    const ctx = recipe.half || sound.half ? half : full;
     const takes = sound.takes.map(([from, bytes, loud]) => {
       const key = `${from}/${recipe.lufs}/${ctx.sampleRate}`;
       let one = known.get(key);

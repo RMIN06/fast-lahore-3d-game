@@ -61,6 +61,8 @@ interface Options {
   /** What was chosen on the start screen. */
   rows?: Record<string, number>;
   names?: readonly [string, string];
+  /** The computer comes first in its team: it bowls or bats at once. */
+  botFirst?: boolean;
 }
 
 /** What a person does who has read the help. */
@@ -113,7 +115,7 @@ function hands(f: Friend) {
 
 function room(
   friends: number,
-  { lag = [0.06, 0.06], seed, rows, names }: Options = {},
+  { lag = [0.06, 0.06], seed, rows, names, botFirst }: Options = {},
 ) {
   const all: Member[] = Array.from({ length: friends }, (_, i) => ({
     id: `p${i + 1}`,
@@ -127,7 +129,9 @@ function room(
     seed: seed ?? 76 + friends,
     teams: [
       all.filter((_, i) => i % 2 === 0),
-      all.filter((_, i) => i % 2 === 1),
+      all
+        .filter((_, i) => i % 2 === 1)
+        .sort((a, b) => (botFirst ? +('bot' in b) - +('bot' in a) : 0)),
     ],
     captains: [null, null],
     host: 'p1',
@@ -1175,17 +1179,17 @@ describe('the field is locked before the run-up', () => {
   }, 240_000);
 
   test('the computer bowls: its field stands before it runs in, too', () => {
-    const r = room(3, { seed: 79, lag: [0.05, 0.3] });
+    // Its team bowls first and it has the first over, whatever happens in the
+    // match: nothing here depends on how long somebody stays in.
+    const r = room(3, { seed: 80, lag: [0.05, 0.3], botFirst: true });
     const l = locks(r);
-    let bots = 0;
-    // The computer has its turn in the second over.
-    for (let i = 0; i < 5 && bots < 100; i += 1)
-      r.run(50, (f) => {
-        l.each(f);
-        if (f.game.phase === 'runup' && 'bot' in f.game['roles'].bowler)
-          bots += 1;
-      });
-    expect(bots).toBeGreaterThan(50);
+    const balls = new Set<number>();
+    r.run(45, (f) => {
+      l.each(f);
+      if (f.game.phase === 'runup' && 'bot' in f.game['roles'].bowler)
+        balls.add(f.game.at);
+    });
+    expect(balls.size).toBeGreaterThan(2);
     expect(l.wrong).toEqual([]);
     expect(l.differ()).toEqual([]);
     r.dispose();

@@ -5,7 +5,7 @@ import { PersonRig } from './people';
 import { mixClip, parseMotions } from './people-clips';
 import type { Clip, ClipSet, PoseBuffer } from './people-clips';
 import { installStandIns, realClips, standIn } from './people-fixture';
-import { beatAt, bowFor, leading, MOST_BOW } from './people-meet';
+import { beatAt, bowFor, leading, MOST_BOW, reachArm } from './people-meet';
 import type { MeetSpec } from './people-meet';
 import { readFileSync } from 'node:fs';
 
@@ -130,6 +130,25 @@ test('a hand rests on a bigger belly, not in it', () => {
 });
 
 describe('the sums', () => {
+  test('a knee never folds backwards, however far the foot is held back', () => {
+    const turns = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    const out = new Float32Array(8);
+    const thigh = new Vector3();
+    // From a straight leg to a bent one, under the hip and behind it.
+    for (const bent of [0, 0.001, 0.02, 0.1, 0.25])
+      for (const behind of [-0.3, 0, 0.1, 0.2, 0.3, 0.4]) {
+        const leg = new Float32Array([0, 0.9, 0, 0, 0.5, -bent, 0, 0.08, 0.1]);
+        reachArm(leg, turns, [0, 1, 2], 0, 0.09, behind, out, 0, 0.9985, 0.03);
+        thigh
+          .set(0, -0.4, -bent)
+          .applyQuaternion({ x: out[0]!, y: out[1]!, z: out[2]!, w: out[3]! });
+        // In front of the line from the hip to the foot.
+        const line = (behind * -thigh.y) / 0.81;
+        expect(thigh.z, `${bent} ${behind}`).toBeLessThan(line + 1e-4);
+        expect(Math.abs(thigh.x)).toBeLessThan(1e-4);
+      }
+  });
+
   const m: MeetSpec = {
     hand: 'r',
     to: 'middle',

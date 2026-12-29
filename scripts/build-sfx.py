@@ -267,7 +267,7 @@ def main() -> None:
                 takes.append([len(blob), len(data), round(loud, 2)])
                 blob += data
                 sharp = max(sharp, sharpness(heard, bool(loop)) - loud)
-            sounds[name] = {"takes": takes, "sharp": round(sharp, 1), **({"loop": loop} if loop else {})}
+            sounds[name] = {"takes": takes, "sharp": round(sharp, 1), **({"loop": loop} if loop else {}), **({"half": True} if how.get("half") else {})}
             kb = sum(t[1] for t in takes) / 1000
             print(f"{group:10} {name:26} {len(takes)} takes {kb:6.0f} KB  loud {min(t[2] for t in takes):6.1f}..{max(t[2] for t in takes):6.1f}  sharp {sharp:5.1f}", flush=True)
         file = f"audio/sfx-{group}.bin"
