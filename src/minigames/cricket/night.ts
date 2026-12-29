@@ -20,12 +20,20 @@ import type { Ground } from './play';
 // already (`air.uTorch`, atmosphere.ts), hung high over the ground: no shader
 // gets longer for it, and nothing is compiled again.
 
-export type Light = 'dark' | 'lit' | 'outside';
+export type Light = 'evening' | 'dark' | 'lit' | 'outside';
 
 /** Hour of a night match that is played by day: the sky is black, the stars are out. */
 export const NIGHT = 21 * 60;
+/**
+ * Late in the afternoon: gold light on the trees and houses, their long shadows
+ * over the grass with some sun between them. Later than this the whole ground
+ * lies in the shade.
+ */
+export const EVENING = 16 * 60 + 2;
 /** How bright the ground gets. White paint in the midday sun is about 1.6 on this scale. */
 const STRENGTH = 0.85;
+/** The lamps are on already then, and lift the players out of the shade. */
+const EARLY = 0.26;
 /**
  * Height of the one lamp (m) and the cosine at the edge of its beam: from up there the light is even over
  * the ground, half gone 25 m behind the boundary and dark after 60 m.
@@ -57,9 +65,19 @@ export function lightRow(night: boolean): { id: Light; label: string }[] {
       ];
 }
 
+/** The same for somebody who plays alone: by day the evening light comes first. */
+export function lightsAlone(night: boolean): { id: Light; label: string }[] {
+  return night
+    ? lightRow(night)
+    : [{ id: 'evening', label: 'Late afternoon' }, ...lightRow(night)];
+}
+
 /** What was chosen the last time, or the usual light where that is not offered now. */
-export function lightOf(kept: unknown, night: boolean): Light {
-  const row = lightRow(night);
+export function lightOf(
+  kept: unknown,
+  night: boolean,
+  row = lightRow(night),
+): Light {
   return (row.find((r) => r.id === kept) ?? row[0]!).id;
 }
 
@@ -172,19 +190,22 @@ export function lightUp(
   const undo: (() => void)[] = [];
   const night = isNight();
   // The hour stands still under the lights: no morning comes during the match.
-  if (light !== 'outside' && (!night || light === 'lit'))
+  if (light === 'evening')
+    undo.push(pretendNow({ minutes: EVENING, hold: true }));
+  else if (light !== 'outside' && (!night || light === 'lit'))
     undo.push(
       pretendNow({ minutes: night ? gameClock.minutes : NIGHT, hold: true }),
     );
-  if (light === 'lit') {
+  if (light === 'lit' || light === 'evening') {
+    const strength = light === 'lit' ? STRENGTH : EARLY;
     const [x, z, r] = lightCircle(ground);
     const { uTorch, uTorchDir, uTorchShade, uFlood } = air;
     const was = [uTorch.value.clone(), uTorchDir.value.clone()] as const,
       shade = uTorchShade.value;
-    uTorch.value.set(x, HIGH, z, STRENGTH / TAKEN);
+    uTorch.value.set(x, HIGH, z, strength / TAKEN);
     uTorchDir.value.set(0, -1, 0, BEAM);
     uTorchShade.value = -AROUND;
-    uFlood.value.set(x, z, r, STRENGTH);
+    uFlood.value.set(x, z, r, strength);
     undo.push(() => {
       uTorch.value.copy(was[0]);
       uTorchDir.value.copy(was[1]);

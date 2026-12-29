@@ -31,7 +31,7 @@ export interface Place {
 export type Fan = 0 | 1;
 export type Mood = 'cheer' | 'clap' | 'sad';
 
-interface Watcher {
+export interface Watcher {
   rig: CharacterRig;
   place: Place;
   fan: Fan;
@@ -81,11 +81,11 @@ export function moodOf(
 
 export class Watchers {
   readonly people: Watcher[] = [];
-  private readonly input = {
-    state: 'idle' as 'idle' | 'sit',
+  protected readonly input = {
+    state: 'idle' as 'idle' | 'sit' | 'walk',
     distance: 0,
     dt: 0,
-    activity: 'none' as 'none' | 'talk',
+    activity: 'none' as 'none' | 'talk' | 'phone',
     act: undefined as ActName | undefined,
     seat: undefined as number | undefined,
   };
@@ -190,7 +190,7 @@ export class Watchers {
       if (w.habit < 0.4 && !w.act) this.start(w, 'sad');
   }
 
-  private start(w: Watcher, mood: Mood, longer = 1): void {
+  protected start(w: Watcher, mood: Mood, longer = 1): void {
     w.act = ACTS[mood][w.place.seat === undefined ? 0 : 1];
     w.wait = 0.08 + w.habit * 0.5;
     w.left = mood === 'clap' ? (2.4 + w.habit * 2.6) * longer : ONCE;
@@ -229,13 +229,20 @@ export class Watchers {
       }
       const sits = w.place.seat !== undefined;
       input.state = sits ? 'sit' : 'idle';
+      input.distance = 0;
       input.dt = w.owed;
       w.owed = 0;
       input.seat = w.place.seat;
       input.act = w.wait > 0 ? undefined : w.act;
       input.activity = w.next < 0 && !w.act ? 'talk' : 'none';
+      this.shape(w);
       w.rig.move(input);
     }
+  }
+
+  /** The last word about what somebody does in this picture (`input`). */
+  protected shape(w: Watcher): void {
+    void w;
   }
 
   dispose(): void {
