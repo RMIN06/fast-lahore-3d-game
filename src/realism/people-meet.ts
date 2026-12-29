@@ -130,6 +130,8 @@ const STRETCH = 0.985;
  * Two-bone IK: new world turns of upper arm and forearm so that the wrist comes
  * to (tx, ty, tz); the elbow stays on the side where the clip has it.
  * `arm`: bones shoulder, elbow, wrist. Writes both turns to `out` at `to`.
+ * `front` (m) is for legs: a knee stays in front of the leg as in the clip, and when
+ * the leg is so straight that this says nothing, it points to the front (-z).
  */
 export function reachArm(
   points: Float32Array,
@@ -141,6 +143,7 @@ export function reachArm(
   out: Float32Array,
   to: number,
   stretch = STRETCH,
+  front = 0,
 ): void {
   const [s, e, h] = [arm[0] * 3, arm[1] * 3, arm[2] * 3];
   const sx = points[s]!;
@@ -168,10 +171,24 @@ export function reachArm(
   // The elbow: as far along the line as the lengths want, out to its own side.
   const along = (la * la - lb * lb + d * d) / (2 * d);
   const out2 = Math.sqrt(Math.max(la * la - along * along, 0));
-  const dot = ex * nx + ey * ny + ez * nz;
-  let px = ex - nx * dot;
-  let py = ey - ny * dot;
-  let pz = ez - nz * dot;
+  let kx = ex,
+    ky = ey,
+    kz = ez;
+  if (front > 0) {
+    // How far the knee is out of the line that the leg has in the clip.
+    const lx = ex + fx,
+      ly = ey + fy,
+      lz = ez + fz;
+    const on =
+      (ex * lx + ey * ly + ez * lz) / (lx * lx + ly * ly + lz * lz || 1);
+    kx -= lx * on;
+    ky -= ly * on;
+    kz -= lz * on + front;
+  }
+  const dot = kx * nx + ky * ny + kz * nz;
+  let px = kx - nx * dot;
+  let py = ky - ny * dot;
+  let pz = kz - nz * dot;
   let l = Math.sqrt(px * px + py * py + pz * pz);
   if (l < 1e-4) {
     // A straight arm: the elbow falls.
