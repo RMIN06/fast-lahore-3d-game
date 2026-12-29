@@ -1067,3 +1067,11 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **When it rains** each one notices it a little later than the next, and most of them run for a roof.
 - **Birds on the lawns** hop, peck and fly up when somebody comes near (`npc-birds.ts`); gone at night and in the rain.
 - **Nobody is drawn on top of the limit of the graphics step** (`npcCap`). What the crowd costs and what looks wrong in it is counted, not judged by eye: `npx vitest run src/systems/npc-life.test.ts`.
+
+## Repairs of the owner's list — 2026-12-30
+
+- **Bomb F Block can be lost.** Finding and planting have a clock each, worked out from the length of the ways, and shorter with every evening that was won (down to 70 %). From the first box on a guard looks for the player; three times caught ends the evening. All numbers are in `bombfblock/clock.ts` and `seeker.ts` and are chosen by feel. Friends share the clock of the host and have no guard during the search. A player with an older version simply sees no clock.
+- **The motorbike leans at most 24 degrees** (before 41) and with a soft spring, so it is not the true physics of a fast bend any more.
+- **The mouse wheel zooms** (`src/state/zoom.ts`). On foot and driving it moves the camera, which still stops at walls. In games that lead their own camera it only changes the lens, so nothing about the game itself changes. Every one remembers its own.
+- **One board of carrom is a game.** It ends by itself three seconds after the last coin; the match to 25 over several boards is gone.
+- **The paper bridge has a table of its own** in the Drawing Labs (invented for the case, not a fact about the campus). Taking the case leads there.

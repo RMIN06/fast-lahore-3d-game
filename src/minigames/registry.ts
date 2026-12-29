@@ -132,7 +132,7 @@ export const MINIGAMES: Record<MiniGameId, MiniGameDef> = {
     about:
       'The university wants the old block gone and took the cheapest offer: the students. Four toy boxes, one guard, one red button.',
     card: {
-      goal: 'Find four beeping toy boxes, put one at each corner of the empty F Block and press the red button from the safe line.',
+      goal: 'Find four beeping toy boxes, put one at each corner of the empty F Block and press the red button from the safe line. Be faster than the clock, and stay out of the lamp of the guard.',
       keys: [
         ['WASD', 'walk'],
         ['Shift', 'run'],
