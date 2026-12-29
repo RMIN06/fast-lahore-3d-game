@@ -1,5 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { Quaternion, Vector3 } from 'three';
+import { stepClear } from '../realism/clear-view';
+import { usePlayerStore } from '../state/player-store';
 import { ear } from './ear';
 import { fx } from './screen';
 
@@ -23,7 +25,8 @@ export function CameraRest() {
 /** Last of all: shakes the camera of whoever moves it, and tells the ear where it is. */
 export function CameraFx() {
   const { camera } = useThree();
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
+    stepClear(delta, usePlayerStore.getState().mode === 'third');
     side.set(1, 0, 0).applyQuaternion(camera.quaternion);
     ear.x = camera.position.x;
     ear.y = camera.position.y;
