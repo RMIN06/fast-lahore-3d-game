@@ -1244,3 +1244,15 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - A beard of the body goes when the picture has none. Under a cap or a helmet no hair is seen.
 - **Light:** the haze of a selfie, a tint of the sky and the shadow on one side are taken out, so that the light of the game is the only one. The card has a softer lamp on the player.
 - Points, depth and the outline of the hair are kept in this browser beside the picture. A picture from before is looked at once more. Nothing of it is sent.
+
+## The new opening "Proxy!" (31 December 2026)
+
+- **Owner's choice** among three films of the evening before; it takes the place of "The last night", whose code is gone (it stays in the history, M25). Order: real voices for "Present, sir!" and "This is the wrong class.".
+- **Voices:** computer voices (VoxCPM2), designed from a written description, of invented people; no real person is recorded or copied. Each line was compared with its text by speech recognition. They are one small file, `public/audio/intro-voices.bin`; the word on the screen and the mouth of the speaker come with the voice (`PersonRig.mouth`).
+- **The runner is the player's own figure,** with clothes and own face; the picture stays in the browser. Nobody touches a woman: the cup changes hands without a touch, and the batsman calls "Baji!".
+- **While the campus loads there is no phone any more, but the attendance.** A worker draws it, so that it goes on in time while the page builds the campus. It waits as long as it must and always ends with the missing number.
+- **Time:** the film follows the clock of the sound card (`src/opening/sound.ts`). On a slow computer pictures are left out; it is never slower than its sound. In a hidden tab both stand still.
+- **Before the first shot every shot was drawn three times** behind the roll call, so that no shader is built in the film.
+- **The classroom is no room of the campus.** It is built for the film and stands on the empty cricket ground while it is seen. Gate, garden, fountain, road and ground are the real ones, by their ids (`data/opening.json`).
+- **One press of Esc or Space ends it.** Who has seen this film or the one before does not see it again by itself; "Watch the intro" in the menu shows it to whoever has a save.
+- **No blur of speed:** lines like in a comic instead. The pass for a blur does not run on small graphics chips.

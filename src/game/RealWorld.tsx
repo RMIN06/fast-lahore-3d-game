@@ -21,7 +21,7 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { messagesOn } from '../opening/store';
+import { rollCallOn } from '../opening/store';
 import { curtainOpen } from '../state/curtain';
 import { useAppStore } from '../state/app-store';
 import { useSceneStore } from '../state/scene-store';
@@ -253,7 +253,7 @@ export function RealWorld({ visible }: { visible: boolean }) {
     let unpacked = false;
     const ask = shaderQueue(gl, scene, camera, filmOn, () =>
       // All of the processor once nothing else is left to do.
-      unpacked && useAppStore.getState().screen === 'game' && !messagesOn()
+      unpacked && useAppStore.getState().screen === 'game' && !rollCallOn()
         ? Infinity
         : BESIDE,
     );

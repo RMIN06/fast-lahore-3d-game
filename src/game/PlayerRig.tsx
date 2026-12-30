@@ -39,6 +39,7 @@ import {
   PAST_FURNITURE,
 } from '../systems/furniture-colliders';
 import { DEFAULT_AVATAR } from '../systems/save';
+import { leaveOpening } from '../opening/leave';
 import { useOpeningStore } from '../opening/store';
 import { toggledMode, usePlayerStore } from '../state/player-store';
 import { zoomStep } from '../state/zoom';
@@ -596,9 +597,9 @@ export function PlayerRig() {
       if (useCameraStore.getState().up) {
         freeMouse();
         useCameraStore.getState().lower();
-      } else if (!app.overlay && opening.on && opening.stage === 'load') {
-        // Before the film Esc only ends the messages of the phone.
-        useOpeningStore.setState({ read: true });
+      } else if (opening.on) {
+        // With a locked mouse the browser keeps the key for itself: it comes only here.
+        leaveOpening();
       } else if (!app.overlay && game) {
         // Some games have a pause menu of their own.
         const games = useMiniGameStore.getState();

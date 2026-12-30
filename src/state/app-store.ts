@@ -202,7 +202,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       session: s.session + 1,
     }));
     get().saveNow();
-    // A new student first sees how it will end (src/opening).
+    // A new student first sees who is missing in class (src/opening).
     if (first) useOpeningStore.getState().begin();
   },
   continueGame: () => {
@@ -272,7 +272,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const { profile, settings, screen } = get();
     const storage = browserStorage();
     if (!profile || screen !== 'game' || !storage) return false;
-    // In the opening one stands in another year: what was saved at its start holds.
+    // In the opening one is all over the campus: what was saved at its start holds.
     if (useOpeningStore.getState().on) return true;
     try {
       writeSave(storage, snapshotSave(profile, settings));

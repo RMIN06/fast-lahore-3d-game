@@ -1,55 +1,67 @@
 import { create } from 'zustand';
 import { z } from 'zod';
 import { readKept, writeKept } from '../systems/keep';
-import type { Line } from './script';
+import type { FilmClock, Track } from './sound';
 
-// What the opening shows over the picture (src/opening/OpeningHud.tsx). The film is
-// in src/opening/game.ts.
+// The opening film "Proxy!": is it on, and what the page and the film tell each other.
+// The page is src/opening/OpeningHud.tsx, the film src/opening/film.ts.
 
-const NAME = 'last-night',
-  schema = z.object({ seen: z.boolean() });
-/** Has this browser not seen it to the end? */
-export const openingWaits = (): boolean =>
-  !readKept(NAME, schema, { seen: false }).seen;
+const schema = z.object({ seen: z.boolean() }),
+  NAME = 'proxy',
+  /** The film before this one: who has seen that needs no other. */
+  BEFORE = 'last-night';
+const seen = (name: string) => readKept(name, schema, { seen: false }).seen;
+/** Has this browser not seen an opening? */
+export const openingWaits = (): boolean => !seen(NAME) && !seen(BEFORE);
 export const openingSeen = (): void => {
   writeKept(NAME, { seen: true });
 };
 
+/** Mode of the game that is the film (src/game/MiniGameHost.tsx). */
+export const PROXY = 'proxy';
+
 export interface OpeningState {
-  /** From Start until the first day belongs to the player. */
+  /** From Start until the campus belongs to the player. */
   on: boolean;
-  /** `load`: black, with the phone; then the scene of the film. */
-  stage: string;
-  /** Every message has been read, or Esc was pressed: the film may begin. */
-  read: boolean;
-  line: (Line & { key: number }) | undefined;
-  /** Big words: over black, over the end, or small at the side. */
-  title:
-    | { kind: 'years' | 'game' | 'place'; big: string; small?: string }
-    | undefined;
-  /** Esc was pressed once: once more, and the film goes to its next part. */
-  sure: boolean;
+  /** `roll`: the roll call, while the campus loads. */
+  stage: 'roll' | 'film';
   begin: () => void;
   end: () => void;
 }
-
-/** The messages are on: the campus gets ready quietly, or they would stand still. */
-export const messagesOn = (): boolean => {
-  const { on, read } = useOpeningStore.getState();
-  return on && !read;
-};
-
-const NOTHING = {
-  stage: 'load',
-  read: false,
-  line: undefined,
-  title: undefined,
-  sure: false,
-} as const;
-
 export const useOpeningStore = create<OpeningState>((set) => ({
   on: false,
-  ...NOTHING,
-  begin: () => set({ on: true, ...NOTHING }),
-  end: () => set({ on: false, ...NOTHING }),
+  stage: 'roll',
+  begin: () => {
+    forget();
+    set({ on: true, stage: 'roll' });
+  },
+  end: () => {
+    forget();
+    set({ on: false, stage: 'roll' });
+  },
 }));
+
+/** Between page and film, many times a second: no state of React. */
+export const link: {
+  clock?: FilmClock | undefined;
+  track?: Track | undefined;
+  /** The canvas over the picture, and its size. */
+  over?:
+    { g: CanvasRenderingContext2D; width: number; height: number } | undefined;
+  /** Everything of the film is there and was drawn once. */
+  ready: boolean;
+  /** When the roll call ends and the film begins (s on the clock). */
+  startsAt?: number | undefined;
+  /** Esc or Space was pressed. */
+  skip: boolean;
+} = { ready: false, skip: false };
+const forget = () => {
+  link.ready = link.skip = false;
+  link.startsAt = undefined;
+};
+
+/** The roll call is on: the campus gets ready quietly beside it. */
+export const rollCallOn = (): boolean => {
+  const { on, stage } = useOpeningStore.getState();
+  return on && stage === 'roll';
+};

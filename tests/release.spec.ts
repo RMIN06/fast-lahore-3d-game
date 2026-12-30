@@ -43,7 +43,7 @@ test('loading screen, load time within budget, presets, controls in the pause me
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  // Somebody who has been here: a new student reads messages instead (last-night.spec.ts).
+  // Somebody who has been here: a new student sees the opening instead (proxy-intro.spec.ts).
   await page.addInitScript(() =>
     localStorage.setItem(
       'fast-lahore.settings.v1',
