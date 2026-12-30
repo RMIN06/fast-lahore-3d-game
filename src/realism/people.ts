@@ -275,10 +275,12 @@ async function readPerson(
 }
 
 /** One geometry out of the levels; the vertex colour becomes the `mask` attribute. */
-export const mergeLevels = (
+export function mergeLevels(
   parts: readonly BufferGeometry[],
   order: readonly number[],
-): Merged => atOnce(merging(parts, order));
+): Merged {
+  return atOnce(merging(parts, order));
+}
 
 type Merged = Pick<PersonAsset, 'geometry' | 'ranges'>;
 

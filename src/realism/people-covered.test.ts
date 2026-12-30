@@ -198,6 +198,7 @@ describe('3: there is no second way in', () => {
     expect(naming(/peopleSource/)).toEqual(own);
     expect(naming(/world\/people\/\$\{|student_f\d?\.glb/)).toEqual([own[1]]);
     expect(naming(/mergeLevels\(/)).toEqual(own);
+    expect(naming(/\bmerging\(/)).toEqual([own[1]]);
     // The uncovered files: only this test asks for them.
     expect(naming(/openFiles/)).toEqual([own[0]]);
     expect(naming(/markCovered\(/)).toEqual(
