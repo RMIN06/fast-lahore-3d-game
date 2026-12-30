@@ -68,6 +68,8 @@ let state = new Uint8Array(0),
   /** In a hedge with a box: that one says when they fall. */
   fenced = new Uint8Array(0);
 const cells = new Map<number, number[]>();
+/** Plants in a pot that was thrown: how each was moved from its place (three.js matrix). */
+const carried = new Map<number, ArrayLike<number>>();
 /** All that are not upright, oldest first. */
 const lying: number[] = [];
 let version = 0;
@@ -79,7 +81,7 @@ const cell = (x: number, z: number) =>
 
 function lay(i: number, yaw: number): boolean {
   const p = plants[i];
-  if (!p || !(SOFT.has(p.kind) || stiff(i))) return false;
+  if (!p || !(SOFT.has(p.kind) || stiff(i)) || carried.has(i)) return false;
   // The wheel that comes behind changes nothing.
   if (state[i] === DOWN) return false;
   if (state[i] === RISING) lying.splice(lying.indexOf(i), 1);
@@ -119,6 +121,7 @@ export const flat = {
     age = new Float32Array(n);
     fenced = new Uint8Array(n);
     lying.length = 0;
+    carried.clear();
     cells.clear();
     list.forEach((p, i) => {
       if (!SOFT.has(p.kind) && !STIFF.has(p.kind)) return;
@@ -162,6 +165,18 @@ export const flat = {
         }
       }
     return n;
+  },
+  /** This plant goes with its pot; undefined: it is at its place again. */
+  carry(plant: number, moved: ArrayLike<number> | undefined): void {
+    if (moved) carried.set(plant, moved);
+    else if (carried.delete(plant)) version += 1;
+  },
+  /** How it was moved from its place, if it was. */
+  carried: (plant: number): ArrayLike<number> | undefined =>
+    carried.size ? carried.get(plant) : undefined,
+  /** Those that are carried have moved on. */
+  stir(): void {
+    if (carried.size) version += 1;
   },
   /** Is it down enough to drive over? */
   isFlat: (plant: number): boolean => state[plant] === DOWN && !stiff(plant),

@@ -14,6 +14,7 @@ import type { Box2, Line } from './walls';
 import { climb, plainContact } from './motion';
 import type { Contact, GroundAt, Motion, Surroundings } from './motion';
 import type { ExitWorld, Spot } from './exit';
+import { light } from './light';
 import { soft } from './soft';
 import type { VehicleSpec } from './specs';
 
@@ -187,7 +188,7 @@ export class Around implements Surroundings, ExitWorld {
     for (const c of found) {
       if (n >= out.length) break;
       if (!c.isEnabled()) continue;
-      if (soft.isSoft(c.handle, v)) continue;
+      if (soft.isSoft(c.handle, v) || light.touch(c.handle, v)) continue;
       const k = c.contactShape(shape, at, turn, 0.01);
       if (!k || k.distance > 0) continue;
       const { x, y, z } = k.normal1;

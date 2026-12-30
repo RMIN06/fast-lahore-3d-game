@@ -115,6 +115,15 @@ test('the figure has the face of an own picture, found and kept in this browser'
       return faces.worn;
     });
   await expect.poll(own).toBe(1);
+  // The hair of the picture is on the figure as well.
+  expect(
+    await page.evaluate(async () => {
+      const { faces } = (await import(
+        '/src/world/own-figure.ts' as string
+      )) as { faces: { hair: boolean } };
+      return faces.hair;
+    }),
+  ).toBe(true);
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/wardrobe-face.png' });
   await wish.uncheck();

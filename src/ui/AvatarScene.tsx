@@ -181,9 +181,17 @@ export default function AvatarScene({
       <hemisphereLight args={['#dfe6ff', '#a8805c', 1.9]} />
       <directionalLight
         position={[2.6, 2.6, 2.6]}
-        intensity={3.4}
+        intensity={atYou ? 2.3 : 3.4}
         color="#ffd9a0"
       />
+      {/* The face of the player is lit from the front as well, or half of it is in the dark. */}
+      {atYou && (
+        <directionalLight
+          position={[-0.8, 1.9, 4]}
+          intensity={1.3}
+          color="#fff1e0"
+        />
+      )}
       <directionalLight
         position={[-2.5, 2.5, -2.5]}
         intensity={2.2}

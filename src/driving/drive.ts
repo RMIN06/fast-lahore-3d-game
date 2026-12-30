@@ -54,6 +54,7 @@ import { Fleet } from './fleet';
 import type { Vehicle } from './fleet';
 import { driver } from './hook';
 import { Knocks } from './knocks';
+import { lights } from './light';
 import { Garage } from './model';
 import type { Lamps } from './model';
 import type { Controls } from './motion';
@@ -196,6 +197,7 @@ export class Drive {
       bushes(this.shown),
       panes(this.shown),
       scorch(this.shown),
+      lights(this.shown),
       poles(this.shown),
       wearing,
       evenings(this.shown),

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { clearSave, useAppStore } from '../state/app-store';
+import { useOpeningStore } from '../opening/store';
 import { SettingsPanel } from './SettingsPanel';
 import { ControlsPanel, CreditsPanel } from './ReleaseScreens';
 import { loadedCampus } from '../world/campus';
@@ -131,6 +132,20 @@ export function TitleScreen() {
       go: () => {
         wishForFriends(false);
         leave(continueGame);
+      },
+    });
+    items.push({
+      id: 'intro',
+      label: 'Watch the intro',
+      scene: 'late',
+      small: true,
+      head: 'Who is missing in class?',
+      text: 'The film of the first visit, with you in it. Then you go on where you stopped.',
+      go: () => {
+        wishForFriends(false);
+        leave(() => {
+          if (continueGame()) useOpeningStore.getState().begin();
+        });
       },
     });
     items.push({

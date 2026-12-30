@@ -1,7 +1,8 @@
 import { skinOf } from '../../systems/wardrobe';
 import { useAppStore } from '../../state/app-store';
 import { wearOwnFace } from '../../world/own-figure';
-import type { OwnFace } from '../../realism/own-face';
+import { dyeHair, hairMesh } from '../../realism/own-face';
+import type { HairMesh, OwnFace } from '../../realism/own-face';
 import {
   Bone,
   Color,
@@ -58,6 +59,8 @@ export interface Figure {
   /** Per-frame work of the character itself (eyes). */
   tick?: (dt: number) => void;
   dispose: () => void;
+  /** A helmet, while it is on: hair of the player's own picture stays under it. */
+  hat?: Object3D | undefined;
 }
 
 export interface PlayerSpec {
@@ -198,6 +201,9 @@ class PersonFigure implements Figure {
   private mesh: SkinnedMesh | undefined;
   private ownFace: OwnFace | undefined;
   private faced: MeshStandardMaterial | undefined;
+  private ownHair: HairMesh | undefined;
+  /** A helmet, while it is on: hair stays under it. */
+  hat: Object3D | undefined;
   /** Stops looking for another picture. */
   unface?: () => void;
   /** Bones by name, for the shade under the feet (src/realism/contact-shade.ts). */
@@ -356,6 +362,11 @@ class PersonFigure implements Figure {
     this.faced?.dispose();
     this.faced = own && personSurface(skin.map, skin.normalMap, own);
     this.mesh.material = this.faced ?? skin;
+    this.ownHair?.removeFromParent();
+    this.ownHair?.material.dispose();
+    this.ownHair = own && hairMesh(own, this.mesh, () => !!this.hat?.visible);
+    if (this.ownHair) this.mesh.add(this.ownHair);
+    dyeHair(this.ownHair, this.wear?.hair);
   }
 
   dispose() {
@@ -363,6 +374,7 @@ class PersonFigure implements Figure {
     this.gone = true;
     this.unface?.();
     this.faced?.dispose();
+    this.ownHair?.material.dispose();
     shadeBodies.delete(this);
     this.group.clear();
     this.bib?.dispose();
