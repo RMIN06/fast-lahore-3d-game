@@ -499,6 +499,13 @@ html:has(.panel[role='dialog']) .friends-side {
 .friends-line--do span + button:hover {
   background: #ffcb66;
 }
+/* One more with the same teams: in the free corner, not on the card of the result. */
+.friends-more {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  max-width: 300px;
+}
 .friends-line b {
   color: #fff;
 }

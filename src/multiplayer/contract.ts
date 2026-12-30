@@ -113,6 +113,8 @@ export interface SharedContext extends MiniGameContext {
   choice?: (row: string) => number | undefined;
   /** What the two teams are called, for the score and the signs. */
   teamNames?: readonly [string, string];
+  /** Where the match goes on from, because a friend came in (again.ts); from `carriesOn`. */
+  kept?: unknown;
   /** You are in no team and only look on: no keys, nothing is sent, nothing waits for you. */
   watching?: boolean;
 }
@@ -120,6 +122,11 @@ export interface SharedContext extends MiniGameContext {
 /** A game with turns also says who plays now and who is next. */
 export interface SharedSession extends Session {
   turnSign?(): TurnSign | undefined;
+  /**
+   * How the match stands, for the next one that goes on from here with one friend
+   * more. Undefined while nobody should be interrupted; `now`: all the same.
+   */
+  carriesOn?(now: boolean): unknown;
 }
 
 export interface SharedGame {

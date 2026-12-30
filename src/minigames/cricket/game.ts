@@ -349,8 +349,8 @@ export class Cricket implements Session {
   readonly streak: Streak;
   /** Stumps and bails of both ends. */
   readonly sticks: Object3D[] = [];
-  /** Slow replays; only when one plays alone (repeat.ts). */
-  private readonly repeats: Repeats | undefined;
+  /** Slow replays (repeat.ts). */
+  protected readonly repeats: Repeats | undefined;
   private readonly wickets: Debris[] = [];
   private readonly pitch: Pitch;
   private readonly grass: Grass;

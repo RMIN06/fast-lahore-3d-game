@@ -22,6 +22,8 @@ export interface SignWords {
   phrase: string | undefined;
   speaking: boolean;
   away: boolean;
+  /** Of his team, round the name. */
+  colour?: string | undefined;
 }
 
 /** How large and how clear a sign is from this far away (m). */
@@ -33,6 +35,9 @@ export const signShown = (d: number, said = false) => {
   const near = Math.min(Math.max((d - CLOSE) / (CLEAR - CLOSE), 0), 1);
   return said ? far : far * (FAINT + (1 - FAINT) * near);
 };
+
+/** On a field nobody's name hides the game: pale when he is near the camera. */
+export const signPale = (d: number) => Math.min(Math.max((d - 2) / 5, 0.3), 1);
 
 export class Sign {
   private readonly canvas = document.createElement('canvas');
@@ -70,37 +75,41 @@ export class Sign {
     phrase: string | undefined,
     speaking: boolean,
     away: boolean,
+    colour?: string,
   ): void {
     const w = this.words;
     if (
       w.name === name &&
       w.phrase === phrase &&
       w.speaking === speaking &&
-      w.away === away
+      w.away === away &&
+      w.colour === colour
     )
       return;
     w.name = name;
     w.phrase = phrase;
     w.speaking = speaking;
     w.away = away;
+    w.colour = colour;
     this.paint();
   }
 
   /** `d`: how far the camera is (m). */
-  place(d: number): void {
+  place(d: number, pale = false): void {
     const size = METRES * signSize(d);
     this.sprite.scale.set(size, (size * HEIGHT) / WIDTH, 1);
-    this.material.opacity = signShown(
-      d,
-      Boolean(this.words.phrase) || this.words.speaking,
-    );
+    // A field has its own rule for names close by.
+    const { phrase, speaking } = this.words;
+    this.material.opacity =
+      signShown(d, pale || Boolean(phrase) || speaking) *
+      (pale ? signPale(d) : 1);
     this.sprite.visible = this.material.opacity > 0;
   }
 
   private paint(): void {
     const c = this.canvas.getContext('2d');
     if (!c) return;
-    const { name, phrase, speaking, away } = this.words;
+    const { name, phrase, speaking, away, colour } = this.words;
     c.clearRect(0, 0, WIDTH, HEIGHT);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -112,6 +121,7 @@ export class Sign {
       paper: string,
       mark = false,
       dot = false,
+      edge?: string,
     ) => {
       const room = mark ? 48 : dot ? 36 : 0;
       c.font = `700 ${size}px Figtree, system-ui, sans-serif`;
@@ -127,6 +137,11 @@ export class Sign {
         24,
       );
       c.fill();
+      if (edge) {
+        c.strokeStyle = edge;
+        c.lineWidth = 10;
+        c.stroke();
+      }
       c.fillStyle = ink;
       c.fillText(text, x, y, wide);
       if (dot && !mark) {
@@ -151,7 +166,9 @@ export class Sign {
       away ? '#d9cce0' : '#fff7ea',
       'rgba(18, 11, 36, 0.66)',
       speaking && !away,
-      !away,
+      // In a match the edge says the team; a second colour would confuse.
+      !away && !colour,
+      colour,
     );
     this.texture.needsUpdate = true;
   }

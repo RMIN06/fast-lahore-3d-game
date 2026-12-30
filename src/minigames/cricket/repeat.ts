@@ -5,9 +5,10 @@ import { clamp } from '../sports/stage';
 import { Tape } from '../sports/tape';
 import type { Cricket } from './game';
 
-// Wickets, catches and sixes once more, when one plays alone: the match is kept on
-// a tape as it was drawn and shown slowly from two places. A room of friends still
-// plays the same ball again (`Cricket.replay`), and so do the unit tests.
+// Wickets, catches and sixes once more: the match is kept on a tape as it was drawn
+// and shown slowly from two places. With friends every page has a tape of its own;
+// whoever goes on with a key waits for the others, and the next ball ends it for all.
+// The unit tests play the same ball again (`Cricket.replay`).
 
 /** A long hit is in the air for five seconds. */
 const LONG = 7;
@@ -39,9 +40,11 @@ export class Repeats {
   private end = Infinity;
   private ball = 0;
 
-  /** Only for one player with a screen. */
+  /** Only with a screen. */
   static for(g: Cricket): Repeats | undefined {
-    return g.ctx.renderer && !g.ctx.cast ? new Repeats(g) : undefined;
+    return g.ctx.renderer && (!g.ctx.cast || g.glides)
+      ? new Repeats(g)
+      : undefined;
   }
   private constructor(private readonly g: Cricket) {
     const { stage, shown, sticks } = g;
@@ -112,6 +115,9 @@ export class Repeats {
           0.32,
         );
     return now;
+  }
+  get shows() {
+    return this.replay.shows;
   }
   get skipped() {
     return this.replay.skipped;

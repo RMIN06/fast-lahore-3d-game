@@ -81,6 +81,13 @@ export const noteSchema = z.discriminatedUnion('k', [
   }),
   /** All he wears, in his own colours (net/wear.ts). */
   z.strictObject({ k: z.literal('wear'), color: hexColour, wear: wearSchema }),
+  /**
+   * again.ts, new on 30 December 2026: he watches this match and wants to come in;
+   * he wants one more after it; from the leader: the next one follows at once.
+   */
+  z.strictObject({ k: z.literal('join'), id }),
+  z.strictObject({ k: z.literal('more'), id }),
+  z.strictObject({ k: z.literal('next'), id }),
   /** He watches this match. */
   z.strictObject({ k: z.literal('view'), id }),
   /** An event of a match for those who watch it. */

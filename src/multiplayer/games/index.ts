@@ -41,7 +41,10 @@ export const later =
       ctx.match.mode,
     );
     // What only games with friends have goes through to the game itself.
-    return Object.assign(lazy, { turnSign: () => game?.turnSign?.() });
+    return Object.assign(lazy, {
+      turnSign: () => game?.turnSign?.(),
+      carriesOn: (now: boolean) => game?.carriesOn?.(now),
+    });
   };
 
 /** What the game is called among friends. */

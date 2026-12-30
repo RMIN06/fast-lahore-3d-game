@@ -112,6 +112,9 @@ export class Replay {
   private readonly screen: ReplayScreen;
   /** It was ended with a key. */
   skipped = false;
+  /** With friends: a key was pressed here; it ends when all have (`finish`). */
+  wants = false;
+  private ends = false;
 
   constructor(
     readonly tape: Tape,
@@ -140,7 +143,8 @@ export class Replay {
     { cues = [], shared = false }: Options = {},
   ): boolean {
     if (this.state !== 'off') return true;
-    if (!replaysOn()) return false;
+    // Friends see it together, also who has switched it off for himself.
+    if (!shared && !replaysOn()) return false;
     const { from, to } = this.tape;
     const seen = angles
       .map((a) => ({
@@ -156,7 +160,7 @@ export class Replay {
     this.state = 'covers';
     this.since = this.gone = this.still = 0;
     this.whole = lengthOf(seen);
-    this.skipped = false;
+    this.skipped = this.wants = this.ends = false;
     this.screen.open(title, shared);
     this.screen.band();
     return true;
@@ -177,6 +181,7 @@ export class Replay {
       this.picture(0);
       return 'shows';
     }
+    if (this.ends) return this.end(true);
     const key = screen.key();
     if (key === 'photo') {
       this.still = STILL;
@@ -184,8 +189,11 @@ export class Replay {
     } else if (key === 'off' && !this.shared) {
       setReplays(false);
       return this.end(true);
-    } else if ((key || skip) && !this.shared && this.since + this.gone > DEAF)
-      return this.end(true);
+    } else if ((key || skip) && this.since + this.gone > DEAF) {
+      if (!this.shared) return this.end(true);
+      if (!this.wants) screen.waits();
+      this.wants = true;
+    }
     if (state === 'leaves' && this.since >= COVER) return this.end(false);
     if (this.still > 0) {
       this.still -= dt;
@@ -197,6 +205,10 @@ export class Replay {
     return 'shows';
   }
 
+  /** Everybody has pressed a key: it ends with the next picture. */
+  finish() {
+    this.ends = true;
+  }
   /** Ends at once, for example because the others play again. */
   stop() {
     if (this.state === 'off') return;

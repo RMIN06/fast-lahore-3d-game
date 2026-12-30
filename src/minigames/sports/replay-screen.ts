@@ -62,7 +62,8 @@ export class ReplayScreen {
     window.clearTimeout(this.timer);
     this.part.get('title')!.textContent = title;
     const keys: [string, string][] = [['F', 'Keep a picture']];
-    if (!shared) keys.push(['O', 'No more replays'], ['Any key', 'Go on']);
+    if (shared) keys.push(['Any key', 'Go on, when all press one']);
+    else keys.push(['O', 'No more replays'], ['Any key', 'Go on']);
     this.part.get('keys')!.replaceChildren(
       ...keys.map(([key, does]) => {
         const e = document.createElement('span');
@@ -84,6 +85,10 @@ export class ReplayScreen {
       });
     addEventListener('keydown', this.press, true);
     addEventListener('mousedown', this.press, true);
+  }
+  /** You want to go on, the others still look. */
+  waits() {
+    this.say('Waiting for your friends');
   }
   /** The first picture is there: the words of the match make room. */
   ready() {
