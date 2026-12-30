@@ -5,6 +5,7 @@ import { useFriendsStore } from '../open';
 import { useSideStore } from '../side';
 import { useRoomStore } from '../store';
 import { useVoiceStore } from '../voice/store';
+import { colourOf } from './colours';
 import { useFreeMouse } from './mouse';
 import { LINE_MS, linesShown } from './talk-rules';
 import { written } from './typing';
@@ -53,7 +54,10 @@ export function Talk() {
       >
         {lines.map((l) => (
           <p className="friends-line" key={l.key}>
-            <b>{l.from === you ? 'You' : l.name}:</b> {l.text}
+            <b style={{ color: colourOf(l.from) }}>
+              {l.from === you ? 'You' : l.name}:
+            </b>{' '}
+            {l.text}
             {l.unsent && <i> not sent</i>}
           </p>
         ))}

@@ -8,7 +8,7 @@ import { startRooms } from './multiplayer-helpers';
 // VITE_LOBBY_URL=ws://127.0.0.1:8788, and this test needs the same variable;
 // without it there is no lobby, and nothing to test.
 const ADDRESS = process.env.VITE_LOBBY_URL;
-const SHOTS = '.superpowers/shots';
+const SHOTS = process.env.SHOTS ?? '.superpowers/shots';
 test.skip(!ADDRESS, 'the lobby is off without VITE_LOBBY_URL');
 
 async function player(browser: Browser): Promise<Page> {
@@ -70,10 +70,18 @@ test('two strangers meet, talk, and play in one room', async ({ browser }) => {
     );
     await a.screenshot({ path: `${SHOTS}/lobby-chat.png` });
 
+    // Dot looks for players: the sign is in the list, and the invitation names the game.
+    await b.getByTestId('lobby-game').selectOption('futsal');
+    await b.getByTestId('lobby-look').click();
+    await expect(a.getByTestId('lobby-person')).toContainText(
+      'Looks for players: Futsal',
+    );
+    await a.screenshot({ path: `${SHOTS}/lobby-looks.png` });
     await a.getByRole('button', { name: 'Invite Dot to play' }).click();
-    await expect(b.getByTestId('lobby-invitation')).toContainText('Womp', {
-      timeout: 30_000,
-    });
+    await expect(b.getByTestId('lobby-invitation')).toContainText(
+      /Womp invites you to play Futsal/,
+      { timeout: 30_000 },
+    );
     // The room is there, with its link.
     await expect(a.getByTestId('room-code')).toBeVisible();
     await b.screenshot({ path: `${SHOTS}/lobby-invitation.png` });
@@ -84,6 +92,19 @@ test('two strangers meet, talk, and play in one room', async ({ browser }) => {
       { timeout: 30_000 },
     );
     await expect(a.getByTestId('friend')).toContainText('Dot');
+    // Somebody has come: the sign is down again.
+    await expect
+      .poll(() =>
+        b.evaluate(async () => {
+          const address = '/src/multiplayer/lobby/store.ts';
+          const { useLobbyStore } = (await import(
+            /* @vite-ignore */ address
+          )) as typeof import('../src/multiplayer/lobby/store');
+          const { people, you } = useLobbyStore.getState();
+          return people.find((p) => p.id === you)?.looks;
+        }),
+      )
+      .toBeUndefined();
     await a.screenshot({ path: `${SHOTS}/lobby-room.png` });
     for (const page of [a, b]) await page.context().close();
   } finally {

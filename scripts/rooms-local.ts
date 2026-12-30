@@ -31,7 +31,7 @@ const hubOf = (letter: string) => {
   return hub;
 };
 
-const http = createServer((_, answer) => answer.writeHead(404).end());
+const http = createServer((_, answer) => answer.writeHead(200).end());
 new wsServer({ server: http }).on('connection', (socket, request) => {
   const code = codeSchema.safeParse((request.url ?? '').replace('/room/', ''));
   const letter = code.success ? code.data[0]! : anyLetter();
