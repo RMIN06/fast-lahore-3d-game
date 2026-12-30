@@ -138,12 +138,17 @@ async function expectClean(
   id: string,
   how: 'finished' | 'exited',
   before: Awaited<ReturnType<typeof world>>,
+  /** What the result card says. */
+  says?: string,
 ) {
   await expect(page.getByTestId('mg-last')).toHaveText(`${id}:${how}`);
   await expect(page.getByTestId('mg-leaks')).toHaveText(
     'bodies 0 colliders 0 objects 0',
   );
   await expect(page.getByTestId('minigame-hud')).toBeHidden();
+  // The open result card follows the mouse and the window; closed it leaves nothing.
+  if (says) await expect(page.getByTestId('mg-result')).toContainText(says);
+  if (how === 'finished') await putAway(page);
   await expect.poll(() => world(page)).toEqual(before);
 }
 
@@ -364,8 +369,7 @@ test('class quiz: books, papers, a whisper, ten ticks, the red pen', async ({
   expect([...seen]).toEqual(
     expect.arrayContaining(['books', 'deal', 'count', 'write', 'mark', 'back']),
   );
-  await expectClean(page, 'quiz', 'finished', before);
-  await expect(page.getByTestId('mg-result')).toContainText('10 of 10');
+  await expectClean(page, 'quiz', 'finished', before, '10 of 10');
   expect(errors).toEqual([]);
 });
 
@@ -390,8 +394,7 @@ test('CS lab: one computer burns, four programs run', async ({ page }) => {
     await page.waitForTimeout(400);
   }
   expect(seen).toContain('crash');
-  await expectClean(page, 'labdebug', 'finished', before);
-  await expect(page.getByTestId('mg-result')).toContainText('4 of 5');
+  await expectClean(page, 'labdebug', 'finished', before, '4 of 5');
   expect(errors).toEqual([]);
 });
 
@@ -427,8 +430,7 @@ test('presentation day: the walk, five slides, the sleeper and the question', as
       'ovation',
     ]),
   );
-  await expectClean(page, 'presentation', 'finished', before);
-  await expect(page.getByTestId('mg-result')).toContainText('stood up');
+  await expectClean(page, 'presentation', 'finished', before, 'stood up');
   expect(errors).toEqual([]);
 });
 
@@ -449,8 +451,7 @@ test('attendance rush: names are read until the player is in the room', async ({
     await expect(page.locator('.class-hud__talk.is-top li')).toBeVisible();
     await goTo(page, `space:${room}`);
   });
-  await expectClean(page, 'attendance', 'finished', before);
-  await expect(page.getByTestId('mg-result')).toContainText('Present');
+  await expectClean(page, 'attendance', 'finished', before, 'Present');
   expect(errors).toEqual([]);
 });
 

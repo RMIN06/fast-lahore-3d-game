@@ -135,13 +135,18 @@ async function expectClean(
   id: string,
   how: 'finished' | 'exited',
   before: number,
+  /** What the result card says. */
+  says?: string,
 ) {
   await expect(page.getByTestId('mg-last')).toHaveText(`${id}:${how}`);
   await expect(page.getByTestId('mg-leaks')).toHaveText(
     'bodies 0 colliders 0 objects 0',
   );
   await expect(page.getByTestId('minigame-hud')).toBeHidden();
-  expect(await listeners(page)).toBe(before);
+  // The open result card follows the mouse and the window; closed it leaves nothing.
+  if (says) await expect(page.getByTestId('mg-result')).toContainText(says);
+  if (how === 'finished') await putAway(page);
+  await expect.poll(() => listeners(page)).toBe(before);
 }
 
 /** Press (and hold) the left mouse button, as the games expect. */
@@ -178,8 +183,11 @@ test.describe('each mini-game plays to the end and exits cleanly', () => {
       await page.keyboard.press('KeyE');
       await page.waitForTimeout(500);
     }
-    await expectClean(page, 'bookhunt', 'finished', before);
-    await expect(page.getByTestId('mg-result')).toContainText(
+    await expectClean(
+      page,
+      'bookhunt',
+      'finished',
+      before,
       'Found all 3 books',
     );
     expect(errors).toEqual([]);
@@ -216,8 +224,8 @@ test.describe('each mini-game plays to the end and exits cleanly', () => {
         await page.waitForTimeout(250);
       }
       expect(statuses.size, 'the game reacted to play').toBeGreaterThan(1);
-      await expectClean(page, id, 'finished', before);
       await page.screenshot({ path: `test-results/m11-${id}-${mode}.png` });
+      await expectClean(page, id, 'finished', before);
       expect(errors).toEqual([]);
     });
 });
@@ -312,8 +320,7 @@ test('chess: a whole game against the computer, with mouse and keyboard', async 
   await expect(page.getByTestId('mg-score')).toHaveText('Checkmate: you won');
   await page.screenshot({ path: 'test-results/m11-chess-mate.png' });
   await page.getByRole('button', { name: 'Leave the table' }).click();
-  await expectClean(page, 'chess', 'finished', before);
-  await expect(page.getByTestId('mg-result')).toContainText('you won');
+  await expectClean(page, 'chess', 'finished', before, 'you won');
   expect(errors).toEqual([]);
 });
 
