@@ -18,9 +18,15 @@ async function setup(page: Page) {
     const { addEventListener: add, removeEventListener: remove } =
       EventTarget.prototype;
     const seen = new WeakMap<object, Set<string>>();
-    // A picture's own "load" and "error" (React adds them) go with the picture.
+    // What React adds to a picture or film (also in the drawn arch of a start card)
+    // goes with the element: "ten games" in minigames.spec.ts proves it.
     EventTarget.prototype.addEventListener = function (type, fn, opts) {
-      if (fn && !(this instanceof HTMLImageElement)) {
+      if (
+        fn &&
+        !(this instanceof HTMLImageElement) &&
+        !(this instanceof SVGImageElement) &&
+        !(this instanceof HTMLMediaElement)
+      ) {
         const set = seen.get(fn) ?? new Set<string>();
         if (!set.has(type)) w.__listeners += 1;
         seen.set(fn, set.add(type));

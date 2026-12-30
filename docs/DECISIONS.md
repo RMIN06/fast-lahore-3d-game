@@ -1155,3 +1155,9 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Setting off at a run** the legs take up the real speed at once (`PICK_UP`), and the last 4 % of a leg's length are stretched slowly (`SNAP`), so that no knee snaps.
 - **After a jump** the deep crouch of the clip is not played any more: the body goes on down as fast as it fell, into the knees, over feet that stay (`land` in `people.ts`).
 - **Turning back at a run** the body gathers its turn (`Facing`) and goes round on the ball of the foot that is down; the free foot is lifted over the ground.
+
+### Repairs from the complete tests (30 December 2026)
+
+- **The things of a small game stay out of the picture behind its start card until the driver has their shaders** (`MiniGameHost.tsx`). Built at first sight they stopped the card and its tutorial for seconds. Whoever starts sooner sees them at once.
+- **A film without a background gives its decoder back** when it leaves the page (`SeeThrough.tsx`).
+- The tests count no listeners that React puts on a picture or film, because they go with the element. "Ten games one after the other" proves it with what the browser still holds.

@@ -39,18 +39,34 @@ async function setup(page: Page) {
       JSON.stringify({ graphics: 'low', volume: 0.8, clock: 'fast' }),
     );
     // Count every DOM listener on the page (net adds minus removes).
-    const w = window as unknown as { __listeners: number };
+    const w = window as unknown as {
+      __listeners: number;
+      __shown: Set<WeakRef<Element>>;
+    };
     w.__listeners = 0;
+    /** Films and drawn pictures that React listens to. */
+    w.__shown = new Set();
+    const known = new WeakSet<object>();
     const add = EventTarget.prototype.addEventListener;
     const remove = EventTarget.prototype.removeEventListener;
     const seen = new WeakMap<object, Set<string>>();
-    // A picture's own "load" and "error" (React adds them) go with the picture.
+    // What React adds to a picture ("load", "error", also in the drawn arch of a
+    // card) or a film goes with the element; "ten games" below proves that it does.
     // On the body React listens once and for good, when the first sign with keys
     // or tutorial is drawn there; the game itself adds nothing to it.
     EventTarget.prototype.addEventListener = function (type, fn, opts) {
       if (
+        (this instanceof HTMLVideoElement || this instanceof SVGImageElement) &&
+        !known.has(this)
+      ) {
+        known.add(this);
+        w.__shown.add(new WeakRef(this));
+      }
+      if (
         fn &&
         !(this instanceof HTMLImageElement) &&
+        !(this instanceof SVGImageElement) &&
+        !(this instanceof HTMLMediaElement) &&
         !(this instanceof HTMLBodyElement)
       ) {
         const set = seen.get(fn) ?? new Set<string>();
@@ -327,5 +343,56 @@ test('Esc always exits, from every game and mode, leaving nothing behind', async
     await expect(page.getByRole('dialog', { name: 'Pause menu' })).toBeHidden();
     await putAway(page);
   }
+  expect(errors).toEqual([]);
+});
+
+test('ten games one after the other: nothing at all grows', async ({
+  page,
+}) => {
+  test.setTimeout(420_000);
+  const errors = await setup(page);
+  const browser = await page.context().newCDPSession(page);
+  // Films and pictures too, on the page or not: what the browser itself still holds.
+  const held = async () => {
+    await page.waitForTimeout(500);
+    for (let i = 0; i < 2; i += 1)
+      await browser.send('HeapProfiler.collectGarbage');
+    return page.evaluate(() => {
+      const w = window as unknown as {
+        __listeners: number;
+        __shown: Set<WeakRef<Element>>;
+      };
+      const there = [...w.__shown].flatMap((r) => r.deref() ?? []);
+      return {
+        films: there.filter((e) => e instanceof HTMLVideoElement).length,
+        pictures: there.filter((e) => e instanceof SVGImageElement).length,
+        listeners: w.__listeners,
+        /** All that ever were, so that a count of nothing proves nothing. */
+        ever: w.__shown.size,
+      };
+    });
+  };
+  // An offer ("It's raining. Try Rain dash?") that comes meanwhile listens for its Y.
+  await page.evaluate(async () => {
+    const path = '/src/state/invite-store.ts';
+    const { useInviteStore } = await import(/* @vite-ignore */ path);
+    useInviteStore.getState().rest(3_600_000);
+  });
+  await goTo(page, VENUES.bookhunt!);
+  const counts: Awaited<ReturnType<typeof held>>[] = [];
+  for (let n = 0; n < 10; n += 1) {
+    const before = await play(page, 'bookhunt', 'timed');
+    await leaveByMenu(page);
+    await expectClean(page, 'bookhunt', 'exited', before);
+    await putAway(page);
+    counts.push(await held());
+  }
+  // The first rounds may bring what stays for good.
+  const [, , early] = counts,
+    late = counts[9]!;
+  expect(late.ever).toBeGreaterThan(early!.ever);
+  expect(late.films).toBeLessThanOrEqual(early!.films);
+  expect(late.pictures).toBeLessThanOrEqual(early!.pictures);
+  expect(late.listeners).toBeLessThanOrEqual(early!.listeners);
   expect(errors).toEqual([]);
 });
