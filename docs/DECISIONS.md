@@ -1139,3 +1139,6 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Best results alone stay as they are:** what is played in a room is not noted among them.
 - The kites tick and warn in the last 15 seconds, as the games alone do.
 - New messages (`seek`, `thief`) are new kinds. A page from before this day leaves them out and has no guard.
+- **Setting off at a run** the legs take up the real speed at once (`PICK_UP`), and the last 4 % of a leg's length are stretched slowly (`SNAP`), so that no knee snaps.
+- **After a jump** the deep crouch of the clip is not played any more: the body goes on down as fast as it fell, into the knees, over feet that stay (`land` in `people.ts`).
+- **Turning back at a run** the body gathers its turn (`Facing`) and goes round on the ball of the foot that is down; the free foot is lifted over the ground.

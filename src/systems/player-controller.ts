@@ -236,6 +236,26 @@ export const faceWay = (
   return from + Math.min(Math.max(turn, -most), most);
 };
 
+/** A body gathers its turn, and slows it down, at most so fast (rad/s²). */
+const FACE_GRIP = 130;
+/** `faceWay` for a body with weight: it remembers how fast it is turning. */
+export class Facing {
+  /** rad/s */
+  spin = 0;
+
+  step(from: number, to: number, dt: number, planted = false): number {
+    if (dt <= 0) return from;
+    const off = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+    // No faster than it can still be stopped in time.
+    const most = Math.sqrt(1.6 * FACE_GRIP * Math.abs(off));
+    const want = (faceWay(from, to, dt, planted) - from) / dt;
+    const goal = Math.min(Math.max(want, -most), most);
+    const change = FACE_GRIP * dt;
+    this.spin += Math.min(Math.max(goal - this.spin, -change), change);
+    return from + this.spin * dt;
+  }
+}
+
 export class PlayerController {
   readonly config: PlayerConfig;
   readonly collider: RAPIER.Collider;

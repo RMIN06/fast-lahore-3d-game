@@ -539,6 +539,10 @@ const LEG = 0.9985;
 const KNEE = 0.03;
 /** A foot this high above its place begins to take the body down with it (m). */
 const LANDS = 0.1;
+/** How soon the knees have caught a fall (half-life, s), the fastest fall they take (m/s), and how far the chest bows with them (rad per m). */
+const CATCH = 0.2,
+  FALLS = 5,
+  BOWS = 0.5;
 /** A seat lower than this is the ground (m). */
 const ON_CHAIR = 0.3;
 /** The hips follow the feet this far when the body turns over them, the chest less. */
@@ -711,6 +715,9 @@ export class PersonRig {
     given: new Spring(),
   }));
   private readonly fall = new Fall();
+  /** What the knees give after a jump (m), and the fastest it fell (m/s, down is less than 0). */
+  private readonly land = new Spring();
+  private fell = 0;
   private readonly drape: Drape;
   private ids = {
     back: 0,
@@ -1175,6 +1182,8 @@ export class PersonRig {
     const p = this.pending;
     const motion = this.motion!;
     const near = this.level < 2;
+    const flew = motion.clip === 'JumpAir';
+    const sank = this.group.position.y - this.wasY;
     if (near) this.weigh(p);
     if (near && motion.stands > 0.5) {
       // The feet step round by themselves; whoever sets off begins with the foot behind.
@@ -1186,6 +1195,15 @@ export class PersonRig {
         );
     }
     motion.update(p);
+    // The ground stops the feet; the body goes on down as fast as it fell, into the knees.
+    let rest = p.dt;
+    if (flew && motion.clip !== 'JumpAir' && near && p.dt > 0) {
+      const v = Math.min(Math.max(-this.fell, 0), FALLS);
+      this.land.v = v;
+      // Part of this picture it still fell.
+      if (v > 0) rest = Math.min(Math.max(rest + sank / v, 0), rest);
+    }
+    this.land.to(0, CATCH, rest);
     const { act } = motion;
     this.live(p.dt, act ? !!actSpec(act)?.talk : p.activity === 'talk');
     motion.pose(this.pose!);
@@ -1250,6 +1268,11 @@ export class PersonRig {
     let mx = x - this.wasX,
       mz = z - this.wasZ;
     const way = Math.hypot(mx, mz);
+    if (this.motion!.clip === 'JumpAir') {
+      const vy = (this.group.position.y - this.wasY) / dt;
+      // The last picture ends on the ground: its way is cut short.
+      this.fell = Math.min(vy, this.fell);
+    } else this.fell = 0;
     const turned = angle(yaw - this.wasYaw);
     this.wasX = x;
     this.wasZ = z;
@@ -1277,6 +1300,8 @@ export class PersonRig {
       mx = mz = this.vx = this.vz = this.spin = 0;
       this.motion!.forget();
       this.drape.forget();
+      this.land.set(0);
+      this.fell = 0;
     }
     const e = 1 - Math.exp(-dt / 0.09);
     const ax = ((mx / dt - this.vx) * e) / dt,
@@ -1313,7 +1338,7 @@ export class PersonRig {
       dt,
     );
     // Forward is a negative turn about x, to the right one about z.
-    const hx = -this.leanOn.x / 2,
+    const hx = -(this.leanOn.x + this.land.x * BOWS * own) / 2,
       hz = -this.leanAside.x / 2;
     root[0] = hx;
     root[1] = 0;
@@ -1345,6 +1370,7 @@ export class PersonRig {
     stand.z = position.z;
     stand.yaw = plant.facing = rotation.y;
     stand.walks = walks;
+    stand.lands = this.land.x > 0.02;
     // The lean belongs to the body, not to the feet: they are taken back from it.
     const rx = -root[0]!,
       rz = -root[2]!,
@@ -1373,7 +1399,8 @@ export class PersonRig {
     this.rise +=
       (Math.min(plant.raised, 0.2) * stand.weight - this.rise) *
       (1 - Math.exp(-dt / 0.06));
-    if (!work && this.drop.x < 0.001 && this.rise < 0.001) {
+    const caught = this.land.x * this.stands;
+    if (!work && this.drop.x < 0.001 && this.rise < 0.001 && caught < 0.001) {
       this.drop.set(0);
       return;
     }
@@ -1412,7 +1439,7 @@ export class PersonRig {
     // On a chair the hips stay where they are.
     low = Math.min(low, 0.3) * this.stands;
     this.drop.to(low, low > this.drop.x ? 0.03 : 0.07, dt);
-    const up = this.rise - this.drop.x;
+    const up = this.rise - this.drop.x - caught;
     if (Math.abs(up) > 0.0005)
       for (let i = 4; i < points.length; i += 3) points[i]! += up;
     for (let i = 0; i < 2; i += 1) {
