@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
 import { Matrix4, Object3D, Vector3 } from 'three';
-import { bend } from '../realism/plants-lod';
+import { bend, moveBy } from '../realism/plants-lod';
 import { flat, LIE, MOST, RISE } from './flat';
 import type { Look } from './flat';
 
@@ -113,4 +113,21 @@ test('the picture: low, laid along the way, its foot where it was', () => {
   bend(from, 1, 0, 2, new Float32Array(16)).forEach((v, k) =>
     expect(v).toBeCloseTo(from[16 + k]!, 5),
   );
+});
+
+test('a plant in a thrown pot goes with it, and no wheel lays it down', () => {
+  const by = new Matrix4().makeRotationZ(1).setPosition(3, 1, 0);
+  const at = new Matrix4().makeTranslation(5, 0.4, 2);
+  const out = moveBy(by.elements, at.elements, 0, new Float32Array(16));
+  by.multiply(at).elements.forEach((v, k) => expect(out[k]).toBeCloseTo(v, 5));
+  const before = flat.count;
+  flat.carry(0, by.elements);
+  expect(flat.carried(0)).toBe(by.elements);
+  expect(flat.lay(0, 0)).toBe(false);
+  flat.stir();
+  expect(flat.count).toBeGreaterThan(before);
+  flat.carry(0, undefined);
+  expect(flat.carried(0)).toBeUndefined();
+  expect(flat.lay(0, 0)).toBe(true);
+  flat.home();
 });

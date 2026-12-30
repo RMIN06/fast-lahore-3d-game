@@ -13,6 +13,7 @@ import {
   inWedge,
   lodOf,
   lowered,
+  moveBy,
   MID,
   NEAR,
   orderFor,
@@ -648,8 +649,10 @@ export function makePlants(
     farCards.count = shade.count = blocks = turn = 0;
     for (let q = 0; q < n; q++) {
       const i = order[q]!,
-        dx = place[i * 4]! - at.x,
-        dz = place[i * 4 + 1]! - at.z,
+        thrown = pressed.carried(i);
+      if (thrown) moveBy(thrown, matrix, i, bent);
+      const dx = (thrown ? bent[12]! : place[i * 4]!) - at.x,
+        dz = (thrown ? bent[14]! : place[i * 4 + 1]!) - at.z,
         r = place[i * 4 + 2]!,
         d = Math.hypot(dx, dz, Math.max(0, at.y - r * 2)),
         m = which[i]!,
@@ -671,7 +674,19 @@ export function makePlants(
       let stands: Float32Array = matrix,
         card = cards,
         from = i;
-      if (low) {
+      if (thrown) {
+        // In its pot, wherever that lies.
+        stands = bent;
+        from = 0;
+        if (!s.box) {
+          card = bentCard;
+          for (let k = 0; k < 16; k++) card[k] = cards[i * 16 + k]!;
+          card[0] = bent[12]!;
+          card[1] = Math.max(0, bent[13]! - 0.3);
+          card[2] = bent[14]!;
+          card[5]! *= 0.5;
+        }
+      } else if (low) {
         stands = bend(matrix, i, low.down, low.yaw, bent);
         from = 0;
         if (!s.box) {
@@ -684,9 +699,11 @@ export function makePlants(
         if (s.box) {
           const to = blocks++ * 16,
             out = block.instanceMatrix.array,
-            shape = low
-              ? bend(blockAt, i, low.down, low.yaw, bentBlock)
-              : blockAt;
+            shape = thrown
+              ? moveBy(thrown, blockAt, i, bentBlock)
+              : low
+                ? bend(blockAt, i, low.down, low.yaw, bentBlock)
+                : blockAt;
           for (let k = 0; k < 16; k++) out[to + k] = shape[from * 16 + k]!;
         } else shade.add(card, from);
       }

@@ -102,6 +102,24 @@ export function bend(
   return out;
 }
 
+/** Writes the matrix number `i` of `from` into `out`, moved by the matrix `by`. */
+export function moveBy(
+  by: ArrayLike<number>,
+  from: ArrayLike<number>,
+  i: number,
+  out: Float32Array,
+): Float32Array {
+  const at = i * 16;
+  for (let c = 0; c < 16; c += 4)
+    for (let r = 0; r < 4; r += 1)
+      out[c + r] =
+        by[r]! * from[at + c]! +
+        by[r + 4]! * from[at + c + 1]! +
+        by[r + 8]! * from[at + c + 2]! +
+        by[r + 12]! * from[at + c + 3]!;
+  return out;
+}
+
 export interface Shelf {
   x: number;
   y: number;
