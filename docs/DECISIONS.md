@@ -1231,3 +1231,12 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Friends do not see the face yet,** only the colours. That needs a place that keeps pictures; the owner wants to talk about a database with the second developer.
 - The kept picture is now 618 by 768 points, a smaller one from before still works. A box under the card takes the face off again.
 - A picture from the side or with sunglasses gives a worse face; the card asks for one from the front.
+
+## Windows of the cars, and light things that fly (30 December 2026)
+
+- **The left windows were never broken.** Every car was drawn with cracked glass on its left side, because the shader got a 1 there from the start (`src/driving/model.ts`). Now glass is whole until something hits it.
+- **Light things give way** (owner's order of the same day; `src/driving/light.ts`): dustbins, traffic cones, plant pots with their plants, menu boards, the loose posts at the pool, the wheelbarrow and the chairs of the cafe. They are thrown by the speed and the direction of the hit, turn over, land and lie there, and can be hit again. The vehicle drives on with hardly less speed; no dent, no broken glass, nobody is hurt.
+- **Which boxes are such things** is told by their size, as with the poles: the boxes in `data/details/outdoor.json` have no names.
+- **Stone urns, tables, umbrellas, benches, cupboards, kerbs, walls and trees stay hard.** Slim poles keep their three hits.
+- **They stand again** after five minutes when nobody is near, at once with a new start and when a match clears the ground. A chair comes back as soon as somebody wants to sit on it.
+- **Friends see it without a word to the server:** every page throws what the vehicle of a friend touches there, as with the hedges. Somebody who joins later sees the things at their old places.
