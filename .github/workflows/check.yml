@@ -1,0 +1,75 @@
+name: Check
+on:
+  push:
+    branches: ['feature/check-final']
+permissions:
+  contents: read
+concurrency:
+  group: feature/check-final
+  cancel-in-progress: true
+jobs:
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run validate:campus
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx vite build
+      - run: npm run check:bundle
+  unit:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.part }}/4
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        spec: [multiplayer-seen, multiplayer-car, fight, driving-damage, driving-push, driving-bush, driving-glass, minimap]
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/${{ matrix.spec }}.spec.ts --retries=1 --reporter=list
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: failed-${{ matrix.spec }}
+          include-hidden-files: true
+          path: |
+            test-results
+            .superpowers/shots
+          retention-days: 3
