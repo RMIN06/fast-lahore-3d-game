@@ -42,7 +42,8 @@ import { bushes } from './bushes';
 import { evenings } from './evening';
 import { RideCamera, wrap } from './camera';
 import type { RideNow } from './camera';
-import { damage } from './damage';
+import { Wearing } from './damage';
+import { Sharing } from './sharing';
 import { dashOff, dashRests } from './dash';
 import { bump, kept, onFoot } from './bump';
 import { Crowd, safeSpeed } from './dodge';
@@ -186,9 +187,15 @@ export class Drive {
       people: this.around.people,
       camera,
     };
-    this.parts = [pushing, bushes, panes, damage, evenings].map((make) =>
-      make(this.shown),
-    );
+    const wearing = new Wearing(this.shown);
+    this.sharing = new Sharing(this.shown, wearing, (id) => this.home(id));
+    this.parts = [
+      pushing(this.shown),
+      bushes(this.shown),
+      panes(this.shown),
+      wearing,
+      evenings(this.shown),
+    ];
     const floors = rampFloors(layouts, this.around, this.fleet.parked);
     this.ends = floors.length ? [rampMouth(), ...floors] : [];
     this.signs = new RampSigns(this.ends);
@@ -267,6 +274,7 @@ export class Drive {
   }
   /** Vehicles friends have left here that have no parking place on this computer. */
   private readonly left = new Set<Vehicle>();
+  readonly sharing: Sharing;
   takeAlong(
     kind: VehicleKind,
     [x, y, z]: Vec3,
@@ -297,9 +305,9 @@ export class Drive {
         else this.leave(true);
         useTaskStore.getState().notify('Your friend was faster.');
       }
-      const { home } = v;
+      const { home, id } = v;
       this.takeOut(v);
-      return { home };
+      return home === undefined ? { was: id } : { home };
     }
     if (!p) return undefined;
     this.takeOut(this.fleet.take(p));
@@ -311,12 +319,15 @@ export class Drive {
     yaw: number,
     colour: number,
     lent: Lent,
+    /** What he drove, as `sharing` knows it. */
+    was?: Vehicle,
   ): () => boolean {
     const v = this.fleet.add(kind, { x, y, z, yaw }, colour);
     // Its parking place may have got it back while the friend was on his way.
     const free = this.fleet.parked.some((p) => p.id === lent.home && p.gone);
     v.home = free ? lent.home : undefined;
     if (!free) this.left.add(v);
+    this.sharing.gone(was, v);
     v.stand = kind === 'bike' ? 1 : 0;
     v.motion.settleNow(this.around);
     this.fleet.settle(v);

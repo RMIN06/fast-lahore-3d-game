@@ -114,7 +114,13 @@
 }
 
 /* --- what stays upright --- */
-:is(.mini-map__letter, .mini-map__goal, .mini-map__car, .mini-map__north) {
+:is(
+  .mini-map__letter,
+  .mini-map__goal,
+  .mini-map__car,
+  .mini-map__friend,
+  .mini-map__north
+) {
   position: absolute;
   top: calc(var(--mark) * 100%);
   left: 50%;
@@ -126,6 +132,7 @@
   .mini-map__letter,
   .mini-map__goal,
   .mini-map__car,
+  .mini-map__friend,
   .mini-map__north
 ) {
   transition: transform 0.06s linear;
@@ -174,6 +181,29 @@
   box-shadow:
     inset 0 0 0 2.5px var(--is-route),
     0 0 0 1.5px #3a0a2c;
+}
+.mini-map__friend {
+  width: 11px;
+  height: 11px;
+  margin: -5.5px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1.5px #fff,
+    0 0 0 3px var(--dusk-deep);
+}
+.mini-map__friend.is-far {
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+}
+/* On another floor: a ring instead of a full dot. */
+.mini-map__friend.is-other {
+  box-shadow:
+    inset 0 0 0 2.5px var(--dusk-deep),
+    0 0 0 1.5px #fff;
+}
+.mini-map__friend.is-away {
+  opacity: 0.45;
 }
 .mini-map__car {
   width: 10px;

@@ -25,6 +25,8 @@ export interface Blast {
   z: number;
   radius: number;
   vehicle: string;
+  /** It is the fire of a friend: his page says what it does to the vehicles around. */
+  told?: boolean;
 }
 
 function channel<T>() {
@@ -38,11 +40,19 @@ function channel<T>() {
   };
 }
 const crashes = channel<Crash>(),
-  blasts = channel<Blast>();
+  blasts = channel<Blast>(),
+  seen = channel<Crash>(),
+  homes = channel<string>();
 
 export const driveEvents = {
   crash: crashes.tell,
   onCrash: crashes.on,
   blast: blasts.tell,
   onBlast: blasts.on,
+  /** A friend has crashed there: glass and noise, nothing else. */
+  seen: seen.tell,
+  onSeen: seen.on,
+  /** The vehicle of this parking place was put back there. */
+  home: homes.tell,
+  onHome: homes.on,
 };

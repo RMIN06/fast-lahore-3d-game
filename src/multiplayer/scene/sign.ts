@@ -24,6 +24,8 @@ export interface SignWords {
   away: boolean;
   /** Of his team, round the name. */
   colour?: string | undefined;
+  /** 0..100 when he is hurt: a bar under the name. */
+  health?: number | undefined;
 }
 
 /** How large and how clear a sign is from this far away (m). */
@@ -76,6 +78,7 @@ export class Sign {
     speaking: boolean,
     away: boolean,
     colour?: string,
+    health?: number,
   ): void {
     const w = this.words;
     if (
@@ -83,7 +86,8 @@ export class Sign {
       w.phrase === phrase &&
       w.speaking === speaking &&
       w.away === away &&
-      w.colour === colour
+      w.colour === colour &&
+      w.health === health
     )
       return;
     w.name = name;
@@ -91,6 +95,7 @@ export class Sign {
     w.speaking = speaking;
     w.away = away;
     w.colour = colour;
+    w.health = health;
     this.paint();
   }
 
@@ -109,7 +114,7 @@ export class Sign {
   private paint(): void {
     const c = this.canvas.getContext('2d');
     if (!c) return;
-    const { name, phrase, speaking, away, colour } = this.words;
+    const { name, phrase, speaking, away, colour, health } = this.words;
     c.clearRect(0, 0, WIDTH, HEIGHT);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -170,6 +175,18 @@ export class Sign {
       !away && !colour,
       colour,
     );
+    if (health !== undefined) {
+      // As the arc at the round map: red when little is left.
+      const [left, top, wide, high] = [WIDTH / 2 - 80, 178, 160, 12];
+      const bar = (part: number, ink: string) => {
+        c.fillStyle = ink;
+        c.beginPath();
+        c.roundRect(left, top, Math.max(high, wide * part), high, high / 2);
+        c.fill();
+      };
+      bar(1, 'rgba(18, 11, 36, 0.85)');
+      if (health > 0) bar(health / 100, health <= 25 ? '#ff5a4f' : '#7ed957');
+    }
     this.texture.needsUpdate = true;
   }
 

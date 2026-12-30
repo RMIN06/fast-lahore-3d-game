@@ -13,6 +13,7 @@ import type { Avatar } from '../../systems/save';
 import { useMiniGameStore } from '../../state/minigame-store';
 import type { TrackPoint } from '../net/track';
 import { useRoomStore } from '../store';
+import type { Vehicle } from '../../driving/fleet';
 import { atDoor, Boarding } from './boarding';
 
 // The car or motorbike of a friend. Only place, direction, kind and colour come
@@ -42,6 +43,8 @@ class Ride {
   /** What stood here before he took it. */
   private lent: Lent | undefined;
   private asked = false;
+  /** The same for damage: dents, smoke and fire (src/driving/sharing.ts). */
+  private bent: Vehicle | undefined;
   /** He is out, and it stands here as one that everybody can take. */
   private stands: (() => boolean) | undefined;
 
@@ -50,7 +53,7 @@ class Ride {
     readonly kind: VehicleKind,
     readonly colour: number,
     look: Avatar,
-    name: string,
+    private readonly peer: string,
     /** Where he was seen on foot beside the door. */
     private readonly foot: Readonly<TrackPoint> | undefined,
     /** He came to the room before you: he keeps what both get into. */
@@ -64,7 +67,7 @@ class Ride {
       (model) => {
         if (this.gone) model?.dispose();
         else if (model) {
-          model.group.name = name;
+          model.group.name = `ride:${peer}`;
           this.model = model;
         }
       },
@@ -128,6 +131,15 @@ class Ride {
       // The cars of a small game are its own.
       if (!useMiniGameStore.getState().active)
         this.lent = driving.takeAlong(this.kind, this.from!, this.first);
+      const { lent, colour, motion } = this;
+      this.bent = driving
+        .sharing()
+        ?.drives(
+          this.peer,
+          { spec: motion.spec, motion, model, colour },
+          lent?.home,
+          lent?.was,
+        );
     }
     this.boarding.step(dt, m.ahead);
     lamps.head = lamps.tail = air.uDay.value < 0.45 || p.y < -1 ? 1 : 0;
@@ -178,12 +190,14 @@ class Ride {
       yaw,
       this.colour,
       this.lent,
+      this.bent,
     );
     return !this.stands();
   }
 
   dispose() {
     this.gone = true;
+    driving.sharing()?.gone(this.bent);
     if (this.lent && !this.stands) driving.giveBack(this.lent);
     this.rider.dispose();
     this.model?.dispose();
@@ -223,7 +237,7 @@ export class Rides {
         kind,
         p.colour ?? 0,
         look,
-        `ride:${id}`,
+        id,
         atDoor(foot, p) ? { ...foot } : undefined,
         Number(id.slice(1)) <
           Number(useRoomStore.getState().you?.slice(1) ?? Infinity),

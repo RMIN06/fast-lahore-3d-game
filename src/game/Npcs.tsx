@@ -304,6 +304,9 @@ function navMeshWire(positions: number[], indices: number[]) {
   return g;
 }
 
+/** A fight of this player, or one of a friend in the room. */
+const boutOf = (id: string) => fighting.person?.(id) ?? fighting.guests?.(id);
+
 export function Npcs() {
   const { camera, scene } = useThree();
   // One mesh for the dark under everybody's feet and under the vehicles that were driven.
@@ -667,7 +670,7 @@ export function Npcs() {
         stands.prays ||
         s.motion.state === 'sit' ||
         npc.offMesh ||
-        fighting.person?.(npc.day.id) !== undefined ||
+        boutOf(npc.day.id) !== undefined ||
         driver.dodge?.(npc.day.id) !== undefined;
       list.push(stands);
     }
@@ -693,7 +696,7 @@ export function Npcs() {
         prayer || (!sits && s.speed > WALK_FROM) ? undefined : s.wish;
       // A car or a motorbike comes: they jump aside (src/driving/dodge.ts).
       // Who fights, looks on or comes as a guard (src/fight) goes before that.
-      const bout = fighting.person?.(s.npc.day.id);
+      const bout = boutOf(s.npc.day.id);
       const aside =
         bout ?? (prayer || sits ? undefined : driver.dodge?.(s.npc.day.id));
       const polite = aside ? undefined : manners.own.of(s.npc.day.id);

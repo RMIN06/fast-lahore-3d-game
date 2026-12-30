@@ -24,6 +24,8 @@ import { loadedCampus } from '../world/campus';
 import type { GroundMap } from '../world/ground-map';
 import { interiorLayouts } from '../world/interiors';
 import { signLetter } from '../world/signs';
+import { mapFriends } from './menus/map-friends';
+import { FriendDots } from './minimap-friends';
 import { mapBlocks, mapGoals, onePin } from './map-model';
 import type { MapBlock } from './map-model';
 import {
@@ -50,7 +52,8 @@ import './minimap.css';
 // one walks. A rose line shows the way to the goal and a number how far it is. It
 // steps back when one runs or drives, and it turns red with the place they search
 // while somebody is after the player. Nothing here is drawn by the 3D engine.
-// Who is where, and when people pray, is never on it.
+// Where the people of the campus are, and when they pray, is never on it. Friends of
+// the own room are: a dot in their colour.
 
 const GROUND = groundJson as GroundMap;
 /** Seconds between two moves; the CSS glides over the gap. */
@@ -346,6 +349,7 @@ export default function MiniMap() {
       mark.classList.toggle('is-far', p.far);
       mark.style.visibility = p.far && !stays ? 'hidden' : '';
     };
+    const friends = new FriendDots(glass.current!);
     const goal = goals[0];
     const feet: [number, number, number] = [0, 0, 0],
       to: [number, number, number] = [0, 0, 0];
@@ -438,11 +442,13 @@ export default function MiniMap() {
       const dot = car.current!;
       dot.hidden = !state.parked || riding;
       if (!dot.hidden) put(dot, [state.parked![0], state.parked![2]], 8, true);
+      friends.show(mapFriends.read?.() ?? NOBODY, here.y, put);
       lead(now);
     };
     frame = requestAnimationFrame(move);
     return () => {
       cancelAnimationFrame(frame);
+      friends.clear();
       window.removeEventListener('resize', measure);
     };
   }, [shown, goals, blocks]);
@@ -517,5 +523,6 @@ export default function MiniMap() {
   );
 }
 
+const NOBODY = [] as const;
 /** A place far in the north, for the N at the edge. */
 const FAR_NORTH: [number, number] = [0, 0];

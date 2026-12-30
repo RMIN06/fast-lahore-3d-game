@@ -90,9 +90,9 @@ export const bushes: MakePart = ({ effects }) => {
     dir = new Vector3();
   let wanted = false,
     quiet = 0,
-    lastX = 0,
-    lastZ = 0,
-    last: Motion | undefined;
+    own: Motion | undefined;
+  /** Where each vehicle was in the last picture. */
+  const lasts = new WeakMap<Motion, { x: number; z: number }>();
   const crash: Crash = {
     vehicle: '',
     driven: true,
@@ -159,15 +159,17 @@ export const bushes: MakePart = ({ effects }) => {
   };
 
   /** Flowers and low palms under the wheels, all along the way since the last picture. */
-  const flowers = (v: Motion) => {
-    const dx = v.x - lastX,
-      dz = v.z - lastZ,
+  const flowers = (v: Motion, friend = false) => {
+    let last = lasts.get(v);
+    const known = last !== undefined;
+    if (!last) lasts.set(v, (last = { x: v.x, z: v.z }));
+    const dx = v.x - last.x,
+      dz = v.z - last.z,
       far = Math.hypot(dx, dz);
-    const same = last === v && far < JUMP;
+    const same = known && far < JUMP;
     if (same && far < 0.02) return;
-    last = v;
-    lastX = v.x;
-    lastZ = v.z;
+    last.x = v.x;
+    last.z = v.z;
     if (!same || v.airborne) return;
     const { spec } = v;
     const yaw = Math.atan2(-dz, dx),
@@ -186,9 +188,20 @@ export const bushes: MakePart = ({ effects }) => {
           z - (dz * k) / n,
           half,
           yaw,
-          v.under[w],
+          friend ? v.y : v.under[w],
         );
     }
+    // Your own goes through hedges with `soft`; that of a friend only lays them down.
+    if (friend)
+      for (const at of [spec.half[0], 0, -spec.half[0]])
+        fell += flat.flatten(
+          v.worldX(at, 0),
+          v.worldZ(at, 0),
+          spec.half[1] + BESIDE,
+          yaw,
+          v.y,
+          true,
+        );
     if (!fell) return;
     throwLeaves(Math.min(4, fell + 1), v, 0.35);
     if (quiet <= 0) {
@@ -225,8 +238,11 @@ export const bushes: MakePart = ({ effects }) => {
       quiet -= dt;
       hedges(d);
       soft.update(dt);
-      if (d.car) flowers(d.car.motion);
-      else last = undefined;
+      // Who gets in again begins a new way.
+      if (own && own !== d.car?.motion) lasts.delete(own);
+      own = d.car?.motion;
+      if (own) flowers(own);
+      for (const v of d.fleet.friends) flowers(v.motion, true);
       if (flat.lying) {
         d.camera.getWorldPosition(eye);
         d.camera.getWorldDirection(dir);

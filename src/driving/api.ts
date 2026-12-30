@@ -3,6 +3,8 @@ import type { Vec3 } from '../systems/player-controller';
 import type { Circle } from './parts';
 import type { Drive } from './drive';
 import type { Vehicle } from './fleet';
+import type { Sharing } from './sharing';
+import { driveEvents } from './events';
 
 // What other games may ask of driving (the escape from F Block, the friend with
 // the motorbike). Everything is safe to call at any time; before driving has been
@@ -34,6 +36,8 @@ export type Cabin = Pick<Vehicle, 'spec' | 'motion' | 'model'>;
 /** What a friend has taken along: the parking place it is from, if it has one here. */
 export interface Lent {
   home?: string | undefined;
+  /** Without a parking place: its name here until now. */
+  was?: string | undefined;
 }
 export interface PlacedVehicle {
   readonly id: string;
@@ -81,7 +85,9 @@ export const standsHere = (
   yaw: number,
   colour: number,
   lent: Lent,
-): (() => boolean) => drive?.standsHere(kind, at, yaw, colour, lent) ?? done;
+  was?: Vehicle,
+): (() => boolean) =>
+  drive?.standsHere(kind, at, yaw, colour, lent, was) ?? done;
 const done = () => true;
 /** The friend is gone with it: back to its parking place. */
 export function giveBack(lent: Lent): void {
@@ -91,6 +97,8 @@ export function giveBack(lent: Lent): void {
 export function friendsGone(): void {
   drive?.friendsGone();
 }
+/** What friends must know of vehicles; undefined before driving is there. */
+export const sharing = (): Sharing | undefined => drive?.sharing;
 /** Ground, free places and open ways round a vehicle; undefined before driving is there. */
 export const surroundings = () => drive?.surroundings;
 /** Is the player at the wheel, and are the keys those of the vehicle? */
@@ -147,4 +155,5 @@ export const vehicleBoxes = (): { bodies: number; colliders: number } =>
 /** Every vehicle back at its place and whole, or only the one of the place `id`. */
 export function home(id?: string): void {
   drive?.home(id);
+  if (id !== undefined) driveEvents.home(id);
 }

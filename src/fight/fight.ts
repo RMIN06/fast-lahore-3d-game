@@ -3,8 +3,8 @@ import type { Vec3 } from '../systems/npc';
 import type { ActName } from '../realism/acts';
 import { Opponent } from './brain';
 import { behindCorner, Guard, nearestGuard } from './guards';
-import type { Bout, OwnPart } from './hook';
-import type { Ring } from './mover';
+import type { Bout, Foe, OwnPart } from './hook';
+import type { Mover, Ring } from './mover';
 import { LOOKS, Onlooker } from './onlooker';
 import {
   BLOWS,
@@ -22,6 +22,23 @@ import type { Blow, Person } from './rules';
 
 // One fight from the first blow to the notice. Plain logic on plain numbers:
 // FightScene.tsx tells it what is around and draws what comes out.
+
+/** The friends in the room; nothing of it when one plays alone. */
+export interface Company {
+  foes(): readonly Foe[];
+  strike(id: string, blow: Blow): void;
+}
+const ALONE: Company = { foes: () => [], strike: () => undefined };
+/** Without a blow for so long the two have made peace (s). */
+const PEACE = 8;
+/** Farther apart than this nobody fights any more (m). */
+const APART = 7;
+/** After one of them was down there is no fight with a friend for this long (s). */
+export const CALM = 15;
+/** A blow over the line counts from a little farther: both have moved meanwhile (m). */
+const LINE = 1.6;
+/** How long one is pushed back by it (s). */
+const PUSHED = 0.25;
 
 /** What the fight does to the rest of the game. */
 export interface Deeds {
@@ -77,6 +94,11 @@ export class Fight {
   /** Blows of the player that hit, in this fight. */
   struck = 0;
 
+  /** The friend of this fight, and seconds until it is over by itself. */
+  private spar: { id: string; left: number; x: number; z: number } | undefined;
+  private calm = 0;
+  private push: OwnPart['move'];
+
   private readonly leaving = new Map<string, Opponent>();
   private readonly others = new Map<string, Onlooker>();
   private placeX = 0;
@@ -100,6 +122,7 @@ export class Fight {
   constructor(
     private readonly world: Surroundings,
     private readonly deeds: Deeds,
+    private readonly company: Company = ALONE,
   ) {
     this.ring = {
       free: (...a) => world.free(...a),
@@ -107,7 +130,7 @@ export class Fight {
       way: (...a) => world.way(...a),
       seen: (...a) => world.seen(...a),
       sound: (...a) => world.sound(...a),
-      strike: (blow, x, z) => this.struckBy(blow, x, z),
+      strike: (blow, x, z) => void this.struckBy(blow, x, z),
     };
   }
 
@@ -115,10 +138,16 @@ export class Fight {
   get on(): boolean {
     return this.since !== undefined;
   }
+  /** He fights with a friend. */
+  get spars(): string | undefined {
+    return this.spar?.id;
+  }
   /** Something moves that `update` must go on with. */
   get busy(): boolean {
     return (
       this.on ||
+      this.spar !== undefined ||
+      this.calm > 0 ||
       this.own !== undefined ||
       this.guard !== undefined ||
       this.leaving.size > 0 ||
@@ -143,6 +172,19 @@ export class Fight {
     return (h.by === 'punch' || h.by === 'kick') && safeAt(this.jump?.t);
   }
 
+  /** The man, the guard and those on their way home, for friends in a room. */
+  cast(): Mover[] {
+    const { opponent, guard } = this;
+    return [opponent, guard, ...this.leaving.values()].filter(
+      (m) => m !== undefined,
+    );
+  }
+
+  /** Those who stand round it. */
+  lookers(): Mover[] {
+    return [...this.others.values()];
+  }
+
   person(
     id: string,
     plan: readonly [number, number, number],
@@ -165,6 +207,7 @@ export class Fight {
   ): void {
     this.me = me;
     this.rest = Math.max(0, this.rest - dt);
+    this.calm = Math.max(0, this.calm - dt);
     this.pause = Math.max(0, this.pause - dt);
     this.jumpAgain = Math.max(0, this.jumpAgain - dt);
     this.quiet = Math.max(0, this.quiet - dt);
@@ -175,8 +218,64 @@ export class Fight {
     this.ownBody(dt, people);
     // A place of peace, a game, a car: from here on nobody hits.
     if (this.on && reason !== undefined) this.opponent?.end();
+    this.goOn(dt, reason);
     this.move(dt, people);
     this.caught(dt, people);
+  }
+
+  // ---- a friend ----
+
+  /** The blow of a friend has met this player; `me` is where he stands now. */
+  hitBy(me: Me, id: string, kind: Blow, why: string | undefined): void {
+    const foe = this.company.foes().find((f) => f.id === id);
+    if (!foe || this.calm > 0 || why !== undefined) return;
+    if (!mayUseHands(me.body) || foe.no !== undefined) return;
+    const dx = me.x - foe.x,
+      dz = me.z - foe.z,
+      d = Math.hypot(dx, dz);
+    if (d > BLOWS[kind].reach + LINE || Math.abs(me.y - foe.y) >= 1) return;
+    this.me = me;
+    if (!this.on) this.spar = { id, left: PEACE, x: foe.x, z: foe.z };
+    if (!this.struckBy(kind, foe.x, foe.z) || d < 0.05) return;
+    // Away from him, along the own look and across it.
+    const sin = Math.sin(me.yaw),
+      cos = Math.cos(me.yaw);
+    this.push = {
+      forward: (-dx * sin - dz * cos) / d,
+      right: (dx * cos - dz * sin) / d,
+      speed: BLOWS[kind].back / PUSHED,
+    };
+  }
+  private goOn(dt: number, reason: string | undefined): void {
+    const { spar, me } = this;
+    if (!spar) return;
+    spar.left -= dt;
+    const foe = this.company.foes().find((f) => f.id === spar.id);
+    if (foe) [spar.x, spar.z] = [foe.x, foe.z];
+    if (foe && foe.health <= 0) {
+      this.spar = undefined;
+      this.calm = CALM;
+      this.deeds.say(`${foe.name} is down. Enough.`);
+    } else if (
+      !foe ||
+      foe.no !== undefined ||
+      reason !== undefined ||
+      spar.left <= 0 ||
+      Math.hypot(foe.x - me.x, foe.z - me.z) > APART
+    )
+      this.spar = undefined;
+  }
+  /** The nearest friend before the fist. */
+  private foeBefore(rule: { reach: number; side: number }): Foe | undefined {
+    const { me } = this;
+    let best: Foe | undefined,
+      least = Infinity;
+    for (const f of this.company.foes()) {
+      const d = Math.hypot(f.x - me.x, f.z - me.z);
+      if (d >= least || Math.abs(f.y - me.y) >= 1) continue;
+      if (meets(rule, me.x, me.z, me.yaw, f.x, f.z)) [best, least] = [f, d];
+    }
+    return best;
   }
 
   // ---- the player ----
@@ -207,13 +306,19 @@ export class Fight {
     }
     if (this.pause > 0) return;
     const kind: Blow = keys.punch ? 'punch' : 'kick';
-    if (this.rest > 0 && !this.on) {
-      this.say('That was enough for now.');
-      return;
-    }
     // Somebody in front whom nobody hits: the fist does not even start.
     const { reach, side } = BLOWS[kind];
     const wide = { reach: reach + 0.35, side: side + 0.2 };
+    const foe = this.on ? undefined : this.foeBefore(wide);
+    if (foe?.no !== undefined) {
+      this.say(foe.no);
+      return;
+    }
+    const enough = foe || this.spar ? this.calm > 0 : this.rest > 0;
+    if (enough && !this.on) {
+      this.say('That was enough for now.');
+      return;
+    }
     for (const p of people()) {
       const no = spared(p);
       if (no && this.inFront(p, wide)) {
@@ -239,7 +344,7 @@ export class Fight {
     const { me, blow, jump } = this;
     this.own = undefined;
     if (this.flinch !== undefined && (this.flinch += dt) > FLINCH)
-      this.flinch = undefined;
+      this.flinch = this.push = undefined;
     if (jump) {
       jump.t += dt;
       const moves = jump.t < DODGE.move;
@@ -283,11 +388,13 @@ export class Fight {
       return;
     }
     if (this.flinch !== undefined) {
-      this.show('fight.hit', this.flinch, false);
+      const pushed = this.push !== undefined && this.flinch < PUSHED;
+      this.show('fight.hit', this.flinch, pushed);
+      if (pushed) this.own!.move = this.push;
       return;
     }
-    const o = this.opponent;
-    if (this.on && o && !o.tame && Math.hypot(o.x - me.x, o.z - me.z) < FISTS) {
+    const o = this.on && !this.opponent?.tame ? this.opponent : this.spar;
+    if (o && Math.hypot(o.x - me.x, o.z - me.z) < FISTS) {
       this.stance += dt;
       this.show('fight.ready', this.stance, false);
     } else this.stance = 0;
@@ -302,6 +409,16 @@ export class Fight {
     const rule = BLOWS[kind];
     const { me } = this;
     let target = this.on ? this.opponent : undefined;
+    const foe = this.on ? undefined : this.foeBefore(rule);
+    if (foe && foe.no === undefined && this.calm <= 0) {
+      if (!this.world.open(foe.x, foe.y, foe.z, me.x, me.z)) return;
+      this.spar = { id: foe.id, left: PEACE, x: foe.x, z: foe.z };
+      this.sound(kind === 'kick' ? 'fx-fight-thud' : 'fx-fight-tup', 1.2);
+      this.company.strike(foe.id, kind);
+      return;
+    }
+    // Two friends: the fist looks for nobody else, and rests from the campus.
+    if (!target && (this.spar || this.rest > 0)) return;
     if (target) {
       if (
         Math.abs(target.y - me.y) >= 1 ||
@@ -338,24 +455,28 @@ export class Fight {
     this.world.sound('fx-laughs-yelp', target.x, target.y + 1.5, target.z, 0.8);
   }
 
-  private struckBy(blow: Blow, x: number, z: number): void {
+  private struckBy(blow: Blow, x: number, z: number): boolean {
     const got = this.deeds.hurt({
       amount: BLOWS[blow].mine,
       by: blow,
       from: [x, z],
     });
-    if (got !== 'taken') return;
+    if (got !== 'taken') return false;
     this.sound(blow === 'kick' ? 'fx-fight-thud' : 'fx-fight-tup', 1.2);
     this.flinch = 0;
+    return true;
   }
 
   // ---- the others ----
 
   private move(dt: number, people: () => Iterable<Person>): void {
     const { me, opponent: o } = this;
-    if (!o && !this.leaving.size && !this.others.size) return;
-    const mx = o ? (me.x + o.x) / 2 : me.x,
-      mz = o ? (me.z + o.z) / 2 : me.z;
+    const { spar } = this;
+    if (!o && !spar && !this.leaving.size && !this.others.size) return;
+    const other = o ?? spar,
+      goes = this.on || spar !== undefined;
+    const mx = other ? (me.x + other.x) / 2 : me.x,
+      mz = other ? (me.z + other.z) / 2 : me.z;
     let here = false;
     for (const p of people()) {
       if (o?.id === p.id) {
@@ -374,7 +495,7 @@ export class Fight {
       let w = this.others.get(p.id);
       if (
         !w &&
-        this.on &&
+        goes &&
         p.still &&
         !p.sits &&
         !p.prays &&
@@ -385,7 +506,7 @@ export class Fight {
         this.others.set(p.id, w);
       }
       if (!w) continue;
-      w.update(dt, p, this.on ? mx : undefined, this.on ? mz : undefined);
+      w.update(dt, p, goes ? mx : undefined, goes ? mz : undefined);
       if (w.home) this.others.delete(p.id);
       else seenNow.add(p.id);
     }
@@ -463,8 +584,12 @@ export class Fight {
   /** The player is down, or somewhere else at once: nobody stands there any more. */
   stop(): void {
     this.blow = this.jump = undefined;
-    this.flinch = undefined;
+    this.flinch = this.push = undefined;
     this.own = undefined;
+    if (this.spar) {
+      this.spar = undefined;
+      this.calm = CALM;
+    }
     this.guard?.giveUp();
     this.finish(0);
   }
