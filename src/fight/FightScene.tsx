@@ -182,13 +182,20 @@ const NOBODY: Keys = {
 export default function FightScene() {
   const { camera, scene } = useThree();
   const parts = useMemo(() => {
-    const fight: Fight = new Fight(new Around(camera), {
-      hurt: (h) => health.hurt(h),
-      notice: dcNotice,
-      say: (text) => useTaskStore.getState().notify(text),
-    });
+    const fight: Fight = new Fight(
+      new Around(camera),
+      {
+        hurt: (h) => health.hurt(h),
+        notice: dcNotice,
+        say: (text) => useTaskStore.getState().notify(text),
+      },
+      {
+        foes: () => fighting.foes?.() ?? [],
+        strike: (id, blow) => fighting.strike?.(id, blow),
+      },
+    );
     const health = joinHealth(() => fight);
-    return { fight, health, hands: new Hands(() => fight.on) };
+    return { fight, health, hands: new Hands(() => fight.on || !!fight.spars) };
   }, [camera]);
   const extra = useMemo(() => new ExtraGuard(scene), [scene]);
   const view = useRef<{ changed: boolean; calm: number }>({
@@ -207,6 +214,16 @@ export default function FightScene() {
       return s && fight.person(id, s.npc.position);
     };
     fighting.cast = () => fight.cast();
+    fighting.lookers = () => fight.lookers();
+    fighting.struck = (id, blow) => {
+      const player = physicsRef.current?.player;
+      if (!player) return;
+      const [x, y, z] = player.feet();
+      const body = playerBody();
+      fxWant('fight');
+      const now: Me = { x, y, z, yaw: player.yaw(), body };
+      fight.hitBy(now, id, blow, whyNot(body, [x, y, z]));
+    };
     if (import.meta.env.DEV)
       (window as unknown as { __fight?: object }).__fight = {
         fight,
@@ -223,7 +240,7 @@ export default function FightScene() {
       fighting.person = undefined;
       fighting.own = undefined;
       useFightStore.setState(QUIET);
-      fighting.cast = undefined;
+      fighting.cast = fighting.lookers = fighting.struck = undefined;
       extra.hide();
     };
   }, [parts, extra]);
@@ -291,7 +308,7 @@ export default function FightScene() {
     // One sees nothing of one's own fists: the view from behind, and back again.
     const v = view.current;
     const { mode, setMode } = usePlayerStore.getState();
-    if (fight.on || fight.swings) {
+    if (fight.on || fight.spars || fight.swings) {
       v.calm = 0;
       if (mode === 'first' && !v.changed) {
         v.changed = true;
@@ -308,6 +325,7 @@ export default function FightScene() {
     else extra.hide();
 
     const o = fight.on ? fight.opponent : undefined;
+    const foe = fighting.foes?.().find((f) => f.id === fight.spars);
     tellFight(
       o
         ? {
@@ -316,9 +334,13 @@ export default function FightScene() {
             warns: o.warns,
             tame: o.tame,
           }
-        : QUIET,
+        : foe
+          ? { on: true, left: foe.health, warns: false, tame: false }
+          : QUIET,
     );
     const { bar } = fighting;
+    // A friend has a bar of his own, under his name.
+    if (bar && !o) bar.style.visibility = 'hidden';
     if (bar && o) {
       point.set(o.x, o.y + BAR, o.z).project(camera);
       const shown = point.z < 1;

@@ -1,6 +1,7 @@
 import type { Vec3 } from '../systems/npc';
 import type { Deeds, Keys, Me, Surroundings } from './fight';
 import { Fight } from './fight';
+import type { Foe } from './hook';
 import type { Person } from './rules';
 
 // Test helper: a flat square without walls, a player and some people.
@@ -14,6 +15,15 @@ export const student = (id: string, x: number, z: number): Person => ({
   sits: false,
   prays: false,
   still: true,
+});
+export const friend = (id: string, x: number, z: number): Foe => ({
+  id,
+  name: 'Dot',
+  x,
+  y: 0,
+  z,
+  health: 100,
+  no: undefined,
 });
 export const guardAt = (x: number, z: number): Person => ({
   ...student('guard-G5', x, z),
@@ -31,6 +41,9 @@ export class Square {
   half = 200;
   readonly me: Me = { x: 0, y: 0, z: 0, yaw: 0, body: 'male' };
   readonly fight: Fight;
+  /** Friends in the room, and the blows that have met them. */
+  readonly foes: Foe[] = [];
+  readonly strikes: string[] = [];
 
   constructor(readonly people: Person[]) {
     const world: Surroundings = {
@@ -51,7 +64,10 @@ export class Square {
       notice: (reason) => void this.notices.push(reason),
       say: (text) => void this.said.push(text),
     };
-    this.fight = new Fight(world, deeds);
+    this.fight = new Fight(world, deeds, {
+      foes: () => this.foes,
+      strike: (id, blow) => void this.strikes.push(`${id} ${blow}`),
+    });
   }
 
   /** Goes on for some seconds; the keys count in the first picture. */

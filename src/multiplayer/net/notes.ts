@@ -80,6 +80,18 @@ export type FightAct = (typeof FIGHT_ACTS)[number];
 /** '': nothing any more. */
 const fightAct = z.enum([...FIGHT_ACTS, '']);
 const seconds = z.number().min(0).max(60);
+/** Lookers-on in one note, at most. */
+export const MOST_LOOKERS = 12;
+const somebody = z.tuple([
+  z.string().regex(/^[a-z0-9:_-]{1,64}$/i),
+  metres,
+  metres,
+  metres,
+  small,
+  z.enum(['idle', 'walk', 'run']),
+  fightAct,
+  seconds,
+]);
 const id = z.number().int();
 export const noteSchema = z.discriminatedUnion('k', [
   /** From the leader or the host: the settings of this offer or match (the ids are the same). */
@@ -161,22 +173,17 @@ export const noteSchema = z.discriminatedUnion('k', [
     down: z.boolean(),
   }),
   z.strictObject({ k: z.literal('act'), a: fightAct, t: seconds }),
+  z.strictObject({ k: z.literal('bout'), v: z.array(somebody).max(4) }),
+  /** … and who stands round it and looks on. */
   z.strictObject({
-    k: z.literal('bout'),
-    v: z
-      .array(
-        z.tuple([
-          z.string().regex(/^[a-z0-9:_-]{1,64}$/i),
-          metres,
-          metres,
-          metres,
-          small,
-          z.enum(['idle', 'walk', 'run']),
-          fightAct,
-          seconds,
-        ]),
-      )
-      .max(4),
+    k: z.literal('look'),
+    v: z.array(somebody).max(MOST_LOOKERS),
+  }),
+  /** His fist or foot has met this friend, whose page says what it does. */
+  z.strictObject({
+    k: z.literal('hit'),
+    to: playerIdSchema,
+    b: z.enum(['punch', 'kick']),
   }),
   z.strictObject({ k: z.literal('home'), id: parking }),
   z.strictObject({

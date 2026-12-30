@@ -51,6 +51,7 @@ afterEach(() => {
 test('health is told in steps, and nobody who is well says anything', () => {
   expect(wellOf(99.4, false)).toEqual({ health: 95, down: false });
   expect(wellOf(100, false).health).toBe(100);
+  expect(wellOf(3, false).health).toBe(5);
   expect(wellOf(12, true)).toEqual({ health: 0, down: true });
   harm.update(0.016);
   now += 5000;
@@ -167,4 +168,49 @@ test('the man he fights with stands there for all, and goes back afterwards', ()
   expect(fighting.guests!('student-5')).toBeUndefined();
   tell('p2', { k: 'bout', v: [] });
   expect(fighting.guests!('student-4')).toBeUndefined();
+});
+
+test('those who look on stand there for friends too, and are told only when they move', () => {
+  (crowd.people as Map<string, unknown>).set('student-9', {
+    npc: { position: [5, 0, 5] },
+  });
+  const one = {
+    id: 'student-9',
+    x: 6,
+    y: 0,
+    z: 5,
+    yaw: 1,
+    state: 'idle' as const,
+    moved: 0,
+    act: undefined,
+    actTime: undefined,
+  };
+  fighting.lookers = () => [one];
+  harm.update(0.016);
+  now += 600;
+  harm.update(0.016);
+  expect(sent).toEqual([{ k: 'look', v: [rowOf(one)] }]);
+  expect(noteSchema.safeParse(sent[0]).success).toBe(true);
+  one.x = 6.4;
+  harm.update(0.016);
+  expect(sent).toHaveLength(2);
+  tell('p2', sent[1]!);
+  harm.update(0.016);
+  expect(fighting.guests!('student-9')!.x).toBeCloseTo(1.4);
+  fighting.lookers = () => [];
+  now += 600;
+  harm.update(0.016);
+  expect(sent[2]).toEqual({ k: 'look', v: [] });
+  tell('p2', sent[2]!);
+  expect(fighting.guests!('student-9')).toBeUndefined();
+  fighting.lookers = undefined;
+});
+
+test('a blow reaches the one it is for, and nobody else', () => {
+  const got: string[] = [];
+  fighting.struck = (id, blow) => got.push(`${id} ${blow}`);
+  tell('p2', { k: 'hit', to: 'p3', b: 'kick' });
+  tell('p2', { k: 'hit', to: 'p1', b: 'punch' });
+  expect(got).toEqual(['p2 punch']);
+  fighting.struck = undefined;
 });

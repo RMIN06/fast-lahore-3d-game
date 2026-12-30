@@ -28,6 +28,13 @@ function couldFight(): boolean {
   if (playerBody() !== 'male') return false;
   const { position, yaw } = usePlayerStore.getState();
   const [x, y, z] = position;
+  for (const f of fighting.foes?.() ?? [])
+    if (
+      f.no === undefined &&
+      Math.hypot(f.x - x, f.z - z) < CLOSE &&
+      Math.abs(f.y - y) < 1
+    )
+      return whyNot('male', position) === undefined;
   for (const { npc } of crowd.people.values()) {
     if (npc.day.body !== 'male' || npc.day.archetype !== 'student') continue;
     const dx = npc.position[0] - x,

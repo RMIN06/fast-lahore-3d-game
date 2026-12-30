@@ -7,15 +7,19 @@ import type { Bout } from '../../fight/hook';
 import { useHealthStore } from '../../state/health-store';
 import { crowd } from '../../state/salam-store';
 import type { MotionInput } from '../../realism/people-motion';
+import { MOST_LOOKERS } from '../net/notes';
 import type { FightAct, Note } from '../net/notes';
 import { useRoomStore, wire } from '../store';
 
 // Friends see that somebody is hurt, and a fight with somebody of the campus: the
 // blows, the man who fights and the guard. Every fight belongs to the page of the
-// one who began it; the others only show it. Nobody can hit a friend.
+// one who began it; the others only show it. Whoever hits a friend says so, and
+// the page of the friend says what it does: he may have jumped aside.
 
 /** The man and the guard are told so often while they move (ms). */
 const BOUT_MS = 200;
+/** Those who look on hardly move: so often, and only when something is new (ms). */
+const LOOK_MS = 500;
 /** News of health at most so often, and again after this time (ms). */
 const WELL_MS = 500,
   AGAIN_MS = 2500;
@@ -30,7 +34,8 @@ const FLINCH = 0.4;
 /** Down on the ground he stays in this moment of `fight.down` (s). */
 const LIES_AT = 1.6;
 /** From one news to the next the man goes on softly (s). */
-const GLIDE = 0.24;
+const GLIDE = 0.24,
+  GLIDE_LOOK = 0.55;
 
 type Row = Extract<Note, { k: 'bout' }>['v'][number];
 
@@ -53,7 +58,10 @@ class Guest implements Seen {
   private left = 0;
   private readonly bout: Bout;
 
-  constructor(private to: Row) {
+  constructor(
+    private to: Row,
+    private readonly glide = GLIDE,
+  ) {
     [, this.x, this.y, this.z, this.yaw] = to;
     this.bout = {
       x: 0,
@@ -69,7 +77,7 @@ class Guest implements Seen {
   }
   hear(to: Row): void {
     this.to = to;
-    this.left = GLIDE;
+    this.left = this.glide;
     const [, , , , , state, act, t] = to;
     this.state = state;
     // The same act goes on by itself, unless it has begun anew.
@@ -119,6 +127,8 @@ interface Hurt {
   lies: number;
   guests: Map<string, Guest>;
   boutAt: number;
+  lookers: Map<string, Guest>;
+  lookAt: number;
 }
 const FINE: Wellness = { health: 100, down: false };
 
@@ -134,8 +144,10 @@ export const rowOf = (m: Seen & { id: string }): Row => [
   short(Math.min(60, m.actTime ?? 0)),
 ];
 export const wellOf = (health: number, down: boolean): Wellness => ({
-  // Never "fine" while something is missing.
-  health: down ? 0 : Math.min(100, Math.floor(health / STEP) * STEP),
+  // Never "fine" while something is missing, and never at the end before it is.
+  health: down
+    ? 0
+    : Math.min(100, Math.max(STEP, Math.floor(health / STEP) * STEP)),
   down,
 });
 
@@ -152,6 +164,8 @@ export class Harm {
   private actAt = -Infinity;
   private boutAt = -Infinity;
   private bouts = false;
+  private lookAt = -Infinity;
+  private looks = '[]';
 
   constructor(
     root: Object3D,
@@ -162,7 +176,7 @@ export class Harm {
       const plan = crowd.people.get(id)?.npc.position;
       if (!plan) return undefined;
       for (const f of this.friends.values()) {
-        const g = f.guests.get(id);
+        const g = f.guests.get(id) ?? f.lookers.get(id);
         if (g) return g.beside(plan);
       }
       return undefined;
@@ -186,6 +200,7 @@ export class Harm {
     this.tellHealth(now);
     this.tellAct(now);
     this.tellBout(now);
+    this.tellLookers(now);
   }
   private tellHealth(now: number): void {
     const { health, down } = useHealthStore.getState();
@@ -230,10 +245,35 @@ export class Harm {
     wire.sendNote({ k: 'bout', v: cast.slice(0, 4).map(rowOf) }, 'bout');
   }
 
+  private tellLookers(now: number): void {
+    const past = now - this.lookAt;
+    if (past < LOOK_MS) return;
+    const all = fighting.lookers?.() ?? [];
+    if (!all.length && this.looks === '[]') return;
+    const v = all.slice(0, MOST_LOOKERS).map(rowOf);
+    const looks = JSON.stringify(v);
+    const news = looks !== this.looks;
+    if (!news && past < AGAIN_MS) return;
+    this.looks = looks;
+    this.lookAt = now;
+    wire.sendNote({ k: 'look', v }, 'look', news ? undefined : { again: true });
+  }
+
   // ---- the friends ----
 
   private hear(from: string, note: Note): void {
-    if (note.k !== 'well' && note.k !== 'act' && note.k !== 'bout') return;
+    if (note.k === 'hit') {
+      if (note.to === useRoomStore.getState().you)
+        fighting.struck?.(from, note.b);
+      return;
+    }
+    if (
+      note.k !== 'well' &&
+      note.k !== 'act' &&
+      note.k !== 'bout' &&
+      note.k !== 'look'
+    )
+      return;
     const now = this.now();
     let f = this.friends.get(from);
     if (!f)
@@ -249,6 +289,8 @@ export class Harm {
           lies: 0,
           guests: new Map(),
           boutAt: now,
+          lookers: new Map(),
+          lookAt: now,
         }),
       );
     if (note.k === 'well') {
@@ -262,13 +304,16 @@ export class Harm {
       f.act = note.a || undefined;
       f.actAt = now;
     } else {
-      f.boutAt = now;
+      const looks = note.k === 'look';
+      if (looks) f.lookAt = now;
+      else f.boutAt = now;
+      const list = looks ? f.lookers : f.guests;
       const here = new Set(note.v.map((r) => r[0]));
-      for (const id of f.guests.keys()) if (!here.has(id)) f.guests.delete(id);
+      for (const id of list.keys()) if (!here.has(id)) list.delete(id);
       for (const row of note.v) {
-        const known = f.guests.get(row[0]);
+        const known = list.get(row[0]);
         if (known) known.hear(row);
-        else f.guests.set(row[0], new Guest(row));
+        else list.set(row[0], new Guest(row, looks ? GLIDE_LOOK : GLIDE));
       }
     }
   }
@@ -282,11 +327,13 @@ export class Harm {
       if (now - f.wellAt > FORGET_MS) f.well = FINE;
       if (now - f.actAt > FORGET_MS) f.act = undefined;
       if (now - f.boutAt > FORGET_MS) f.guests.clear();
+      if (now - f.lookAt > FORGET_MS) f.lookers.clear();
       f.time += dt;
       f.lies += dt;
       if (f.flinch !== undefined && (f.flinch += dt) > FLINCH)
         f.flinch = undefined;
       for (const g of f.guests.values()) g.step(dt);
+      for (const g of f.lookers.values()) g.step(dt);
       guard ??= f.guests.get(EXTRA);
     }
     if (guard) this.guard.show(guard, dt);

@@ -99,7 +99,6 @@ Only between friends in a private room, for those without a microphone (owner's 
 
 Cricket, futsal, badminton, table tennis, the free throws and the shootout, and Bomb F Block run the same match as for one player: the class for friends extends the one in `src/minigames/`, so what comes there later comes to friends too. What friends miss (28 December 2026):
 
-- **Fighting a friend:** a blow never reaches a friend. The others see the fight with a man of the campus, but not the people who stop and look on.
 - **Best results:** what is played in a room is not noted (`docs/DECISIONS.md`, 30 December 2026).
 - **Coming in during a match** works in cricket and futsal only, and teams are chosen before the match.
 
@@ -108,7 +107,8 @@ What friends see of each other on the campus since 30 December 2026:
 - **Round map:** a dot in the colour of each friend (`src/ui/minimap-friends.ts`), at the edge when he is farther away, pale when he is on another floor or away.
 - **Vehicles** (`scene/wrecks.ts`, `src/driving/sharing.ts`): dents, broken glass, smoke, fire and the blast; motorbikes and cars that were pushed; glass of buildings that breaks in a crash. The page of the driver says it (notes `car`, `stand`, `crash`, `home`), every other page shows it with its own code. Hedges need no word: each page lays them down under the vehicle it sees. Whoever comes later is told everything by the friend who has been there longest.
 - **Health** (`scene/harm.ts`): somebody who is hurt has a bar under his name and flinches; who is down lies on the ground until he wakes at the Medical Centre (note `well`).
-- **Fights** (`scene/harm.ts`): the blows, the man who fights and the guard (notes `act` and `bout`).
+- **Fights** (`scene/harm.ts`): the blows, the man who fights and the guard (notes `act` and `bout`), and the people who stop and look on (note `look`, only when one of them moves).
+- **Fighting a friend** (`src/fight/fight.ts`, `hitBy`): R beside him begins it, then C kicks and Z jumps aside for both. The page of the one who strikes says `hit`; the page of the other one decides, because he may have jumped aside. Only between men, with the same places and times of peace as every fight, and never with somebody who sits, prays, drives, plays or has a menu open.
 
 A page from before that day leaves these notes out and shows everything whole, as it did.
 

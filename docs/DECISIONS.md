@@ -1202,4 +1202,4 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **The worse state wins** when two pages know different things about one car. A repair is said on its own (`home`).
 - **A burning car of a friend goes up when his page says so,** never where a player sits. When his word is lost, it burns out quietly after a few seconds more.
 - **No new kind of message for the server:** all of it goes as notes, so the rooms server stays as it is.
-- **Nobody can hit a friend.** That would be a new game and not a gap.
+- **Friends can fight each other** (owner's order of the same day). A blow costs what the blow of a man of the campus costs: 8 for the fist, 14 for the foot. No guard comes and there is no notice: three notices end the progress, and nobody shall lose it by playing with a friend. After 8 seconds without a blow it is over; when one is down, there is none for 15 seconds.

@@ -37,6 +37,8 @@ import { knockedOf, Tosses } from './toss';
 import type { Body } from './toss';
 import { Harm } from './harm';
 import { Wrecks } from './wrecks';
+import { fighting } from '../../fight/hook';
+import type { Foe } from '../../fight/hook';
 import type { FriendOnMap } from '../../ui/menus/map-friends';
 
 /** A ready phrase stays over the head this long (ms). */
@@ -125,6 +127,8 @@ export class Friends {
   ) {
     this.group.name = 'friends';
     scene.add(this.group);
+    fighting.foes = () => this.foes();
+    fighting.strike = (to, b) => wire.sendNote({ k: 'hit', to, b });
     this.stops = [
       wire.onMoves((id, samples) => {
         const f = this.list.find((x) => x.peer.id === id);
@@ -252,6 +256,27 @@ export class Friends {
     }
   }
 
+  /** For a fight (src/fight/fight.ts): who is there, and who is left alone. */
+  private foes(): readonly Foe[] {
+    const free = new Set([...this.onFoot()].map((b) => b.id));
+    return this.list
+      .filter((f) => f.known && f.rig.group.visible)
+      .map(({ peer, point: { x, y, z, state } }) => ({
+        id: peer.id,
+        name: peer.name,
+        x,
+        y,
+        z,
+        health: this.harm.health(peer.id) ?? 100,
+        no:
+          peer.look.body !== 'male' || state === 'pray'
+            ? 'Never.'
+            : peer.away || !free.has(peer.id)
+              ? 'Not now.'
+              : undefined,
+      }));
+  }
+
   /** For the maps, twenty times a second: where everybody is. */
   places(): readonly FriendOnMap[] {
     return this.list
@@ -294,6 +319,7 @@ export class Friends {
     this.tosses.dispose();
     this.wrecks.dispose();
     this.harm.dispose();
+    fighting.foes = fighting.strike = undefined;
     while (this.list.length) this.drop(this.list.length - 1);
     this.along?.dispose();
     if (this.rides instanceof Object) this.rides.dispose();

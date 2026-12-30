@@ -42,6 +42,11 @@ test.beforeAll(async ({ browser }) => {
   for (const page of friends.pages) {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.evaluate(async () => {
+      // Ten in the morning in Lahore: nobody fights while people pray.
+      const time = '/src/state/clock-store.ts';
+      const { gameClock } = await import(/* @vite-ignore */ time);
+      const since = Date.now();
+      gameClock.now = () => Date.UTC(2026, 2, 16, 5) + Date.now() - since;
       const door = '/src/multiplayer/open.ts';
       const { useFriendsStore } = await import(/* @vite-ignore */ door);
       await useFriendsStore.getState().open();
@@ -195,7 +200,7 @@ test('a motorbike he runs over lies there for both, and his car is bent for both
 test('he sees the blows and the man, and that somebody is hurt', async () => {
   test.setTimeout(200_000);
   const [a, b] = two();
-  const man = await a.evaluate(async () => {
+  const { id: man, seen: how } = await a.evaluate(async () => {
     const player = '/src/state/player-store.ts';
     const { usePlayerStore } = await import(/* @vite-ignore */ player);
     const frames = async (n: number) => {
@@ -204,6 +209,13 @@ test('he sees the blows and the man, and that somebody is hurt', async () => {
     };
     const f = (window as Handle).__fight!;
     const until = performance.now() + 90_000;
+    const tries: string[] = [];
+    const told: string[] = [];
+    const store = '/src/state/task-store.ts';
+    const { useTaskStore } = await import(/* @vite-ignore */ store);
+    useTaskStore.subscribe((t: { notice?: unknown }) =>
+      told.push(JSON.stringify(t.notice)),
+    );
     // Two games on one computer are slow: a press is forgotten after 220 ms.
     const fist = setInterval(
       () =>
@@ -230,15 +242,29 @@ test('he sees the blows and the man, and that somebody is hurt', async () => {
       });
       const next = performance.now() + 700;
       let n = 0;
+      tries.push(`${one.id} ${one.still}`);
       while (!f.fight.on && (performance.now() < next || n < 5)) {
         n += 1;
         await frames(1);
       }
     }
     clearInterval(fist);
-    return f.fight.opponent?.id;
+    const { position } = usePlayerStore.getState();
+    return {
+      id: f.fight.opponent?.id,
+      seen: JSON.stringify({
+        why: f.why(position),
+        men: f.men().length,
+        tries: tries.slice(-6),
+        n: tries.length,
+        told: told.at(-1),
+        position,
+        spars: f.fight.spars,
+        rest: f.fight.rest,
+      }),
+    };
   });
-  expect(man).toBeDefined();
+  expect(man, how).toBeDefined();
   await expect
     .poll(async () => (await seen(b)).act ?? '', { timeout: 15_000 })
     .toContain('fight.');
@@ -267,8 +293,99 @@ test('he sees the blows and the man, and that somebody is hurt', async () => {
     .poll(async () => (await seen(b)).health ?? 100, { timeout: 10_000 })
     .toBeLessThan(60);
   await b.screenshot({ path: `${SHOTS}/seen-hurt.png` });
+  // Whoever stands round it for one of them does so for the other one, too.
+  const lookers = (page: Page, own: boolean) =>
+    page.evaluate(async (mine) => {
+      const hook = '/src/fight/hook.ts';
+      const { fighting } = await import(/* @vite-ignore */ hook);
+      return ((mine && fighting.lookers?.()) || []).map(
+        (w: { id: string }) => w.id,
+      ) as string[];
+    }, own);
+  const [one] = await lookers(a, true);
+  if (one)
+    await expect
+      .poll(
+        () =>
+          b.evaluate(async (id) => {
+            const hook = '/src/fight/hook.ts';
+            const { fighting } = await import(/* @vite-ignore */ hook);
+            return Boolean(fighting.guests?.(id));
+          }, one),
+        { timeout: 10_000 },
+      )
+      .toBe(true);
   // Afterwards the man goes back to his day on both pages.
   await expect.poll(() => there(a, false), { timeout: 100_000 }).toBe(false);
   await expect.poll(() => there(b, true), { timeout: 15_000 }).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('two friends fight: the blow hurts, the other one hits back, no notice', async () => {
+  test.setTimeout(150_000);
+  const [a, b] = two();
+  const health = (page: Page) =>
+    page.evaluate(async () => {
+      const store = '/src/state/health-store.ts';
+      const { useHealthStore } = await import(/* @vite-ignore */ store);
+      return useHealthStore.getState().health as number;
+    });
+  const notices = (page: Page) =>
+    page.evaluate(async () => {
+      const store = '/src/state/conduct-store.ts';
+      const { useConductStore } = await import(/* @vite-ignore */ store);
+      return useConductStore.getState().notices as number;
+    });
+  const before = [await notices(a), await notices(b)];
+  // B is well again and stands before A, on free ground where one may fight.
+  const at = await a.evaluate(async () => {
+    const store = '/src/state/health-store.ts',
+      player = '/src/state/player-store.ts';
+    const { useHealthStore } = await import(/* @vite-ignore */ store);
+    const { usePlayerStore } = await import(/* @vite-ignore */ player);
+    useHealthStore.getState().wake();
+    return usePlayerStore.getState().position as [number, number, number];
+  });
+  await b.evaluate(async ([x, y, z]) => {
+    const store = '/src/state/health-store.ts',
+      player = '/src/state/player-store.ts';
+    const { useHealthStore } = await import(/* @vite-ignore */ store);
+    const { usePlayerStore } = await import(/* @vite-ignore */ player);
+    useHealthStore.getState().wake();
+    usePlayerStore
+      .getState()
+      .requestTeleport({ position: [x, y + 0.05, z - 0.8], yaw: Math.PI });
+  }, at);
+  await a.evaluate(async () => {
+    const player = '/src/state/player-store.ts';
+    const { usePlayerStore } = await import(/* @vite-ignore */ player);
+    const { position } = usePlayerStore.getState();
+    usePlayerStore.getState().requestTeleport({ position, yaw: 0 });
+  });
+  await a.waitForTimeout(1500);
+  /** Presses R until a friend is hit, in every picture anew. */
+  const punch = (page: Page) =>
+    page.evaluate(async () => {
+      const { fight } = (window as Handle).__fight!;
+      const until = performance.now() + 20_000;
+      const press = setInterval(
+        () =>
+          window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR' })),
+        40,
+      );
+      while (!fight.spars && performance.now() < until)
+        await new Promise((r) => requestAnimationFrame(r));
+      for (let i = 0; i < 20; i += 1)
+        await new Promise((r) => requestAnimationFrame(r));
+      clearInterval(press);
+      return fight.spars;
+    });
+  expect(await punch(a)).toBe(friends!.ids[1]);
+  await expect.poll(() => health(b), { timeout: 10_000 }).toBeLessThan(100);
+  await b.screenshot({ path: `${SHOTS}/seen-duel.png` });
+  await punch(b);
+  await expect.poll(() => health(a), { timeout: 10_000 }).toBeLessThan(100);
+  await a.screenshot({ path: `${SHOTS}/seen-duel-a.png` });
+  expect([await notices(a), await notices(b)]).toEqual(before);
   expect(errors).toEqual([]);
 });
