@@ -196,7 +196,20 @@ describe('3: there is no second way in', () => {
   test('bodies are read and unpacked in people.ts and in the test helper only', () => {
     const own = ['src/realism/people-fixture.ts', 'src/realism/people.ts'];
     expect(naming(/peopleSource/)).toEqual(own);
-    expect(naming(/world\/people\/\$\{|student_f\d?\.glb/)).toEqual([own[1]]);
+    // students.ts names the files too, for one thing only: the student card has them
+    // downloaded early. It hands them to the line of downloads and never sees what is in them.
+    const names = 'src/systems/students.ts',
+      card = 'src/ui/AvatarView.tsx';
+    expect(naming(/world\/people\/\$\{|student_f\d?\.glb/)).toEqual([
+      own[1],
+      names,
+    ]);
+    expect(naming(/figureFiles/)).toEqual([names, card]);
+    const text = (file: string) => sources.find(({ f }) => f === file)!.s;
+    expect(text(card).match(/figureFiles\(/g)).toHaveLength(1);
+    expect(text(card)).toContain('favour(figureFiles(');
+    for (const file of [names, card])
+      expect(text(file)).not.toMatch(/loadFile|fetched|GLTFLoader|fetch\(/);
     expect(naming(/mergeLevels\(/)).toEqual(own);
     expect(naming(/\bmerging\(/)).toEqual([own[1]]);
     // The uncovered files: only this test asks for them.
