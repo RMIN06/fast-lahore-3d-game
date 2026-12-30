@@ -404,7 +404,10 @@ img.card__photo {
   accent-color: #1d5a45;
 }
 .avatar-stage--close .avatar-stage__inside {
-  mask-image: linear-gradient(#000 72%, transparent 97%);
+  mask-image:
+    linear-gradient(#000 68%, transparent 92%),
+    linear-gradient(90deg, transparent, #000 22% 78%, transparent);
+  mask-composite: intersect;
 }
 .avatar-stage--close .avatar-stage__height {
   visibility: hidden;
