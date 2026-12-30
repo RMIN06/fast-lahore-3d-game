@@ -87,7 +87,7 @@ function birdShape(): BufferGeometry {
 
 export class GroundBirds {
   readonly mind: BirdMind;
-  private readonly mesh: Mesh<InstancedBufferGeometry, MeshLambertMaterial>;
+  readonly mesh: Mesh<InstancedBufferGeometry, MeshLambertMaterial>;
   private readonly at = Array.from({ length: COUNT }, () => new Vector4());
   private readonly pose = Array.from({ length: COUNT }, () => new Vector4());
   private clock = 0;

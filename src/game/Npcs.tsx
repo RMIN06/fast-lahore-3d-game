@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fresh } from '../realism/fresh';
 import { presetOf } from '../systems/presets';
 import { messagesOn } from '../opening/store';
 import { curtainOpen } from '../state/curtain';
@@ -308,7 +309,7 @@ function navMeshWire(positions: number[], indices: number[]) {
 const boutOf = (id: string) => fighting.person?.(id) ?? fighting.guests?.(id);
 
 export function Npcs() {
-  const { camera, scene } = useThree();
+  const { camera, scene, gl } = useThree();
   // One mesh for the dark under everybody's feet and under the vehicles that were driven.
   useEffect(() => {
     const shade = new ContactShade(air.uLamps.value);
@@ -403,6 +404,11 @@ export function Npcs() {
   }, []);
   const birds = useRef<GroundBirds>(undefined);
   useEffect(() => () => birds.current?.dispose(), []);
+  const fresh = useMemo(
+    () => new Fresh(gl, scene, camera),
+    [gl, scene, camera],
+  );
+  useEffect(() => () => fresh.dispose(), [fresh]);
 
   useEffect(() => {
     let disposed = false;
@@ -858,6 +864,10 @@ export function Npcs() {
       sky.minutes = gameClock.minutes;
       sky.wet = isWet();
       birds.current.update(dt, walks, npcFeet, sky);
+      fresh.look(
+        birds.current.mesh,
+        presetOf(useAppStore.getState().settings).post,
+      );
     }
     stools.count = seated;
     stools.instanceMatrix.needsUpdate = true;
