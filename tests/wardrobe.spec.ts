@@ -131,3 +131,54 @@ test('the figure takes after an own picture, and only colours of it are kept', a
     },
   });
 });
+
+test('the old figure stays until the body of the new one has arrived', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  let open!: () => void;
+  const door = new Promise<void>((done) => (open = done));
+  let asked = 0;
+  await page.route('**/world/people/student_f*', async (route) => {
+    asked += 1;
+    await door;
+    await route.continue();
+  });
+  await page.goto('/');
+  await toMenu(page);
+  await page.getByRole('button', { name: 'New game' }).click();
+  // The middle of the figure: how much of it is a shirt as blue as the first one.
+  const stage = page.getByRole('img', { name: 'Avatar preview' });
+  const blue = async () => {
+    const box = (await stage.boundingBox())!;
+    const shot = await page.screenshot({
+      clip: {
+        x: box.x + box.width * 0.4,
+        y: box.y + box.height * 0.3,
+        width: box.width * 0.2,
+        height: box.height * 0.15,
+      },
+    });
+    return page.evaluate(async (data) => {
+      const picture = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${data}`)).blob(),
+      );
+      const canvas = new OffscreenCanvas(picture.width, picture.height);
+      const pen = canvas.getContext('2d')!;
+      pen.drawImage(picture, 0, 0);
+      const p = pen.getImageData(0, 0, picture.width, picture.height).data;
+      let n = 0;
+      for (let i = 0; i < p.length; i += 4) if (p[i + 2]! > p[i]! * 1.5) n += 4;
+      return n / p.length;
+    }, shot.toString('base64'));
+  };
+  await expect.poll(blue, { timeout: 60_000 }).toBeGreaterThan(0.3);
+  await page.getByRole('radio', { name: 'Female', exact: true }).check();
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  await page.waitForTimeout(2500);
+  expect(await blue()).toBeGreaterThan(0.3);
+  await page.screenshot({ path: 'test-results/wardrobe-waits.png' });
+  open();
+  await page.waitForTimeout(5000);
+  await page.screenshot({ path: 'test-results/wardrobe-arrived.png' });
+});

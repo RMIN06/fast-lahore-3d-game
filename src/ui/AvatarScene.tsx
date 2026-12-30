@@ -1,13 +1,13 @@
 import { skinOf } from '../systems/wardrobe';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Color } from 'three';
 import type { Group } from 'three';
 import { proportions, statePose } from '../systems/character';
 import type { Avatar } from '../systems/save';
-import { CharacterRig } from '../world/character-mesh';
-import { favour } from '../world/downloads';
+import { loadPerson } from '../realism/people';
+import { CharacterRig, personFor } from '../world/character-mesh';
 import { prefersStill } from './motion';
 
 /** The figure looks a little to the left, at the guard. Characters face -Z, the camera looks from +Z. */
@@ -47,19 +47,35 @@ function Person({
   const since = useRef(0);
   useEffect(() => () => rig.dispose(), [rig]);
   useEffect(() => {
-    if (!sameBody(avatar, worn)) return;
+    // Colours go on at once, also while another cut of hair is still on its way.
+    if (avatar.body !== worn.body) return;
     rig.dress(avatar.wear);
     rig.tint(new Color(avatar.outfitColor), new Color(skinOf(avatar)));
   }, [rig, worn, avatar]);
   useEffect(() => {
     const before = next.current;
     if (before === avatar) return;
-    next.current = avatar;
-    const print = (a: Avatar) => `${a.wear?.cloth}${a.wear?.print}`;
-    if (sameBody(before, avatar) && print(before) === print(avatar)) return;
-    if (still) setWorn(avatar);
-    // A second choice during the turn is taken along, not queued.
-    else if (spin.current >= CHANGE_AT) spin.current = 0;
+    const change = () => {
+      next.current = avatar;
+      const print = (a: Avatar) => `${a.wear?.cloth}${a.wear?.print}`;
+      if (sameBody(before, avatar) && print(before) === print(avatar)) return;
+      if (still) setWorn(avatar);
+      // A second choice during the turn is taken along, not queued.
+      else if (spin.current >= CHANGE_AT) spin.current = 0;
+    };
+    if (sameBody(before, avatar)) {
+      change();
+      return;
+    }
+    // Another body is a file of its own: the old figure stays until it is here.
+    let wanted = true;
+    loadPerson(personFor(avatar.body, avatar)).then(
+      () => wanted && change(),
+      () => undefined,
+    );
+    return () => {
+      wanted = false;
+    };
   }, [avatar, still]);
   useEffect(() => {
     const move = (event: PointerEvent) => {
@@ -122,8 +138,6 @@ export default function AvatarScene({
   /** How far the figure was pulled to the right (px). */
   pulled?: RefObject<number> | undefined;
 }) {
-  // Before the figure below asks for its body.
-  useLayoutEffect(() => favour('world/people/'), []);
   return (
     <Canvas
       camera={{ position: [0, 1.15, 5.2], fov: 22 }}

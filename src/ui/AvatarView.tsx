@@ -1,7 +1,16 @@
 import { skinOf } from '../systems/wardrobe';
-import { Component, lazy, Suspense, useRef, useState } from 'react';
+import {
+  Component,
+  lazy,
+  Suspense,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { PointerEvent, ReactNode, RefObject } from 'react';
 import type { Avatar } from '../systems/save';
+import { figureFiles } from '../systems/students';
+import { favour } from '../world/downloads';
 import { webglAvailable } from './release-helpers';
 
 const AvatarScene = lazy(() => import('./AvatarScene'));
@@ -57,6 +66,12 @@ export function AvatarView({
   photo?: RefObject<HTMLCanvasElement>;
 }) {
   const [webgl] = useState(webglAvailable);
+  const { body, hair } = avatar;
+  // Asked for here, while the program that draws the figure is still on its way.
+  useLayoutEffect(
+    () => (webgl ? favour(figureFiles({ body, hair })) : undefined),
+    [webgl, body, hair],
+  );
   const drawn = <Figure avatar={avatar} />;
   const pulled = useRef(0);
   const pull = (e: PointerEvent<HTMLDivElement>) => {

@@ -87,11 +87,28 @@ test('a failed file is an error for those who asked, and can be asked for again'
 
 test('the figure on the registration page goes before the campus', async () => {
   const { asked, answer } = slowLine();
-  d.fetchAhead(Array.from({ length: 13 }, (_, i) => `world/part${i}.json`));
-  const stop = d.favour('world/people/');
-  void d.fetched('world/people/student_m1.glb');
+  d.fetchAhead(Array.from({ length: 14 }, (_, i) => `world/part${i}.json`));
+  expect(asked).toHaveLength(12);
+  // At once, though the line is full, and before anybody asked for the body itself.
+  const figure = ['world/people/clips.glb', 'world/people/student_m1.glb'];
+  const stop = d.favour(figure);
+  expect(asked.slice(12)).toEqual(figure);
+  // Another look: its body goes first now, and nothing of the campus begins beside it.
+  const next = d.favour([figure[0]!, 'world/people/student_m2.glb']);
+  stop(); // the page tidies up the old wish after the new one
+  await answer(12);
+  expect(asked.slice(14)).toEqual(['world/people/student_m2.glb']);
+  await answer(3);
+  expect(asked.slice(15)).toEqual(['world/part12.json', 'world/part13.json']);
+  next();
+});
+
+test('the figure is kept until it is drawn, and fetched once', async () => {
+  const { asked, answer } = slowLine();
+  const stop = d.favour(['world/people/clips.glb']);
   await answer();
-  expect(asked.at(-1)).toBe('world/people/student_m1.glb');
+  expect((await d.fetched('world/people/clips.glb')).byteLength).toBe(4);
+  expect(asked).toHaveLength(1);
   stop();
 });
 
