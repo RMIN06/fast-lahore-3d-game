@@ -1203,3 +1203,12 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **A burning car of a friend goes up when his page says so,** never where a player sits. When his word is lost, it burns out quietly after a few seconds more.
 - **No new kind of message for the server:** all of it goes as notes, so the rooms server stays as it is.
 - **Friends can fight each other** (owner's order of the same day). A blow costs what the blow of a man of the campus costs: 8 for the fist, 14 for the foot. No guard comes and there is no notice: three notices end the progress, and nobody shall lose it by playing with a friend. After 8 seconds without a blow it is over; when one is down, there is none for 15 seconds.
+
+## A smooth round (30 December 2026)
+
+- **What a small game takes out of the campus** (stumps, the block, goals, nets) is taken out of the joined meshes, too (`worldcut.ts`). Since the parts were joined for fewer draw calls, both wickets had stood in one place.
+- **Cars and motorbikes climb stairs** whose steps are lower than 30 cm and that rise no more than three quarters of a metre on a metre (`climb` in `src/driving/motion.ts`). Terraces, walls, prayer places and the houses stay closed as before.
+- **A blast leaves soot** on the ground, on walls and on stalls within 6 m (`src/driving/scorch.ts`): the faces that stand there are drawn once more, dark. It stays four minutes; the six newest are kept. Friends see it, because the blast itself is told to them. The stalls do not break.
+- **Leaves between the futsal camera and the court are not drawn** while the match is seen from the side (`sideview.ts`).
+- **The worn ground at the bowler's wicket has its own height in the walking map** (`art/south.py`); people sank 17 cm into it.
+- **Arm wrestling with friends:** before the pairs are known there is one line at the top and no sign over the hands.
