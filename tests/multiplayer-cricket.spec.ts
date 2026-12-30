@@ -521,9 +521,11 @@ test('three friends and a computer player: the host leaves, the others play on',
   await until(page, { at: from + 6, phase: 'ready' });
   const { log } = (await seen(page))!;
   expect(third.log.slice(0, log.length)).toBe(log);
-  expect(agree(await scoresOf(page), third.log, first)).toBeGreaterThan(
-    from + 4,
-  );
+  const scores = await scoresOf(page);
+  expect(
+    agree(scores, third.log, first),
+    `balls ${Object.keys(scores).join()} of ${log.length}, the host left at ${from}`,
+  ).toBeGreaterThan(from + 4);
   host.close();
   third.close();
   await friends.close();

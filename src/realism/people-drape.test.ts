@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { Vector3 } from 'three';
 import { Inspector, Mannequin, MOMENTS, VIEWS } from '../dev/people/cloth';
+import { Track } from '../dev/people/tracks';
 import { PEOPLE, PersonRig } from './people';
 import type { PersonAsset, PersonId } from './people';
 import type { ClipSet } from './people-clips';
@@ -196,5 +197,85 @@ describe('no movement jumps', () => {
     };
     // Was 8.3.
     expect(jolt('gardener', ['foot_l', 'foot_r'], 3, walk)).toBeLessThan(4);
+  });
+
+  // The way and the turn of the player's own walk; most of the speed of a low foot over the ground too.
+  const free = (track: Track) => (rig: PersonRig) => {
+    const { position } = rig.group;
+    const { x, z } = position;
+    const at = track.step(1 / 60);
+    position.set(at.x, 0, at.z);
+    rig.group.rotation.y = at.yaw;
+    rig.move({
+      state: at.speed > 3 ? 'run' : at.speed > 0.3 ? 'walk' : 'idle',
+      distance: Math.hypot(at.x - x, at.z - z),
+      dt: 1 / 60,
+    });
+  };
+  const run =
+    (way: (t: number) => number, from = 0) =>
+    (t: number) => ({ speed: t < from ? 0 : 4.8, way: way(t) });
+  /** Mean speed over the ground of balls that are down (m/s). */
+  const slides = (
+    id: PersonId,
+    from: number,
+    until: number,
+    go: (rig: PersonRig, t: number) => void,
+  ): number => {
+    const rest =
+      open(id).joints[clips.skeleton.names.indexOf('ball_l') * 3 + 1]!;
+    const was = [new Vector3(), new Vector3()];
+    let way = 0,
+      many = 0;
+    jolt(id, [], until, (rig, t) => {
+      go(rig, t);
+      ['ball_l', 'ball_r'].forEach((name, i) => {
+        const now = new Vector3();
+        rig.joint(name, now);
+        if (t > from && now.y < rest + 0.008) {
+          way += Math.hypot(now.x - was[i]!.x, now.z - was[i]!.z) * 60;
+          many += 1;
+        }
+        was[i]!.copy(now);
+      });
+    });
+    return way / Math.max(many, 1);
+  };
+  const three = ['student_m1', 'student_f1', 'gardener'] as PersonId[];
+
+  test.each(three)('%s sets off at a run: no knee snaps', (id) => {
+    const off = () => free(new Track(run(() => 0, 0.5)));
+    // Were 6.9 to 8.7; in a steady run it is 4 to 5.
+    expect(jolt(id, ['calf_l', 'calf_r'], 1.5, off())).toBeLessThan(5.5);
+  });
+
+  test.each(three)('%s turns back at a run on a planted foot', (id) => {
+    let all = 0;
+    for (const at of [1.5, 1.67, 1.84]) {
+      const back = () => free(new Track(run((t) => (t > at ? Math.PI : 0))));
+      // Were 7.4 and 9.7.
+      expect(jolt(id, ['hand_l', 'hand_r'], 2.6, back())).toBeLessThan(5);
+      expect(jolt(id, ['ball_l', 'ball_r'], 2.6, back())).toBeLessThan(7);
+      // Were 0.9 to 3.1; worst when it begins in the middle of a leap.
+      const slide = slides(id, at, at + 0.6, back());
+      expect(slide).toBeLessThan(0.7);
+      all += slide / 3;
+    }
+    expect(all).toBeLessThan(0.35);
+  });
+
+  test.each(three)('%s comes down from a jump into the knees', (id) => {
+    const hop = (rig: PersonRig, t: number) => {
+      const a = t - 0.5;
+      const y = Math.max(0, 3.6 * a - 4.905 * a * a);
+      rig.group.position.y = a > 0 ? y : 0;
+      const flies = a > 0.12 && y > 0;
+      rig.move({ state: flies ? 'jump' : 'idle', distance: 0, dt: 1 / 60 });
+    };
+    // The push off the ground is 3.6 by itself. Were 6.2 and 5.0.
+    expect(jolt(id, ['hand_l', 'hand_r', 'head'], 2, hop)).toBeLessThan(4);
+    expect(jolt(id, ['ball_l', 'ball_r'], 2, hop)).toBeLessThan(4.2);
+    // Were 0.25 to 0.35.
+    expect(slides(id, 1.24, 2, hop)).toBeLessThan(0.05);
   });
 });

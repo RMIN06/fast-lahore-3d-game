@@ -20,7 +20,7 @@ import { createPhysicsWorld, initRapier } from '../systems/physics';
 import type { Rapier, World } from '../systems/physics';
 import {
   cameraArmLength,
-  faceWay,
+  Facing,
   FixedStepper,
   PlayerController,
   playerConfigFor,
@@ -216,6 +216,7 @@ export function PlayerRig() {
   const stepper = useMemo(() => new FixedStepper(1 / 60, 10), []);
   const look = useRef({ yaw: 0, pitch: 0 });
   const bodyYaw = useRef(0);
+  const facing = useRef(new Facing());
   const arrowTurn = useMemo(() => new ArrowTurn(), []);
   const keeper = useMemo(() => new ViewKeeper(), []);
   const lastFeet = useRef<Vec3>();
@@ -701,20 +702,23 @@ export function PlayerRig() {
       was[2] = feet[2];
       lastFeet.current = was;
     }
+    // Turning back on a planted foot one stands for a moment; the turn goes on.
+    const planted = !ride && !pace && s.player.walk.planting;
+    const going = moved / Math.max(delta, 1e-3) > 0.3 || planted;
+    if (ride || pace || !going) facing.current.spin = 0;
     if (ride) {
       // The way to the door turns the body as well.
-    } else if (moved / Math.max(delta, 1e-3) > 0.3) {
+    } else if (going) {
       const way = Math.atan2(-dx, -dz);
       // On a planted foot the body already comes round to where the keys want to go.
       const sin = Math.sin(look.current.yaw),
         cos = Math.cos(look.current.yaw);
-      const planted = s.player.walk.planting;
       const to = planted
         ? Math.atan2(sin * forward - cos * right, cos * forward + sin * right)
         : way;
       bodyYaw.current = pace
         ? towards(bodyYaw.current, way, delta)
-        : faceWay(bodyYaw.current, to, delta, planted);
+        : facing.current.step(bodyYaw.current, to, delta, planted);
     } else if (current === 'first') bodyYaw.current = look.current.yaw;
     else if (arrowTurn.turning)
       bodyYaw.current = towards(bodyYaw.current, look.current.yaw, delta);

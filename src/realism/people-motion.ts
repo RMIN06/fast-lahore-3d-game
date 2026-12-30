@@ -107,6 +107,10 @@ const QUICK: ReadonlySet<Clip['name']> = new Set([
 ]);
 /** Half of the difference is gone after this share of the time a fade took. */
 const HALF = 0.3;
+/** After a jump half of the way from the air to the ground takes arms, legs and running legs so long (s). */
+const ARMS_LAND = 0.12,
+  LEGS_LAND = 0.03,
+  LEGS_RUN_ON = 0.06;
 /** Nobody walks on the spot: without way for so long, a walk is over (s). */
 const HALT = 0.035;
 const NOTHING: readonly HeldSpec[] = [];
@@ -114,14 +118,21 @@ const IDLES: readonly ClipName[] = ['Idle', 'IdleShift', 'Idle', 'IdleLook'];
 const LAYERS = 4;
 /** Where a gait starts from standing: legs passing each other. */
 const FIRST_STEP = 0.2;
+/** And after a jump: the right foot, which is in front in the air, comes down. */
+const RUN_ON = 0.5;
 /**
  * Walking goes over into jogging between these speeds (m/s, legs of the usual
  * length). A short way: half walking, half jogging, no foot stands quite still.
  */
 const JOG_FROM = 1.9,
   JOG_FULL = 2.4;
-/** Fastest change of pace shown (m/s per second), and how much faster a runner brakes: with short quick steps. */
-const PICK_UP = 9,
+/**
+ * Fastest change of pace shown (m/s per second): the body really sets off so fast, and
+ * legs that lag behind it whirl and snap. Slower paces, and how much faster a runner
+ * brakes: with short quick steps.
+ */
+const PICK_UP = 18,
+  LET_UP = 9,
   BRAKES = 1.4;
 /** From walking to running and back takes arms and legs at least so long (s). */
 const CHANGES = 0.2;
@@ -189,6 +200,8 @@ export class PersonMotion {
   /** A motion began at once: what is left of the one before dies away with this half-life (s). */
   private cut = 0;
   private since = 0;
+  /** Down again after a jump: the legs are there at once, the arms take their time. */
+  private lands = false;
   private readonly inertia: Inertia;
 
   constructor(
@@ -206,7 +219,12 @@ export class PersonMotion {
   ) {
     this.idle = Math.floor(seed * 97) % IDLES.length;
     this.first = (seed * 53) % 1 < 0.5 ? 0 : 1;
-    this.inertia = new Inertia(set.skeleton.names.length);
+    this.inertia = new Inertia(
+      set.skeleton.names.length,
+      set.skeleton.names.map((n) =>
+        /^(thigh|calf|foot|ball)/.test(n) ? 1 : 0,
+      ),
+    );
     const clip = set.clips[IDLES[this.idle]!];
     this.layers = Array.from({ length: LAYERS }, () => ({
       clip,
@@ -259,6 +277,7 @@ export class PersonMotion {
     if (quick && this.started) {
       layer.weight = 1;
       this.cut = layer.fade * HALF;
+      this.lands = after === 'JumpAir';
     }
     this.count += 1;
   }
@@ -374,7 +393,9 @@ export class PersonMotion {
     switch (state) {
       case 'walk':
       case 'run':
-        if (!top.gait) this.phase = FIRST_STEP + (this.first ? 0 : 0.5);
+        if (!top.gait)
+          this.phase =
+            name === 'JumpAir' ? RUN_ON : FIRST_STEP + (this.first ? 0 : 0.5);
         this.play('Walk', true);
         return;
       case 'jump':
@@ -407,10 +428,6 @@ export class PersonMotion {
         const up = this.layers[this.count - 1]!;
         up.fade = Math.max(up.fade, FADE_UP);
       } else this.play('StandUp');
-      return;
-    }
-    if (name === 'JumpAir' && this.air > 0.25) {
-      this.play('JumpLand');
       return;
     }
     if (
@@ -455,11 +472,11 @@ export class PersonMotion {
       const off = distance / dt - this.speed;
       const quick = off < 0 ? 1 + BRAKES * this.style.drive : 1;
       const change = off * Math.min(1, dt * 9 * quick);
-      const most = PICK_UP * quick * dt;
+      const most = (off < 0 ? LET_UP * quick : PICK_UP) * dt;
       this.speed += Math.min(Math.max(change, -most), most);
       // Whoever sets off hard is through the speeds between in a moment; the arms are not.
       const jog = between(this.speed / this.scale, JOG_FROM, JOG_FULL);
-      const step = this.style.drive > 0 ? dt / CHANGES : 1;
+      const step = dt / CHANGES;
       this.jogs += Math.min(Math.max(jog - this.jogs, -step), step);
     }
     this.halted = distance > 1e-4 ? 0 : this.halted + dt;
@@ -614,7 +631,13 @@ export class PersonMotion {
     );
     if (this.cut > 0) {
       // A gait has a swing of its own; everything else takes over the old one.
-      this.inertia.start(out, this.cut, walks > 0 ? 0 : 0.6);
+      const { lands, cut } = this;
+      this.inertia.start(
+        out,
+        lands ? ARMS_LAND : cut,
+        walks > 0 ? 0 : 0.6,
+        lands ? (walks > 0 ? LEGS_RUN_ON : LEGS_LAND) : cut,
+      );
       this.cut = 0;
     }
     this.inertia.apply(out, this.since);

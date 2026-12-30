@@ -5,6 +5,7 @@ import { MINIGAMES } from '../../minigames/registry';
 import type { MiniGameId } from '../../minigames/schema';
 import type { GameCard } from '../../minigames/types';
 import { titleOf } from '../games';
+import { callKeys } from '../games/calls';
 import { isRollNumber } from '../net/notes';
 import type { Member } from '../protocol';
 import { NAME_LENGTH, nameSchema, PHRASE_IDS } from '../protocol';
@@ -73,7 +74,12 @@ export function howTo(
   const card = cardOf(MINIGAMES[id], mode);
   // The card itself follows the last match that ran here.
   if (card && id === 'futsal')
-    return { ...card, keys: keysWithFriends(VIEWS[view] ?? 'side') };
+    return {
+      ...card,
+      keys: [...keysWithFriends(VIEWS[view] ?? 'side'), ...callKeys(id)],
+    };
+  if (card && id === 'cricket')
+    return { ...card, keys: [...card.keys, ...callKeys(id)] };
   const not = NOT_HERE[id];
   return card && not
     ? { ...card, keys: card.keys.filter(([key]) => !not.includes(key)) }

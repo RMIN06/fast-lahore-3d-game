@@ -26,6 +26,7 @@ export const extra: {
  * knock=vx,vz,at   pushed at that second
  * hand       the right hand goes to a rail
  * sit=from,to   sits on a chair between these seconds
+ * hop=from   jumps at that second, as high as the player
  * act=name,from   greets or does something else from that second on (act=social.waveNear,1)
  */
 export function prepare(
@@ -98,6 +99,15 @@ export function prepare(
         a.reachFor('handR', a.world(rail.set(0.3, 1.4, -0.45), rail));
     };
   }
+  const jumps = params.get('hop');
+  if (jumps && 'group' in who)
+    extra.rig = (rig, input, t) => {
+      const a = t - Number(jumps);
+      const y = a > 0 ? 3.6 * a - 4.905 * a * a : 0;
+      if (y <= 0) return;
+      rig.group.position.y = y;
+      if (a > 0.12) input.state = 'jump';
+    };
   const [down, up] = params.get('sit')?.split(',').map(Number) ?? [];
   const [act, begin] = params.get('act')?.split(',') ?? [];
   if ((down !== undefined || act) && 'group' in who)

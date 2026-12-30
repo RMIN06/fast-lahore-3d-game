@@ -20,8 +20,13 @@ export class Inertia {
   private seen = 0;
   private left = 0;
   private half = 0.1;
+  private halfLegs = 0.1;
 
-  constructor(private readonly bones: number) {
+  constructor(
+    private readonly bones: number,
+    /** Bones that may have a half-life of their own: 1 for a leg. */
+    private readonly legs: ArrayLike<number> = [],
+  ) {
     this.off = new Float32Array(bones * 3 + 3);
     this.speed = new Float32Array(bones * 3 + 3);
     this.last = new Float32Array(bones * 4);
@@ -39,10 +44,16 @@ export class Inertia {
   }
 
   /** Turns `cut` of the way: the pose in `out` belongs to a new motion since this picture. */
-  start(out: PoseBuffer, halfLife: number, keepSpeed: number): void {
+  start(
+    out: PoseBuffer,
+    halfLife: number,
+    keepSpeed: number,
+    legs = halfLife,
+  ): void {
     if (this.seen === 0) return;
     this.half = halfLife;
-    this.left = halfLife * OVER;
+    this.halfLegs = legs;
+    this.left = Math.max(halfLife, legs) * OVER;
     const { off, speed, last, before, hips } = this;
     const pace = this.seen > 1 && this.step > 1e-4 ? keepSpeed / this.step : 0;
     for (let b = 0; b < this.bones; b += 1) {
@@ -64,10 +75,15 @@ export class Inertia {
     const { off, speed, last, before, hips, bones } = this;
     if (this.left > 0) {
       this.left -= dt;
-      const y = rateOf(this.half);
-      const e = Math.exp(-y * dt);
+      const rate = rateOf(this.half),
+        rateLegs = rateOf(this.halfLegs);
+      const all = Math.exp(-rate * dt),
+        allLegs = Math.exp(-rateLegs * dt);
       const n = bones * 3 + 3;
       for (let i = 0; i < n; i += 1) {
+        const leg = this.legs[(i / 3) | 0] === 1;
+        const y = leg ? rateLegs : rate,
+          e = leg ? allLegs : all;
         const j = speed[i]! + off[i]! * y;
         off[i] = e * (off[i]! + j * dt);
         speed[i] = e * (speed[i]! - j * y * dt);

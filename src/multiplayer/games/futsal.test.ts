@@ -727,6 +727,40 @@ describe('one pitch, several computers', () => {
     expect(g['calling'](g.men[own(third!).n]!)).toBe(false);
   });
 
+  test('a quick call is heard by all, and "Pass!" by the men of the computer as well', () => {
+    const r = room(4);
+    r.run(2);
+    const [host, , third] = r.list;
+    third!.game['calls'].press('ball');
+    r.run(0.3);
+    for (const f of r.list) {
+      const man = f.game.men[own(third!).n]!;
+      expect(f.game['calls'].of(man), f.id).toBe('Pass!');
+    }
+    expect(host!.game['calling'](host!.game.men[own(third!).n]!)).toBe(true);
+  });
+
+  test('a friend comes in: the next match goes on with score, half and clock', () => {
+    const before = room(2);
+    before.run(8, (dt) => before.list.forEach((f) => chase(f, dt)));
+    const g = before.list[0]!.game;
+    g.match.score = [3, 1];
+    g.match.half = 2;
+    g.match.phase = 'play';
+    // Nobody is interrupted while the ball is in play.
+    expect(g.carriesOn(false)).toBeUndefined();
+    const kept = g.carriesOn(true) as { clock: number };
+    // Only the leader needs to know it.
+    const r = room(3);
+    r.enter('p1', { kept });
+    r.run(3);
+    for (const f of r.list) {
+      expect(f.game.match.score).toEqual([3, 1]);
+      expect(f.game.match.half).toBe(2);
+      expect(Math.abs(f.game.match.clock - kept.clock)).toBeLessThan(4);
+    }
+  });
+
   test('half-time and the end are told on every screen, a draw brings the golden goal', () => {
     const r = room(2);
     r.run(3);

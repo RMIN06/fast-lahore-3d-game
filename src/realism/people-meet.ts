@@ -125,6 +125,8 @@ function swing(
 
 /** The longest an arm is stretched, as a share of its length. */
 const STRETCH = 0.985;
+/** This last share of a leg is stretched slowly. */
+const SNAP = 0.04;
 
 /**
  * Two-bone IK: new world turns of upper arm and forearm so that the wrist comes
@@ -164,10 +166,12 @@ export function reachArm(
   nx /= far;
   ny /= far;
   nz /= far;
-  const d = Math.min(
-    Math.max(far, Math.abs(la - lb) + 0.02),
-    (la + lb) * stretch,
-  );
+  const most = (la + lb) * stretch;
+  let d = Math.min(Math.max(far, Math.abs(la - lb) + 0.02), most);
+  // The last bit of a leg gives way slowly: straight all at once, the knee would snap.
+  const eased = most * (1 - SNAP);
+  if (front > 0 && far > eased)
+    d = eased + most * SNAP * (1 - Math.exp((eased - far) / (most * SNAP)));
   // The elbow: as far along the line as the lengths want, out to its own side.
   const along = (la * la - lb * lb + d * d) / (2 * d);
   const out2 = Math.sqrt(Math.max(la * la - along * along, 0));
