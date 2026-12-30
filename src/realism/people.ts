@@ -45,7 +45,8 @@ import { actSpec } from './acts';
 import type { Act, HeldSpec } from './acts';
 import { fitClip } from './people-fit';
 import { onLap } from './people-lap';
-import { prayerClip } from './people-prayer';
+import { prayerWork } from './people-prayer';
+import { Soon, soon } from '../systems/soon';
 import { ArmReach, TABLE_TOP } from './people-reach';
 import { SEAT, SeatFit } from './people-seat';
 import { parseSocks, withoutShoes } from './people-socks';
@@ -152,8 +153,8 @@ export interface PersonAsset {
   joints: Float32Array;
   /** Rigs using it; at zero the graphics memory is given back. */
   users: number;
-  /** The prayer of this body, made when somebody first prays. */
-  prayer?: Clip;
+  /** The prayer of this body, made a little in every picture or when somebody first prays. */
+  prayer?: Soon<Clip>;
   /** Acts whose hands meet a table or the mouth, bent for this body when first played. */
   acts?: Map<string, Clip>;
   /** Sitting with the hands on top of these clothes, made for the first who has this body. */
@@ -943,6 +944,7 @@ export class PersonRig {
     this.mesh = mesh;
     this.group.add(mesh);
     this.advance();
+    this.praying(asset);
     if (this.socksOn) this.change();
   }
 
@@ -996,11 +998,13 @@ export class PersonRig {
   }
 
   /** The prayer is made once per body and shared by everyone who has it. */
-  readonly prayer = (): Clip => {
-    const asset = this.asset!;
-    if (!asset.prayer) {
-      const { position, skinIndex, skinWeight } = asset.geometry.attributes;
-      asset.prayer = prayerClip(this.clips!.skeleton, {
+  readonly prayer = (): Clip => this.praying(this.asset!).get();
+
+  private praying(asset: PersonAsset): Soon<Clip> {
+    if (asset.prayer) return asset.prayer;
+    const { position, skinIndex, skinWeight } = asset.geometry.attributes;
+    const work = () =>
+      prayerWork(this.clips!.skeleton, {
         joints: asset.joints,
         surface: {
           position: position!.array,
@@ -1020,9 +1024,9 @@ export class PersonRig {
         hipDrop: this.hipDrop,
         tuck: this.tuck,
       });
-    }
+    asset.prayer = soon(new Soon(work, () => asset.users > 0));
     return asset.prayer;
-  };
+  }
 
   /** An act for this body on a seat this high; made once and shared like the prayer. */
   private readonly fit = ({ name, spec, clip }: Act): Clip => {

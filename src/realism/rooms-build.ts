@@ -155,10 +155,11 @@ export class Builder {
     }
     this.balusters.push(x, y, z, h, lamp, day);
   }
-  finish(): FloorModel {
+  *finish(): Generator<undefined, FloorModel> {
     const pieces: Piece[] = [];
     let triangles = 0;
     for (const [key, m] of this.meshes) {
+      yield;
       const geometry = m.geometry();
       if (!geometry) continue;
       const [part, material] = key.split('|') as [Part, string];
@@ -327,10 +328,15 @@ export function* buildFloor(
     floorOf(b, cell);
     if (cell.style.dome) domeCeiling(b, cell);
     else ceilingOf(b, cell);
-    for (const name of SIDES) sideOf(b, cell, cell.sides[name]);
+    for (const name of SIDES) {
+      yield;
+      sideOf(b, cell, cell.sides[name]);
+    }
+    yield;
     if (cell.kind === 'hall' && layout.grand) stairHallOf(b, cell);
     if (cell.kind === 'hall' && layout.curve?.floorId === floor.floorId)
       curvedStairOf(b, b.lights.get(cell)!);
+    yield;
     if (cell.kind === 'hall') receptionOf(b, cell);
     lockersOf(b, cell);
     for (const name of SIDES) picturesOf(b, cell, name);
@@ -340,6 +346,7 @@ export function* buildFloor(
   holesOf(b);
   const look = hallLook(b);
   if (look) structureOf(b, look);
+  yield;
   if (layout.voids.some((v) => v.floorId === floor.floorId)) {
     // Glass over the opening, or a plaster rosette with its chain.
     // Nothing hangs where the next floor is open as well.
@@ -351,12 +358,14 @@ export function* buildFloor(
       rosettesOf(b);
     if (ROOM_STYLES.structures[layout.buildingId]?.balcony) balconyOf(b);
   }
+  yield;
   if (b.stairs) stairsOf(b);
+  yield;
   railingsOf(b);
+  yield;
   cornerSign(b);
   linksOf(b);
-  yield;
-  return b.finish();
+  return yield* b.finish();
 }
 
 const openMask = (c: Cell) =>

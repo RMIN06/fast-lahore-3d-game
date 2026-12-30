@@ -446,7 +446,11 @@ interface Hand {
 }
 
 /** Build the prayer clip of one body; its `duration` is its last frame, see prayerFrame. */
-export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
+/** Its work in small pieces (src/systems/soon.ts): a picture must not wait for all of it. */
+export function* prayerWork(
+  skeleton: Skeleton59,
+  body: PrayerBody,
+): Generator<undefined, Clip> {
   const { names, parents } = skeleton;
   const bones = names.length;
   const id = (name: string) => names.indexOf(name);
@@ -515,6 +519,7 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
     }
   }
 
+  yield;
   const legs = (['l', 'r'] as const).map((side) => {
     const s = side === 'l' ? -1 : 1;
     const [hip, knee, ankle, ball] = [
@@ -581,6 +586,7 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
     bare = rest('calf_r'),
     cloth = bare.z - front(bare.y + 0.04, bare.x, 0.05, bare.z - 0.05 * size),
     kneeUp = Math.min(Math.max(cloth - 0.012, 0.046), 0.062) * size;
+  yield;
   // Where hands lie on the thighs: this share of the way to the hips, on top of the cloth.
   const LAP = 0.42;
   const thighAt = bare.clone().lerp(rest('thigh_r'), LAP);
@@ -593,6 +599,7 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
       0.13 * size,
     ) +
     0.034 * size;
+  yield;
   const foldAt = (body.female ? 1.27 : 1.1) * size;
   const belly = front(foldAt);
   // How heavy this body is: the belly in front of the hips, above a loose shirt.
@@ -600,6 +607,7 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
     Math.max((-front(pelvis0.y + 0.1 * size) / size - 0.17) / 0.07, 0),
     1,
   );
+  yield;
   const { prostrate, moves } = keysFor(body.female, bulk);
 
   const globals = names.map(() => new Quaternion());
@@ -989,6 +997,7 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
   let low = 60 * deg,
     high = 135 * deg;
   for (let n = 0; n < 24; n += 1) {
+    yield;
     prostrate.lean = (low + high) / 2;
     prostrate.neck = (faceDown - prostrate.lean - prostrate.bend) * 0.4;
     prostrate.head = prostrate.neck * 1.5;
@@ -1017,8 +1026,9 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
     ),
   );
   const q = new Quaternion();
-  moves.forEach((keys, m) => {
+  for (const [m, keys] of moves.entries())
     for (let f = 0; f < N; f += 1) {
+      yield;
       weights(keys.length, f / LAST, mix);
       let pose = solve(keys, mix);
       // On the way down the forehead does not go lower than where it comes to rest.
@@ -1063,7 +1073,6 @@ export function prayerClip(skeleton: Skeleton59, body: PrayerBody): Clip {
         (pose.pelvis.y - drop - ankle) / body.legScale + refDrop + refAnkle;
       pelvisTrack[o + 2] = pose.pelvis.z / body.legScale;
     }
-  });
   return {
     name: 'Pray',
     duration: FRAMES - 1,
