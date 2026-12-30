@@ -42,5 +42,9 @@ describe('campus map model', () => {
       ]),
     ).toHaveLength(2);
     expect(mapGoals(campus, [])).toEqual([]);
+    // Two names for one piece of ground are one mark.
+    const area = campus.areas.find((a) => a.polygon)!;
+    const twice = { ...campus, areas: [area, { ...area, id: 'same' }] };
+    expect(mapGoals(twice, [`area:${area.id}`, 'area:same'])).toHaveLength(1);
   });
 });

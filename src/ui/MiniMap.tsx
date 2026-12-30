@@ -24,7 +24,7 @@ import { loadedCampus } from '../world/campus';
 import type { GroundMap } from '../world/ground-map';
 import { interiorLayouts } from '../world/interiors';
 import { signLetter } from '../world/signs';
-import { mapBlocks, mapGoals } from './map-model';
+import { mapBlocks, mapGoals, onePin } from './map-model';
 import type { MapBlock } from './map-model';
 import {
   areaOf,
@@ -253,10 +253,10 @@ function useGoals(): readonly Vec2[] {
     () =>
       playing
         ? []
-        : [
+        : onePin([
             ...mapGoals(loadedCampus.campus, engine.hint()?.places ?? []),
             ...(led ? [[led[0], led[2]] as Vec2] : []),
-          ],
+          ]),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `rev` says that the engine has changed inside
     [rev, engine, led, playing],
   );

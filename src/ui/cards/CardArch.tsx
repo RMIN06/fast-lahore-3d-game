@@ -70,6 +70,8 @@ export function CardArch({
           strokeWidth="32"
         />
         <g clipPath="url(#cards-hole)">
+          {/* The evening sky until the picture is there. */}
+          <path d={FRAME} fill="url(#cards-sky)" />
           {scene ? (
             <image
               className="arch__back"
