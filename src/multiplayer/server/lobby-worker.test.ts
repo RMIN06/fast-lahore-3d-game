@@ -32,6 +32,7 @@ describe('the door of the lobby', () => {
     const good = { Origin: GAME, Upgrade: 'websocket' };
     expect(await ask('/lobby', good)).toEqual([200, 1]);
     expect(await ask('/lobby', good, 'off')).toEqual([503, 0]);
+    expect(await ask('/', {})).toEqual([200, 0]);
     expect(await ask('/room/KBCDF', good)).toEqual([404, 0]);
     expect(await ask('/lobby', { Origin: GAME })).toEqual([426, 0]);
     expect(await ask('/lobby', { Upgrade: 'websocket' })).toEqual([403, 0]);

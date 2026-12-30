@@ -1119,6 +1119,17 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Tasks bring points** (learning 20, exploring 30, the others 10), each one once until the campus is left. The amounts are a guess. **Jummah brings none and is not counted** in the progress of the day, and women do not see it on this page.
 - **A closed task can be reached:** the page sets the clock to the hour it opens (this changes to the fast day, because Lahore time cannot be moved).
 - **On a slow line** the letters and the first picture come before the program of the campus and all other pictures (`first-seen.ts`), but nothing waits longer than 6 seconds.
+
+## 30 December 2026: the way to friends
+
+- **One press makes a room** and puts the invite link into the clipboard; a link opens a card on which Enter joins. From the pause menu that is Esc, "Friends", Enter. Nobody is put into a room without that press, because friends see the name and the place.
+- **Friends have a colour** (by the number of the player, eight of them), the same in the list, in the talk and beside the name over the head. The list stands on the campus for five seconds when somebody comes or goes, and with Tab. Place and doing come from the positions that were sent anyway: the room server needs nothing new.
+- **Go there** puts you beside a friend, never on his spot, not while one of you is in a vehicle and not out of a game.
+- **Games are offered from anywhere** with one press in the panel. Whoever does not lead asks, and one Y of the leader offers it to all; before, the leader had to choose once more.
+- **News of friends** at the right edge: here, gone, line lost, back, leads, plays. A new place only after 7 seconds there and at most every 45 seconds for one friend (a guess).
+- **Names over heads** fade from 28 to 50 m and step back closer than 3 m, so that they do not cover a face.
+- **Lobby:** the sign "looks for players" (docs/LOBBY.md). Its protocol grew without a new number, because it has never been online. Invitations are now remembered in the connection: before, an answer that came after the server had slept was lost.
+- **The address `/`** of both servers answers 200, so that the browser log shows no error. For the rooms this counts from the next deployment; until then the old one works as before.
 ## Light, air and nights, second round — 2026-12-30
 
 - **The moon is not where the real one stands.** It crosses the north, because the real one is behind the fronts of the campus all night. Its light, the light from all sides and the exposure are chosen so that brick, paths and faces can be read; the sky itself is as dark as before.

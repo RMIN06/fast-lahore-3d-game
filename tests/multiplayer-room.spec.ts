@@ -12,7 +12,7 @@ import type {
   Sample,
   ServerMessage,
 } from '../src/multiplayer/protocol';
-import { waitForGame } from './helpers';
+import { toMenu, waitForGame } from './helpers';
 import {
   CLOUDFLARE,
   ROOMS,
@@ -236,6 +236,7 @@ test('only pages of the game, and only rooms', async () => {
     }).then((r) => r.status);
   expect(await get('new', 'https://example.com')).toBe(403);
   expect(await get('new', 'http://localhost:5173')).toBe(426);
+  expect(await get('', 'https://example.com')).toBe(200);
   expect(await get('room/abc', 'http://localhost:5173')).toBe(404);
 });
 
@@ -388,6 +389,7 @@ test('two games in one room, a way back after a loss, and no server', async ({
 
   // The own place also after loading the page again.
   await b.reload();
+  await toMenu(b);
   await b.getByRole('button', { name: 'Continue' }).click();
   await waitForGame(b);
   await enterRoom(b, 'Friend 2', code);
