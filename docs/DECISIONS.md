@@ -1244,3 +1244,11 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - A beard of the body goes when the picture has none. Under a cap or a helmet no hair is seen.
 - **Light:** the haze of a selfie, a tint of the sky and the shadow on one side are taken out, so that the light of the game is the only one. The card has a softer lamp on the player.
 - Points, depth and the outline of the hair are kept in this browser beside the picture. A picture from before is looked at once more. Nothing of it is sent.
+## Windows of the cars, and light things that fly (30 December 2026)
+
+- **The left windows were never broken.** Every car was drawn with cracked glass on its left side, because the shader got a 1 there from the start (`src/driving/model.ts`). Now glass is whole until something hits it.
+- **Light things give way** (owner's order of the same day; `src/driving/light.ts`): dustbins, traffic cones, plant pots with their plants, menu boards, the loose posts at the pool, the wheelbarrow and the chairs of the cafe. They are thrown by the speed and the direction of the hit, turn over, land and lie there, and can be hit again. The vehicle drives on with hardly less speed; no dent, no broken glass, nobody is hurt.
+- **Which boxes are such things** is told by their size, as with the poles: the boxes in `data/details/outdoor.json` have no names.
+- **Stone urns, tables, umbrellas, benches, cupboards, kerbs, walls and trees stay hard.** Slim poles keep their three hits.
+- **They stand again** after five minutes when nobody is near, at once with a new start and when a match clears the ground. A chair comes back as soon as somebody wants to sit on it.
+- **Friends see it without a word to the server:** every page throws what the vehicle of a friend touches there, as with the hedges. Somebody who joins later sees the things at their old places.
