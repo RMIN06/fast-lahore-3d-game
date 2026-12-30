@@ -77,6 +77,13 @@ export function mapFrame(
   return [left, top, Math.max(...xs) + pad - left, Math.max(...zs) + pad - top];
 }
 
+/** One pin where several goals fall on one spot ("Show the way" to a place of the task). */
+export function onePin(goals: readonly (readonly [number, number])[]): Vec2[] {
+  return [
+    ...new Map(goals.map(([x, z]): [string, Vec2] => [`${x}:${z}`, [x, z]])),
+  ].map(([, at]) => at);
+}
+
 /** Where the active task wants you to go ("space:C-1-CS1", "area:…", …), at most `most`. */
 export function mapGoals(
   campus: Campus,
@@ -99,5 +106,5 @@ export function mapGoals(
     }
     if (at) found.set(kind === 'space' ? `building:${building}` : place, at);
   }
-  return [...found.values()].slice(0, most);
+  return onePin([...found.values()]).slice(0, most);
 }

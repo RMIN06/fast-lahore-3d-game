@@ -495,8 +495,11 @@ input[type='range']::-moz-range-thumb {
   min-width: 170px;
   min-height: 46px;
   margin-top: 20px;
-  background: #33233f;
   font-size: 20px;
+}
+/* The way back is dark; the one button to press keeps its marigold. */
+.panel > button:last-child:not(.primary) {
+  background: #33233f;
 }
 @media (max-height: 600px) {
   .panel > button:last-child {
