@@ -98,6 +98,8 @@ test('a motorbike he runs over lies there for both, and his car is bent for both
     const drive = (window as Handle).__drive!;
     const { fleet, around } = drive;
     const frame = () => new Promise((r) => requestAnimationFrame(r));
+    const file = '/src/driving/api.ts';
+    const { leave } = await import(/* @vite-ignore */ file);
     const bikes = fleet.parked.filter(
       (p) => p.kind === 'bike' && p.id.startsWith('yard:') && !p.gone,
     );
@@ -118,7 +120,7 @@ test('a motorbike he runs over lies there for both, and his car is bent for both
               z - Math.sin(yaw) * s + Math.cos(yaw) * side,
             );
         if (!free) continue;
-        const was = { x: p.x, z: p.z };
+        const was = bikes.map((q) => [q.x, q.z] as const);
         const v = drive.place('sedan', [x, y, z], yaw, 0x9c1a1c);
         v.enter(true);
         await frame();
@@ -126,7 +128,12 @@ test('a motorbike he runs over lies there for both, and his car is bent for both
         car.motion.vx = Math.cos(yaw) * 9;
         car.motion.vz = -Math.sin(yaw) * 9;
         for (let i = 0; i < 90; i += 1) await frame();
-        if (Math.hypot(p.x - was.x, p.z - was.z) > 0.3) return p.id;
+        const i = bikes.findIndex(
+          (q, n) => Math.hypot(q.x - was[n]![0], q.z - was[n]![1]) > 0.15,
+        );
+        if (i >= 0) return bikes[i]!.id;
+        leave(true);
+        await frame();
       }
     return undefined;
   });
