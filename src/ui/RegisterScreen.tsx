@@ -14,6 +14,7 @@ import { LookPanel } from './LookPanel';
 import { usePictureStore } from '../state/picture-store';
 import { PICTURE_TYPES } from '../systems/own-picture';
 import { pixelsOf, readLook, takeAfter } from '../systems/look-from-picture';
+import type { Reading } from '../systems/look-from-picture';
 import { GateScene } from './title/GateScene';
 import { useSheet } from './title/stage';
 import { useArrival, useFarewell } from './title/travel';
@@ -33,6 +34,7 @@ export function RegisterScreen() {
   const [handed, setHanded] = useState(false);
   // The figure takes after the picture, also after one that was kept from another day.
   const picture = usePictureStore((s) => s.picture);
+  const taken = useRef<Reading>(undefined);
   useEffect(() => {
     if (!picture) return;
     let live = true;
@@ -41,7 +43,10 @@ export function RegisterScreen() {
       .then((seen) => {
         if (!live) return;
         usePictureStore.setState({ faceless: !seen });
-        if (seen) setAvatar((now) => takeAfter(now, seen));
+        if (!seen) return;
+        const before = taken.current;
+        taken.current = seen;
+        setAvatar((now) => takeAfter(now, seen, before));
       });
     return () => {
       live = false;

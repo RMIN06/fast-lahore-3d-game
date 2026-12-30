@@ -93,6 +93,11 @@ describe('a look from a picture', () => {
       wear: { tone: seen.tone, glasses: false },
     });
     expect(man.skinTone).toBe(SKIN_TONES[3]);
+    // A shirt chosen by hand stays, one from an earlier picture does not.
+    const own = { ...DEFAULT_AVATAR, outfitColor: '#a3142e' };
+    expect(takeAfter(own, seen).outfitColor).toBe('#a3142e');
+    const next = { ...seen, shirt: '#1d4a36' };
+    expect(takeAfter(man, next, seen).outfitColor).toBe('#1d4a36');
     const woman = takeAfter(
       { ...DEFAULT_AVATAR, body: 'female', hair: 'tied' },
       seen,

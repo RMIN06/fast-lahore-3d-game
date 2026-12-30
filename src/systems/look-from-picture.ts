@@ -1,4 +1,4 @@
-import { SKIN_TONES } from './save';
+import { DEFAULT_AVATAR, SKIN_TONES } from './save';
 import type { Avatar } from './save';
 import { rgbToHsv, toHex, toRgb } from './wardrobe';
 import type { Rgb, Wear } from './wardrobe';
@@ -297,12 +297,20 @@ export function readLook(p: Pixels): Reading | undefined {
 }
 
 /** The look with what the picture says; what it does not say stays as it was. */
-export function takeAfter(avatar: Avatar, seen: Reading): Avatar {
+export function takeAfter(
+  avatar: Avatar,
+  seen: Reading,
+  before?: Reading,
+): Avatar {
   const far = (tone: string) =>
     Math.abs(light(toRgb(tone)) - light(toRgb(seen.tone)));
   const skinTone = SKIN_TONES.reduce((a, b) => (far(b) < far(a) ? b : a));
   const wear: Wear = { ...avatar.wear, tone: seen.tone };
-  const outfitColor = seen.shirt ?? avatar.outfitColor;
+  // A colour chosen by hand stays; that of an earlier picture goes with it.
+  const free = [DEFAULT_AVATAR.outfitColor, before?.shirt].includes(
+    avatar.outfitColor,
+  );
+  const outfitColor = (free && seen.shirt) || avatar.outfitColor;
   if (avatar.body === 'female')
     return { ...avatar, skinTone, outfitColor, wear };
   const hair = seen.long ? 'tied' : seen.beard ? 'long' : 'short';
