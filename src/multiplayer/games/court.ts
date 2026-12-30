@@ -34,3 +34,22 @@ export function courtOf(
       : (ids.find(here) ?? match.host),
   };
 }
+
+type Score = Readonly<Record<string, number>>;
+/**
+ * The result of two teams from your own side: only so the card after the game
+ * knows whether you have won. Who looked on has neither won nor lost.
+ */
+export function ownScore(
+  score: Score,
+  match: Pick<Match, 'teams' | 'sides'> | undefined,
+  you: string | undefined,
+): Score {
+  if (match?.sides !== 'two') return score;
+  const { a, b, you: own, them, ...rest } = score;
+  const team = match.teams.findIndex((t) => on([t, []], you));
+  if (team < 0) return rest;
+  if (own !== undefined && them !== undefined) return score;
+  if (a === undefined || b === undefined) return score;
+  return { you: team ? b : a, them: team ? a : b, ...rest };
+}

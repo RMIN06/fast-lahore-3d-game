@@ -179,3 +179,54 @@ test('who watches may come in as long as there is a place', () => {
   hear({ t: 'match', match: { ...match(1), game: 'basketball' } });
   expect(mayComeIn()).toBe(false);
 });
+
+test('once more also in games where nobody can come in, and where all play for themselves', () => {
+  const quiz: Match = {
+    ...match(1),
+    game: 'quiz',
+    mode: 'quick',
+    sides: 'each',
+    teams: [[{ id: 'p1' }, { id: 'p2' }], []],
+    captains: [null, null],
+  };
+  enter('p1', quiz);
+  ended(quiz);
+  hear({ t: 'match' });
+  useAgainStore.setState({ more: ['p2'] });
+  onceMore();
+  expect(sent('offer')[0]).toMatchObject({ game: 'quiz', sides: 'each' });
+  const says = (joined: string[]) =>
+    hear({
+      t: 'offer',
+      offer: {
+        id: 2,
+        game: 'quiz',
+        mode: 'quick',
+        sides: 'each',
+        joined,
+        declined: [],
+        most: 8,
+        teams: [[], []],
+        captains: [null, null],
+        left: 40_000,
+      },
+    });
+  says(['p1']);
+  expect(sent('begin')).toHaveLength(0);
+  // The third friend was not in it: nobody waits for him.
+  says(['p1', 'p2']);
+  expect(sent('begin')).toHaveLength(1);
+  expect(sent('teams')).toHaveLength(0);
+  hear({ t: 'match', match: { ...quiz, id: 2 } });
+  expect(again().on).toBe(false);
+});
+
+test('two courts: no key for one more match, the others may still play', () => {
+  const two = { ...match(1), second: match(1).teams } as Match;
+  enter('p1', two);
+  ended(two);
+  hear({ t: 'match' });
+  useAgainStore.setState({ more: ['p2'] });
+  onceMore();
+  expect(kinds()).toEqual([]);
+});

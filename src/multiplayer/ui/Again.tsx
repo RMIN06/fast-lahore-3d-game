@@ -86,7 +86,8 @@ export function AgainLine({ keys }: { keys: boolean }) {
       </span>
       {!said && (
         <button onClick={onceMore}>
-          <kbd>R</kbd> Same teams again
+          <kbd>R</kbd>{' '}
+          {ended?.sides === 'each' ? 'All of us again' : 'Same teams again'}
         </button>
       )}
     </div>
