@@ -34,6 +34,7 @@ import {
 } from '../state/weather-store';
 import { useWorldStore } from '../state/world-store';
 import { air, installHaze, makeSky } from '../realism/atmosphere';
+import { breeze } from '../realism/people-cloth';
 import { sharedMaterial } from '../realism/world';
 
 // Time of day: sky, sun or moon with shadows, haze, reflections and exposure,
@@ -42,6 +43,8 @@ import { sharedMaterial } from '../realism/world';
 installHaze();
 
 const SHADOW_EXTENT = 55;
+/** Share of the wind that is left between the buildings, as high as a hem. */
+const LOW_WIND = 0.4;
 /** How far a wind of 1 m/s moves the clouds, in cloud widths per second. */
 const DRIFT = 0.0011;
 /**
@@ -98,7 +101,19 @@ export function Environment() {
     const generator = new PMREMGenerator(gl);
     const room = new Scene();
     // Single stars are too small for a picture that is only light.
-    room.add(makeSky(false));
+    const light = makeSky(false);
+    room.add(light);
+    // three.js throws its shader for the empty background away after every picture and builds it anew
+    // for the next: a stop of a tenth of a second, every few minutes of the day. Counted once more, it stays.
+    let kept = false;
+    light.onBeforeRender = () => {
+      const shader = gl.info.programs?.find(
+        (p) => p.name === 'PMREM.Background',
+      );
+      if (kept || !shader) return;
+      kept = true;
+      shader.usedTimes += 1;
+    };
     let image: WebGLRenderTarget | undefined;
     return {
       refresh() {
@@ -145,6 +160,9 @@ export function Environment() {
     const w = weatherLook;
     air.uCloud.value.x -= w.wind[0] * DRIFT * Math.min(delta, 0.25);
     air.uCloud.value.y -= w.wind[1] * DRIFT * Math.min(delta, 0.25);
+    // What stirs the clothes: less near the ground, nothing while one is indoors.
+    breeze.x = w.wind[0] * LOW_WIND * air.uRain.value.w;
+    breeze.z = w.wind[1] * LOW_WIND * air.uRain.value.w;
     s.publish += delta;
     if (s.publish >= 0.25) {
       s.publish = 0;
@@ -190,23 +208,28 @@ export function Environment() {
       fog.density = Math.max(l.haze, 1.9 / quality.viewDistance);
       gl.toneMappingExposure = l.exposure;
       // A blue sky gives less light than a white one; walls and ground throw the rest into the shade.
-      scene.environmentIntensity = 0.75 + (0.55 + 0.45 * l.soft) * l.day;
+      scene.environmentIntensity = 0.75 + (0.75 + 0.25 * l.soft) * l.day;
       const lamp = sharedMaterial('lamp', 4);
       lamp.emissive.copy(LAMP_COLOR);
       lamp.emissiveIntensity = 0.1 + 2.3 * l.lamps;
       const lit = sharedMaterial('glass_lit', 4);
       lit.emissive.setRGB(1, 0.6, 0.26);
-      lit.emissiveIntensity = 0.6 * l.lamps;
+      lit.emissiveIntensity = 1.35 * l.lamps;
+      const late = sharedMaterial('glass', 4);
+      late.emissive.copy(lit.emissive);
+      late.emissiveIntensity = 1.1 * l.lamps;
       if (hemisphere.current) {
         // A little fill so shade never goes black; rooms bring their own light.
         // By day it is mostly light thrown back by walls and ground: hardly blue.
         const [r, g, b] = l.middle,
           grey = 0.21 * r + 0.72 * g + 0.07 * b,
           k = 0.6 * l.day;
+        // At night it is the glow of the haze and the city. Rooms have their own light then.
+        const [ar, ag, ab] = inside ? [0, 0, 0] : l.around;
         hemisphere.current.color.setRGB(
-          r + (grey * 1.05 - r) * k,
-          g + (grey - g) * k,
-          b + (grey * 0.92 - b) * k,
+          r + (grey * 1.05 - r) * k + ar,
+          g + (grey - g) * k + ag,
+          b + (grey * 0.92 - b) * k + ab,
         );
         hemisphere.current.groundColor.setRGB(0.2, 0.17, 0.13);
         s.fill = inside
@@ -224,9 +247,10 @@ export function Environment() {
         s.shade = quality.shadows
           ? Math.min(1, Math.max(0, (l.strength - 0.05) * 10))
           : 0;
-        // Moonlight comes from the whole bright sky around the moon as well: its shadows are never black.
+        // Moonlight and hazy sunlight come from the bright sky around them as well: their shadows are never black.
         sun.current.shadow.intensity =
-          s.shade * (0.62 + 0.38 * Math.min(1, Math.max(0, l.strength - 0.6)));
+          s.shade *
+          (0.7 + 0.2 * l.day * Math.min(1, Math.max(0, l.strength - 0.6)));
       }
       const moved = Math.abs(skyMinutes() - s.reflected);
       s.since += 1;

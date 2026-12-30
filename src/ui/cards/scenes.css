@@ -1,0 +1,511 @@
+/* The movements inside the arch of a card (drawn.tsx). Only transform and opacity. */
+.sc-sun {
+  animation: sc-glow 5s ease-in-out infinite alternate;
+  transform-origin: 118px 330px;
+}
+@keyframes sc-glow {
+  to {
+    transform: scale(1.07);
+  }
+}
+.sc-cloud {
+  animation: sc-drift 16s ease-in-out infinite alternate;
+}
+.sc-cloud--late {
+  animation-duration: 23s;
+  animation-direction: alternate-reverse;
+}
+@keyframes sc-drift {
+  from {
+    transform: translateX(-26px);
+  }
+  to {
+    transform: translateX(30px);
+  }
+}
+
+/* Basketball: up from below, over the ring and through. */
+.sc-hoop-ball {
+  animation: sc-shot 2.6s infinite;
+}
+@keyframes sc-shot {
+  0% {
+    transform: translate(20px, 640px) scale(1.5);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.5, 1);
+  }
+  36% {
+    transform: translate(166px, 96px) scale(1.06);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5);
+  }
+  50% {
+    transform: translate(211px, 240px);
+    animation-timing-function: cubic-bezier(0.3, 0.3, 0.8, 0.7);
+  }
+  72%,
+  100% {
+    transform: translate(214px, 720px);
+  }
+}
+.sc-net {
+  transform-origin: 211px 246px;
+  animation: sc-swish 2.6s infinite;
+}
+@keyframes sc-swish {
+  0%,
+  49%,
+  78%,
+  100% {
+    transform: none;
+  }
+  55% {
+    transform: scale(1.1, 1.24);
+  }
+  63% {
+    transform: scale(0.92, 0.84);
+  }
+  70% {
+    transform: scale(1.03, 1.06);
+  }
+}
+
+/* Badminton: the racket meets the shuttle, and away it goes. */
+.sc-racket {
+  animation: sc-swing 2.4s infinite;
+}
+@keyframes sc-swing {
+  0%,
+  100% {
+    transform: translate(232px, 350px) rotate(26deg);
+  }
+  30% {
+    transform: translate(244px, 362px) rotate(40deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6);
+  }
+  42% {
+    transform: translate(196px, 326px) rotate(2deg);
+    animation-timing-function: ease-out;
+  }
+  56% {
+    transform: translate(176px, 346px) rotate(-14deg);
+    animation-timing-function: ease-in-out;
+  }
+}
+.sc-shuttle {
+  animation: sc-flies 2.4s infinite;
+}
+@keyframes sc-flies {
+  0% {
+    transform: translate(-50px, 90px) rotate(-130deg);
+    animation-timing-function: cubic-bezier(0.3, 0.4, 0.8, 0.8);
+  }
+  41% {
+    transform: translate(160px, 250px) rotate(-60deg);
+    animation-timing-function: cubic-bezier(0.1, 0.6, 0.5, 1);
+  }
+  84%,
+  100% {
+    transform: translate(-60px, 20px) rotate(120deg) scale(0.7);
+  }
+}
+
+/* Table tennis: near, far, near. */
+.sc-pong {
+  animation: sc-pong 1.7s infinite;
+}
+@keyframes sc-pong {
+  0%,
+  100% {
+    transform: translate(222px, 430px) scale(1.25);
+    animation-timing-function: cubic-bezier(0.2, 0.5, 0.6, 1);
+  }
+  17% {
+    transform: translate(196px, 330px);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.9, 0.6);
+  }
+  33% {
+    transform: translate(166px, 404px) scale(0.8);
+    animation-timing-function: cubic-bezier(0.1, 0.5, 0.6, 1);
+  }
+  48% {
+    transform: translate(140px, 306px) scale(0.75);
+    animation-timing-function: cubic-bezier(0.2, 0.5, 0.6, 1);
+  }
+  66% {
+    transform: translate(176px, 262px) scale(0.85);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.9, 0.6);
+  }
+  85% {
+    transform: translate(214px, 506px) scale(1.2);
+    animation-timing-function: cubic-bezier(0.1, 0.5, 0.6, 1);
+  }
+}
+.sc-bat-near,
+.sc-bat-far {
+  animation: sc-taps 1.7s infinite;
+}
+.sc-bat-far {
+  animation-delay: 0.82s;
+}
+@keyframes sc-taps {
+  0%,
+  100% {
+    transform: translate(-14px, -12px) rotate(-14deg);
+  }
+  30%,
+  70% {
+    transform: none;
+  }
+  88% {
+    transform: translate(10px, 8px) rotate(9deg);
+  }
+}
+
+/* Chess: the knight thinks, jumps and lands. */
+.sc-knight {
+  animation: sc-jump 3.6s infinite;
+}
+@keyframes sc-jump {
+  0%,
+  40%,
+  100% {
+    transform: translate(118px, 392px);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1);
+  }
+  52% {
+    transform: translate(134px, 318px) rotate(-7deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  60%,
+  88% {
+    transform: translate(150px, 414px) scale(1.06);
+    animation-timing-function: ease-in-out;
+  }
+  63% {
+    transform: translate(150px, 418px) scale(1.09, 1.02);
+  }
+}
+
+/* Carrom: one stroke, and the queen is on her way. */
+.sc-striker {
+  animation: sc-strike 3.2s infinite;
+}
+@keyframes sc-strike {
+  0%,
+  22% {
+    transform: translate(0, 99px);
+    animation-timing-function: linear;
+  }
+  28% {
+    transform: translate(0, 36px);
+    animation-timing-function: cubic-bezier(0.1, 0.7, 0.5, 1);
+  }
+  52%,
+  90% {
+    transform: translate(6px, 58px);
+    opacity: 1;
+  }
+  96% {
+    transform: translate(6px, 58px);
+    opacity: 0;
+  }
+  97% {
+    transform: translate(0, 99px);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(0, 99px);
+  }
+}
+.sc-queen {
+  animation: sc-queen 3.2s infinite;
+}
+@keyframes sc-queen {
+  0%,
+  28% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.1, 0.6, 0.5, 1);
+  }
+  56% {
+    transform: translate(127px, -127px);
+    opacity: 1;
+  }
+  60%,
+  92% {
+    transform: translate(127px, -127px) scale(0.3);
+    opacity: 0;
+  }
+  93% {
+    transform: none;
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+  }
+}
+.sc-coin-a,
+.sc-coin-b {
+  --to: translate(46px, -34px);
+  animation: sc-coin 3.2s infinite;
+}
+.sc-coin-b {
+  --to: translate(-54px, -40px);
+}
+@keyframes sc-coin {
+  0%,
+  29% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.1, 0.7, 0.4, 1);
+  }
+  56%,
+  86% {
+    transform: var(--to);
+  }
+  97%,
+  100% {
+    transform: none;
+  }
+}
+
+/* Chai: the kettle tips, the cup fills, the other one steams. */
+.sc-kettle {
+  animation: sc-tips 4.4s ease-in-out infinite;
+}
+@keyframes sc-tips {
+  0%,
+  100% {
+    transform: translate(246px, 262px);
+  }
+  22%,
+  72% {
+    transform: translate(234px, 254px) rotate(-19deg);
+  }
+}
+.sc-pour {
+  fill: none;
+  stroke: #c98a4b;
+  stroke-width: 9px;
+  stroke-linecap: round;
+  animation: sc-pours 4.4s linear infinite;
+}
+@keyframes sc-pours {
+  0%,
+  20%,
+  74%,
+  100% {
+    opacity: 0;
+  }
+  24%,
+  70% {
+    opacity: 1;
+  }
+}
+.sc-tea {
+  animation: sc-ripple 0.5s ease-in-out infinite alternate;
+}
+@keyframes sc-ripple {
+  to {
+    transform: translateY(-3px);
+  }
+}
+.sc-steam path {
+  animation: sc-steam 2.6s ease-in-out infinite;
+}
+.sc-steam path + path {
+  animation-delay: -1.2s;
+}
+@keyframes sc-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  40% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-26px);
+  }
+}
+
+/* The yard: one rolls back, and the red one is out. */
+.sc-blocks {
+  animation: sc-rolls-back 4s infinite;
+}
+@keyframes sc-rolls-back {
+  0%,
+  12% {
+    transform: translate(226px, 274px);
+    animation-timing-function: ease-in-out;
+  }
+  34%,
+  84% {
+    transform: translate(226px, 440px);
+    animation-timing-function: ease-in-out;
+  }
+  98%,
+  100% {
+    transform: translate(226px, 274px);
+  }
+}
+.sc-free {
+  animation: sc-gets-out 4s infinite;
+}
+@keyframes sc-gets-out {
+  0%,
+  36% {
+    transform: translate(142px, 274px);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.6);
+  }
+  62%,
+  84% {
+    transform: translate(470px, 274px);
+    opacity: 1;
+  }
+  85% {
+    transform: translate(142px, 274px);
+    opacity: 0;
+  }
+  96%,
+  100% {
+    transform: translate(142px, 274px);
+    opacity: 1;
+  }
+}
+
+/* Tape ball: it bounces once and takes the upper bricks. */
+.sc-tape-ball {
+  animation: sc-bounces 2.6s infinite;
+}
+@keyframes sc-bounces {
+  0% {
+    transform: translate(-40px, 300px);
+    animation-timing-function: cubic-bezier(0.4, 0.2, 0.9, 0.7);
+  }
+  22% {
+    transform: translate(96px, 552px) rotate(200deg) scale(1.08, 0.9);
+    animation-timing-function: cubic-bezier(0.1, 0.4, 0.7, 0.9);
+  }
+  36% {
+    transform: translate(178px, 412px) rotate(330deg);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.6, 1);
+  }
+  66%,
+  100% {
+    transform: translate(-60px, 470px) rotate(-120deg);
+  }
+}
+.sc-brick-a,
+.sc-brick-b {
+  --to: translate(64px, 140px) rotate(48deg);
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: sc-falls 2.6s infinite;
+}
+.sc-brick-b {
+  --to: translate(96px, -70px) rotate(-64deg);
+}
+@keyframes sc-falls {
+  0%,
+  35% {
+    transform: none;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.1, 0.5, 0.6, 1);
+  }
+  60% {
+    transform: var(--to);
+    opacity: 1;
+  }
+  72%,
+  82% {
+    transform: var(--to);
+    opacity: 0;
+  }
+  83% {
+    transform: none;
+    opacity: 0;
+  }
+  92%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* Kites: they pull at the string. */
+.sc-kite-near {
+  animation: sc-sways 5.2s ease-in-out infinite alternate;
+}
+.sc-kite-far {
+  animation: sc-sways-far 4.1s ease-in-out infinite alternate;
+}
+@keyframes sc-sways {
+  0% {
+    transform: translate(186px, 268px) rotate(-14deg);
+  }
+  45% {
+    transform: translate(226px, 226px) rotate(12deg);
+  }
+  100% {
+    transform: translate(196px, 252px) rotate(-3deg);
+  }
+}
+@keyframes sc-sways-far {
+  0% {
+    transform: translate(94px, 172px) rotate(16deg);
+  }
+  60% {
+    transform: translate(66px, 144px) rotate(-10deg);
+  }
+  100% {
+    transform: translate(86px, 160px) rotate(6deg);
+  }
+}
+
+/* Two hands, and neither gives way. */
+.sc-arms {
+  transform-origin: 180px 482px;
+  animation: sc-strains 3.4s ease-in-out infinite;
+}
+@keyframes sc-strains {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  22% {
+    transform: rotate(5deg);
+  }
+  30% {
+    transform: rotate(4deg);
+  }
+  38% {
+    transform: rotate(6deg);
+  }
+  64% {
+    transform: rotate(-9deg);
+  }
+  72% {
+    transform: rotate(-7deg);
+  }
+  80% {
+    transform: rotate(-9deg);
+  }
+}
+
+/* A photograph moves slowly, as if one turned the head. */
+.sc-photo {
+  animation: sc-looks 14s ease-in-out infinite alternate;
+}
+@keyframes sc-looks {
+  from {
+    transform: translateX(-120px);
+  }
+  to {
+    transform: translateX(120px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cards-arch * {
+    animation-play-state: paused !important;
+    animation-delay: -0.45s !important;
+  }
+}

@@ -62,6 +62,8 @@ const LOAD_DISTANCE = 40;
 const UNLOAD_DISTANCE = 70;
 /** The floor behind a passage is built when the player comes this close to it (m). */
 const LINK_DISTANCE = 16;
+/** A hall that is not finished when the player is this close to its door is finished at once (m). */
+const BUILT_AT = 10;
 const CONFIDENCE: Record<Confidence, string> = {
   measured: '#7fd6ab',
   traced: '#82bbec',
@@ -395,11 +397,17 @@ export function Interiors() {
         next?.link.far.buildingId === l.buildingId
           ? { floorId: next.link.far.floorId, whole }
           : undefined;
-      view.update(eye, inside || Boolean(terrace), through);
+      view.update(
+        eye,
+        inside || Boolean(terrace),
+        through,
+        near < BUILT_AT || Boolean(through),
+      );
       const seen =
         inside ||
         Boolean(terrace) ||
         (outsideShows.now &&
+          view.ready &&
           seesHall(sight.doors.get(l.buildingId)!, eye, sight.view));
       view.group.visible = seen || Boolean(through);
       setHallSeen(

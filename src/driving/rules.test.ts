@@ -89,7 +89,38 @@ describe('driving', () => {
     }
     expect(bike.lean).toBeLessThan(-0.1);
     expect(car.lean).toBeGreaterThan(0.01);
-    expect(Math.abs(bike.lean)).toBeLessThan(0.8);
+    expect(Math.abs(bike.lean)).toBeLessThan(0.45);
+  });
+  test('a motorbike goes softly from side to side and never snaps', () => {
+    const env = plain(),
+      m = at('bike', env);
+    drive(m, { gas: 1 }, 2.5, env);
+    let before = m.lean,
+      fast = 0,
+      jump = 0,
+      speed = 0,
+      most = 0;
+    for (let i = 0; i < 360; i += 1) {
+      m.step(
+        1 / 60,
+        { ...no, gas: 0.7, steer: Math.floor(i / 60) % 2 ? 1 : -1 },
+        env,
+      );
+      const now = (m.lean - before) * 60;
+      fast = Math.max(fast, Math.abs(now));
+      jump = Math.max(jump, Math.abs(now - speed));
+      most = Math.max(most, Math.abs(m.lean));
+      speed = now;
+      before = m.lean;
+    }
+    // At most 60 degrees in a second, and no jerk at the turn.
+    expect(fast).toBeLessThan(1.05);
+    expect(jump).toBeLessThan(0.35);
+    expect(most).toBeLessThan(0.45);
+    // It still leans enough to be seen.
+    expect(most).toBeGreaterThan(0.2);
+    drive(m, { gas: 0.4 }, 1.5, env);
+    expect(Math.abs(m.lean)).toBeLessThan(0.03);
   });
   test('the handbrake makes the back slide', () => {
     const env = plain(),

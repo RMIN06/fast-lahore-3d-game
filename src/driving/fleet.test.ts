@@ -175,6 +175,29 @@ describe('the vehicles of the campus', () => {
       }
   });
 
+  test('one that has driven home leaves a free place, and comes back to it', () => {
+    const p = fleet.parked.find(
+      (q) => q.kind === 'hatch' && q.y > -1 && !q.gone,
+    )!;
+    const { bodies } = fleet.boxes();
+    expect(blocked(p)).toBe(true);
+    fleet.sendAway(p);
+    fleet.fresh();
+    expect(gone.at(-1)).toBe(p.field);
+    expect(blocked(p)).toBe(false);
+    // Somebody parks there meanwhile.
+    expect(fleet.placeFree(p)).toBe(true);
+    const v = fleet.add('sedan', p, 0xffffff);
+    expect(fleet.placeFree(p)).toBe(false);
+    fleet.remove(v);
+    fleet.back(p.id);
+    fleet.fresh();
+    expect(here.at(-1)).toBe(p.field);
+    expect(blocked(p)).toBe(true);
+    expect(p.gone || p.away).toBe(false);
+    expect(fleet.boxes().bodies).toBe(bodies);
+  });
+
   test('a car taken and left during a game is no leak, one of the game is', () => {
     const runner = new MiniGameRunner(
       () => world,

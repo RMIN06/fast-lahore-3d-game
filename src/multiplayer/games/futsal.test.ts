@@ -1,5 +1,5 @@
 import { Group, PerspectiveCamera } from 'three';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import campusJson from '../../../data/campus.json';
 import outdoor from '../../../data/details/outdoor.json';
 import { resume } from '../../minigames/futsal/rules';
@@ -727,6 +727,40 @@ describe('one pitch, several computers', () => {
     expect(g['calling'](g.men[own(third!).n]!)).toBe(false);
   });
 
+  test('a quick call is heard by all, and "Pass!" by the men of the computer as well', () => {
+    const r = room(4);
+    r.run(2);
+    const [host, , third] = r.list;
+    third!.game['calls'].press('ball');
+    r.run(0.3);
+    for (const f of r.list) {
+      const man = f.game.men[own(third!).n]!;
+      expect(f.game['calls'].of(man), f.id).toBe('Pass!');
+    }
+    expect(host!.game['calling'](host!.game.men[own(third!).n]!)).toBe(true);
+  });
+
+  test('a friend comes in: the next match goes on with score, half and clock', () => {
+    const before = room(2);
+    before.run(8, (dt) => before.list.forEach((f) => chase(f, dt)));
+    const g = before.list[0]!.game;
+    g.match.score = [3, 1];
+    g.match.half = 2;
+    g.match.phase = 'play';
+    // Nobody is interrupted while the ball is in play.
+    expect(g.carriesOn(false)).toBeUndefined();
+    const kept = g.carriesOn(true) as { clock: number };
+    // Only the leader needs to know it.
+    const r = room(3);
+    r.enter('p1', { kept });
+    r.run(3);
+    for (const f of r.list) {
+      expect(f.game.match.score).toEqual([3, 1]);
+      expect(f.game.match.half).toBe(2);
+      expect(Math.abs(f.game.match.clock - kept.clock)).toBeLessThan(4);
+    }
+  });
+
   test('half-time and the end are told on every screen, a draw brings the golden goal', () => {
     const r = room(2);
     r.run(3);
@@ -833,6 +867,10 @@ describe('one pitch, several computers', () => {
 
   for (const view of ['side', 'behind'] as const)
     test(`${view}: nobody on the screen of a guest jumps, and what friends do is seen`, () => {
+      // Breath and commentary take chance from here: the same match every time.
+      const chance = vi
+        .spyOn(Math, 'random')
+        .mockImplementation(rng(Number(process.env.CHANCE ?? 5)));
       const r = room(4, { lag: 0.08, uneven: 0.07, fps: 60, view });
       const [host, guest] = r.list;
       const { game } = guest!;
@@ -896,6 +934,7 @@ describe('one pitch, several computers', () => {
       console.log(
         `${view}: men at most ${most.toFixed(1)} m/s, 99.5% under ${nearly.toFixed(1)}, ball ${quickest.toFixed(0)} m/s, ${did.size} motions, not seen: ${[...did].filter((d) => !saw.has(d)).join()}`,
       );
+      chance.mockRestore();
       expect(nearly).toBeLessThan(SPRINT * 1.05);
       // Slides and jumps at the ball are quicker than a sprint.
       expect(most).toBeLessThan(view === 'side' ? SPRINT * 1.15 : FAST * 1.02);
@@ -903,6 +942,34 @@ describe('one pitch, several computers', () => {
       expect(did.size).toBeGreaterThan(10);
       expect([...did].filter((d) => !saw.has(d))).toEqual([]);
     });
+
+  test('a keeper has caught your shot: the ball stays in his hands, wherever the leader has it', () => {
+    const r = room(2, { mode: '5v5' });
+    r.run(3);
+    const [host, guest] = r.list as [Friend, Friend];
+    resume(host.game.match);
+    const keeper = host.game.men.find((m) => m.keeper && m.team === 0)!;
+    host.game['owner'] = undefined;
+    host.game['holder'] = keeper;
+    host.game['holding'] = 5;
+    r.run(0.6);
+    const g = guest.game;
+    expect(g['holder']?.n).toBe(keeper.n);
+    expect(g['inHand']?.n).toBe(keeper.n);
+    // Your own kick still counts here, and on this screen he stands elsewhere.
+    g['ownUntil'] = g['time'] + 1;
+    const mark = g['ballTrack'].newest!;
+    mark.x += 3.2;
+    const before = shown(guest).clone();
+    const h = [0, 0, -1, keeper.n, -1, 0, 0, 0];
+    g['learnBall']({ h } as unknown as Parameters<(typeof g)['learnBall']>[0]);
+    let most = 0;
+    for (let i = 0; i < 6; i += 1) {
+      g.update(1 / 60);
+      most = Math.max(most, shown(guest).distanceTo(before));
+    }
+    expect(most).toBeLessThan(0.6);
+  });
 
   test('V: the other camera for yourself alone, and play goes on', () => {
     const r = room(2, { view: 'side' });

@@ -1,4 +1,5 @@
 import {
+  BufferGeometry,
   Euler,
   Matrix4,
   Mesh,
@@ -6,7 +7,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import type { BufferGeometry, Object3D } from 'three';
+import type { Object3D } from 'three';
 import type { HeldSpec } from '../acts/types';
 import type { PersonRig } from '../people';
 import { CAFE_HELD } from './cafe';
@@ -61,6 +62,23 @@ interface Kind {
   used: number;
 }
 
+const heldSurface = () =>
+  new MeshStandardMaterial({
+    name: 'held',
+    vertexColors: true,
+    roughness: 0.7,
+  });
+
+/**
+ * Has the shader of everything in a hand, before anybody holds something: without it
+ * the first cup in sight stopped the game for more than a second.
+ */
+export const heldSample = (): Mesh => {
+  const mesh = new Mesh(new BufferGeometry(), heldSurface());
+  mesh.receiveShadow = true;
+  return mesh;
+};
+
 /**
  * Every thing is a small mesh of its own. Instances would save calls, but their
  * places are a buffer that must be written while the graphics chip still reads
@@ -69,11 +87,7 @@ interface Kind {
  */
 export class HeldThings {
   private readonly kinds = new Map<HeldName, Kind>();
-  private readonly material = new MeshStandardMaterial({
-    name: 'held',
-    vertexColors: true,
-    roughness: 0.7,
-  });
+  private readonly material = heldSurface();
   private readonly at = new Matrix4();
 
   constructor(private readonly parent: Object3D) {}

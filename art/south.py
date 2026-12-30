@@ -305,6 +305,22 @@ for e in D["zigzag_walks"]["list"]:
     zigzag_walk(*(W(p) for p in e["joint"]), e["grey"], e["red"], D["zigzag_walks"]["y"])
 
 
+def drain(a, b, w, step, y):
+    """Rain channel with a steel grate: a dark bed, a frame on both sides and flat bars across."""
+    d = (b - a).normalized()
+    n = Vector((-d.y, d.x)) * w / 2
+    flat("rubber", [a - n, b - n, b + n, a + n], y)
+    for s in (-1, 1):
+        flat("galv", [a + n * s * 1.18, b + n * s * 1.18, b + n * s, a + n * s], y + 0.004)
+    for i in range(int((b - a).length / step)):
+        p, q = a + d * i * step, a + d * (i + 0.45) * step
+        flat("galv", [p - n, q - n, q + n, p + n], y + 0.004)
+
+
+for line in D["drains"]["uv"]:
+    drain(*(W(p) for p in line), D["drains"]["w"], D["drains"]["bar"], D["pavers"]["y"] + 0.02)
+
+
 def kerb(a, b, painted=False):
     a, b = Vector(a), Vector(b)
     w, top = D["kerbs"]["w"], D["kerbs"]["top"]

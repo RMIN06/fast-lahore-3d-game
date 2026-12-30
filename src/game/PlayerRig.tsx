@@ -20,7 +20,7 @@ import { createPhysicsWorld, initRapier } from '../systems/physics';
 import type { Rapier, World } from '../systems/physics';
 import {
   cameraArmLength,
-  faceWay,
+  Facing,
   FixedStepper,
   PlayerController,
   playerConfigFor,
@@ -39,6 +39,7 @@ import {
 import { DEFAULT_AVATAR } from '../systems/save';
 import { useOpeningStore } from '../opening/store';
 import { toggledMode, usePlayerStore } from '../state/player-store';
+import { zoomStep } from '../state/zoom';
 import { useClockStore, gameClock } from '../state/clock-store';
 import { PAUSING, useAppStore } from '../state/app-store';
 import type { Overlay } from '../state/app-store';
@@ -215,6 +216,7 @@ export function PlayerRig() {
   const stepper = useMemo(() => new FixedStepper(1 / 60, 10), []);
   const look = useRef({ yaw: 0, pitch: 0 });
   const bodyYaw = useRef(0);
+  const facing = useRef(new Facing());
   const arrowTurn = useMemo(() => new ArrowTurn(), []);
   const keeper = useMemo(() => new ViewKeeper(), []);
   const lastFeet = useRef<Vec3>();
@@ -282,7 +284,8 @@ export function PlayerRig() {
   const riding = useDriveStore((s) => s.on);
   const minigameLast = useMiniGameStore((s) => s.last);
   useEffect(() => {
-    if (minigameLast) freeMouse();
+    // Only a result has buttons; the line about a game that was left goes by itself.
+    if (minigameLast?.finished) freeMouse();
   }, [minigameLast]);
   useEffect(() => {
     input.setContext(
@@ -699,20 +702,23 @@ export function PlayerRig() {
       was[2] = feet[2];
       lastFeet.current = was;
     }
+    // Turning back on a planted foot one stands for a moment; the turn goes on.
+    const planted = !ride && !pace && s.player.walk.planting;
+    const going = moved / Math.max(delta, 1e-3) > 0.3 || planted;
+    if (ride || pace || !going) facing.current.spin = 0;
     if (ride) {
       // The way to the door turns the body as well.
-    } else if (moved / Math.max(delta, 1e-3) > 0.3) {
+    } else if (going) {
       const way = Math.atan2(-dx, -dz);
       // On a planted foot the body already comes round to where the keys want to go.
       const sin = Math.sin(look.current.yaw),
         cos = Math.cos(look.current.yaw);
-      const planted = s.player.walk.planting;
       const to = planted
         ? Math.atan2(sin * forward - cos * right, cos * forward + sin * right)
         : way;
       bodyYaw.current = pace
         ? towards(bodyYaw.current, way, delta)
-        : faceWay(bodyYaw.current, to, delta, planted);
+        : facing.current.step(bodyYaw.current, to, delta, planted);
     } else if (current === 'first') bodyYaw.current = look.current.yaw;
     else if (arrowTurn.turning)
       bodyYaw.current = towards(bodyYaw.current, look.current.yaw, delta);
@@ -808,17 +814,19 @@ export function PlayerRig() {
         pivot[0] = head[0] + rx * out;
         pivot[1] = head[1];
         pivot[2] = head[2] + rz * out;
+        const zoom = zoomStep('walk', Math.min(delta, 0.1));
         const arm = eye.reach(
           cameraArmLength(
             s.R,
             s.world,
             pivot,
             armWay,
-            CAMERA_FEEL.arm + CAMERA_FEEL.armRun,
+            (CAMERA_FEEL.arm + CAMERA_FEEL.armRun) * zoom,
             s.player.collider,
             ARM_MARGIN,
           ),
           delta,
+          zoom,
         );
         camera.position.set(
           pivot[0] + armWay[0] * arm,

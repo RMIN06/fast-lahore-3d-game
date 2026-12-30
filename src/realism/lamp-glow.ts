@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { air } from './atmosphere';
-import { lampLight, type LampPoint } from './lamps';
+import { air, LAMP_POWER } from './atmosphere';
+import { lampLight, OUTDOORS, type LampPoint } from './lamps';
 
 /** Everything people walk on near a lamp lies below this height. */
 const POOL_Y = 0.26;
@@ -64,7 +64,7 @@ void main() {
   if (spot.w > 0.0) {
     // The pool comes up as the real light of this lamp fades out.
     vLight *= smoothstep(uLampLight.y, uLampLight.z, d);
-    vAt *= 9.0;
+    vAt *= 12.0;
     p = viewMatrix * vec4(spot.x + vAt.x, spot.y, spot.z + vAt.y, 1.0);
   } else {
     p = viewMatrix * vec4(spot.xyz, 1.0);
@@ -79,8 +79,8 @@ varying vec2 vAt; varying float vHigh; varying float vLight;
 void main() {
   vec3 light;
   if (vHigh > 0.0) {
-    float flatD2 = dot(vAt, vAt), d2 = flatD2 + vHigh * vHigh, rim = max(1.0 - flatD2 / 81.0, 0.0);
-    light = vec3(0.24, 0.138, 0.066) * 6.5 * rim * rim / d2 * (vHigh * inversesqrt(d2) * 0.85 + 0.15);
+    float flatD2 = dot(vAt, vAt), d2 = flatD2 + vHigh * vHigh, rim = max(1.0 - flatD2 / 144.0, 0.0);
+    light = vec3(0.24, 0.138, 0.066) * ${(LAMP_POWER * OUTDOORS).toFixed(1)} * rim * rim / d2 * (vHigh * inversesqrt(d2) * 0.85 + 0.15);
   } else {
     float r = max(1.0 - length(vAt), 0.0);
     light = vec3(1.0, 0.56, 0.2) * r * r * r * 0.55 + vec3(1.0, 0.78, 0.48) * smoothstep(0.62, 0.86, r) * 1.6;

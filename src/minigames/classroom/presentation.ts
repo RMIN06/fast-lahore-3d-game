@@ -1131,7 +1131,7 @@ export class Presentation implements Session {
       this.outcome = {
         summary: stars
           ? 'The whole class stood up and clapped'
-          : 'A paper ball, and silence. Next time!',
+          : 'A paper ball and silence. Next time!',
         score: { stars, mistakes, told },
       };
     }

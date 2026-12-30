@@ -14,6 +14,7 @@ import { GamesPage } from './GamesPage';
 import { useMenuStore } from './store';
 import { keyName, TILES, tileOf } from './tiles';
 import type { TileId } from './tiles';
+import { TasksPage } from './TasksPage';
 import { useGlide } from './use-glide';
 import { whereNow } from './where';
 import './menus.css';
@@ -31,7 +32,7 @@ const OPEN: Record<TileId, () => void> = {
   photos: () => openPhone('camera'),
   settings: () => useAppStore.getState().setOverlay('settings'),
   time: () => useAppStore.getState().setOverlay('time'),
-  tasks: () => openPhone('tasks'),
+  tasks: () => useMenuStore.setState({ page: 'tasks' }),
   controls: () => useAppStore.getState().setOverlay('controls'),
 };
 const open = (id: TileId) => {
@@ -76,6 +77,7 @@ export function PauseMenu() {
   const page = useMenuStore((s) => s.page);
   const home = () => useMenuStore.setState({ page: undefined });
   if (page === 'games') return <GamesPage back={home} />;
+  if (page === 'tasks') return <TasksPage back={home} />;
   if (page === 'credits') return <CreditsPanel onClose={home} />;
   return <Tiles />;
 }

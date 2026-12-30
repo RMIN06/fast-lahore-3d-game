@@ -21,7 +21,8 @@ const WRANGLER =
 /** Without wrangler the plain server runs: the same rooms, but it takes every page. */
 export const CLOUDFLARE = existsSync(WRANGLER);
 const SERVER = 'src/multiplayer/server';
-const PORT = 8787;
+/** ROOMS_PORT: two folders test at the same time (the game then needs VITE_ROOMS_URL, too). */
+const PORT = Number(process.env.ROOMS_PORT ?? 8787);
 export const ROOMS = `ws://127.0.0.1:${PORT}`;
 
 const answers = () =>

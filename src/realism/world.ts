@@ -5,17 +5,23 @@ import { makeBirds } from './birds';
 import { makeCat } from './cat';
 import type { Manifest } from './manifest';
 import { PARTS } from './parts';
+import { strewLeaves } from './litter';
+import { loadedCampus } from '../world/campus';
+import { BUSH } from '../world/ground-map';
+import { footMap, setFootShade, withoutVehicles } from './foot-shade';
 import { makeLampGlow } from './lamp-glow';
 import { mergeLamps, type LampPoint } from './lamps';
 import { worldMaterial } from './materials';
 import { joinFar } from './far-blocks';
 import { joinPlain } from './plain';
-import { breathe } from '../systems/slices';
+import { breathe, inSlices } from '../systems/slices';
 import { razed } from '../state/razed';
 import { loadFile } from '../world/downloads';
 import { growModels, makeGrass, makePlants, type PlantField } from './plants';
 import { leafSheets } from './plants-material';
-import { makeVehicles } from './vehicles';
+import { makeVehicles, type VehicleField } from './vehicles';
+import { piecesOf } from './cull/campus-cull';
+import { joinParts } from './cull/join-parts';
 import { makePools, type Pools } from './water';
 
 /** Every outdoor part, each built by a Blender script in art/. Missing ones are skipped. */
@@ -171,6 +177,8 @@ async function loadModels(
   aniso: number,
   wait: boolean | Promise<undefined>,
 ): Promise<Part> {
+  if (manifest.model === false)
+    return { name, group: new THREE.Group(), manifest };
   const full = loadModel(name, aniso);
   const group = new THREE.Group();
   group.name = `part:${name}`;
@@ -248,8 +256,15 @@ export interface World {
   /** Night lamp positions, one per post. */
   lamps: LampPoint[];
   gates: Gate[];
+  /** What the parts without a light model have in common, one mesh per material. */
+  joined: THREE.Group;
+  vehicles: VehicleField;
   /** `indoors`: the camera is inside a building. */
   update: (camera: THREE.Camera, indoors?: boolean) => void;
+  /** What moves by itself; all else in the group stands still. */
+  moves: ReadonlySet<THREE.Object3D>;
+  /** Has anything that stands still come, gone or been moved since the last time somebody asked? */
+  stirred: () => boolean;
   /** Change the amount of detail while the game runs. */
   apply: (q: WorldQuality) => void;
   /**
@@ -336,6 +351,7 @@ export async function loadWorld(
         ),
       ),
   );
+  strewLeaves(all('plants'), all('lawns'));
   await growModels(all('plants'));
   const plants: PlantField & { setDetail?: (n: number) => void } = makePlants(
     all('plants'),
@@ -355,6 +371,26 @@ export async function loadWorld(
   await breathe();
   const pools = makePools(all('pools'), q.mirror);
   await breathe();
+  setFootShade(
+    footMap(
+      loadedCampus.campus.buildings.flatMap((b) =>
+        b.footprint ? [b.footprint] : [],
+      ),
+      [
+        // Vehicles drive away and have a shade of their own.
+        ...withoutVehicles(
+          described.flatMap((p) => p.manifest.solids),
+          all('vehicles'),
+        ),
+        ...all('plants').map(({ kind, x, z, s = 1, r = 0 }) => {
+          // Shrubs as wide as they are, trees by their trunk.
+          const [a, b] = BUSH[kind] ?? [0.25, 0.25];
+          return { x, z, w: 2 * a * s, d: 2 * b * s, r };
+        }),
+      ],
+    ),
+  );
+  await breathe();
   const vehicles = makeVehicles(all('vehicles'), q.aniso);
   await breathe();
   const cat = makeCat(
@@ -366,14 +402,30 @@ export async function loadWorld(
     onMade?.(thing);
   const loaded = (await models).filter((p) => p !== undefined);
   const gates = (await leaves).filter((g) => g !== undefined);
+  // Blocks are cut into pieces later: first their shell is sorted (shell.ts).
+  const open = loaded.filter((p) => !p.lod).map((p) => p.group),
+    joined = (await inSlices(joinParts(open)))!,
+    whole: THREE.Mesh[] = [];
+  for (const part of [...open, joined]) {
+    part.updateMatrixWorld(true);
+    part.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.layers.mask) whole.push(o as THREE.Mesh);
+    });
+  }
+  for (const mesh of whole) {
+    piecesOf(mesh);
+    await breathe();
+  }
+  const birds = makeBirds();
   group.add(
     ...loaded.map((p) => p.group),
+    joined,
     ...gates.map((g) => g.group),
     plants.group,
     grass,
     pools.group,
     vehicles.group,
-    makeBirds(),
+    birds,
     cat.group,
   );
   // Lamps of the cafe hang under its roofs: no glow there.
@@ -386,7 +438,9 @@ export async function loadWorld(
     new Map(loaded.flatMap((p) => (p.lod ? [[p.name, p.lod.far]] : []))),
   );
   group.add(farBlocks.group);
-  let gone = false;
+  let gone = false,
+    stirs = true,
+    vehicleChanges = 0;
   const world: World = {
     group,
     parts: new Map(loaded.map((p) => [p.name, p])),
@@ -395,6 +449,15 @@ export async function loadWorld(
     grass,
     lamps: mergeLamps(all('lamps')),
     gates,
+    joined,
+    vehicles,
+    moves: new Set([...gates.map((g) => g.group), birds, cat.group]),
+    stirred: () => {
+      const now = stirs || vehicles.changes !== vehicleChanges;
+      stirs = false;
+      vehicleChanges = vehicles.changes;
+      return now;
+    },
     update: (camera, indoors = false) => {
       plants.update(camera);
       vehicles.update(camera);
@@ -421,6 +484,7 @@ export async function loadWorld(
           swapped = true;
         }
       }
+      stirs ||= swapped;
       if (swapped)
         farBlocks.show(
           new Set(
@@ -435,6 +499,7 @@ export async function loadWorld(
       pools.update(camera);
     },
     apply: (n) => {
+      stirs = true;
       plants.setDetail?.(n.plants);
       pools.setMirror(n.mirror);
       grass.visible = n.grass > 0;

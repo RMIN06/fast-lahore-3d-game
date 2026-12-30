@@ -1,0 +1,8 @@
+{
+  "note": "When the cars of the car park drive home. The owner's photos of evenings show far fewer cars than those of the day; how many stay and when they go is a guess. Every car has its own hour, the same on every day and for everybody. Motorbikes stay. `keep`: near these places every car stays, because a game hides something there.",
+  "confidence": "estimated",
+  "stay": 0.34,
+  "leave": ["16:40", "20:30"],
+  "back": ["07:00", "08:20"],
+  "keep": [{ "ref": "area:car-parking", "aside": [-8, -18], "within": 6 }]
+}

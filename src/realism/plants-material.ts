@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { air, HAZE_GLSL, LAMP_GLSL, TORCH_GLSL } from './atmosphere';
+import { air, HAZE_GLSL, LAMP_GLSL, LAMP_POWER, TORCH_GLSL } from './atmosphere';
 import { CLEAR_VIEW, clearView } from './clear-view';
 import type { LeafCut } from './leaves-out';
 import { patch } from './materials';
@@ -249,7 +249,7 @@ const CORNER_LIGHT = /* glsl */ `
   #ifdef USE_FOG
   if (uDay < 0.7) {
     ${LAMP_GLSL}
-    vSky.rgb += vec3(1.0, 0.72, 0.43) * lampSum * (0.75 * hollow * 6.5 * PI); // little of it gets into a crown
+    vSky.rgb += vec3(1.0, 0.72, 0.43) * lampSum * (0.75 * hollow * ${LAMP_POWER.toFixed(1)} * PI); // little of it gets into a crown
   }
   ${HAZE_GLSL}
   vHaze = vec4(hazeColor, clamp(hazeAmount, 0.0, 0.94));
@@ -346,7 +346,7 @@ void main() {${CLEAR_VIEW}
     #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
     if (receiveShadow) lit = getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, directionalLightShadows[0].shadowIntensity, directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]);
     #endif
-    float direct = saturate(facing) * occ * lit, through = saturate(-facing) * 0.35 + into * into * into * into * 0.55 + 0.06;
+    float direct = saturate(facing) * occ * lit, through = saturate(-facing) * 0.5 + into * into * into * into * 0.9 + 0.06;
     vec3 throughTint = part > 1.5 && part < 2.5 ? vec3(1.1, 0.9, 0.9) : vec3(1.15, 1.3, 0.35);
     // Sun through leaves, and light handed on from leaf to leaf: the underside of a crown glows a little by day.
     light += sun * (direct + throughTint * (leafy * (through * occ * lit * 2.5 + mix(0.08, 0.24, hollow))));

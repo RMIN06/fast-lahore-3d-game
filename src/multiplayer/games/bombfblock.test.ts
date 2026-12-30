@@ -2,7 +2,15 @@ import { readFileSync } from 'node:fs';
 import { Fog, Group, Scene } from 'three';
 import type { Object3D } from 'three';
 import { importNavMesh, init } from 'recast-navigation';
-import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import campusJson from '../../../data/campus.json';
 import type { Vec3 } from '../../minigames/types';
 import { useConductStore } from '../../state/conduct-store';
@@ -12,6 +20,8 @@ import type { Rapier } from '../../systems/physics';
 import { loadedCampus } from '../../world/campus';
 import { loadCampus } from '../../world/campus-loader';
 import { createNpcSim } from '../../world/npc-world';
+import { placeToSeek, TURN } from './bomb-seeker';
+import type { FriendSeeker } from './bomb-seeker';
 import { LISTENS, SharedBomb } from './bombfblock';
 import { friendsRoom } from './friends-room';
 import type { Friend } from './friends-room';
@@ -267,4 +277,129 @@ test('words without sense change nothing', () => {
   r.tell('p9', 'p2', { k: 'guards', g: [] });
   expect(inside(b).hidden).toHaveLength(4);
   expect(b.game.have).toBe(0);
+});
+
+test('one clock for all: the host says what it shows, and it ends the evening for everybody', () => {
+  const r = room(2, 0.1);
+  const [a, b] = r.list as [F, F];
+  const fuse = (f: F) =>
+    (f.game as unknown as { fuse?: { left: number } }).fuse!;
+  expect(fuse(b).left).toBeCloseTo(fuse(a).left, 0);
+  // His computer was slow for a while.
+  fuse(b).left -= 30;
+  r.run(4, () => {});
+  expect(Math.abs(fuse(b).left - fuse(a).left)).toBeLessThan(1);
+  fuse(a).left = 1.5;
+  r.run(5, () => {});
+  for (const f of r.list) expect(f.game.step).toBe('lost');
+  r.run(8, () => {});
+  for (const f of r.list) {
+    expect(f.game.result()?.summary).toBe('Time is up. F Block still stands.');
+    expect(f.game.result()?.score.points).toBe(0);
+  }
+}, 60_000);
+
+describe('the guard who looks for the boxes', () => {
+  interface Looks {
+    seeker?: FriendSeeker;
+    boxes: Set<string>;
+    chasing: number;
+    mine: { caught: number };
+  }
+  const looks = (f: F) => f.game as unknown as Looks;
+  /** One box is found; the guard comes at the gate. */
+  function begun(n: number, loss = 0.1) {
+    const r = room(n, loss);
+    const [a] = r.list as [F];
+    expect(looks(a).seeker).toBeUndefined();
+    stand(a, inside(a).hidden[0]!.at);
+    press(a);
+    r.run(0.4, () => {});
+    a.ctx.input.up('KeyE');
+    r.list.forEach((f, i) => stand(f, [900 + i * 90, 0, 900]));
+    r.run(5, () => {});
+    return r;
+  }
+  /** Stands in his light until he runs. */
+  const inLight = (f: F) => {
+    const s = looks(f).seeker!;
+    if (!s.hunts)
+      stand(f, [
+        s.at[0] - Math.sin(s.yaw) * 4,
+        s.at[1],
+        s.at[2] - Math.cos(s.yaw) * 4,
+      ]);
+  };
+
+  test('comes with the first find, the same one on every screen', () => {
+    const r = begun(3);
+    const at = r.list.map((f) => looks(f).seeker!.at);
+    for (const p of at)
+      expect(Math.hypot(p[0] - at[0]![0], p[2] - at[0]![2])).toBeLessThan(2);
+  });
+
+  test('runs after the one in his light; the others are free, and one catch costs only his way', () => {
+    const r = begun(3);
+    const [a, b, c] = r.list as [F, F, F];
+    r.run(
+      20,
+      (f) => f === b && inLight(f),
+      () => r.list.every((f) => looks(f).seeker!.hunts),
+    );
+    for (const f of r.list) expect(looks(f).seeker!.who).toBe('p2');
+    expect(r.list.map((f) => looks(f).seeker!.runs)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    // Somebody else right beside him: he has no eyes for him now.
+    stand(c, looks(c).seeker!.at);
+    r.run(0.5, () => {});
+    expect(looks(c).mine.caught).toBe(0);
+    stand(c, [900, 0, 900]);
+    // He stands still: the guard has him.
+    r.run(
+      15,
+      () => {},
+      () => looks(b).mine.caught > 0,
+    );
+    expect(looks(b).mine.caught).toBe(1);
+    r.run(1.5, () => {});
+    for (const f of r.list) expect(looks(f).seeker!.hunts).toBe(false);
+    r.run(4, () => {});
+    expect(looks(b).chasing).toBe(0);
+    expect(looks(b).mine.caught).toBe(1);
+    expect(r.list.every((f) => f.game.step === 'find')).toBe(true);
+    expect(looks(a).mine.caught + looks(c).mine.caught).toBe(0);
+  }, 60_000);
+
+  test('whoever is after somebody gives up when that one has left, also with a new host', () => {
+    const r = begun(3, 0);
+    const [a, b, c] = r.list as [F, F, F];
+    r.run(
+      20,
+      (f) => f === a && inLight(f),
+      () => looks(c).seeker!.who === 'p1',
+    );
+    expect(looks(b).seeker!.who).toBe('p1');
+    r.leave('p1');
+    r.run(3, () => {});
+    expect(looks(b).seeker!.hunts).toBe(false);
+    expect(looks(c).seeker!.hunts).toBe(false);
+    const was = looks(c).seeker!.at;
+    r.run(25, () => {});
+    const now = looks(c).seeker!.at;
+    expect(Math.hypot(now[0] - was[0], now[2] - was[2])).toBeGreaterThan(1);
+  }, 60_000);
+
+  test('looks near one friend after the other', () => {
+    const boxes: Vec3[] = [
+      [0, 0, 0],
+      [100, 0, 0],
+    ];
+    const friends = [{ at: [90, 0, 0] }, { at: [5, 0, 0] }];
+    expect(placeToSeek(boxes, friends, 1)).toEqual([100, 0, 0]);
+    expect(placeToSeek(boxes, friends, TURN + 1)).toEqual([0, 0, 0]);
+    expect(placeToSeek(boxes, [], 3)).toEqual([0, 0, 0]);
+  });
 });

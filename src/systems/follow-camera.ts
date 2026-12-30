@@ -132,11 +132,12 @@ export class FollowCamera {
 
   /**
    * The arm for this picture. `free`: how long it may be before it meets
-   * something. In quickly, never through a wall; out slowly.
+   * something. In quickly, never through a wall; out slowly. `zoom`: so many
+   * times the usual length.
    */
-  reach(free: number, dt: number): number {
+  reach(free: number, dt: number, zoom = 1): number {
     const F = CAMERA_FEEL;
-    const goal = Math.min(free, F.arm + F.armRun * this.pace);
+    const goal = Math.min(free, (F.arm + F.armRun * this.pace) * zoom);
     this.arm +=
       (goal - this.arm) * half(goal < this.arm ? F.armIn : F.armOut, dt);
     if (this.arm > goal + F.slack) this.arm = goal + F.slack;

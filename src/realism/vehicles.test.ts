@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import type { Manifest, Solid, VehicleKind, VehicleSpot } from './manifest';
-import { splitByDistance, thinSeams } from './vehicles';
+import { splitByDistance, thinSeams, viewFirst } from './vehicles';
 
 const south = JSON.parse(
   readFileSync('public/world/south.json', 'utf8'),
@@ -83,9 +83,9 @@ describe('near and far lists', () => {
 });
 
 describe('parked vehicles', () => {
-  test('about 70 cars and 195 bikes, 22 of them at Gate-3', () => {
-    expect(cars.length).toBeGreaterThan(60);
-    expect(cars.length).toBeLessThan(85);
+  test('a full car park: about 118 cars and 200 bikes, 22 of them at Gate-3', () => {
+    expect(cars.length).toBeGreaterThan(105);
+    expect(cars.length).toBeLessThan(130);
     expect(south.vehicles!.length - cars.length).toBeGreaterThan(160);
     const [x, z] = campus.gates.find((g) => g.id === 'G3')!.position;
     expect(
@@ -145,6 +145,25 @@ describe('parked vehicles', () => {
     ]);
     expect(hits).toEqual([]);
   });
+});
+
+test('those in view come first and keep their order, nobody is lost', () => {
+  // Looking along +x with a quarter circle to each side.
+  const spots = new Float32Array([-20, 0, 30, 5, 10, 0, 0, -40, 50, -8, 2, 0]),
+    ids = Uint16Array.from([5, 2, 0, 1, 3, 4]);
+  const n = viewFirst(
+    ids,
+    6,
+    spots,
+    0,
+    0,
+    1,
+    0,
+    Math.PI / 4,
+    new Uint16Array(6),
+  );
+  expect(n).toBe(4);
+  expect([...ids]).toEqual([5, 2, 1, 4, 0, 3]);
 });
 
 test('a gap between two panels becomes a fine line in the colour of the car', () => {

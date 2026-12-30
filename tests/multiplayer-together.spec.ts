@@ -4,7 +4,12 @@ import type { Page } from '@playwright/test';
 import { solveDialogue } from '../src/systems/dialogue';
 import type { DialogueTree } from '../src/systems/task-schema';
 import { goToPlace } from './helpers';
-import { openFriends, startRooms, startTeams } from './multiplayer-helpers';
+import {
+  openFriends,
+  ROOMS,
+  startRooms,
+  startTeams,
+} from './multiplayer-helpers';
 
 // Games that everybody plays for himself beside the others, and the ordinary
 // day on the campus with a friend: cafe, class, phone, prayer, gates, photo.
@@ -53,6 +58,9 @@ async function open(
     page.on('pageerror', (e) => errors.push(e.message));
     // Also what the graphics chip says, such as GL_OUT_OF_MEMORY.
     page.on('console', (m) => {
+      // After 8 silent seconds the page asks whether the server is still there
+      // (net/line.ts); its 404 is the answer yes.
+      if (m.location().url === `${ROOMS.replace(/^ws/, 'http')}/`) return;
       if (
         m.type() === 'error' ||
         /GL_OUT_OF_MEMORY|CONTEXT_LOST/.test(m.text())

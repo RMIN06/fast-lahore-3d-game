@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { z } from 'zod';
 import { showKeysOf } from '../../minigames/futsal/card';
 import { VIEWS } from '../../minigames/futsal/control';
 import type { Side, View } from '../../minigames/futsal/control';
@@ -10,6 +11,7 @@ import {
   savedView,
 } from '../../minigames/futsal/match';
 import type { Man } from '../../minigames/futsal/match';
+import { LONG_AGO } from '../../minigames/futsal/angles';
 import { KICKS, TOP } from '../../minigames/futsal/plays';
 import type { Restart, Team } from '../../minigames/futsal/rules';
 import { HALVES, LEVELS } from '../../minigames/futsal/saved';
@@ -29,8 +31,10 @@ import { keepsKey } from '../../ui/arrow-focus';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import type { Avatar } from '../../systems/save';
 import type { SharedContext } from '../contract';
-import { hiddenFriends } from '../scene/hidden';
+import { Hiding } from '../scene/hidden';
 import { useSideStore } from '../side';
+import { Calls } from './calls';
+import type { Call } from './calls';
 import { CLICK, MouseAsk } from './futsal-mouse';
 import { Line, SPRINT, Track, ahead, newMark, stride } from './futsal-smooth';
 import type { Mark } from './futsal-smooth';
@@ -49,6 +53,7 @@ import {
   whole,
 } from './futsal-wire';
 import type { FutsalEvent, FutsalState, WireTold } from './futsal-wire';
+import { Names } from './names';
 
 // One futsal match for everybody: the match of the game for one, with a friend
 // in every man. The leading computer (the host, or the next friend while
@@ -76,6 +81,8 @@ type FriendKick = Extract<FutsalEvent, { k: 'shot' | 'pass' | 'tackle' }>;
 const SOFT_LEAD = 9;
 /** Farther off than this is another place, not a small mistake (m). */
 const JUMP = 3;
+/** A mistake up to here is made good by gliding while the game goes on (m). */
+const GLIDES = 9;
 /** A friend asks for the ball for so long, as the game for one has it (s). */
 const CALL = 1.5;
 /** His foot may be this much farther off: what he sees is a little old (m). */
@@ -84,6 +91,18 @@ const LATE = 0.5;
 const BODY = 0.6;
 /** A friend in goal catches only so near to it (m). */
 const BOX = 5;
+
+/** From how a match stood when a friend came in (again.ts). */
+const keptSchema = z.object({
+  score: z.tuple([z.number().int().min(0), z.number().int().min(0)]),
+  half: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  clock: z.number().min(0).max(600),
+  kickoff: z.union([z.literal(0), z.literal(1)]),
+});
+/** No shot was seen: so long before the line the replay begins with the foot (s). */
+const NO_SHOT = 0.8;
+/** The ball crosses the line on this screen at most so long before the news of it (s). */
+const CROSSED = 1.2;
 
 /** All that a body does here. The number is what travels; 0 is none. */
 const NAMED_MOTIONS: readonly (readonly [string, Motion])[] = [
@@ -209,6 +228,7 @@ export class SharedFutsal extends FutsalMatch {
   private leading = false;
   /** Who moves which man. */
   private crew: (string | undefined)[];
+  private friendsHere: ReadonlySet<string | undefined>;
   private teams: unknown;
   /** The host as this computer knows him. */
   private host: string;
@@ -249,7 +269,21 @@ export class SharedFutsal extends FutsalMatch {
   /** So far the ball on the screen is from where it should be; soon it is there. */
   private readonly off = new Vector3();
   private ownUntil = 0;
-  private readonly hidden: string[];
+  private readonly hidden: Hiding;
+  /** Names over the friends in the colour of their team, and what they call. */
+  private readonly labels: Names;
+  private readonly calls: Calls<Man>;
+  /** Named by their sign: the screen does not name them once more. */
+  private readonly signed = new Set<string>();
+  /** The match goes on from another one: nobody walks in. */
+  private readonly goesOn: boolean = false;
+  /** When the foot was at the ball, by number of the goal, as the leader says. */
+  private readonly goalNews = new Map<
+    number,
+    { ago: number | null; far: number }
+  >();
+  /** Who does not want to see the replay to its end. */
+  private readonly bored = new Set<string>();
   private readonly play: (
     id: SoundId,
     at: { x: number; y: number; z: number },
@@ -283,12 +317,19 @@ export class SharedFutsal extends FutsalMatch {
     this.teams = room.match.teams;
     this.host = room.match.host;
     this.crew = drivers(room.match);
+    this.friendsHere = new Set(this.crew);
     this.places = this.men.map(() => newMark());
     this.tracks = this.men.map(() => new Track());
     this.leads = this.men.map(() => ({ x: 0, z: 0 }));
     this.acted = this.men.map(() => ({ motion: 0, began: 0 }));
-    this.hidden = this.crew.flatMap((id) => (id && id !== room.you ? id : []));
-    this.hidden.forEach((id) => hiddenFriends.add(id));
+    this.hidden = new Hiding(
+      this.crew.flatMap((id) => (id && id !== room.you ? id : [])),
+    );
+    this.labels = new Names(this.stage.root, true);
+    this.calls = new Calls('futsal', room.watching ? undefined : this.onCall);
+    const tag = this.screen.tag.bind(this.screen);
+    this.screen.tag = (which, name, ...where) =>
+      tag(which, this.signed.has(name) ? '' : name, ...where);
     const { stage } = this;
     this.play = stage.sound.bind(stage);
     stage.sound = (id, at, options = {}) => {
@@ -321,6 +362,11 @@ export class SharedFutsal extends FutsalMatch {
       // Both teams are equally good.
       m.skill = SKILLS[level];
       m.hard = 1;
+    }
+    const kept = keptSchema.safeParse(room.kept).data;
+    if (kept) {
+      Object.assign(this.match, kept);
+      this.goesOn = this.entered = true;
     }
     this.lineUp();
     this.c = 0;
@@ -406,6 +452,139 @@ export class SharedFutsal extends FutsalMatch {
     }
   }
 
+  // ------------------------------------------------- calls, names, the replay
+
+  /** Your own quick call: here at once, and to all the others. */
+  private readonly onCall = (w: Call) => {
+    if (this.done || this.intro || !this.room.send({ k: 'say', w })) return;
+    this.calls.hear(this.you, w);
+    this.callsOut(this.you, w);
+    // "Pass!" is also what the men of the computer listen to.
+    if (w !== 'ball' || this.owner === this.you) return;
+    this.call = CALL;
+    if (!this.leading)
+      this.room.send({ k: 'call', c: this.c } satisfies FutsalEvent);
+  };
+  private callsOut(m: Man, w: Call) {
+    const { who } = m;
+    if (w !== 'well') return;
+    this.play('applause', who.at, { strength: 0.3 });
+    if (!who.busy && !m.kicking && this.owner !== m && this.holder !== m)
+      who.play(CLAP);
+  }
+  private label() {
+    const { labels, men, crew, room, calls, party, intro } = this;
+    this.signed.clear();
+    for (const m of men) {
+      const id = crew[m.n];
+      const own = m === this.you && !room.watching;
+      const word = calls.of(m);
+      const colours = m.keeper ? KEEPER_COLORS : TEAM_COLORS;
+      labels.put(
+        m.who.root,
+        // You are marked already; what you call is seen by you as well.
+        id && (!own || word) ? room.nameOf({ id }) : undefined,
+        word,
+        colours[m.team],
+      );
+      if (id && !own) this.signed.add(m.id.name);
+    }
+    labels.update(this.ctx.camera);
+    // The entrance, the joy and the replay are pictures without words.
+    labels.show(!party && !intro);
+  }
+
+  protected override get shares() {
+    return true;
+  }
+  private get goalsSoFar() {
+    const [a, b] = this.match.score;
+    return a + b;
+  }
+  protected override rejoice(...what: Parameters<FutsalMatch['rejoice']>) {
+    this.bored.clear();
+    if (this.leading) {
+      const [, by, , own] = what;
+      const shot = by !== undefined && !own && this.shotAgo < LONG_AGO;
+      const goal = {
+        ago: shot ? Math.max(0, whole(this.shotAgo, 10)) : null,
+        far: clamp(Math.round(this.shotFar * 10) / 10, 0, 60),
+      };
+      this.goalNews.set(this.goalsSoFar, goal);
+      // Before the news of the goal itself.
+      this.room.send({
+        k: 'goal',
+        n: Math.max(1, this.goalsSoFar),
+        ...goal,
+      } satisfies FutsalEvent);
+    }
+    super.rejoice(...what);
+  }
+  /**
+   * The same replay for all: the leader tells how long before the line the foot
+   * was at the ball, and every tape knows when the ball crossed its line. All see
+   * the match equally long after him, so nobody has to wait for anybody.
+   */
+  protected override onceMore() {
+    const n = this.goalsSoFar;
+    const now = this.replay.now;
+    return () => {
+      const goal = this.goalNews.get(n);
+      const line = this.crossed(now);
+      const ago = goal?.ago ?? null;
+      return this.showGoal({
+        line,
+        kick: line - (ago === null ? NO_SHOT : ago / 100),
+        // The same picture everywhere.
+        behind: n % 2 === 0,
+        far: goal && ago !== null ? goal.far : undefined,
+      });
+    };
+  }
+  /** The moment of this tape at which the ball was over the line. */
+  private crossed(now: number) {
+    const { replay, stage, half } = this;
+    const from = Math.max(replay.from, now - CROSSED);
+    for (let t = from; t < replay.to; t += 1 / 60) {
+      replay.thingAt(t, 0, q);
+      if (Math.abs(stage.a(q.x, q.z)) > half) return t;
+    }
+    return Math.min(now, replay.to);
+  }
+  protected override celebrate(dt: number) {
+    const { repeat, bored, room } = this;
+    if (repeat?.wants && !this.watches && !bored.has(room.you)) {
+      bored.add(room.you);
+      room.send({
+        k: 'skip',
+        n: Math.max(1, this.goalsSoFar),
+      } satisfies FutsalEvent);
+    }
+    // Everybody ends it when he hears of it, or when the leader plays again.
+    if (repeat && bored.size && this.crew.every((id) => this.isBored(id)))
+      repeat.finish();
+    return super.celebrate(dt);
+  }
+  private isBored(id: string | undefined) {
+    return !id || this.bored.has(id) || !this.there(id, SILENT);
+  }
+  private endParty() {
+    this.party = undefined;
+    this.repeat?.stop();
+  }
+
+  /** How it stands, for a friend who comes in (again.ts). */
+  carriesOn(now: boolean): unknown {
+    const { match, party, intro, started } = this;
+    const { phase, restart, score, half, clock, kickoff } = match;
+    if (!started || intro || phase === 'over' || this.done) return undefined;
+    if (!now && (party || phase === 'play')) return undefined;
+    const has = phase === 'play' ? this.last : restart?.team;
+    return { score, half, clock, kickoff: has ?? kickoff } satisfies z.infer<
+      typeof keptSchema
+    >;
+  }
+
   // ----------------------------------------------------------------- friends
 
   /** Heard of lately; `since` counts as heard while he may still be loading. */
@@ -445,6 +624,7 @@ export class SharedFutsal extends FutsalMatch {
     if (match.teams !== this.teams) {
       this.teams = match.teams;
       this.crew = drivers(match);
+      this.friendsHere = new Set(this.crew);
     }
     for (let i = 0; i < this.men.length; i += 1) {
       const m = this.men[i]!;
@@ -492,6 +672,20 @@ export class SharedFutsal extends FutsalMatch {
       return;
     }
     this.heard.set(id, this.time);
+    if (e.k === 'goal') {
+      if (id === this.leader()) this.goalNews.set(e.n, e);
+      return;
+    }
+    if (e.k === 'skip') {
+      if (e.n === this.goalsSoFar) this.bored.add(id);
+      return;
+    }
+    if (e.k === 'say') {
+      const m = this.men[i]!;
+      this.calls.hear(m, e.w);
+      this.callsOut(m, e.w);
+      return;
+    }
     // A place from before the last kick-off is of no use.
     if (!this.leading || e.c !== this.c) return;
     if (e.k !== 'me') {
@@ -852,7 +1046,7 @@ export class SharedFutsal extends FutsalMatch {
     this.leading = false;
     // The others play again: no more joy and no slow repeat.
     if (this.party && (now === 'play' || now === 'restart')) {
-      this.party = undefined;
+      this.endParty();
       this.shown.visible = true;
       this.lift = true;
       this.screen.again(false);
@@ -991,6 +1185,9 @@ export class SharedFutsal extends FutsalMatch {
       pitch.inside = inside as -1 | 0 | 1;
       return;
     }
+    // In the hands of a keeper it is where he stands on this screen (`caught`).
+    const by = this.men[e.h[3]] ?? (this.carried ? this.taker : undefined);
+    if (by && by === this.inHand) return;
     // Your own ball is right, as long as the leader does not have it elsewhere.
     const m = this.ballTrack.newest;
     if (!m || Math.hypot(m.x - ball.x, m.y - ball.y, m.z - ball.z) < JUMP)
@@ -1050,8 +1247,11 @@ export class SharedFutsal extends FutsalMatch {
       this.drawn = 'guessed';
       this.guess = from;
     }
-    // Each mistake for itself: some small ones together are no other place.
-    if (elsewhere(q)) off.set(0, 0, 0);
+    // Each mistake for itself: some small ones together are no other place. In the
+    // middle of play nobody lays it elsewhere: there a ball you had only here glides.
+    const playing = this.match.phase === 'play' && !this.match.restart;
+    if (elsewhere(q) && !(playing && q.lengthSq() < GLIDES * GLIDES))
+      off.set(0, 0, 0);
   }
   /** So much later, without a sound. */
   private runOn(time: number) {
@@ -1103,7 +1303,7 @@ export class SharedFutsal extends FutsalMatch {
   protected override lineUp() {
     // A button from the time of the joy is still down: letting it go is no shot.
     if (this.party) this.lift = true;
-    this.party = undefined;
+    this.endParty();
     // Only your own man takes you with him to his place.
     for (const m of this.men) m.you = m === this.you;
     super.lineUp();
@@ -1473,6 +1673,8 @@ export class SharedFutsal extends FutsalMatch {
   override update(dt: number) {
     if (this.done) return;
     this.time += dt;
+    this.calls.update(dt);
+    this.hidden.update(this.friendsHere, this.time);
     this.named();
     for (const line of this.lines.values()) line.step(dt, this.time);
     const leads = !this.watches && this.leader() === this.room.you;
@@ -1524,7 +1726,7 @@ export class SharedFutsal extends FutsalMatch {
     if (this.time < WAIT)
       for (const id of present()) if (id !== you && !this.heard.has(id)) return;
     this.started = true;
-    if (this.room.renderer) return this.comeIn();
+    if (this.room.renderer && !this.goesOn) return this.comeIn();
     this.lineUp();
     this.whistle();
   }
@@ -1694,6 +1896,8 @@ export class SharedFutsal extends FutsalMatch {
 
   protected override draw(dt: number) {
     super.draw(dt);
+    // The game for one draws before this class is ready.
+    if (this.labels) this.label();
     const { off, shown, stage, ball } = this;
     if (off.lengthSq() < 1e-6 || this.party) return;
     const far = off.length();
@@ -1810,7 +2014,9 @@ export class SharedFutsal extends FutsalMatch {
   override dispose() {
     globalThis.document?.removeEventListener('keydown', this.onKey);
     this.mouse?.dispose();
-    this.hidden.forEach((id) => hiddenFriends.delete(id));
+    this.hidden.end();
+    this.calls.dispose();
+    this.labels.dispose();
     super.dispose();
   }
 }

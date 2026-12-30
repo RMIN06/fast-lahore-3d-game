@@ -34,6 +34,8 @@ function allowed(request: Request, env: Env): boolean {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
+    // The game asks here whether the way to the server is free (net/line.ts).
+    if (pathname === '/') return new Response('Rooms of the campus game');
     const code = codeSchema.safeParse(pathname.replace('/room/', ''));
     if (pathname !== '/new' && !code.success)
       return new Response('Not found', { status: 404 });

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { air, FAST_NOISE_GLSL } from './atmosphere';
-import { facadeMaterial } from './facade-materials';
+import { facadeMaterial, roomsBehind } from './facade-materials';
+import { FOOT_GLSL, FOOT_PARS } from './foot-shade';
 import { GRAIN_M } from './grain';
 import { LAWN_GLSL } from './lawn';
+import { LEAVES_GLSL, litter, LITTER_GLSL } from './litter';
 import { picture } from './pictures';
 import { powered } from './power';
 
@@ -146,10 +148,12 @@ const EXTRA: Record<string, string> = {
   grass: `
     vec3 lawn = lawnState(vW.xz);
     diffuseColor.rgb *= mix(vec3(1.0), LAWN_DRY, lawn.x) * lawn.z;
+    diffuseColor.rgb *= mix(vec3(1.0), LAWN_CLOVER, lawnClover(vW.xz) * (1.0 - lawn.x) * 0.8);
     diffuseColor.rgb = mix(diffuseColor.rgb, LAWN_SOIL * (0.7 + 0.6 * lawn.z * diffuseColor.g / 0.163), lawn.y);`,
-  // Zigzag pavers like the road, with oil spots where cars stand.
+  // Zigzag pavers like the road, greyer from dust and tyres, with oil spots where cars stand.
   carpark: `
-    float co = nFbm(vW.xz * 1.15 + 31.0);
+    float co = nFbm(vW.xz * 1.15 + 31.0), cg = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
+    diffuseColor.rgb = mix(diffuseColor.rgb, cg * vec3(1.13, 1.0, 0.84), 0.5) * (0.92 + 0.26 * nFbm(vW.xz * 0.17 + 5.0));
     diffuseColor.rgb *= 1.0 - 0.3 * smoothstep(0.66, 0.82, co);`,
   // Swept yard concrete: casting joints every 3 m and soft stains.
   concrete_pale: `
@@ -179,19 +183,19 @@ const EXTRA: Record<string, string> = {
   tile_path: `
     vec2 pt = vec2(vMapUv.x + vMapUv.y, vMapUv.x - vMapUv.y) * 5.0;
     vec2 pi = floor(pt), pe = 0.5 - abs(fract(pt) - 0.5); float ph = nHash(pi + 0.5), pk = nHash(pi + 7.5);
-    vec3 pc = mix(vec3(0.42, 0.275, 0.182), vec3(0.52, 0.365, 0.25), ph);
-    pc = mix(pc, vec3(0.37, 0.235, 0.15), smoothstep(0.72, 1.0, pk) * 0.8);
+    vec3 pc = mix(vec3(0.45, 0.285, 0.155), vec3(0.55, 0.375, 0.215), ph);
+    pc = mix(pc, vec3(0.39, 0.24, 0.13), smoothstep(0.72, 1.0, pk) * 0.8);
     pc *= 0.84 + 0.3 * nFbm(vW.xz * 5.0) + 0.05 * (nHash(floor(vW.xz * 130.0)) - 0.5);
     float pw = max(fwidth(pt.x), fwidth(pt.y));
     diffuseColor.rgb = pc * mix(1.0, mix(1.1, 1.0, smoothstep(0.006, 0.022 + pw, min(pe.x, pe.y))), smoothstep(0.5, 0.06, pw));`,
   // The brick of the garden behind Gate-5: a dusty pink, paler where feet pass.
   path_blocks: `
     float pb = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
-    diffuseColor.rgb = mix(diffuseColor.rgb, pb * vec3(1.34, 0.98, 0.84), 0.62) * (1.26 + 0.22 * nFbm(vW.xz * 0.8 + 3.0));`,
+    diffuseColor.rgb = mix(diffuseColor.rgb, pb * vec3(1.24, 1.0, 0.74), 0.8) * (1.5 + 0.22 * nFbm(vW.xz * 0.8 + 3.0));`,
   // The straight row at the edge of paths and kerbs: a touch redder than the path.
   path_edge: `
     float pe2 = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
-    diffuseColor.rgb = mix(diffuseColor.rgb, pe2 * vec3(1.33, 0.98, 0.84), 0.45) * 1.16;`,
+    diffuseColor.rgb = mix(diffuseColor.rgb, pe2 * vec3(1.32, 0.98, 0.76), 0.6) * 1.26;`,
   // The shortcut to the open cafe: grey-beige, darker in the damp shade.
   path: `
     float pg = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
@@ -359,6 +363,9 @@ export function plainLook(
 }
 
 const SOFT = /^(grass|grass_dry|soil|bare)$/;
+/** Ground on which fallen leaves lie (litter.ts). */
+const STREWN =
+  /^(grass|grass_dry|soil|bare|path|path_blocks|path_edge|tile_path|concrete|concrete_pale|carpark|zigzag|zigzag_red|paver|stone)$/;
 
 /** `stains`: strength of the large light and dark patches, when it differs from the row in SETS. */
 export function worldMaterial(
@@ -443,7 +450,16 @@ export function worldMaterial(
         envMapIntensity: 0.55,
       });
     // The driver builds each shader for half a second: what looks alike is built once.
-    const kind = extra ? name : !amount ? 'even' : wall ? 'wall' : 'ground';
+    const strewn = STREWN.test(name);
+    const kind = extra
+      ? name
+      : !amount
+        ? 'even'
+        : wall
+          ? 'wall'
+          : strewn
+            ? `strewn${SOFT.test(name) ? '-soft' : ''}`
+            : 'ground';
     patch(m, `w-${kind}`, (s) => {
       if (name === 'grass' || name === 'grass_dry') {
         inject(s, 'packing', LAWN_GLSL);
@@ -458,10 +474,30 @@ export function worldMaterial(
           'reflectedLight.directSpecular *= 0.1;\nreflectedLight.indirectSpecular *= 0.15;',
         );
       }
+      if (strewn) {
+        Object.assign(s.uniforms, litter);
+        // The lawns bring `litterAt` themselves.
+        inject(
+          s,
+          'packing',
+          name === 'grass' || name === 'grass_dry'
+            ? LEAVES_GLSL
+            : LITTER_GLSL + LEAVES_GLSL,
+        );
+        inject(
+          s,
+          'map_fragment',
+          'diffuseColor.rgb = strewn(diffuseColor.rgb, vW.xz, litterAt(vW.xz).x);',
+        );
+      }
       // Injected first, it stands last: the looks below set the colour, this one varies it.
       if (!SOFT.test(name)) fine(wall)(s);
       if (extra) inject(s, 'map_fragment', extra);
       if (amount) weather(amount, wall)(s);
+      if (!wall && kind !== 'even') {
+        inject(s, 'common', FOOT_PARS);
+        inject(s, 'map_fragment', FOOT_GLSL);
+      }
     });
     return m;
   }
@@ -521,14 +557,21 @@ export function worldMaterial(
     brick: () => worldMaterial('brick', aniso, 0.18),
   });
   if (facade) return facade;
-  if (name === 'glass')
-    return new THREE.MeshStandardMaterial({
+  if (name === 'glass') {
+    const m = new THREE.MeshStandardMaterial({
       name,
       color: 0x0b1114,
       roughness: 0.06,
       metalness: 0.55,
       envMapIntensity: 1.5,
     });
+    // Behind some of these panes somebody works late as well.
+    patch(m, 'glass-late', (s) => {
+      roomsBehind(s, 0.58);
+      powered(s);
+    });
+    return m;
+  }
   if (name === 'lamp') {
     const m = new THREE.MeshStandardMaterial({
       name,

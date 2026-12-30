@@ -974,8 +974,8 @@ export class Puddles implements Club {
     return {
       summary:
         place === 1
-          ? `First, after ${seconds} seconds. Your homework finally got somewhere.`
-          : `${words}, after ${seconds} seconds. The boat is mostly soup now.`,
+          ? `First after ${seconds} seconds. Your homework finally got somewhere.`
+          : `${words} after ${seconds} seconds. The boat is mostly soup now.`,
       score: { place, seconds, stars },
       details: boats
         .map((q, i) => ({

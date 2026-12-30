@@ -72,6 +72,27 @@ export const finalLines = (
       `${r.rank}. ${nameOf(r.id)}: ${r.n}${unit && ` ${unit}`}${NOTE[r.state]}`,
   );
 
+/**
+ * How you did among your friends, for the first line of the card at the end:
+ * "You won", "Level with Sara", "Sara is first". Empty when there is nothing to compare.
+ */
+export function placeOf(
+  rows: readonly Row[],
+  you: string,
+  nameOf: (id: string) => string,
+): string {
+  const own = rows.find((r) => r.id === you);
+  const rivals = rows.filter((r) => r.id !== you && r.state !== 'left');
+  if (!own || !rivals.length || rows.every((r) => !r.n)) return '';
+  const first = rows.filter((r) => r.rank === 1 && r.id !== you);
+  if (own.rank > 1)
+    return first.length > 1
+      ? `${first.length} friends are first`
+      : `${nameOf(first[0]!.id)} is first`;
+  if (!first.length) return 'You won';
+  return `Level with ${first.length > 1 ? `${first.length} friends` : nameOf(first[0]!.id)}`;
+}
+
 /** "3 / 5", "12 pts", "2 / 5 books": the first number is what one has. */
 export const pointsIn = (score: string) =>
   Math.min(9999, Number(/\d+/.exec(score)?.[0] ?? 0));

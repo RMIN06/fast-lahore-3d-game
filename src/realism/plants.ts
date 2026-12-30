@@ -519,6 +519,10 @@ export function makePlants(
     );
   farCards.mesh.receiveShadow = true;
   shade.mesh.castShadow = true;
+  // They ask for themselves what is near. Counted as "may be left out", they belong to what stands still (cull/still-shadows.ts).
+  const everywhere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+  shade.mesh.frustumCulled = true;
+  shade.mesh.geometry.boundingSphere = everywhere;
   shade.mesh.customDepthMaterial = shadow;
   // Hedge shadows come from plain boxes.
   const block = new THREE.InstancedMesh(
@@ -527,7 +531,7 @@ export function makePlants(
     Math.max(1, boxes),
   );
   block.castShadow = true;
-  block.frustumCulled = false;
+  block.boundingSphere = everywhere;
   const blockAt = new Float32Array(n * 16);
   list.forEach((s, i) => {
     const b = SPECIES[s.kind].box;

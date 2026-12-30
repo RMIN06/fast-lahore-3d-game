@@ -247,7 +247,7 @@ export function verdict(
 ): string {
   const e = ending(m);
   if (!e) return '';
-  if (!e.winner) return 'A tie! Nobody wins, nobody carries the bags';
+  if (!e.winner) return 'A tie! Nobody carries the bags';
   const who = names
     ? `${names[e.winner]} win`
     : e.winner === 'you'

@@ -40,18 +40,21 @@ import type { Decision } from '../../minigames/cricket/review';
 import type { Athlete } from '../../minigames/sports/athlete';
 import { CRICKET } from '../../minigames/sports/courts';
 import { STEP } from '../../minigames/sports/flight';
-import { FREE_HANDS } from '../../minigames/sports/motion-cricket';
+import { CLAP, FREE_HANDS } from '../../minigames/sports/motion-cricket';
 import { clamp } from '../../minigames/sports/stage';
 import type { MiniGameHud, Session } from '../../minigames/types';
 import { aimWithMouse } from '../../state/mouse-lock';
 import { rng } from '../../systems/npc';
 import type { SharedContext } from '../contract';
 import type { Match, Member } from '../protocol';
-import { hiddenFriends } from '../scene/hidden';
+import { Hiding } from '../scene/hidden';
 import { setup as ROWS } from './setup/cricket';
+import { Calls, callSchema } from './calls';
+import type { Call } from './calls';
 import {
   BATTING,
   FIELDING as POSTS,
+  clean,
   LOG,
   LONGEST,
   codeOf,
@@ -108,8 +111,8 @@ const GRACE = 6;
 const TICK = 1;
 /**
  * The bowler runs in already, and here somebody is still on his way: so long
- * the run-up waits for him, then he is there. When the computer bowls nobody is
- * ahead of the others, and there is time to walk (s).
+ * the run-up waits for him, then he is there. The computer bowls only when all
+ * stand, and the batter himself may wait longer: the others follow him (s).
  */
 const CATCHES_UP = 0.6,
   STROLLS = 4;
@@ -298,11 +301,18 @@ export const cricketEvent = z.discriminatedUnion('k', [
     b: ball,
     do: z.enum(['run', 'back']),
   }),
+  /** A quick call (calls.ts). Pages from before 30 December 2026 leave it out. */
+  z.strictObject({ k: z.literal('say'), w: callSchema }),
   /** What somebody wants to do; a captain may say it for his whole team. */
   z.strictObject({ k: z.literal('wish'), who: place, role }),
 ]);
 type CricketEvent = z.infer<typeof cricketEvent>;
 type Plan = Extract<CricketEvent, { k: 'plan' }>;
+
+/** The balls of the match that goes on here with one friend more (again.ts). */
+const keptSchema = z.object({ log: z.string().regex(LOG) });
+/** Round the names, the same on every screen. */
+const COLOURS = ['#3b82c4', '#c4503f'] as const;
 
 /** Hundredths are enough on the line. */
 const short = (n: number) => Math.round(n * 100) / 100;
@@ -481,7 +491,11 @@ export class SharedCricket extends Cricket {
   private moved: Hits = [];
   private readonly heard = new Map<string, number>();
   private nextHere = 0;
-  private readonly hidden: string[];
+  private readonly hidden: Hiding;
+  private playing: { teams?: Match['teams']; ids: ReadonlySet<string> } = {
+    ids: new Set(),
+  };
+  private readonly shouts: Calls<string>;
   /** Everybody who plays, by team and place. */
   private readonly figures: [Athlete[], Athlete[]] = [[], []];
   /** Bats at the other end when a team has only one. */
@@ -526,7 +540,7 @@ export class SharedCricket extends Cricket {
     this.seating = seatsOf(this.ground, Math.max(0, most));
     for (const part of bench(this.stage, this.seating))
       this.stage.root.add(part);
-    this.labels = new Names(this.stage.root);
+    this.labels = new Names(this.stage.root, true);
     const { shop } = this.stage;
     this.ringOfYou = new Mesh(
       shop.own(new RingGeometry(0.5, 0.62, 40).rotateX(-Math.PI / 2)),
@@ -556,10 +570,12 @@ export class SharedCricket extends Cricket {
     );
     this.ringOfBall.visible = false;
     this.stage.root.add(this.ringOfYou, this.ringOfBall);
-    this.hidden = this.friends().filter((id) => id !== room.you);
-    this.hidden.forEach((id) => hiddenFriends.add(id));
-    this.roles = this.rolesAt('');
-    if (room.renderer) this.comeIn();
+    this.hidden = new Hiding(this.friends().filter((id) => id !== room.you));
+    this.shouts = new Calls('cricket', room.watching ? undefined : this.onCall);
+    const kept = keptSchema.safeParse(room.kept).data;
+    if (kept) this.log = clean(kept.log, this.rules);
+    this.roles = this.rolesAt(this.log);
+    if (room.renderer && !kept) this.comeIn();
     else this.nextBall();
     room.onEvent((id, event) => this.listen(id, event));
     aimWithMouse(room);
@@ -674,6 +690,33 @@ export class SharedCricket extends Cricket {
   }
 
   // ----------------------------------------------------------------- friends
+
+  /** Your own quick call: here at once, and to all the others. */
+  private readonly onCall = (w: Call) => {
+    if (this.intro || !this.send({ k: 'say', w })) return;
+    this.callsOut(this.room.you, w);
+  };
+  private callsOut(id: string, w: Call) {
+    this.shouts.hear(id, w);
+    if (w !== 'well') return;
+    const at = this.placeOf(id);
+    const who = at && this.figures[at[0]][at[1]];
+    if (!who) return;
+    this.stage.sound('applause', who.at, { strength: 0.3 });
+    // Whoever bats, runs or has something to do keeps his hands for it.
+    if (this.phase !== 'play' && this.phase !== 'runup' && !who.busy)
+      if (!this.bodies.pair.includes(who)) who.play(CLAP);
+  }
+  /** How it stands, for a friend who comes in (again.ts). */
+  carriesOn(now: boolean): unknown {
+    const { log, at, phase } = this;
+    if (!this.match || this.intro || this.ends(log)) return undefined;
+    const calm = phase === 'ready' ? !this.locked : log.length > at;
+    // Everybody has seen the ball and its replay.
+    if (!now && (!calm || phase === 'replay' || phase === 'result'))
+      return undefined;
+    return { log } satisfies z.infer<typeof keptSchema>;
+  }
 
   private friends = () =>
     this.room.match.teams.flatMap((t) =>
@@ -1030,6 +1073,7 @@ export class SharedCricket extends Cricket {
     this.heard.set(id, this.time);
     const e = parsed.data;
     const { you } = this.room;
+    if (e.k === 'say') return this.callsOut(id, e.w);
     const chief = this.chief();
     // After a pause the chief himself has to hear what happened without him.
     const trusted = id === chief || (chief === you && id === this.chief(you));
@@ -1704,7 +1748,8 @@ export class SharedCricket extends Cricket {
       if (this.wait >= 0) return;
       // Nobody walks about any more when the bowler sets off.
       if (!this.bodies.settled) {
-        const patience = this.runs.has(at) ? CATCHES_UP : STROLLS;
+        const patience =
+          this.runs.has(at) || !this.decides ? CATCHES_UP : STROLLS;
         if (time - this.fixedAt < patience) return;
         this.bodies.settle();
       }
@@ -1727,7 +1772,12 @@ export class SharedCricket extends Cricket {
       this.play = this.newPlay();
       this.tellPlan(false);
     }
-    if (spent > COMPUTER_THINKS) this.robotBowls();
+    // Once the ball is told, the batter's computer waits for nobody here.
+    if (
+      spent > COMPUTER_THINKS + STROLLS ||
+      (spent > COMPUTER_THINKS && this.bodies.settled)
+    )
+      this.robotBowls();
   }
   /** A friend bowls this ball, and he is there. */
   private get humanBowls() {
@@ -2178,6 +2228,11 @@ export class SharedCricket extends Cricket {
   override update(dt: number) {
     if (this.result()) return;
     this.time += dt;
+    this.shouts.update(dt);
+    const { teams } = this.room.match;
+    if (this.playing.teams !== teams)
+      this.playing = { teams, ids: new Set(this.friends()) };
+    this.hidden.update(this.playing.ids, this.time);
     if (this.time >= this.nextHere) {
       this.nextHere = this.time + HERE;
       this.here();
@@ -2240,7 +2295,12 @@ export class SharedCricket extends Cricket {
       teams[t].forEach((m, i) => {
         const man = this.figures[t][i];
         if (!man) return;
-        this.labels.put(man.root, 'id' in m ? this.room.nameOf(m) : 'Computer');
+        this.labels.put(
+          man.root,
+          'id' in m ? this.room.nameOf(m) : 'Computer',
+          'id' in m ? this.shouts.of(m.id) : undefined,
+          COLOURS[t],
+        );
         if (!this.isYou(m)) return;
         this.ringOfYou.visible = man.root.visible;
         this.ringOfYou.position.set(
@@ -2250,6 +2310,10 @@ export class SharedCricket extends Cricket {
         );
       });
     this.labels.update(this.ctx.camera);
+    // The replay is a picture without words.
+    if (!this.repeats?.shows) return;
+    this.labels.show(false);
+    this.ringOfYou.visible = this.ringOfBall.visible = false;
   }
 
   // --------------------------------------------------------------------- hud
@@ -2411,7 +2475,8 @@ export class SharedCricket extends Cricket {
   }
 
   override dispose() {
-    this.hidden.forEach((id) => hiddenFriends.delete(id));
+    this.hidden.end();
+    this.shouts.dispose();
     useCricketField.setState(useCricketField.getInitialState(), true);
     this.labels.dispose();
     this.ringOfBall.material.dispose();

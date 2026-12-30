@@ -32,6 +32,7 @@ import { takenAlong } from './taken';
 import { driverSample, liveState, ownSample } from './sample';
 import { givesWay, SAME_CHAIR } from './seat';
 import { Sign } from './sign';
+import { colourOf } from '../ui/colours';
 import { knockedOf, Tosses } from './toss';
 import type { Body } from './toss';
 
@@ -410,7 +411,7 @@ export class Friends {
     rig.ground = soleAt;
     rig.group.name = `friend:${peer.id}`;
     rig.group.visible = false;
-    const sign = new Sign();
+    const sign = new Sign(colourOf(peer.id));
     sign.sprite.visible = false;
     this.group.add(rig.group, sign.sprite);
     return {

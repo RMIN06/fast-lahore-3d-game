@@ -28,7 +28,12 @@ const focus = (page: Page) =>
         : e.matches('.card__lines :is(input, select)') &&
             getComputedStyle(e).boxShadow !== 'none'
           ? parseFloat(getComputedStyle(e).borderBottomWidth)
-          : 0;
+          : // The cards of the games fill the chosen button, or put a bar beside it.
+            e.matches('.cards-page .choice__way.is-on') ||
+              (e.closest('.cards-page') &&
+                getComputedStyle(e).backgroundColor === 'rgb(255, 178, 36)')
+            ? 3
+            : 0;
     // The pause menu has one frame for all buttons: it counts where it really lies.
     const frame = el
       .closest('[role=dialog]')
@@ -361,14 +366,16 @@ test('pause, settings, time, controls and a talk', async ({ page }) => {
       details: ['A test.'],
     };
     await store(page, ...GAMES, { last });
-    await opens(page, 'Play again', 'result');
+    await opens(page, /^Play again/i, 'result');
+    await press(page, 'ArrowRight');
+    await at(page, 'Another game');
     await press(page, 'ArrowRight');
     await at(page, 'Close');
     await press(page, 'Enter');
     await expect(page.getByTestId('mg-result')).toBeHidden();
     // Who walks on is not held up by it.
     await store(page, ...GAMES, { last });
-    await opens(page, 'Play again');
+    await opens(page, /^Play again/i);
     await press(page, 'KeyW');
     await at(page, /^$/);
     await press(page, 'ArrowRight', 'Space');
@@ -376,7 +383,7 @@ test('pause, settings, time, controls and a talk', async ({ page }) => {
     await expect(page.getByTestId('mg-result')).toBeVisible();
     await store(page, ...GAMES, { last: undefined });
     await store(page, ...GAMES, { last });
-    await opens(page, 'Play again');
+    await opens(page, /^Play again/i);
     await press(page, 'Enter');
     await strict(running(page)).toHaveText('futsal:penalties');
   });
@@ -432,9 +439,8 @@ for (const [id, mode, place] of [
     await reach(page, 'ArrowDown', leave, 6);
     await press(page, 'Enter');
     await strict(running(page)).not.toContainText(':');
-    // Only "Close" is left on the card of a game that was given up.
-    await opens(page, 'Close');
-    await press(page, 'Enter');
+    // A game that was given up: one line, which takes no key and goes by itself.
+    await at(page, /^$/);
     await expect(page.getByTestId('mg-result')).toBeHidden();
     expect(errors).toEqual([]);
   });
@@ -446,8 +452,6 @@ test('table games and bike repair: which way, questions, Esc menu', async ({
   const errors = await setup(page);
   const close = async () => {
     await strict(running(page)).not.toContainText(':');
-    await opens(page, 'Close');
-    await press(page, 'Enter');
     await expect(page.getByTestId('mg-result')).toBeHidden();
   };
   await goToPlace(page, 'space:A-G-STUDENTCENTRE');
@@ -541,9 +545,7 @@ test('classroom, a story, a talk and WASTED', async ({ page }) => {
   await opens(page, /Go on/, 'quiz-esc');
   await leaveMenu(page);
   await strict(running(page)).not.toContainText(':');
-  // The result first, then the menu of the chair again.
-  await opens(page, 'Close');
-  await press(page, 'Enter');
+  // The menu of the chair again.
   await opens(page, /^1 /);
   await press(page, 'KeyE');
   await expect(page.getByTestId('seat-menu')).toBeHidden();

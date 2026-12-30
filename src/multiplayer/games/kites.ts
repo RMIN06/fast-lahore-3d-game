@@ -1,5 +1,6 @@
 import type { Vector3 } from 'three';
 import { z } from 'zod';
+import { LastSeconds } from '../../minigames/world/flow';
 import { lazyGame } from '../../minigames/world/lazy';
 import { Somebody } from '../../minigames/world/people';
 import { ground } from '../../minigames/world/routes';
@@ -51,6 +52,8 @@ const SAY = 1 / 8,
   NO_WORD = 7;
 /** The clock that is furthest counts for all, from this difference on (s). */
 const CLOCK = 0.4;
+/** The last seconds tick and warn (s). */
+const LATE = 15;
 /** The row of flyers is at most so long (m). */
 const ROW = 70;
 /** Nobody cut it: the line snapped, or the kite came down. */
@@ -162,6 +165,8 @@ export class SharedKites extends KiteDuel {
   private near: Flyer;
   private nextWord = 0;
   private closing = 0;
+  private readonly ticks = new LastSeconds(LATE);
+  private late = false;
   private nextEnd = COUNT;
   private table: number[][] | undefined;
 
@@ -317,6 +322,7 @@ export class SharedKites extends KiteDuel {
       else this.follow(f, dt);
       this.hangOrFall(f);
     }
+    this.late = this.ticks.update(this.long - this.t);
     this.tell();
     this.look();
     for (const f of this.flyers) {
@@ -578,6 +584,8 @@ export class SharedKites extends KiteDuel {
     const base = super.hud();
     const world = { ...base.world! };
     delete world.marks;
+    // The own best of the game for one counts other things.
+    delete world.best;
     const meters = [...(world.meters ?? [])];
     meters[3] = { ...meters[3]!, label: `Line of ${this.nameOf(this.near)}` };
     return {
@@ -586,6 +594,7 @@ export class SharedKites extends KiteDuel {
       world: {
         ...world,
         meters,
+        ...(this.late ? { urgent: 'status' as const } : {}),
         state: `${this.phase} t ${this.t.toFixed(1)} ${this.score()} touch ${this.touching}`,
       },
     };

@@ -28,6 +28,11 @@ export interface SkyLook {
   glow: number;
   /** 0..1 brightness of lamps and lit windows. */
   lamps: number;
+  /**
+   * Light from all sides on a clear night, thrown back by haze, walls and the city: without it
+   * everything that turns away from moon and lamps is black, and faces cannot be read.
+   */
+  around: Rgb;
 }
 
 interface Key {
@@ -44,75 +49,85 @@ interface Key {
 const KEYS: readonly Key[] = [
   {
     at: -14,
-    horizon: [0.035, 0.04, 0.072],
-    middle: [0.017, 0.022, 0.052],
-    zenith: [0.007, 0.01, 0.031],
-    light: [0.55, 0.66, 0.95],
-    strength: 0.55,
-    haze: 0.003,
-    exposure: 1.5,
+    horizon: [0.05, 0.062, 0.1],
+    middle: [0.02, 0.028, 0.064],
+    zenith: [0.0075, 0.0115, 0.035],
+    light: [0.5, 0.69, 1],
+    strength: 0.8,
+    haze: 0.0026,
+    exposure: 1.75,
   },
   {
     at: -7,
-    horizon: [0.15, 0.125, 0.18],
-    middle: [0.078, 0.082, 0.145],
+    horizon: [0.2, 0.125, 0.17],
+    middle: [0.095, 0.078, 0.15],
     zenith: [0.036, 0.042, 0.088],
-    light: [0.6, 0.6, 0.85],
-    strength: 0.25,
+    light: [0.62, 0.66, 0.88],
+    strength: 0.5,
     haze: 0.0032,
     exposure: 1.2,
   },
   {
     at: -1,
-    horizon: [0.52, 0.42, 0.44],
-    middle: [0.27, 0.29, 0.42],
-    zenith: [0.1, 0.135, 0.27],
+    horizon: [0.74, 0.41, 0.33],
+    middle: [0.42, 0.3, 0.38],
+    zenith: [0.13, 0.14, 0.28],
     light: [1, 0.4, 0.2],
     strength: 0,
-    haze: 0.0038,
-    exposure: 1.08,
+    haze: 0.0042,
+    exposure: 1.12,
   },
   {
     at: 5,
-    horizon: [0.84, 0.66, 0.47],
-    middle: [0.46, 0.49, 0.58],
-    zenith: [0.15, 0.24, 0.46],
-    light: [1, 0.56, 0.25],
-    strength: 3.4,
-    haze: 0.004,
-    exposure: 1,
+    horizon: [0.95, 0.64, 0.4],
+    middle: [0.56, 0.49, 0.5],
+    zenith: [0.19, 0.26, 0.44],
+    light: [1, 0.5, 0.2],
+    strength: 4,
+    haze: 0.0047,
+    exposure: 1.04,
   },
   {
     at: 15,
-    horizon: [0.77, 0.74, 0.68],
-    middle: [0.35, 0.5, 0.72],
-    zenith: [0.105, 0.235, 0.52],
-    light: [1, 0.76, 0.5],
+    horizon: [0.88, 0.76, 0.6],
+    middle: [0.46, 0.54, 0.64],
+    zenith: [0.14, 0.26, 0.48],
+    light: [1, 0.7, 0.41],
     strength: 5,
-    haze: 0.0034,
-    exposure: 0.95,
+    haze: 0.0045,
+    exposure: 0.97,
   },
   {
     at: 30,
-    horizon: [0.68, 0.76, 0.82],
-    middle: [0.27, 0.46, 0.75],
-    zenith: [0.068, 0.2, 0.52],
-    light: [1, 0.89, 0.72],
-    strength: 5.8,
-    haze: 0.0025,
+    horizon: [0.79, 0.8, 0.79],
+    middle: [0.38, 0.53, 0.71],
+    zenith: [0.1, 0.24, 0.5],
+    light: [1, 0.87, 0.67],
+    strength: 5.3,
+    haze: 0.0042,
     exposure: 0.92,
   },
   {
     at: 58,
-    horizon: [0.66, 0.77, 0.86],
-    middle: [0.25, 0.45, 0.78],
-    zenith: [0.06, 0.19, 0.53],
-    light: [1, 0.95, 0.85],
-    strength: 6,
-    haze: 0.0023,
+    horizon: [0.75, 0.8, 0.83],
+    middle: [0.34, 0.51, 0.75],
+    zenith: [0.085, 0.22, 0.52],
+    light: [1, 0.94, 0.82],
+    strength: 5.5,
+    haze: 0.0038,
     exposure: 0.88,
   },
 ];
+
+/** Colour of the mist over the lawns. */
+const MORNING: Rgb = [0.86, 0.82, 0.76];
+
+/** Height and north share of the moon's direction. */
+const MOON_UP = 0.72,
+  MOON_NORTH = -0.8;
+
+/** What `around` is in the middle of the night. */
+const NIGHT_AROUND: Rgb = [0.56, 0.6, 0.8];
 
 const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -138,24 +153,33 @@ export function skyAt(minutes: number): SkyLook {
   // The light has no strength at -1 degrees, so sun and moon swap unseen there.
   let direction: Rgb = sun.direction;
   if (el < -1) {
-    const [x, y, z] = sun.direction;
-    const up = Math.max(0.45, -y),
-      n = Math.hypot(x, up, z);
-    direction = [-x / n, up / n, -z / n];
+    // Not the way of the real moon, which stands behind the fronts of the campus all night: this one
+    // crosses the north, so that brick, arches and faces towards Gate 5 lie in its light.
+    const x = -0.85 * sun.direction[0] - 0.22,
+      n = Math.hypot(x, MOON_UP, MOON_NORTH);
+    direction = [x / n, MOON_UP / n, MOON_NORTH / n];
   }
+  // Mornings are pale and misty: the damp of the night still hangs over the lawns.
+  const morning =
+    minutes < 720 ? smoothstep(-9, 3, el) * (1 - smoothstep(12, 33, el)) : 0;
   return {
-    horizon: mixRgb(a.horizon, b.horizon, t),
+    horizon: mixRgb(
+      mixRgb(a.horizon, b.horizon, t),
+      MORNING,
+      0.5 * morning * smoothstep(-3, 9, el),
+    ),
     middle: mixRgb(a.middle, b.middle, t),
     zenith: mixRgb(a.zenith, b.zenith, t),
     light: mixRgb(a.light, b.light, t),
     strength: mix(a.strength, b.strength, t),
     direction,
-    haze: mix(a.haze, b.haze, t),
+    haze: mix(a.haze, b.haze, t) + 0.0006 * morning,
     exposure: mix(a.exposure, b.exposure, t),
     day: smoothstep(-7, 6, el),
     stars: 1 - smoothstep(-15, -8, el),
     sun: sun.direction,
     glow: smoothstep(-13, -4, el) * (1 - smoothstep(3, 14, el)),
     lamps: 1 - smoothstep(-2, 5, el),
+    around: mixRgb([0, 0, 0], NIGHT_AROUND, 1 - smoothstep(-13, -2, el)),
   };
 }

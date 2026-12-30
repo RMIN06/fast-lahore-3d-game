@@ -256,7 +256,9 @@ function Objective() {
 function Clock() {
   const { label, speed, paused, dayType, live } = useClockStore();
   const [day, time] = label.split(' ');
-  const here = useHere(`${paused} ${speed}`);
+  const shown = useHere(`${paused} ${speed}`);
+  // A stopped clock stays in view, so that nobody wonders why the sun stands still.
+  const here = shown || paused;
   return (
     <>
       <div

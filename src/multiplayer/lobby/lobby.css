@@ -1,85 +1,158 @@
-/* Who is online: the plate of friends.css with a chat in it. */
+/* Who is online: the plate of friends.css with a list and a chat in it. */
+/* Over the button of the friends (../open.ts), beside the map. */
 .guide-card.lobby-door {
-  top: 196px;
-  bottom: auto;
-  left: 142px;
+  bottom: calc(
+    (var(--hud-edge) + min(72px, var(--map-h) - 66px) + 42px) * var(--ui)
+  );
   gap: 8px;
   padding: 4px 12px;
   transform: none;
   pointer-events: auto;
   cursor: pointer;
 }
+.lobby-door i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--is-online);
+}
 .lobby-door strong {
   font-size: 15px;
 }
-.lobby-door small {
-  color: var(--sun);
+.guide-card.lobby-door small {
+  color: var(--marigold);
+  font-weight: 700;
+}
+.panel > p.online__count {
+  color: var(--paper-white);
+  font: 700 17px var(--text);
 }
 .online__rules {
-  margin: 10px 0 14px;
+  margin: 14px 0 18px;
   padding-left: 20px;
-  color: #dfe3f7;
-  font-size: 15px;
-  line-height: 1.4;
+  color: var(--paper-dim);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.panel.online > button.leave {
+  align-self: start;
+}
+/* The sign for strangers. */
+.online__looking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 12px 0 16px;
+}
+.online__looking > p,
+.online__looking > label {
+  flex: 1 1 180px;
+  margin: 0;
+}
+.online__looking[data-on='true'] {
+  padding: 10px 14px;
+  border-left: 4px solid var(--marigold);
+  border-radius: 0 var(--round) var(--round) 0;
+  background: #ffb22424;
+}
+.online__looking b {
+  display: block;
+  color: var(--paper-white);
+  font: 700 17px/1.3 var(--text);
+}
+.online__looking small,
+.online__people li[data-looks] small {
+  color: var(--marigold);
+  font: 600 14px var(--text);
+}
+.online__looking select {
+  width: 100%;
+  min-height: 42px;
+}
+.online__looking option {
+  background: var(--dusk);
+  color: var(--paper-white);
 }
 .online__chat {
-  height: clamp(120px, 30vh, 280px);
+  height: clamp(110px, 26vh, 260px);
+  margin-top: 16px;
+  padding: 8px 12px;
   overflow-y: auto;
-  padding: 8px 10px;
-  border-radius: 7px;
-  background: #080c26;
-  scrollbar-color: var(--glaze) transparent;
+  border-radius: var(--round);
+  background: #120b2499;
+  box-shadow: inset 0 0 0 1px #fff7ea1c;
+  scrollbar-color: #fff7ea55 transparent;
   scrollbar-width: thin;
 }
 .online__chat p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
   margin: 0;
   padding: 3px 0;
-  font-size: 15px;
+  color: var(--paper-white);
+  font-size: 16px;
   overflow-wrap: anywhere;
   user-select: text;
 }
-.online__chat b {
-  color: var(--glaze-light);
+.online__chat p > span[dir] {
+  flex: 0 1 auto;
 }
+.online__chat b {
+  color: #4fd6cd;
+}
+/* Always there, at the right end of the line: nobody has to look for them. */
 .online__acts {
-  margin-left: 8px;
-  white-space: nowrap;
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
 }
 .panel .online__acts button {
-  min-height: 0;
-  padding: 0 4px;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: #a9b2de;
-  font: 500 13px var(--sign);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--paper-dim);
+  font: 600 14px var(--text);
 }
-.online__say {
+.panel .online__acts button:hover {
+  color: var(--paper-white);
+}
+.friends .online__say {
   flex-wrap: nowrap;
-  margin: 8px 0 12px;
+  margin: 8px 0 14px;
 }
 .online__people {
-  max-height: 24vh;
+  max-height: 27vh;
   overflow-y: auto;
+  scrollbar-color: #fff7ea55 transparent;
+  scrollbar-width: thin;
 }
 .online-card {
   position: fixed;
   top: 84px;
   left: 50%;
-  z-index: 30;
+  z-index: 31;
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: min(520px, 90vw);
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: #0c1130f2;
-  color: #fff;
-  font: 500 16px var(--sign);
+  max-width: min(560px, 90vw);
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: #120b24f2;
+  box-shadow: inset 0 0 0 1px #fff7ea33;
+  color: var(--paper-white);
+  font: 600 17px var(--text);
   transform: translateX(-50%);
   zoom: var(--ui);
+  animation: online-come var(--t-come) var(--e-come);
+}
+@keyframes online-come {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
 }
 /* Beside an open plate, not on it. */
 html:has(.panel[role='dialog']) .online-card {
@@ -89,16 +162,34 @@ html:has(.panel[role='dialog']) .online-card {
 }
 .online-card p {
   margin: 0;
+  color: inherit;
+  font-size: inherit;
   overflow-wrap: anywhere;
+}
+.online-card kbd {
+  margin: 0 5px 0 0;
+  border-radius: 6px;
+  background: var(--paper-white);
+  box-shadow: none;
+  color: var(--dusk-deep);
 }
 .online-card button {
   flex: none;
-  min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--glaze-light);
-  border-radius: 7px;
-  background: #16205c;
-  color: #fff;
-  font: 600 15px var(--sign);
+  min-height: 40px;
+  padding: 0 14px 0 8px;
+  border: 0;
+  border-radius: var(--round);
+  background: #fff7ea1f;
+  color: var(--paper-white);
+  font: 700 16px var(--text);
   cursor: pointer;
+}
+.online-card button.primary {
+  background: var(--marigold);
+  color: var(--dusk);
+}
+@media (prefers-reduced-motion: reduce) {
+  .online-card {
+    animation: none;
+  }
 }

@@ -10,6 +10,7 @@ import { Fixtures } from '../game/Fixtures';
 import { GlassDoors } from '../game/GlassDoors';
 import { TaskDriver } from '../game/TaskDriver';
 import { MiniGameHost } from '../game/MiniGameHost';
+import { Zoom } from '../game/Zoom';
 import { Guide } from '../game/Guide';
 import { PhoneCamera } from '../game/PhoneCamera';
 import { AudioDriver } from '../game/AudioDriver';
@@ -47,7 +48,7 @@ import '../ui/corner.css';
 import { usePlayerStore } from '../state/player-store';
 import { useAppStore } from '../state/app-store';
 import { useDebugStore } from '../state/debug-store';
-import { useSceneStore } from '../state/scene-store';
+import { drawnScale, useSceneStore } from '../state/scene-store';
 import { loadedCampus } from '../world/campus';
 import { campusCamera } from '../systems/campus-geometry';
 import { workBeside } from '../systems/slices';
@@ -89,7 +90,7 @@ const AUTOSAVE_SECONDS = 60;
 export function GameScreen() {
   const playing = useAppStore((s) => s.screen === 'game');
   const placeholders = useDebugStore((s) => s.confidenceColors);
-  const scale = useSceneStore((s) => s.scale);
+  const scale = useSceneStore(drawnScale);
   const worldReady = useSceneStore((s) => s.worldReady);
   const friends = useFriendsStore((s) => s.on);
   const [webgl] = useState(webglAvailable);
@@ -160,6 +161,7 @@ export function GameScreen() {
             <>
               <TaskDriver />
               <MiniGameHost />
+              <Zoom />
               <Guide />
               <PhoneCamera />
               <AudioDriver />

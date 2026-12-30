@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { fxPlay, fxWant } from '../fx/sound';
 import { cardOf } from '../minigames/cards';
@@ -9,6 +9,8 @@ import { useAppStore } from '../state/app-store';
 import { sessionRef, useMiniGameStore } from '../state/minigame-store';
 import { freeMouse } from '../state/mouse-lock';
 import { TutorialButton } from '../tutorials/TutorialButton';
+import { StartArch } from './cards/CardArch';
+import './cards/cards.css';
 import { DailyLine } from './DailyGoal';
 import { useTutorialStore } from '../tutorials/store';
 import { CapRow } from './Keycaps';
@@ -16,8 +18,8 @@ import { rowsOf } from './keys-parse';
 import { useSide } from './side';
 import './start-card.css';
 
-// Everything a small game says before and around the play stands on one glass card at
-// the left (side.ts): the start card and the Esc menu. The line that says what to
+// Everything a small game says before and around the play stands at the left (side.ts):
+// the start card, with the game in the arch beside it, and the Esc menu. The line that says what to
 // do now stands at the top of the picture.
 
 const TutorialPlayer = lazy(() => import('../tutorials/TutorialPlayer'));
@@ -44,22 +46,6 @@ export function Keys({ keys }: { keys: GameCard['keys'] }) {
         </div>
       ))}
     </dl>
-  );
-}
-
-/** The picture of the game; a file that is not there leaves no hole. */
-function Picture({ src }: { src: string }) {
-  const [broken, setBroken] = useState<string>();
-  if (broken === src) return null;
-  return (
-    <img
-      className="start-card__picture"
-      src={src}
-      alt=""
-      width={640}
-      height={360}
-      onError={() => setBroken(src)}
-    />
   );
 }
 
@@ -130,47 +116,49 @@ function Card() {
     begin();
   };
   return (
-    <Sign title={name} label={name} testId="start-card">
-      {card.picture && <Picture src={card.picture} />}
-      <p data-testid={ways.length ? 'mg-question' : undefined}>{card.goal}</p>
-      <DailyLine game={id} />
-      <Keys keys={card.keys} />
-      {id && <TutorialButton id={id} />}
-      {ways.length > 1 && (
-        <div className="menu start-card__ways">
-          {ways.map((way, i) => (
-            <button
-              key={way.id}
-              className={i ? '' : 'primary'}
-              data-testid={`mg-option-${i + 1}`}
-              onClick={() => pick(i)}
-            >
-              <kbd>{i + 1}</kbd> {way.label}
-            </button>
-          ))}
-        </div>
-      )}
-      <div
-        className={`menu start-card__go${ways.length > 1 ? ' is-only-leave' : ''}`}
-      >
-        {ways.length < 2 && (
-          <button
-            className="primary"
-            data-testid="card-start"
-            onClick={() => pick(0)}
-          >
-            Start <kbd>E</kbd>
-          </button>
+    <>
+      <StartArch game={id} picture={card.picture} />
+      <Sign title={name} label={name} testId="start-card">
+        <p data-testid={ways.length ? 'mg-question' : undefined}>{card.goal}</p>
+        <DailyLine game={id} />
+        <Keys keys={card.keys} />
+        {id && <TutorialButton id={id} />}
+        {ways.length > 1 && (
+          <div className="menu start-card__ways">
+            {ways.map((way, i) => (
+              <button
+                key={way.id}
+                className={i ? '' : 'primary'}
+                data-testid={`mg-option-${i + 1}`}
+                onClick={() => pick(i)}
+              >
+                <kbd>{i + 1}</kbd> {way.label}
+              </button>
+            ))}
+          </div>
         )}
-        <button
-          data-testid="card-leave"
-          onClick={exit}
-          className="start-card__leave"
+        <div
+          className={`menu start-card__go${ways.length > 1 ? ' is-only-leave' : ''}`}
         >
-          Leave <kbd>Esc</kbd>
-        </button>
-      </div>
-    </Sign>
+          {ways.length < 2 && (
+            <button
+              className="primary"
+              data-testid="card-start"
+              onClick={() => pick(0)}
+            >
+              Start <kbd>E</kbd>
+            </button>
+          )}
+          <button
+            data-testid="card-leave"
+            onClick={exit}
+            className="start-card__leave"
+          >
+            Leave <kbd>Esc</kbd>
+          </button>
+        </div>
+      </Sign>
+    </>
   );
 }
 

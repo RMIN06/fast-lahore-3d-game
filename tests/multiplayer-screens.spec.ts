@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
-import { startNewGame } from './helpers';
+import { startNewGame, toMenu } from './helpers';
 import { openFriends, startRooms, startTeams } from './multiplayer-helpers';
 
 // Every button and key of "Play with friends", with a real room on this computer.
@@ -161,6 +161,8 @@ test('two friends press every button', async ({ browser }) => {
     // The link starts the game normally, then the panel has the code.
     const b = await newPage(browser, link);
     b.on('pageerror', (e) => errors.push(e.message));
+    // Past the first picture: else the page is loaded again without the link.
+    await toMenu(b);
     await startNewGame(b, { name: 'Bilal' });
     await expect(panel(b)).toBeVisible({ timeout: 20_000 });
     await expect(panel(b).getByLabel('Room code')).toHaveValue(code!);
@@ -271,6 +273,11 @@ test('two friends press every button', async ({ browser }) => {
       page.getByTestId('lobby-friend').filter({ hasText: name });
     await expect(does(a, 'Bilal K')).toContainText('Choosing');
     // Who looks at the tutorial is waited for.
+    // The panel of the developers lies over the buttons; players never have it.
+    for (const page of [a, b])
+      await page.addStyleTag({
+        content: '.dev-overlay{pointer-events:none}',
+      });
     await b.getByTestId('ground-keys').getByRole('button').click();
     await expect(does(a, 'Bilal K')).toContainText('Watching the tutorial');
     await expect(b.getByTestId('tutorial')).toBeVisible({ timeout: 20_000 });
@@ -296,6 +303,14 @@ test('two friends press every button', async ({ browser }) => {
     await expect(b.getByTestId('friends-teams')).toContainText('Womp XI: ');
     await a.evaluate(() => window.__room!.store.getState().endMatch());
     await expect(b.getByTestId('friends-teams')).toHaveCount(0);
+
+    // The result stands there for both until it is closed; before that O does nothing.
+    for (const page of [a, b]) {
+      await expect(
+        page.getByText('The game is over for everybody.'),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Close', exact: true }).click();
+    }
 
     // Leading goes over with a second press; the new leader takes the old one out.
     await openPanel(a);
@@ -559,6 +574,8 @@ const KINDS = (
   'futsal quick two,chess medium two,quiz surprise each,ghostrace gate5-f each'
 ).split(',');
 test('nothing on anything in the other kinds of games', async ({ browser }) => {
+  // Four games one after the other.
+  test.setTimeout(420_000);
   const stop = await startRooms();
   try {
     const { pages, close } = await openFriends(browser, 2);

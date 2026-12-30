@@ -31,6 +31,10 @@ export interface LobbyNote {
   id?: string;
   name?: string;
   entered?: number;
+  /** Looks for players for this game. */
+  looks?: string;
+  /** Whom he has invited and when: the answer may come after a sleep. */
+  asked?: [who: string, at: number][];
   /** His own last lines. */
   lines: { id: number; text: string; at: number; hidden?: true }[];
   /** Who has reported him, and when. */
@@ -66,6 +70,10 @@ export const REPORTS = 3,
   SILENT_MS = 30 * 60_000;
 /** Only who has been here for a while can report (ms). */
 export const REPORTER_MS = 20_000;
+/** The same person is asked again after this. */
+const ASK_AGAIN_MS = 30_000;
+/** Open questions of one person. */
+const MOST_ASKED = 12;
 const SWEEP_MS = 60_000;
 
 /** So many a second, and `burst` at once. */
@@ -93,8 +101,7 @@ class Guest {
   readonly names = new Bucket(1 / 20, 3);
   readonly invites = new Bucket(1 / 10, 5);
   readonly reports = new Bucket(1 / 60, 5);
-  /** Whom he has invited, and when. */
-  readonly asked = new Map<string, number>();
+  readonly looks = new Bucket(1 / 10, 4);
   constructor(readonly note: LobbyNote) {}
 }
 
@@ -189,6 +196,7 @@ export class Lobby {
     if (m.t === 'enter') return this.enter(socket, guest, m, now);
     if (!guest.note.id) return;
     if (m.t === 'quit') this.quit(socket, guest);
+    else if (m.t === 'look') this.look(socket, guest, m.game, now);
     else if (m.t === 'say') this.say(socket, guest, m.text, now);
     else if (m.t === 'report') this.report(socket, guest, m.line, now);
     else this.between(socket, guest, m, now);
@@ -232,13 +240,15 @@ export class Lobby {
     note.id = id;
     note.name = m.name;
     note.entered ??= now;
+    // Another name is another sign.
+    delete note.looks;
     socket.keep(note);
     this.all({ t: 'come', who: { id, name: m.name } }, socket);
     send(socket, {
       t: 'welcome',
       you: id,
       people: [...this.guests.values()].flatMap(({ note: n }) =>
-        n.id ? [{ id: n.id, name: n.name! }] : [],
+        n.id ? [personOf(n)] : [],
       ),
       lines: this.lines.map(({ id, from, name, text }) => ({
         id,
@@ -253,7 +263,27 @@ export class Lobby {
     this.all({ t: 'gone', id: note.id! });
     delete note.id;
     delete note.name;
+    delete note.looks;
     socket.keep(note);
+  }
+
+  /** The sign "looks for players", up or down. */
+  private look(
+    socket: LobbySocket,
+    guest: Guest,
+    game: string | undefined,
+    now: number,
+  ) {
+    const { note } = guest;
+    if (note.looks === game) return;
+    // Taking it down is always possible.
+    if (game) {
+      if ((this.store.silent[note.id!] ?? 0) > now) return no(socket, 'silent');
+      if (!guest.looks.take(now)) return no(socket, 'fast');
+      note.looks = game;
+    } else delete note.looks;
+    socket.keep(note);
+    this.all({ t: 'look', id: note.id!, ...(game && { game }) });
   }
 
   private say(socket: LobbySocket, { note }: Guest, text: string, now: number) {
@@ -320,14 +350,25 @@ export class Lobby {
     if (!to || !him) return no(socket, 'away');
     if (m.t === 'invite') {
       if ((this.store.silent[from.id] ?? 0) > now) return no(socket, 'silent');
-      const last = guest.asked.get(m.to) ?? -Infinity;
-      if (now - last < 30_000 || !guest.invites.take(now))
+      const asked = guest.note.asked ?? [];
+      const last = asked.find(([who]) => who === m.to)?.[1] ?? -Infinity;
+      if (now - last < ASK_AGAIN_MS || !guest.invites.take(now))
         return no(socket, 'fast');
-      guest.asked.set(m.to, now);
-      send(to, { t: 'invite', from, code: m.code });
-    } else if (him.asked.delete(from.id))
+      guest.note.asked = [
+        ...asked.filter(([who]) => who !== m.to),
+        [m.to, now] as [string, number],
+      ].slice(-MOST_ASKED);
+      socket.keep(guest.note);
+      const { code, game } = m;
+      send(to, { t: 'invite', from, code, ...(game && { game }) });
+    } else {
       // Only an answer to a question.
+      const asked = him.note.asked ?? [];
+      if (!asked.some(([who]) => who === from.id)) return;
+      him.note.asked = asked.filter(([who]) => who !== from.id);
+      to.keep(him.note);
       send(to, { t: 'answer', from, yes: m.yes });
+    }
   }
 
   private count() {
@@ -371,6 +412,11 @@ export class Lobby {
   }
 }
 
+const personOf = ({ id, name, looks }: LobbyNote): Person => ({
+  id: id!,
+  name: name!,
+  ...(looks && { looks }),
+});
 const send = (socket: LobbySocket, m: LobbyServerMessage) =>
   socket.send(JSON.stringify(m));
 const no = (socket: LobbySocket, why: Why) => send(socket, { t: 'no', why });

@@ -8,7 +8,7 @@ import { useTaskStore } from '../state/task-store';
 import { useExtrasStore } from '../state/extras-store';
 import { useGuideStore } from '../state/guide-store';
 import type { Campus, Vec2 } from '../types/campus';
-import { mapBlocks, mapFrame, mapGoals } from './map-model';
+import { mapBlocks, mapFrame, mapGoals, onePin } from './map-model';
 import { plainNames } from './plain-names';
 
 const AREA_FILL: Record<string, string> = {
@@ -124,7 +124,7 @@ export function CampusMap({
   const goals = [
     ...mapGoals(campus, hint?.places ?? []),
     ...(led ? [[led[0], led[2]] as const] : []),
-  ].map(([gx, gz]) => {
+  ].map(([gx, gz]): [number, number] => {
     const under = blocks.find(
       ({ sign }) =>
         Math.abs(sign[0] - gx) < text * 1.5 &&
@@ -133,6 +133,7 @@ export function CampusMap({
     );
     return under ? [under.sign[0], under.sign[1] - text * 0.85] : [gx, gz];
   });
+  const pins = onePin(goals);
   const [x, , z] = position;
 
   const land = useMemo(
@@ -263,7 +264,7 @@ export function CampusMap({
           r={c.r}
         />
       ))}
-      {goals.map(([gx, gz]) => (
+      {pins.map(([gx, gz]) => (
         <g
           key={`${gx}:${gz}`}
           className="map-goal"

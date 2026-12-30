@@ -228,6 +228,7 @@ export class ArmSession implements Session {
     };
     this.target = mesh(30);
     this.ring = mesh(31);
+    this.marks.userData.gauge = true;
     this.root.add(this.marks, this.sign.sprite);
     this.sign.sprite.position.copy(SIGN_AT);
     this.glasses = new Glasses(this.root);

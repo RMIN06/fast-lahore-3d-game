@@ -12,7 +12,7 @@ import { isWet } from '../state/weather-store';
 import { presetOf } from '../systems/presets';
 import { takePicture } from '../game/take-picture';
 import { prefersStill } from '../ui/motion';
-import { photoLandmark, photoPlace } from './place';
+import { photoLandmark, seekPhotoPlace } from './place';
 import { photoTime } from './times';
 import type { GroupPhotoWorld } from './world';
 
@@ -78,8 +78,8 @@ export default function GroupPhotoScene() {
     if (!open || !time || far > NEAR || asked.current) return;
     asked.current = true;
     void import('./world')
-      .then(({ GroupPhotoWorld: World }) => {
-        const place = photoPlace();
+      .then(async ({ GroupPhotoWorld: World }) => {
+        const place = await seekPhotoPlace();
         if (!asked.current || !place || !root.current || live.current) return;
         // Nobody appears out of nothing beside the player.
         const { settings } = useAppStore.getState();

@@ -9,10 +9,24 @@ const eye = new Vector3();
 export class Names {
   private readonly signs = new Map<Object3D, Sign>();
 
-  constructor(private readonly parent: Object3D) {}
+  constructor(
+    private readonly parent: Object3D,
+    /** Pale when somebody is near the camera. */
+    private readonly pale = false,
+  ) {}
+
+  show(on: boolean) {
+    if (!on)
+      for (const { sprite } of this.signs.values()) sprite.visible = false;
+  }
 
   /** `undefined` takes the name away. */
-  put(man: Object3D, name: string | undefined) {
+  put(
+    man: Object3D,
+    name: string | undefined,
+    phrase?: string,
+    colour?: string,
+  ) {
     // Unit tests have no page to paint on.
     if (typeof document === 'undefined') return;
     let sign = this.signs.get(man);
@@ -26,7 +40,7 @@ export class Names {
       this.signs.set(man, sign);
       this.parent.add(sign.sprite);
     }
-    sign.say(name, undefined, false, false);
+    sign.say(name, phrase, false, false, colour);
   }
   /** Takes away the names of all who are not in `men`. */
   keep(men: ReadonlySet<Object3D>) {
@@ -38,7 +52,7 @@ export class Names {
     for (const [man, { sprite }] of this.signs) {
       const { x, y, z } = man.position;
       sprite.position.set(x, y + OVER_HEAD, z);
-      this.signs.get(man)!.place(eye.distanceTo(sprite.position));
+      this.signs.get(man)!.place(eye.distanceTo(sprite.position), this.pale);
       sprite.visible &&= man.visible;
     }
   }

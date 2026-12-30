@@ -3,6 +3,7 @@ import { BombGame } from '../../minigames/bombfblock/game';
 import type { Hidden } from '../../minigames/bombfblock/game';
 import { bombData } from '../../minigames/bombfblock/data';
 import { Guard } from '../../minigames/bombfblock/guard';
+import { HOLDS } from '../../minigames/bombfblock/seeker';
 import { NEED } from '../../minigames/bombfblock/rules';
 import type { Step } from '../../minigames/bombfblock/rules';
 import { ToyBox } from '../../minigames/bombfblock/toy';
@@ -10,7 +11,10 @@ import { ground, pointAlong } from '../../minigames/world/routes';
 import type { Session, Vec3 } from '../../minigames/types';
 import { walkMap } from '../../state/npc-store';
 import { fxPlay } from '../../fx/sound';
+import { playSound } from '../../systems/audio-events';
 import type { SharedContext } from '../contract';
+import { FriendSeeker, placeToSeek } from './bomb-seeker';
+import type { Thief } from './bomb-seeker';
 import { Onlooker } from './onlooker';
 import { named } from './turns';
 
@@ -22,8 +26,10 @@ import { named } from './turns';
 // What has happened only ever grows (boxes found, corners ready, button, cup),
 // and everybody says all of it again and again: a lost word does no harm. The
 // host moves the guards; whether a torch finds you, your own computer decides.
+// From the first box on one of them looks for the boxes, too (bomb-seeker.ts).
 
-const GUARD = 'Chacha Rafiq';
+const GUARD = 'Chacha Rafiq',
+  FRIEND = 'Bilal';
 /** So near one can talk to a guard, and so far away the talk is over (m). */
 const NEAR = 5,
   AWAY = 7;
@@ -47,6 +53,14 @@ const PATIENCE = 45,
 const OFTEN = 0.2,
   SELDOM = 1,
   WALKS = 1 / 7;
+/** The host says what the clock shows, and so long the others wait for it (s). */
+const CLOCK = 1,
+  SILENT = 3;
+/** From this on a friend says that the light is on him; so long that counts (s). */
+const LIT = 0.12,
+  STALE = 1;
+/** A call or a whistle of the guard is heard so far (m). */
+const EARSHOT = 40;
 
 const m = z.number().min(-5000).max(5000);
 const spot = z.tuple([m, m, m]);
@@ -74,6 +88,27 @@ const words = z.union([
     g: z
       .array(z.tuple([m, m, m, z.number(), z.enum(['r', 'b', 'p', 't', 'a'])]))
       .max(9),
+  }),
+  // The guard who looks for the boxes, from the host.
+  z.strictObject({
+    k: z.literal('seek'),
+    at: spot,
+    yaw: z.number().min(-100).max(100),
+    m: z.enum(['r', 'a', 'x']),
+    who: z.string().max(40),
+  }),
+  // His light is on this friend, or he runs after him.
+  z.strictObject({
+    k: z.literal('thief'),
+    at: spot,
+    sure: z.number().min(0).max(1),
+    rides: z.boolean(),
+  }),
+  // The one clock for all (a room with an older game does not know this word).
+  z.strictObject({
+    k: z.literal('clock'),
+    step: z.enum(['find', 'plant']),
+    left: z.number().min(0).max(3600),
   }),
 ]);
 type Me = Omit<Extract<z.infer<typeof words>, { k: 'me' }>, 'k'>;
@@ -261,6 +296,13 @@ export class SharedBomb extends BombGame {
   private readonly was: [number, number] = [0, 0];
   private speed = 0;
   private hinted = false;
+  private ticked = 0;
+  private silent = 0;
+  /** What friends said about the light on them, and when. */
+  private readonly lit = new Map<string, Thief & { t: number }>();
+  private place4 = 0;
+  private sinceSeek = 0;
+  private sinceLit = Infinity;
 
   constructor(private readonly room: SharedContext) {
     super(room);
@@ -283,6 +325,36 @@ export class SharedBomb extends BombGame {
   }
   protected override held() {
     return 0;
+  }
+  /** Friends have won different numbers of evenings: all play the first one. */
+  protected override evenings() {
+    return 0;
+  }
+  /** Whoever is caught comes back; only the clock ends it. */
+  protected override get patience() {
+    return Infinity;
+  }
+  /** The host says when it is over; without a word from him the own clock counts. */
+  protected override over(dt: number) {
+    if (!this.fuse?.out) {
+      this.silent = 0;
+      return false;
+    }
+    this.silent += dt;
+    return this.room.isHost() || this.silent > SILENT;
+  }
+  protected override lose(why: 'time' | 'caught') {
+    const { step } = this;
+    if (this.room.isHost() && (step === 'find' || step === 'plant'))
+      this.room.send({ k: 'clock', step, left: 0 });
+    super.lose(why);
+  }
+  protected override advice() {
+    return [
+      'Split up: everybody looks for another box.',
+      'The guard runs after one of you: then the others are free.',
+      'One talks to the guard while another puts the box down.',
+    ];
   }
   /** The bombs of the own bag stay there: these four were found together. */
   protected override spend() {}
@@ -458,6 +530,22 @@ export class SharedBomb extends BombGame {
         });
       return;
     }
+    if (w.k === 'seek') {
+      if (from === this.room.match.host && this.thief)
+        this.thief.told = { at: w.at, yaw: w.yaw, m: w.m, who: w.who };
+      return;
+    }
+    if (w.k === 'thief') {
+      const { at, sure, rides } = w;
+      this.lit.set(from, { id: from, at, sure, rides, t: this.t });
+      return;
+    }
+    if (w.k === 'clock') {
+      if (from !== this.room.match.host || w.step !== this.step) return;
+      this.fuse?.follow(w.left);
+      if (w.left <= 0) this.lose('time');
+      return;
+    }
     if (!this.room.match.teams.flat().some((o) => 'id' in o && o.id === from))
       return;
     const before = this.friends.get(from);
@@ -479,7 +567,9 @@ export class SharedBomb extends BombGame {
     }
     for (const c of w.c) this.ready4.add(c);
     if (w.caught > (before?.caught ?? 0)) {
-      this.hunts(w);
+      if (this.step !== 'find') this.hunts(w);
+      else if (this.thief?.who === from) this.thief.lose();
+      this.lit.delete(from);
       if (before) this.tell('He got me! Go on without me!', this.name(from), 4);
     }
     if (w.talk >= 0 && (before?.talk ?? -1) < 0 && this.step === 'plant')
@@ -519,15 +609,145 @@ export class SharedBomb extends BombGame {
       mine.c = [...this.ready4];
       room.send({ k: 'me', ...mine });
     }
-    if (!this.guards.length || !room.isHost()) return;
+    if (!room.isHost()) return;
+    this.ticked += dt;
+    if (this.fuse && (this.step === 'find' || this.step === 'plant')) {
+      if (this.ticked >= CLOCK) {
+        this.ticked = 0;
+        room.send({
+          k: 'clock',
+          step: this.step,
+          left: round(this.fuse.left),
+        });
+      }
+    }
+    if (!this.guards.length) return;
     this.quiet4 += dt;
     if (this.quiet4 < WALKS) return;
     this.quiet4 = 0;
     room.send({ k: 'guards', g: this.guards.map((g) => g.word) });
   }
 
+  // ---- the guard who looks for the boxes
+
+  private get thief() {
+    return this.seeker as FriendSeeker | undefined;
+  }
+  /** He goes on while somebody is walked to the car park: `find` does it. */
+  protected override searching() {}
+  private comes(): FriendSeeker {
+    const { easy, ...hard } = bombData.guard;
+    const { you } = this.room;
+    const s = new FriendSeeker(
+      this.ctx,
+      this.root,
+      walkMap.query!,
+      this.at.gate,
+      { ...hard, ...easy },
+      you,
+    );
+    const near = () => this.away(s.at) < EARSHOT;
+    s.onRun = () => {
+      if (near())
+        playSound('whistle-long', {
+          strength: 0.7,
+          at: [s.at[0], s.at[1] + 1.5, s.at[2]],
+        });
+      if (s.who === you) {
+        this.tell('Oye! Ruko! What do you have in that bag?', GUARD, 4);
+        this.say('Run!', 'bad', 1.6);
+      } else
+        this.tell(
+          `He runs after ${this.name(s.who)}! Now look for the boxes!`,
+          FRIEND,
+          4,
+        );
+    };
+    s.onLost = () => {
+      if (near()) this.tell('Hah … hah … these young people …', GUARD, 3);
+    };
+    this.tell(
+      `${GUARD} has heard the beeping. He looks for the boxes too. Stay out of his light!`,
+      FRIEND,
+      7,
+    );
+    return (this.seeker = s);
+  }
+  /** Everybody who could be a thief, as the host knows it. */
+  private thieves(own: Thief): Thief[] {
+    const here = this.room.present();
+    const others = [...this.friends].flatMap(([id, f]): Thief[] => {
+      if (!here.has(id)) return [];
+      const l = this.lit.get(id);
+      return l && this.t - l.t < STALE
+        ? [l]
+        : [{ id, at: f.at, sure: 0, rides: false }];
+    });
+    return [own, ...others];
+  }
+  private seeks(dt: number) {
+    // From the first find on.
+    if (!this.boxes.size || !this.hidden.length) return;
+    const s = this.thief ?? this.comes();
+    const { room } = this;
+    const { you } = room;
+    const at = this.ctx.player.feet(),
+      rides = this.car.riding,
+      caught = this.chasing > 0;
+    // Whoever is walked to the car park is no thief at this moment.
+    const own: Thief = {
+      id: you,
+      at,
+      sure: caught ? 0 : s.sure,
+      rides: rides || caught,
+    };
+    const leads = room.isHost();
+    if (leads) {
+      const all = this.thieves(own);
+      this.place4 -= dt;
+      if (this.place4 <= 0) {
+        this.place4 = 1;
+        const place = placeToSeek(
+          this.hidden.map((h) => h.hide.area),
+          all,
+          this.s,
+        );
+        if (place) s.seek(place, ...all.map((f) => f.at));
+      }
+      s.step(dt, at, own.rides, all);
+      this.sinceSeek += dt;
+      if (this.sinceSeek > WALKS) {
+        this.sinceSeek = 0;
+        room.send({ k: 'seek', ...s.word });
+      }
+    } else {
+      // The end of the last hunt may still be on its way.
+      if (caught && s.told?.who === you) s.told = undefined;
+      s.step(dt, at, own.rides, undefined);
+      this.sinceLit += dt;
+      if ((s.sure > LIT || s.runs) && !caught && this.sinceLit > WALKS) {
+        this.sinceLit = 0;
+        room.send({
+          k: 'thief',
+          at: [round(at[0]), round(at[1]), round(at[2])],
+          sure: round(s.sure),
+          rides,
+        });
+      }
+    }
+    if (s.runs && !caught && !rides && !this.taking && this.away(s.at) < HOLDS)
+      this.nabbed();
+  }
+  protected override nabbed() {
+    super.nabbed();
+    this.mine.caught += 1;
+    this.mine.by = 0;
+    this.soon();
+  }
+
   protected override find(dt: number) {
     super.find(dt);
+    if (this.step === 'find') this.seeks(dt);
     this.recount();
     if (this.step === 'find' && this.boxes.size >= NEED && !this.taking)
       this.go('plant');
@@ -628,7 +848,7 @@ export class SharedBomb extends BombGame {
       mine.caught + this.others().reduce((sum, f) => sum + f.caught, 0);
     const names = this.room.match.teams.flat().map(this.room.nameOf);
     this.finish({
-      summary: `F Block is gone. ${named(names)} did it together, and one cup of chai survived.`,
+      summary: `F Block is gone. ${named(names)} did it together and one cup of chai survived.`,
       score: { points: 50, caught: seen },
       details: [
         'Four boxes, four corners, one button.',
@@ -672,7 +892,8 @@ export class SharedBomb extends BombGame {
     return super.goal();
   }
   protected override status(): string {
-    if (this.step === 'find') return 'boxes found together';
+    if (this.step === 'find')
+      return `${this.boxes.size} of ${NEED} boxes found together`;
     return super.status();
   }
   protected override help() {

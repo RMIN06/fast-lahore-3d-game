@@ -8,7 +8,7 @@ import { plainLook } from './materials';
  */
 
 /** Meshes a game takes pieces out of by their name (src/minigames/sports/worldcut.ts). */
-const ALONE = new Set(['white', 'net', 'cream', 'galv', 'terracotta']);
+export const ALONE = new Set(['white', 'net', 'cream', 'galv', 'terracotta']);
 
 /** Joins the plain meshes of a freshly loaded model into one; what is left over stays as it is. */
 export function joinPlain(

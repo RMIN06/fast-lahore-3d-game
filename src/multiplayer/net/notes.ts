@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { hexColour, wearSchema } from '../../systems/wardrobe';
 import { matchSchema, MAX_VOICE, playerIdSchema } from '../protocol';
 
 // Small words between all in a room, also those who are not in the match: chat,
@@ -78,6 +79,15 @@ export const noteSchema = z.discriminatedUnion('k', [
     vz: z.number().min(-MOST_PUSH).max(MOST_PUSH),
     seed: z.number().min(0).max(1),
   }),
+  /** All he wears, in his own colours (net/wear.ts). */
+  z.strictObject({ k: z.literal('wear'), color: hexColour, wear: wearSchema }),
+  /**
+   * again.ts, new on 30 December 2026: he watches this match and wants to come in;
+   * he wants one more after it; from the leader: the next one follows at once.
+   */
+  z.strictObject({ k: z.literal('join'), id }),
+  z.strictObject({ k: z.literal('more'), id }),
+  z.strictObject({ k: z.literal('next'), id }),
   /** He watches this match. */
   z.strictObject({ k: z.literal('view'), id }),
   /** An event of a match for those who watch it. */

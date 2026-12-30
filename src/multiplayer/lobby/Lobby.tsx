@@ -7,9 +7,10 @@ import { mayOpen, useFriendsStore } from '../open';
 import { NAME_LENGTH } from '../protocol';
 import { useRoomStore } from '../store';
 import { useFreeMouse } from '../ui/mouse';
-import { me, nameProblem } from '../ui/words';
-import { LINE_LENGTH } from './protocol';
-import { startLobby, useLobbyStore } from './store';
+import { firstName, gameWords, me, nameProblem } from '../ui/words';
+import { SHARED_GAMES, titleOf } from '../games';
+import { ANY_GAME, LINE_LENGTH } from './protocol';
+import { startLobby, useLobbyStore, wordOf } from './store';
 import '../ui/friends.css';
 import './lobby.css';
 
@@ -59,6 +60,7 @@ function Door() {
         if (mayOpen()) useLobbyStore.getState().show(true);
       }}
     >
+      <i aria-hidden />
       <strong>Online {now}</strong>
       {unread > 0 && <small>{unread} new</small>}
     </button>
@@ -96,7 +98,7 @@ function Screen() {
       data-testid="lobby"
     >
       <h2>Who is online</h2>
-      <p className="panel__hint" data-testid="lobby-count">
+      <p className="online__count" data-testid="lobby-count">
         {count
           ? `${count.now} in the game now, ${count.today} today`
           : 'The line is gone. It comes back by itself.'}
@@ -114,7 +116,9 @@ function Screen() {
 
 /** The name and the rules come before the first word. */
 function Entry() {
-  const [name, setName] = useState(me.name ?? '');
+  const [name, setName] = useState(
+    () => me.name ?? firstName(useAppStore.getState().profile?.displayName),
+  );
   const [wrong, setWrong] = useState<string>();
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -156,12 +160,55 @@ function Entry() {
 function Inside() {
   return (
     <>
-      <Chat />
+      <Looking />
       <People />
+      <Chat />
       <button className="leave" onClick={() => useLobbyStore.getState().quit()}>
         Leave the list
       </button>
     </>
+  );
+}
+
+/** "I look for players": strangers find each other for a game. */
+function Looking() {
+  const mine = useLobbyStore(
+    (s) => s.people.find((p) => p.id === s.you)?.looks,
+  );
+  const [game, setGame] = useState<string>(mine ?? ANY_GAME);
+  const { look } = useLobbyStore.getState();
+  return (
+    <div className="online__looking" data-on={mine !== undefined}>
+      {mine ? (
+        <p role="status">
+          <b>You look for players: {wordOf(mine)}</b>
+          <small>Everybody in the list sees it.</small>
+        </p>
+      ) : (
+        <label>
+          <span className="gone">Look for players for</span>
+          <select
+            value={game}
+            data-testid="lobby-game"
+            onChange={(e) => setGame(e.target.value)}
+          >
+            <option value={ANY_GAME}>Any game</option>
+            {SHARED_GAMES.map((g) => (
+              <option key={g.id} value={g.id}>
+                {titleOf(g.id)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <button
+        className={mine ? undefined : 'primary'}
+        data-testid="lobby-look"
+        onClick={() => look(mine ? undefined : game)}
+      >
+        {mine ? 'Stop looking' : 'Look for players'}
+      </button>
+    </div>
   );
 }
 
@@ -239,7 +286,9 @@ function People() {
   const asked = useLobbyStore((s) => s.asked);
   const joining = useRoomStore((s) => s.status === 'joining');
   const { mute, invite } = useLobbyStore.getState();
-  const others = people.filter((p) => p.id !== you);
+  const others = people
+    .filter((p) => p.id !== you)
+    .sort((a, b) => Number(Boolean(b.looks)) - Number(Boolean(a.looks)));
   return (
     <>
       <h3>In the list: {people.length}</h3>
@@ -248,22 +297,25 @@ function People() {
       )}
       <ul className="friends__people online__people">
         {others.map((p) => (
-          <li key={p.id} data-testid="lobby-person">
-            <b>{p.name}</b>
-            <small />
+          <li key={p.id} data-testid="lobby-person" data-looks={p.looks}>
+            <p>
+              <b>{p.name}</b>
+              {p.looks && <small>Looks for players: {wordOf(p.looks)}</small>}
+            </p>
+            <button
+              className={p.looks ? 'primary' : undefined}
+              disabled={Boolean(asked[p.id]) || joining}
+              aria-label={`Invite ${p.name} to play`}
+              onClick={() => void invite(p.id, p.looks)}
+            >
+              {asked[p.id] ? 'Asked' : p.looks ? 'Play together' : 'Invite'}
+            </button>
             <button
               aria-pressed={Boolean(muted[p.id])}
               aria-label={`Mute ${p.name}`}
               onClick={() => mute(p.id, !muted[p.id])}
             >
               {muted[p.id] ? 'Muted' : 'Mute'}
-            </button>
-            <button
-              disabled={Boolean(asked[p.id]) || joining}
-              aria-label={`Invite ${p.name} to play`}
-              onClick={() => void invite(p.id)}
-            >
-              {asked[p.id] ? 'Asked' : 'Invite'}
             </button>
           </li>
         ))}
@@ -298,10 +350,13 @@ function InvitationCard() {
       data-testid="lobby-invitation"
     >
       <p>
-        <b>{invitation.from.name}</b> invites you to play.
-        {inRoom && ' You would leave your room.'}
+        <b>{invitation.from.name}</b> invites you to play
+        {invitation.game && gameWords(invitation.game, '')
+          ? ` ${wordOf(invitation.game)}`
+          : ''}
+        .{inRoom && ' You would leave your room.'}
       </p>
-      <button onClick={() => void answer(true)}>
+      <button className="primary" onClick={() => void answer(true)}>
         <kbd>Y</kbd> Join
       </button>
       <button onClick={() => void answer(false)}>

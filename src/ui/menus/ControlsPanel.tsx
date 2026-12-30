@@ -40,6 +40,7 @@ const MORE: readonly [string, string][] = [
   ['C', 'In a room: say a ready phrase'],
   ['Z', 'In a room: hold it to talk'],
   ['Mouse', 'Look around; click the view to capture it'],
+  ['Wheel', 'Zoom: behind yourself, at the wheel and in the games'],
 ];
 
 const KINDS: Record<KeyKind, string> = {

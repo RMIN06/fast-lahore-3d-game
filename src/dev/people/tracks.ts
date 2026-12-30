@@ -1,5 +1,5 @@
 // Dev and tests only: ways a person goes, picture by picture, to look at bodies in slow steps.
-import { faceWay, FreeWalk } from '../../systems/player-controller';
+import { Facing, FreeWalk } from '../../systems/player-controller';
 
 export interface Mark {
   x: number;
@@ -60,6 +60,7 @@ export class Track {
   readonly at: Mark = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, vx: 0, vz: 0 };
   t = 0;
   private readonly walk = new FreeWalk(1.6, 4.8);
+  private readonly facing = new Facing();
   constructor(
     private readonly plan: Plan,
     /** How fast speed can change (m/s²); without it: as the player's free walk. */
@@ -91,8 +92,8 @@ export class Track {
     at.x += at.vx * dt;
     at.z += at.vz * dt;
     at.y = this.ground(at.x, at.z);
-    if (free && at.speed > 0.3)
-      at.yaw = faceWay(
+    if (free && (at.speed > 0.3 || this.walk.planting))
+      at.yaw = this.facing.step(
         at.yaw,
         this.walk.planting ? way : Math.atan2(-at.vx, -at.vz),
         dt,

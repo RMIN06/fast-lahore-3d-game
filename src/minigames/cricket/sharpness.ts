@@ -1,5 +1,5 @@
 import { useAppStore } from '../../state/app-store';
-import { useSceneStore } from '../../state/scene-store';
+import { LEAST as USUAL_LEAST, useSceneStore } from '../../state/scene-store';
 import { presetOf } from '../../systems/presets';
 
 // The cricket view is the hardest one for a small graphics chip: the ground fills the whole
@@ -10,6 +10,8 @@ import { presetOf } from '../../systems/presets';
 const PIXELS = 1.5e6;
 /** Never less than this share: below it lines and the ball get soft. */
 const LEAST = 0.85;
+/** Where even that is too slow, Automatic may go down to here in a match. */
+const LEAST_SLOW = 0.72;
 
 /** Share of the screen's pixels for a window of this size, from the share it has now. */
 export const matchScale = (
@@ -34,6 +36,6 @@ export function lighterPicture(): () => void {
   if (settings.detail?.sharpness || presetOf(settings).post) return () => {};
   const scale = matchScale(usual(), window.innerWidth, window.innerHeight);
   if (scale >= usual()) return () => {};
-  useSceneStore.setState({ scale });
-  return () => useSceneStore.setState({ scale: usual() });
+  useSceneStore.setState({ scale, least: LEAST_SLOW });
+  return () => useSceneStore.setState({ scale: usual(), least: USUAL_LEAST });
 }

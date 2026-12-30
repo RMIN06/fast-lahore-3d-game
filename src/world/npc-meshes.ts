@@ -7,6 +7,14 @@ import type { Archetype, NpcDay } from '../systems/npc';
 import { HAIR_STYLES, SKIN_TONES } from '../systems/save';
 import { isBuilt, personInfo } from '../realism/people';
 import type { PersonId } from '../realism/people';
+import {
+  clothsOf,
+  LEG_COLORS,
+  OUTFIT_COLORS,
+  SCARF_COLORS,
+  SCARF_PRINTS,
+} from '../systems/wardrobe';
+import type { Wear } from '../systems/wardrobe';
 
 // Who an NPC is: one of the invented people, in one of that person's everyday
 // colours. Staff wear a colour per role so they read at a glance (own work, no
@@ -81,16 +89,47 @@ export function npcLook(npc: NpcDay): { body: Body; look: Look; key: string } {
   const person = built.length
     ? pick(built)
     : personFor(body, { skinTone, hair: pick(HAIR_STYLES), outfitColor: '' });
-  const outfitColor =
+  const own =
     keeper?.cloth ?? pick(UNIFORMS[npc.archetype] ?? personInfo(person).tint);
   const hair =
     HAIR_STYLES.find(
-      (h) => personFor(body, { skinTone, hair: h, outfitColor }) === person,
+      (h) =>
+        personFor(body, { skinTone, hair: h, outfitColor: own }) === person,
     ) ?? 'short';
+  // Students dress as freely as the player; the staff keep the colour of their role.
+  const student = npc.archetype === 'student';
+  const outfitColor = student && r() < 0.65 ? pick(OUTFIT_COLORS) : own;
+  const wear = student ? studentWear(body, hair, prays, r) : undefined;
   return {
     body,
-    look: { skinTone, hair, outfitColor, person },
-    key: `${person}|${skinTone}|${outfitColor}`,
+    look: { skinTone, hair, outfitColor, person, ...(wear && { wear }) },
+    key: `${person}|${skinTone}|${outfitColor}|${JSON.stringify(wear ?? '')}`,
+  };
+}
+
+/** Half of the students in plain cloth, a few with sunglasses, nobody who goes to pray. */
+function studentWear(
+  body: Body,
+  hair: string,
+  prays: boolean,
+  r: () => number,
+): Wear {
+  const pick = <T>(list: readonly T[]) => list[Math.floor(r() * list.length)]!;
+  const maybe = <T>(chance: number, list: readonly T[]) => {
+    const one = pick(list);
+    return r() < chance ? one : undefined;
+  };
+  const cloth = maybe(0.5, clothsOf({ body, hair }));
+  const legs = maybe(0.4, LEG_COLORS);
+  const scarf = maybe(0.6, SCARF_COLORS);
+  const print = maybe(0.4, SCARF_PRINTS);
+  const shades = r() < 0.08 && !prays;
+  return {
+    ...(cloth && { cloth }),
+    ...(legs && { legs }),
+    ...(body === 'female' && scarf && { scarf }),
+    ...(body === 'female' && print && { print }),
+    ...(shades && { shades }),
   };
 }
 

@@ -19,6 +19,7 @@
     "test:e2e": "playwright test",
     "validate:campus": "tsx scripts/validate-campus.ts",
     "build:outdoor": "tsx scripts/build-outdoor.ts",
+    "build:green": "tsx scripts/build-green.ts",
     "build:navmesh": "tsx scripts/build-navmesh.ts",
     "build:licences": "tsx scripts/build-licences.ts",
     "apply:site-plan": "tsx scripts/apply-site-plan.ts",

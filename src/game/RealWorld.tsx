@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
   DepthTexture,
+  DirectionalLight,
   HalfFloatType,
+  Mesh,
   UnsignedIntType,
   Vector2,
   WebGLRenderTarget,
@@ -30,11 +32,21 @@ import { useClockStore } from '../state/clock-store';
 import { film as filmPass } from '../state/film';
 import { powerAt, pretend, skyMinutes } from '../state/pretend';
 import { air } from '../realism/atmosphere';
+import { CampusCull, piecesOf } from '../realism/cull/campus-cull';
+import { StillShadows } from '../realism/cull/still-shadows';
+import { findWalls } from '../realism/cull/walls';
+import type { Wall } from '../realism/cull/skyline';
 import { onlyValidColours } from '../realism/glow';
 import { LensPass } from '../realism/lens-pass';
-import { nearestLamps } from '../realism/lamps';
+import { nearestLamps, OUTDOORS } from '../realism/lamps';
 import { time } from '../realism/materials';
+import {
+  nearestPortals,
+  portalsOf,
+  withDoorLights,
+} from '../realism/wall-wash';
 import { coloursReady, loadDetails } from '../realism/pictures';
+import { heldSample } from '../realism/held';
 import { personSample } from '../realism/people';
 import {
   askAlone,
@@ -65,6 +77,8 @@ import { onNewGame, startPlaces } from '../state/start-places';
 
 // The realistic campus built in Blender (docs/REALISM.md), in the game.
 
+const PORTALS = portalsOf(loadedCampus.campus);
+
 let shapes: Map<string, Shape> | undefined;
 const blockShapes = (): Map<string, Shape> =>
   (shapes ??= new Map(
@@ -90,6 +104,56 @@ function openBlock(world: World | undefined, id: string | undefined) {
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const restOf = () => (curtainOpen() ? 50 : 0);
+
+/** The walls of each block that hide what is behind them; found once in a visit. */
+const wallsFound = new Map<string, readonly Wall[]>();
+/** Longest piece of work beside play (ms). */
+const LONGEST = 5;
+
+/** Cuts a block into pieces and finds its walls, a little at a time. */
+async function prepareCull(
+  cull: CampusCull,
+  id: string,
+  block: Object3D,
+  model: Object3D,
+  { layout, outline }: Shape,
+  live: () => boolean,
+): Promise<void> {
+  const rest = () => wait(live() ? 30 : 0);
+  const meshes: Mesh[] = [];
+  model.traverse((o) => {
+    if (o instanceof Mesh) meshes.push(o as Mesh);
+  });
+  for (const mesh of meshes) {
+    if (!live()) return;
+    const outside = mesh.geometry.userData.outside as number | undefined;
+    piecesOf(mesh, outside ? [outside] : []);
+    await rest();
+  }
+  cull.add(model, [block, model], id);
+  let walls = wallsFound.get(id);
+  if (!walls) {
+    const work = findWalls(
+      id,
+      outline,
+      layout.doors.map((d) => d.position),
+      model,
+    );
+    let began = performance.now();
+    for (;;) {
+      const { done, value } = work.next();
+      if (done) {
+        wallsFound.set(id, (walls = value));
+        break;
+      }
+      if (performance.now() - began < LONGEST) continue;
+      await rest();
+      if (!live()) return;
+      began = performance.now();
+    }
+  }
+  cull.wall(id, outline, walls);
+}
 
 const files = Object.keys(GAME_FILES);
 const FINER = files.filter((f) => /^world\/tex\/[^/]+$/.test(f)),
@@ -147,6 +211,9 @@ async function ready(
   await shadersReady(gl);
 }
 
+/** A film pass that was on for less than this was only a try. */
+const FILM_TRY_MS = 60_000;
+
 export function RealWorld({ visible }: { visible: boolean }) {
   const { gl, scene, camera } = useThree();
   const settings = useAppStore((s) => s.settings);
@@ -159,9 +226,20 @@ export function RealWorld({ visible }: { visible: boolean }) {
   if (failure) throw failure; // shown by GameErrorBoundary
   const quality = presetOf(settings);
   // Once on, the film pass stays for this visit (without its glow): taking it
-  // away would need yet another version of every shader.
+  // away would need yet another version of every shader. Only a short try by
+  // Automatic is taken back: the versions from before it are still there, and the
+  // pass alone would make every lower step slower.
   const [film, setFilm] = useState(quality.post);
   if (quality.post && !film) setFilm(true);
+  const tried = useRef(quality.post ? -Infinity : Infinity);
+  useEffect(() => {
+    if (quality.post) {
+      if (tried.current === Infinity) tried.current = performance.now();
+    } else if (performance.now() - tried.current < FILM_TRY_MS) {
+      setFilm(false);
+      tried.current = Infinity;
+    }
+  }, [quality.post]);
   const filmed = useRef(false);
   useEffect(() => {
     filmed.current = film;
@@ -182,7 +260,7 @@ export function RealWorld({ visible }: { visible: boolean }) {
     const aniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
     // The driver builds the shaders of rooms, people and walls while the campus is on its way.
     const samples = { rooms: roomSamples(aniso), person: personSample() };
-    samples.rooms.add(shellSample());
+    samples.rooms.add(shellSample(), heldSample());
     for (const sample of [...Object.values(samples), worldSample(aniso), scene])
       void ask(sample).catch(() => undefined);
     // Pictures of what has come go to the graphics chip while the rest is on its way.
@@ -273,24 +351,67 @@ export function RealWorld({ visible }: { visible: boolean }) {
   }, [gl, scene, camera]);
   useEffect(() => () => world?.dispose(), [world]);
 
+  // Shadows of what stands still are kept from picture to picture.
+  const still = useRef<StillShadows>(undefined);
+  useEffect(() => {
+    const sun = scene.children.find(
+      (o): o is DirectionalLight => o instanceof DirectionalLight,
+    );
+    if (!world || !sun) return;
+    const shadows = new StillShadows(gl, sun, world.group, world.moves, camera);
+    still.current = shadows;
+    return () => {
+      still.current = undefined;
+      shadows.dispose();
+    };
+  }, [gl, scene, camera, world]);
+
   // `step` changes what presetOf returns in Automatic.
   useEffect(() => world?.apply(quality), [world, quality, step]);
 
-  // Inside a block its walls and roof turn invisible but keep the sun out.
+  // What the player cannot see is not drawn.
+  const [cull, setCull] = useState<CampusCull>();
   useEffect(() => {
     if (!world) return;
+    const open: (string | undefined)[] = [];
+    const made = new CampusCull(gl, scene, camera, [world.vehicles], () => {
+      const { location, throughTo } = useWorldStore.getState();
+      open[0] = location.buildingId;
+      open[1] = throughTo;
+      return open;
+    });
+    for (const { group, lod } of world.parts.values())
+      if (!lod) made.add(group);
+    made.add(world.joined);
+    world.vehicles.chosen = true;
+    setCull(made);
+    world.group.userData.cull = made; // for measuring from outside
+    return () => {
+      world.vehicles.chosen = false;
+      made.dispose();
+      setCull(undefined);
+    };
+  }, [gl, scene, camera, world]);
+
+  // Inside a block its walls and roof turn invisible but keep the sun out.
+  useEffect(() => {
+    if (!world || !cull) return;
     let live = true;
     void (async () => {
       for (const [id, shape] of blockShapes()) {
-        const block = world.parts.get(`block-${id}`)?.group;
+        const part = world.parts.get(`block-${id}`),
+          block = part?.group;
         if (block && live)
           await prepareShell(block, shape, () => wait(live ? 30 : 0));
+        const near = part?.lod ? part.lod.near : block;
+        if (block && near && live)
+          await prepareCull(cull, id, block, near, shape, () => live);
       }
     })();
     return () => {
       live = false;
     };
-  }, [world, joined]);
+  }, [world, joined, cull]);
   useEffect(() => openBlock(world, inside), [world, inside, joined]);
   // So does the next one while a passage leads the eye into it.
   useEffect(
@@ -298,6 +419,10 @@ export function RealWorld({ visible }: { visible: boolean }) {
     [world, inside, throughTo, joined],
   );
 
+  const allLamps = useMemo(
+    () => withDoorLights(world?.lamps ?? [], PORTALS),
+    [world],
+  );
   useFrame((_, delta) => {
     time.value += Math.min(delta, 0.05);
     if (!world || !visible) return;
@@ -305,17 +430,25 @@ export function RealWorld({ visible }: { visible: boolean }) {
     const { gatesOpen } = useClockStore.getState();
     for (const gate of world.gates)
       swingGate(gate, Boolean(gatesOpen[gate.id]), delta);
+    if (still.current) {
+      still.current.stirred ||= world.stirred();
+      still.current.step(delta);
+    }
     timer.lamps -= delta;
     if (timer.lamps > 0) return;
     timer.lamps = 0.25;
+    const bright = skyAt(skyMinutes()).lamps,
+      lamps = allLamps;
     nearestLamps(
       pretend.power.length
-        ? world.lamps.filter((l) => powerAt(l[0], l[2]) > 0.5)
-        : world.lamps,
+        ? lamps.filter((l) => powerAt(l[0], l[2]) > 0.5)
+        : lamps,
       camera.position,
-      skyAt(skyMinutes()).lamps,
+      bright,
       air.uLamps.value,
+      OUTDOORS,
     );
+    nearestPortals(PORTALS, camera.position, bright, air.uPortals.value);
   });
 
   return (

@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { MINIGAMES } from '../../minigames/registry';
 import type { MiniGameId } from '../../minigames/schema';
 import { useTaskStore } from '../../state/task-store';
 import { keepsKey } from '../../ui/arrow-focus';
@@ -8,7 +7,7 @@ import { useFriendsStore } from '../open';
 import { useRoomStore } from '../store';
 import { useFreeMouse } from './mouse';
 import { useLeaderName } from './names';
-import { askFriends, offerToAll, playAlone } from './start';
+import { offerToAll, playAlone } from './start';
 
 const close = () => useFriendsStore.getState().close();
 
@@ -130,7 +129,8 @@ export function WishCard() {
   }, [wished]);
   const answer = (yes: boolean) => {
     forget();
-    if (yes && game) askFriends(game.id, MINIGAMES[game.id].modes[0]!.id);
+    // One key: the others are asked at once.
+    if (yes && game) offerToAll(game.id, game.modes[0]!);
   };
   const on = Boolean(wished && leads && !busy && name && game);
   useEffect(() => {

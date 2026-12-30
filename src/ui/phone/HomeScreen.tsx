@@ -6,6 +6,7 @@ import { usePhoneStore } from '../../state/phone-store';
 import { useAppStore } from '../../state/app-store';
 import { useExtrasStore } from '../../state/extras-store';
 import { useTaskStore } from '../../state/task-store';
+import { usePictureStore } from '../../state/picture-store';
 import { useWeatherStore } from '../../state/weather-store';
 import { friendMessages } from '../../systems/tasks';
 import { DAYS } from '../../systems/time';
@@ -72,6 +73,7 @@ function Today() {
   const report = useWeatherStore((s) => s.report);
   const picked = useWeatherStore((s) => s.picked);
   const timetable = useTaskStore((s) => s.timetable);
+  const picture = usePictureStore((s) => s.picture);
   const [day = '', time] = label.split(' ');
   const { minutes } = gameClock;
   const next = timetable.find((c) => c.day === gameClock.day && c.to > minutes);
@@ -80,6 +82,7 @@ function Today() {
     : WEATHERS[picked].name;
   return (
     <div className="home-today">
+      {picture && <img className="home-today__me" src={picture} alt="You" />}
       <strong>{time}</strong>
       <p>
         {LONG_DAY[day] ?? DAYS[gameClock.day]}

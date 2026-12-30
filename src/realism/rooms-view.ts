@@ -169,6 +169,8 @@ export class BlockView {
   private ahead?: { floor: FloorLayout; work: Generator<unknown, FloorModel> };
   /** Time spent building the last floor (ms), for the dev view. */
   buildMs = 0;
+  /** Everything that can be seen from here is built. */
+  ready = false;
 
   constructor(
     readonly layout: InteriorLayout,
@@ -187,10 +189,7 @@ export class BlockView {
     // Begun already: only the rest is left.
     const begun = this.ahead?.floor === floor ? this.ahead.work : undefined;
     if (begun) this.ahead = undefined;
-    this.show(
-      floor,
-      atOnce(begun ?? buildFloor(this.layout, floor, this.sheet)),
-    );
+    this.show(floor, atOnce(begun ?? this.work(floor)));
     this.buildMs = performance.now() - start;
   }
 
@@ -269,20 +268,27 @@ export class BlockView {
 
   /**
    * Shows what the camera can see; builds at most one missing floor per call, the
-   * viewer's own first, so walking upstairs never stalls for long.
+   * viewer's own first, so walking upstairs never stalls for long. A floor that is
+   * only seen from outside is built a little in every frame; until then `ready` is
+   * false, unless the viewer is so `close` that it is needed now.
    */
   update(
     eye: { x: number; y: number; z: number },
     inside: boolean,
     through?: Through,
+    close = true,
   ): void {
     const shown = shownFloors(this.layout, eye, inside, through);
     let built = false;
     for (const id of shown.keys()) {
       if (built || this.floors.has(id)) continue;
-      this.build(this.layout.floors.find((f) => f.floorId === id)!);
+      const floor = this.floor(id);
+      if (inside || close) this.build(floor);
+      else this.buildSome(floor);
       built = true;
     }
+    this.ready =
+      !built || inside || [...shown.keys()].every((id) => this.floors.has(id));
     for (const [id, view] of this.floors) {
       const s = shown.get(id);
       view.parts.core.visible = Boolean(s?.core);
@@ -307,10 +313,28 @@ export class BlockView {
       if (floor && !this.floors.has(floor.floorId))
         this.ahead = {
           floor,
-          work: buildFloor(this.layout, floor, this.sheet),
+          work: this.work(floor),
         };
     }
-    if (!this.ahead) return;
+    if (this.ahead) this.buildSome(this.ahead.floor);
+  }
+
+  /** The first floor of a block draws the signs as well. */
+  private *work(floor: FloorLayout): Generator<unknown, FloorModel> {
+    yield* this.sheet.drawing;
+    return yield* buildFloor(this.layout, floor, this.sheet);
+  }
+
+  private floor(id: string): FloorLayout {
+    return this.layout.floors.find((f) => f.floorId === id)!;
+  }
+
+  /** The next piece of work on this floor, or on the one that was begun before it. */
+  private buildSome(wanted: FloorLayout): void {
+    this.ahead ??= {
+      floor: wanted,
+      work: this.work(wanted),
+    };
     const { floor, work } = this.ahead,
       end = performance.now() + SLICE;
     do {
@@ -322,11 +346,9 @@ export class BlockView {
     } while (performance.now() < end);
   }
 
-  /** Builds a floor before it is seen; says whether that took place now. */
-  prepare(floorId: string): boolean {
-    if (this.floors.has(floorId)) return false;
-    this.build(this.layout.floors.find((f) => f.floorId === floorId)!);
-    return true;
+  /** Builds a floor before it is seen, a little in every frame. */
+  prepare(floorId: string): void {
+    if (!this.floors.has(floorId)) this.buildSome(this.floor(floorId));
   }
 
   dispose(): void {

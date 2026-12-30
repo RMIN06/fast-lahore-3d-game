@@ -2,7 +2,8 @@ import { statSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import type { Buf } from './audio-dsp';
 import { GROUPS, namesOf, recipeOf } from './audio-library';
-import { closed, fromTheHit, PACKS, ready } from './audio-recorded';
+import { closed, fromTheHit, ready } from './audio-cut';
+import { PACKS } from './audio-recorded';
 import { SHARPER } from './sound-calm.limits';
 
 const RATE = 48000;

@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Group } from 'three';
 import { vehicleBoxes } from '../driving/api';
 import { cardOf, hasSetupScreen } from '../minigames/cards';
+import { gauges } from '../minigames/free/tag';
 import { LazySession } from '../minigames/lazy';
 import { MINIGAMES } from '../minigames/registry';
 import { MiniGameRunner } from '../minigames/runner';
@@ -10,6 +11,8 @@ import { nearestSpot } from '../minigames/spots';
 import { gamesTables } from '../systems/fixtures';
 import { noteFinished } from '../systems/best-results';
 import { clearFx, gameSpeed } from '../fx/screen';
+import { askShaders, shadersReady } from '../realism/prepare';
+import { presetOf } from '../systems/presets';
 import { rng, hash } from '../systems/npc';
 import { gameClock } from '../state/clock-store';
 import { PAUSING, useAppStore } from '../state/app-store';
@@ -32,7 +35,7 @@ import { useTutorialStore } from '../tutorials/store';
 // after every exit.
 
 export function MiniGameHost() {
-  const { camera, gl } = useThree();
+  const { camera, gl, scene } = useThree();
   const root = useMemo(() => {
     const g = new Group();
     g.name = 'minigame';
@@ -49,6 +52,10 @@ export function MiniGameHost() {
     [root],
   );
   const hudTimer = useRef(0);
+  /** The game whose shaders have been asked for. */
+  const asked = useRef<object>();
+  /** Its gauges are away: a card or its menu is up. */
+  const quiet = useRef(false);
 
   useEffect(
     () => () => {
@@ -165,6 +172,27 @@ export function MiniGameHost() {
     }
     const session = runner.session;
     if (!session) return;
+    // Its things come into the picture when the driver has their shaders. Built at
+    // first sight they stopped the start card and its tutorial for seconds.
+    if (!store.card) root.visible = true;
+    else if (asked.current !== session && root.children.length > 0) {
+      asked.current = session;
+      root.visible = false;
+      const { post } = presetOf(useAppStore.getState().settings);
+      void askShaders(gl, scene, camera, root, post)
+        .then(() => shadersReady(gl))
+        .catch((e: unknown) => console.warn('Shaders of the game', e))
+        .then(() => {
+          root.visible = true;
+        });
+    }
+    if (store.card || store.menu) {
+      quiet.current = true;
+      gauges(root, false); // each time: a game may make new ones meanwhile
+    } else if (quiet.current) {
+      quiet.current = false;
+      gauges(root, true);
+    }
     const overlay = useAppStore.getState().overlay;
     if (PAUSING.includes(overlay)) return;
     // A tutorial lies over the game: its clock stands still, its keys sleep.
@@ -226,7 +254,9 @@ export function MiniGameHost() {
           title: MINIGAMES[id].title,
           summary: result.summary,
           finished: true,
-          ...(result.details ? { details: result.details, mode } : {}),
+          mode,
+          score: result.score,
+          ...(result.details ? { details: result.details } : {}),
           ...(best ? { best } : {}),
           ...(leaks ? { leaks } : {}),
         },

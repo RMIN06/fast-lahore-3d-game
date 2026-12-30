@@ -36,7 +36,7 @@ import type { MeetSpec } from './people-meet';
 import { angle, Plant } from './people-feet';
 import type { Ground, Stand } from './people-feet';
 import { Fall } from './people-fall';
-import { Spring } from '../systems/bodies/spring';
+import { smooth, Spring } from '../systems/bodies/spring';
 import type { Knock, KnockPlan } from '../systems/bodies/knock';
 import { PersonMotion, PLAIN_STYLE } from './people-motion';
 import type { MotionInput, PersonStyle } from './people-motion';
@@ -45,7 +45,10 @@ import { actSpec } from './acts';
 import type { Act, HeldSpec } from './acts';
 import { fitClip } from './people-fit';
 import { onLap } from './people-lap';
-import { prayerClip } from './people-prayer';
+import { prayerWork } from './people-prayer';
+import { atOnce } from '../systems/slices';
+import { beside, Soon, soon } from '../systems/soon';
+import { curtainOpen } from '../state/curtain';
 import { ArmReach, TABLE_TOP } from './people-reach';
 import { SEAT, SeatFit } from './people-seat';
 import { parseSocks, withoutShoes } from './people-socks';
@@ -57,9 +60,24 @@ import {
   isCovered,
   isWoman,
   OWN_SCARF,
-  scarfOf,
   STAND_BY,
 } from './people-covered';
+import {
+  markWear,
+  WEAR_FRAGMENT,
+  WEAR_FRAGMENT_HEAD,
+  WEAR_VERTEX,
+  WEAR_VERTEX_HEAD,
+  writeWear,
+} from './people-wear';
+import type { Wear } from '../systems/wardrobe';
+import {
+  breeze,
+  CLOTH_AT,
+  CLOTH_VERTEX,
+  Drape,
+  markCloth,
+} from './people-cloth';
 import { markScalp, SCALP } from './people-scalp';
 
 // Realistic people (art/people.py). One skinned draw call per person: the three
@@ -137,12 +155,15 @@ export interface PersonAsset {
   joints: Float32Array;
   /** Rigs using it; at zero the graphics memory is given back. */
   users: number;
-  /** The prayer of this body, made when somebody first prays. */
-  prayer?: Clip;
+  /** The prayer of this body, made a little in every picture or when somebody first prays. */
+  prayer?: Soon<Clip>;
   /** Acts whose hands meet a table or the mouth, bent for this body when first played. */
   acts?: Map<string, Clip>;
   /** Sitting with the hands on top of these clothes, made for the first who has this body. */
-  seated?: Pick<ClipSet['clips'], 'SitIdle' | 'SitTalk'>;
+  seated?: Pick<
+    ClipSet['clips'],
+    'SitIdle' | 'SitTalk' | 'SitDown' | 'StandUp'
+  >;
   /** The same body in socks, made when somebody first takes the shoes off. */
   barefoot?: Body;
 }
@@ -164,7 +185,7 @@ const files = {
       await loadFile(`world/people/${id}.glb`),
       '',
     );
-    return covered(id, readPerson(scene, clips));
+    return covered(id, await readPerson(scene, clips));
   },
   socks: async (clips: ClipSet): Promise<SockSet> =>
     parseSocks(await loadFile('world/people/socks.glb'), clips.skeleton.names),
@@ -216,7 +237,10 @@ export function loadPerson(id: PersonId): Promise<PersonAsset> {
 }
 
 /** Merge the three levels into one geometry and read the joints. */
-function readPerson(scene: Object3D, clips: ClipSet): PersonAsset {
+async function readPerson(
+  scene: Object3D,
+  clips: ClipSet,
+): Promise<PersonAsset> {
   scene.updateMatrixWorld(true);
   const meshes: SkinnedMesh[] = [];
   scene.traverse((o) => {
@@ -232,9 +256,12 @@ function readPerson(scene: Object3D, clips: ClipSet): PersonAsset {
     if (i >= 0) bone.getWorldPosition(at).toArray(joints, i * 3);
     return i;
   });
-  const { geometry, ranges } = mergeLevels(
-    meshes.map((m) => m.geometry),
-    order,
+  const { geometry, ranges } = await beside(
+    merging(
+      meshes.map((m) => m.geometry),
+      order,
+    ),
+    curtainOpen(),
   );
   const source = meshes[0]!.material as MeshStandardMaterial;
   meshes.forEach((m) => m.geometry.dispose());
@@ -251,7 +278,17 @@ function readPerson(scene: Object3D, clips: ClipSet): PersonAsset {
 export function mergeLevels(
   parts: readonly BufferGeometry[],
   order: readonly number[],
-): Pick<PersonAsset, 'geometry' | 'ranges'> {
+): Merged {
+  return atOnce(merging(parts, order));
+}
+
+type Merged = Pick<PersonAsset, 'geometry' | 'ranges'>;
+
+/** The same in small pieces, for people who come in while the game runs. */
+function* merging(
+  parts: readonly BufferGeometry[],
+  order: readonly number[],
+): Generator<undefined, Merged> {
   const vertices = parts.reduce(
     (n, g) => n + g.getAttribute('position').count,
     0,
@@ -275,6 +312,7 @@ export function mergeLevels(
     const si = g.getAttribute('skinIndex');
     const sw = g.getAttribute('skinWeight');
     for (let i = 0; i < p.count; i += 1) {
+      if (i % 256 === 0) yield;
       const v = v0 + i;
       for (let k = 0; k < 3; k += 1) {
         position[v * 3 + k] = p.getComponent(i, k);
@@ -312,8 +350,13 @@ export function mergeLevels(
   geometry.setAttribute('skinIndex', new BufferAttribute(skinIndex, 4));
   geometry.setAttribute('skinWeight', new BufferAttribute(skinWeight, 4, true));
   geometry.setIndex(new BufferAttribute(index, 1));
+  yield;
   markScalp(geometry);
-  return { geometry, ranges };
+  yield;
+  const worn = yield* markWear({ geometry, ranges });
+  yield;
+  markCloth(worn.geometry);
+  return worn;
 }
 
 /** How much denser hair gets with every halving of its picture. */
@@ -330,7 +373,7 @@ const BAKED = new Color('#d9cbb8')
 /**
  * Skin, cloth and hair in one material. The mask says what a vertex is
  * (r roughness, g skin, b tinted cloth, a 1 for a sock, less than a half for a scarf). The three tints travel in the bone
- * texture, so people in different colours still share one material.
+ * texture, the rest of the clothes behind them (people-wear.ts), so people in different colours still share one material.
  */
 export function personSurface(
   map: Texture | null,
@@ -352,11 +395,11 @@ export function personSurface(
       .replace(
         '#include <common>',
         `#include <common>
-        attribute vec4 mask; varying vec4 vMask; varying vec3 vCloth; varying vec3 vSkinTone; varying vec3 vScarf;`,
+        attribute vec4 mask; varying vec4 vMask; varying vec3 vCloth; varying vec3 vSkinTone; varying vec3 vScarf;${WEAR_VERTEX_HEAD}`,
       )
       .replace(
         '#include <skinning_vertex>',
-        `#include <skinning_vertex>
+        `#include <skinning_vertex>${CLOTH_VERTEX}
         vMask = mask; vCloth = vec3(1.0); vSkinTone = vec3(1.0); vScarf = ${UNDYED};
         #ifdef USE_SKINNING
           vec4 cloth = texelFetch(boneTexture, ivec2(0, 15), 0);
@@ -366,13 +409,14 @@ export function personSurface(
           vec3 scarf = texelFetch(boneTexture, ivec2(2, 15), 0).rgb;
           float chosen = scarf.r + scarf.g + scarf.b; // all 0 or all 1: whoever made these bones knows no scarf
           if (chosen > 0.001 && chosen < 2.999) vScarf = scarf;
-        #endif`,
+        #endif
+        ${WEAR_VERTEX}`,
       );
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-        varying vec4 vMask; varying vec3 vCloth; varying vec3 vSkinTone; varying vec3 vScarf;`,
+        varying vec4 vMask; varying vec3 vCloth; varying vec3 vSkinTone; varying vec3 vScarf;${WEAR_FRAGMENT_HEAD}`,
       )
       .replace(
         '#include <map_fragment>',
@@ -386,12 +430,13 @@ export function personSurface(
           diffuseColor.a *= 1.0 + ${HAIR_STAYS} * small;
         }
         #endif
+        ${WEAR_FRAGMENT}
         // The scalp (people-scalp.ts) keeps only the shade of the hair above it.
         float scalp = vMask.g > 0.5 ? saturate((1.0 - vMask.g) / ${(1 - SCALP / 255).toFixed(3)}) : 0.0;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))), scalp);
         float added = step(0.7, vMask.a), scarfed = step(${(OWN_SCARF / 510).toFixed(3)}, vMask.a) * (1.0 - added);
-        diffuseColor.rgb *= mix(vec3(1.0), vCloth, vMask.b * (1.0 - added)) * mix(vec3(1.0), vSkinTone, vMask.g);
-        diffuseColor.rgb *= mix(vec3(1.0), vScarf / vec3(${BAKED}), scarfed);
+        diffuseColor.rgb *= mix(vec3(1.0), dyed, vMask.b * (1.0 - added)) * mix(vec3(1.0), vSkinTone, vMask.g);
+        diffuseColor.rgb *= mix(vec3(1.0), veiled / vec3(${BAKED}), scarfed);
         diffuseColor = mix(diffuseColor, vec4(${SOCK}, 1.0), added);`,
       )
       .replace(
@@ -515,6 +560,14 @@ const AHEAD = 0.2,
 const LEG = 0.9985;
 /** So much a knee is drawn to the front (m): it decides when the leg is straight. */
 const KNEE = 0.03;
+/** A foot this high above its place begins to take the body down with it (m). */
+const LANDS = 0.1;
+/** How soon the knees have caught a fall (half-life, s), the fastest fall they take (m/s), and how far the chest bows with them (rad per m). */
+const CATCH = 0.2,
+  FALLS = 5,
+  BOWS = 0.5;
+/** A seat lower than this is the ground (m). */
+const ON_CHAIR = 0.3;
 /** The hips follow the feet this far when the body turns over them, the chest less. */
 const HIPS_LAG = 0.5,
   CHEST_LAG = 0.3;
@@ -609,6 +662,9 @@ export class PersonRig {
   private mesh: SkinnedMesh | undefined;
   private asset: PersonAsset | undefined;
   private colours: Parameters<PersonRig['tint']> | undefined;
+  /** Prints, trousers, scarf and sunglasses. */
+  private wearing: Wear | undefined;
+  private sleeve: Parameters<typeof writeWear>[3];
   /** Whose body it is: another one than asked for when her scarf could not be loaded. */
   private get body(): PersonId {
     return this.asset?.person ?? this.person;
@@ -658,7 +714,7 @@ export class PersonRig {
   private armEnds: [number, number] = [0, 0];
   private legs: readonly (readonly [number, number, number, number])[] = [];
   private readonly balls = new Float32Array(6);
-  private drop = 0;
+  private readonly drop = new Spring();
   private rise = 0;
   /** Steps are this much shorter on stairs and slopes. */
   private short = 1;
@@ -682,6 +738,10 @@ export class PersonRig {
     given: new Spring(),
   }));
   private readonly fall = new Fall();
+  /** What the knees give after a jump (m), and the fastest it fell (m/s, down is less than 0). */
+  private readonly land = new Spring();
+  private fell = 0;
+  private readonly drape: Drape;
   private ids = {
     back: 0,
     chest: 0,
@@ -720,6 +780,7 @@ export class PersonRig {
     this.seed = seed || (births * 0.618034) % 1;
     this.nextBlink = 1 + this.seed * 4;
     this.clock = this.seed * 50;
+    this.drape = new Drape(this.seed);
     this.bones.data.fill(1, TINT_AT);
     this.bones.data[TINT_AT + 3] = 0; // see onMat
     this.pending.dt = this.seed * POSE_EVERY[2];
@@ -764,12 +825,23 @@ export class PersonRig {
     asset.seated ??= {
       SitIdle: onLap(set.clips.SitIdle, set.skeleton, lap),
       SitTalk: onLap(set.clips.SitTalk, set.skeleton, lap),
+      SitDown: onLap(set.clips.SitDown, set.skeleton, lap),
+      StandUp: onLap(set.clips.StandUp, set.skeleton, lap),
     };
     const clips = { ...set, clips: { ...set.clips, ...asset.seated } };
     const n = names.length;
     asset.users += 1;
     this.asset = this.shown = asset;
-    if (this.colours && this.body !== this.person) this.tint(...this.colours);
+    const side = (name: string) => {
+      const i = names.indexOf(name) * 3;
+      return asset.joints.subarray(i, i + 3);
+    };
+    this.sleeve = {
+      shoulder: side('upperarm_l'),
+      elbow: side('lowerarm_l'),
+      wrist: side('hand_l'),
+    };
+    if (this.colours) this.tint(...this.colours);
     this.clips = clips;
     this.pose = createPose(n);
     this.isLed = new Uint8Array(n);
@@ -894,6 +966,7 @@ export class PersonRig {
     this.mesh = mesh;
     this.group.add(mesh);
     this.advance();
+    this.praying(asset);
     if (this.socksOn) this.change();
   }
 
@@ -947,11 +1020,13 @@ export class PersonRig {
   }
 
   /** The prayer is made once per body and shared by everyone who has it. */
-  readonly prayer = (): Clip => {
-    const asset = this.asset!;
-    if (!asset.prayer) {
-      const { position, skinIndex, skinWeight } = asset.geometry.attributes;
-      asset.prayer = prayerClip(this.clips!.skeleton, {
+  readonly prayer = (): Clip => this.praying(this.asset!).get();
+
+  private praying(asset: PersonAsset): Soon<Clip> {
+    if (asset.prayer) return asset.prayer;
+    const { position, skinIndex, skinWeight } = asset.geometry.attributes;
+    const work = () =>
+      prayerWork(this.clips!.skeleton, {
         joints: asset.joints,
         surface: {
           position: position!.array,
@@ -971,9 +1046,9 @@ export class PersonRig {
         hipDrop: this.hipDrop,
         tuck: this.tuck,
       });
-    }
+    asset.prayer = soon(new Soon(work, () => asset.users > 0));
     return asset.prayer;
-  };
+  }
 
   /** An act for this body on a seat this high; made once and shared like the prayer. */
   private readonly fit = ({ name, spec, clip }: Act): Clip => {
@@ -1022,25 +1097,39 @@ export class PersonRig {
 
   /**
    * Colours: `outfit` for the tinted cloth, `skin` as a tone; `amount` how far skin moves
-   * to it. A scarf gets a colour that suits both, unless one is chosen.
+   * to it. A scarf gets a colour that suits both, unless one is chosen. No cloth of a
+   * woman passes for skin: such a colour is moved a little (people-covered.ts).
    */
-  tint(
-    outfit: Color,
-    skin: Color,
-    amount = 1,
-    scarf: Readonly<Color> = scarfOf(this.person, outfit, skin),
-  ): void {
+  tint(outfit: Color, skin: Color, amount = 1, scarf?: Readonly<Color>): void {
     const { data } = this.bones;
     this.colours = [outfit, skin, amount, scarf];
     const own = personInfo(this.body).skin;
-    scarf.toArray(data, SCARF_AT);
-    [outfit.r, outfit.g, outfit.b].forEach((v, k) => {
+    const { cloth } = writeWear(
+      data,
+      SCARF_AT,
+      {
+        person: this.body,
+        outfit,
+        skin,
+        scarf,
+        wear: this.wearing,
+        own: amount === 1,
+      },
+      this.sleeve,
+    );
+    [cloth.r, cloth.g, cloth.b].forEach((v, k) => {
       data[TINT_AT + k] = v / NEUTRAL;
     });
     [skin.r, skin.g, skin.b].forEach((v, k) => {
       data[TINT_AT + 4 + k] = 1 + (v / own[k]! - 1) * amount;
     });
     this.bones.boneTexture!.needsUpdate = true;
+  }
+
+  /** What is worn beside the colour of the shirt or dress. */
+  dress(wear: Wear | undefined): void {
+    this.wearing = wear;
+    if (this.colours) this.tint(...this.colours);
   }
 
   /** Casting shadows costs a second draw call. */
@@ -1119,6 +1208,8 @@ export class PersonRig {
     const p = this.pending;
     const motion = this.motion!;
     const near = this.level < 2;
+    const flew = motion.clip === 'JumpAir';
+    const sank = this.group.position.y - this.wasY;
     if (near) this.weigh(p);
     if (near && motion.stands > 0.5) {
       // The feet step round by themselves; whoever sets off begins with the foot behind.
@@ -1130,6 +1221,15 @@ export class PersonRig {
         );
     }
     motion.update(p);
+    // The ground stops the feet; the body goes on down as fast as it fell, into the knees.
+    let rest = p.dt;
+    if (flew && motion.clip !== 'JumpAir' && near && p.dt > 0) {
+      const v = Math.min(Math.max(-this.fell, 0), FALLS);
+      this.land.v = v;
+      // Part of this picture it still fell.
+      if (v > 0) rest = Math.min(Math.max(rest + sank / v, 0), rest);
+    }
+    this.land.to(0, CATCH, rest);
     const { act } = motion;
     this.live(p.dt, act ? !!actSpec(act)?.talk : p.activity === 'talk');
     motion.pose(this.pose!);
@@ -1151,11 +1251,38 @@ export class PersonRig {
     const meet = act && actSpec(act)?.meet;
     if (meet) this.meet(meet, motion.actAt);
     if (falls) this.fall.settle(this.points, this.root, this.clips!.skeleton);
-    else if (near) this.step(p.dt, motion.stands, motion.walks > 0.5);
+    else if (near) {
+      // Whoever sits down puts the feet to the chair one after the other.
+      const on = this.seat > ON_CHAIR ? motion.stands + sits : motion.stands;
+      this.step(p.dt, Math.min(on, 1), motion.walks > 0.5);
+    }
     this.lead(p.dt);
+    this.hang(p.dt, near && !falls && !this.shoesOff ? motion.stands : 0);
     this.write();
     p.distance = 0;
     p.dt = 0;
+  }
+
+  /** Hems follow the legs and the air; still for whoever sits, prays, lies or is far away. */
+  private hang(dt: number, wanted: number): void {
+    const { points, legs, drape } = this;
+    const { x, z } = breeze;
+    const yaw = this.group.rotation.y;
+    const s = Math.sin(yaw),
+      c = Math.cos(yaw);
+    const wx = x - this.vx,
+      wz = z - this.vz;
+    const [l, r] = legs as [(typeof legs)[number], (typeof legs)[number]];
+    drape.update(
+      dt,
+      points[l[1] * 3 + 2]! - points[l[0] * 3 + 2]!,
+      points[r[1] * 3 + 2]! - points[r[0] * 3 + 2]!,
+      wx * c - wz * s,
+      wx * s + wz * c,
+      this.spin,
+      wanted,
+    );
+    drape.write(this.bones.data, CLOTH_AT);
   }
 
   /** How the body leans against what it does, and where the head goes first. */
@@ -1167,6 +1294,11 @@ export class PersonRig {
     let mx = x - this.wasX,
       mz = z - this.wasZ;
     const way = Math.hypot(mx, mz);
+    if (this.motion!.clip === 'JumpAir') {
+      const vy = (this.group.position.y - this.wasY) / dt;
+      // The last picture ends on the ground: its way is cut short.
+      this.fell = Math.min(vy, this.fell);
+    } else this.fell = 0;
     const turned = angle(yaw - this.wasYaw);
     this.wasX = x;
     this.wasZ = z;
@@ -1193,6 +1325,9 @@ export class PersonRig {
     if (strange) {
       mx = mz = this.vx = this.vz = this.spin = 0;
       this.motion!.forget();
+      this.drape.forget();
+      this.land.set(0);
+      this.fell = 0;
     }
     const e = 1 - Math.exp(-dt / 0.09);
     const ax = ((mx / dt - this.vx) * e) / dt,
@@ -1229,7 +1364,7 @@ export class PersonRig {
       dt,
     );
     // Forward is a negative turn about x, to the right one about z.
-    const hx = -this.leanOn.x / 2,
+    const hx = -(this.leanOn.x + this.land.x * BOWS * own) / 2,
       hz = -this.leanAside.x / 2;
     root[0] = hx;
     root[1] = 0;
@@ -1261,6 +1396,7 @@ export class PersonRig {
     stand.z = position.z;
     stand.yaw = plant.facing = rotation.y;
     stand.walks = walks;
+    stand.lands = this.land.x > 0.02;
     // The lean belongs to the body, not to the feet: they are taken back from it.
     const rx = -root[0]!,
       rz = -root[2]!,
@@ -1289,7 +1425,11 @@ export class PersonRig {
     this.rise +=
       (Math.min(plant.raised, 0.2) * stand.weight - this.rise) *
       (1 - Math.exp(-dt / 0.06));
-    if (!work && this.drop < 0.001 && this.rise < 0.001) return;
+    const caught = this.land.x * this.stands;
+    if (!work && this.drop.x < 0.001 && this.rise < 0.001 && caught < 0.001) {
+      this.drop.set(0);
+      return;
+    }
     // How far down the hips have to come.
     let low = 0;
     for (let i = 0; i < 2; i += 1) {
@@ -1313,13 +1453,19 @@ export class PersonRig {
         dz = soles[o + 2]! - points[thigh * 3 + 2]!;
       const high = Math.sqrt(Math.max(long * long - dx * dx - dz * dz, 0.04));
       const short = points[thigh * 3 + 1]! + this.rise - soles[o + 1]! - high;
-      if (short > low && (plant.down[i] || !walks)) low = short;
+      // Down a stair the body follows the foot on its way to the step, not when it is there.
+      const lands =
+        plant.down[i] || !walks
+          ? 1
+          : this.short < 0.97
+            ? smooth(1 - balls[o + 1]! / LANDS)
+            : 0;
+      low = Math.max(low, short * lands);
     }
-    low = Math.min(low, 0.3);
-    this.drop +=
-      (low - this.drop) *
-      (1 - Math.exp((-Math.LN2 * dt) / (low > this.drop ? 0.025 : 0.09)));
-    const up = this.rise - this.drop;
+    // On a chair the hips stay where they are.
+    low = Math.min(low, 0.3) * this.stands;
+    this.drop.to(low, low > this.drop.x ? 0.03 : 0.07, dt);
+    const up = this.rise - this.drop.x - caught;
     if (Math.abs(up) > 0.0005)
       for (let i = 4; i < points.length; i += 3) points[i]! += up;
     for (let i = 0; i < 2; i += 1) {

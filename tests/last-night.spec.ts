@@ -164,6 +164,7 @@ test('Space skips nothing, and Esc only goes on to the next part', async ({
   expect(Math.abs(day.saved.z - day.spawn[2])).toBeLessThan(1);
   // And it does not come again.
   await page.reload();
+  await toMenu(page);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByTestId('load-ms')).toBeAttached({ timeout: 90_000 });
   await expect(page.getByTestId('opening')).toHaveCount(0);

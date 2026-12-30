@@ -95,6 +95,8 @@ export interface VehicleSpot {
 
 export interface Manifest {
   part: string;
+  /** False for a part without a .glb: only plants (green). */
+  model?: false;
   lawns: P2[][];
   plants: PlantSpot[];
   pools: Pool[];

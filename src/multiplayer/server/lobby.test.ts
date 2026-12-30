@@ -345,3 +345,55 @@ describe('sleep', () => {
     ).toBeLessThan(8000);
   });
 });
+
+describe('looking for players', () => {
+  it('shows the sign to the list, also to who comes later and after a sleep', () => {
+    const a = come('Ayesha');
+    const b = come('Bilal');
+    a.says({ t: 'look', game: 'futsal' });
+    expect(b.last('look')).toEqual({ t: 'look', id: a.id, game: 'futsal' });
+    const looks = (p: Player) =>
+      p.last('welcome')!.people.find((x) => x.name === 'Ayesha')?.looks;
+    expect(looks(come('Dawood'))).toBe('futsal');
+    lobby = newLobby();
+    lobby.restore(stored, [
+      [a, a.note],
+      [b, b.note],
+    ]);
+    expect(looks(come('Hina'))).toBe('futsal');
+    a.says({ t: 'look' });
+    expect(b.last('look')).toEqual({ t: 'look', id: a.id });
+    expect(looks(come('Omar'))).toBeUndefined();
+  });
+  it('is not for who is only counted, and not for a flood', () => {
+    const a = come('Ayesha');
+    const quiet = new Player();
+    quiet.says({ t: 'here', v: LOBBY, first: true });
+    quiet.says({ t: 'look', game: 'chess' });
+    expect(a.last('look')).toBeUndefined();
+    for (let i = 0; i < 6; i += 1)
+      a.says({ t: 'look', game: i % 2 ? 'chess' : 'futsal' });
+    expect(a.last('no')!.why).toBe('fast');
+    // Taking it down is always possible.
+    a.says({ t: 'look' });
+    expect(a.last('look')).toEqual({ t: 'look', id: a.id });
+  });
+  it('an invitation names the game, and its answer comes also after a sleep', () => {
+    const a = come('Ayesha');
+    const b = come('Bilal');
+    a.says({ t: 'invite', to: b.id, code: 'KBCDF', game: 'chess' });
+    expect(b.last('invite')).toMatchObject({ code: 'KBCDF', game: 'chess' });
+    const [ida, idb] = [a.id, b.id];
+    lobby = newLobby();
+    lobby.restore(stored, [
+      [a, a.note],
+      [b, b.note],
+    ]);
+    b.says({ t: 'answer', to: ida, yes: true });
+    expect(a.last('answer')).toMatchObject({ from: { id: idb }, yes: true });
+    // Once only.
+    a.heard = [];
+    b.says({ t: 'answer', to: ida, yes: true });
+    expect(a.last('answer')).toBeUndefined();
+  });
+});

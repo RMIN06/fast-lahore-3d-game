@@ -5,6 +5,7 @@
  * track  see tracks.ts; grip = how fast speed changes (m/s²)
  * view   side, front, back, three (from the front and aside); far = distance (m), up = height looked at
  * play   run it live instead
+ * still  hems do not swing; wind=x,z blows over the ground (m/s)
  */
 import * as THREE from 'three';
 import { PEOPLE } from '../../realism/people';
@@ -14,7 +15,11 @@ import { RUN_FROM, WALK_FROM } from '../../systems/character';
 import { Players } from '../../minigames/sports/players';
 import { Athlete } from '../../minigames/sports/athlete';
 import { extra, prepare } from './moves-extra';
+import { actFor } from '../../realism/acts';
+import type { ActName } from '../../realism/acts';
+import type { ClipSet } from '../../realism/people-clips';
 import { Track, TRACKS } from './tracks';
+import { breeze, drapes } from '../../realism/people-cloth';
 
 const params = new URLSearchParams(location.search);
 const num = (key: string, or: number) => Number(params.get(key) ?? or);
@@ -23,6 +28,8 @@ const n = num('n', 16),
   cols = num('cols', 8),
   rows = Math.ceil(n / cols);
 const HZ = num('hz', 60);
+drapes.still = params.has('still');
+[breeze.x = 0, breeze.z = 0] = params.get('wind')?.split(',').map(Number) ?? [];
 
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
@@ -110,7 +117,10 @@ if (params.get('as') === 'athlete') {
   rig.forceLevel = 0;
   scene.add((body = rig.group));
   prepare(scene, params, rig);
-  ready = () => rig.ready;
+  // Reach in on purpose, as the viewer does: the strip waits until the act is loaded.
+  const act = params.get('act')?.split(',')[0] as ActName | undefined;
+  const inner = rig as unknown as { clips: ClipSet };
+  ready = () => rig.ready && (!act || !!actFor(act, inner.clips));
   let last = [0, 0];
   let speed = 0;
   move = (t) => {
@@ -171,6 +181,8 @@ const frame = () => {
     requestAnimationFrame(frame);
     return;
   }
+  // Seen once before anything moves: until then a figure counts as far away.
+  if (!time) shoot(0);
   if (params.has('play')) {
     move((time += dt));
     shoot(0);
