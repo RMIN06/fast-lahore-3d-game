@@ -6,12 +6,19 @@ import { rng } from '../../systems/npc';
 import { InputState } from '../../systems/input-map';
 import { loadCampus } from '../../world/campus-loader';
 import type { SharedContext } from '../contract';
+import { outcomeOf } from '../../ui/cards/outcome';
 import type { Match, Member } from '../protocol';
 import { hiddenFriends } from '../scene/hidden';
 import { placeAside, placeRound } from './aside';
 import { ASIDE, GATHER, GRACE, LIMIT, SharedEach } from './each';
 import type { EachGame } from './each';
-import { eachEvent, finalLines, pointsIn, tableOf } from './each-table';
+import {
+  eachEvent,
+  finalLines,
+  placeOf,
+  pointsIn,
+  tableOf,
+} from './each-table';
 import type { EachEvent } from './each-table';
 
 const e = (n: number, over = false): EachEvent => ({ n, over });
@@ -39,6 +46,32 @@ describe('the table', () => {
       '2. P3: 2 (left)',
       '4. P4: 0 (left)',
     ]);
+  });
+  test('the card says who of the friends was first', () => {
+    const place = (a: EachEvent, b: EachEvent, here = ['p1', 'p2']) =>
+      placeOf(
+        tableOf(
+          ['p1', 'p2'],
+          new Map([
+            ['p1', a],
+            ['p2', b],
+          ]),
+          new Set(here),
+        ),
+        'p1',
+        () => 'Friend',
+      );
+    const feel = (line: string) =>
+      outcomeOf(`${line} · 3 of 5 right`, { correct: 3, stars: 1 }).feel;
+    expect(place(e(4, true), e(2, true))).toBe('You won');
+    expect(feel('You won')).toBe('won');
+    expect(place(e(3, true), e(3, true))).toBe('Level with Friend');
+    expect(feel('Level with Friend')).toBe('level');
+    expect(place(e(2, true), e(4, true))).toBe('Friend is first');
+    expect(feel('Friend is first')).toBe('done');
+    // Nobody has a point, or the friend has gone: nothing to compare.
+    expect(place(e(0, true), e(0, true))).toBe('');
+    expect(place(e(3, true), e(1), ['p1'])).toBe('');
   });
   test('reads the score on the sign', () => {
     expect(['3 / 5', '12 pts', '2 / 5 books', ''].map(pointsIn)).toEqual([
@@ -197,6 +230,22 @@ describe('a quiz for each', () => {
       '1. Friend: 4',
       '2. You: 2',
     ]);
+  });
+
+  test('only in a race the card names the first one', async () => {
+    for (const race of [true, false]) {
+      const { all, run } = friends(2, { race });
+      const [a, b] = all as [Friend, Friend];
+      await run(1);
+      await answer(a, 4, () => run(0.2));
+      await answer(b, 2, () => run(0.2));
+      await run(1);
+      expect([a, b].map((f) => f.session.result()!.summary)).toEqual(
+        race
+          ? ['You won · 4 of 5', 'Friend is first · 2 of 5']
+          : ['4 of 5', '2 of 5'],
+      );
+    }
   });
 
   test('who only looks on sees the table and plays nothing', async () => {

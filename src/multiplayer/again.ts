@@ -14,7 +14,7 @@ import { useRoomStore, wire } from './store';
 // the new match goes on from the score of the old one. Pages from before
 // 30 December 2026 do not say yes by themselves: then it is an offer like any other.
 
-/** Games that can go on from where another match has stopped. */
+/** Games that can go on from where another match has stopped; once more is for all. */
 export const GOES_ON: ReadonlySet<string> = new Set(['futsal', 'cricket']);
 /** So long all pages have to say yes by themselves (ms). */
 const PATIENCE = 7000;
@@ -79,6 +79,15 @@ const goesOn = (m: Match | undefined, leader: string | undefined): m is Match =>
     isIn(m, leader),
   );
 
+/**
+ * The same players may play this once more. Not with a second court: there the
+ * others may still be playing.
+ */
+const repeats = (
+  m: Match | undefined,
+  leader: string | undefined,
+): m is Match => Boolean(m && !m.second && isIn(m, leader));
+
 /** You may come into the match of the room: there is a place, and its leader plays. */
 export function mayComeIn(): boolean {
   const { match, you, leader } = useRoomStore.getState();
@@ -108,7 +117,7 @@ export function stillHere(m: Match): string[] {
 }
 export const mayRepeat = (m: Match | undefined): m is Match => {
   const { leader, you } = useRoomStore.getState();
-  return goesOn(m, leader) && isIn(m, you);
+  return repeats(m, leader) && isIn(m, you);
 };
 function count() {
   const { ended, more, on } = useAgainStore.getState();
@@ -147,7 +156,8 @@ export function regroup(
   kept: Kept | undefined,
 ) {
   const room = useRoomStore.getState();
-  if (plan || room.you !== room.leader || !goesOn(match, room.leader)) return;
+  const may = comers.length || kept ? goesOn : repeats;
+  if (plan || room.you !== room.leader || !may(match, room.leader)) return;
   const here = new Set([
     room.you,
     ...room.peers.filter((p) => !p.away).map((p) => p.id),
@@ -192,9 +202,9 @@ function step() {
   }
   if (plan.offer === undefined) {
     if (!offer) {
-      const { game, mode } = plan.match;
+      const { game, mode, sides } = plan.match;
       plan.offer = -1;
-      return offerGame(game, mode, 'two', placesOf(game));
+      return offerGame(game, mode, sides, placesOf(game));
     }
     return;
   }
@@ -202,6 +212,7 @@ function step() {
   const [a, b] = plan.teams;
   if (plan.offer < 0) {
     plan.offer = offer.id;
+    if (plan.match.sides === 'each') return start();
     const old = plan.match.captains;
     arrange({
       teams: [a, b],
@@ -213,14 +224,18 @@ function step() {
     });
     return;
   }
-  const seated = (t: 0 | 1) => idsOf(offer.teams[t]).join();
-  const ready =
-    [a, b].flat().every((id) => offer.joined.includes(id)) &&
-    seated(0) === a.join() &&
-    seated(1) === b.join();
-  if (!ready || plan.begun) return;
-  plan.begun = true;
-  begin();
+  start();
+
+  function start() {
+    if (!plan || !offer || plan.begun) return;
+    if (![a, b].flat().every((id) => offer.joined.includes(id))) return;
+    const seated = (t: 0 | 1) => idsOf(offer.teams[t]).join();
+    // Everybody for himself: nobody has a place that must be right first.
+    const placed = seated(0) === a.join() && seated(1) === b.join();
+    if (plan.match.sides === 'two' && !placed) return;
+    plan.begun = true;
+    begin();
+  }
 }
 
 // ------------------------------------------------------------- everybody

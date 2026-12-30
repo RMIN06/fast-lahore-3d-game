@@ -12,6 +12,7 @@ import { hiddenFriends } from '../scene/hidden';
 import {
   eachEvent,
   finalLines,
+  placeOf,
   pointsIn,
   tableOf,
   waitsFor,
@@ -33,6 +34,8 @@ export interface EachGame {
   unit?: string;
   /** Longer than LIMIT (s). */
   limit?: number;
+  /** One against the others: the card says who was first. In most of them friends work together. */
+  race?: boolean;
   /** The game puts all players on one spot: the others are not drawn there. */
   hides?: boolean;
   /**
@@ -244,8 +247,11 @@ export class SharedEach implements Session {
   private nameOf = (id: string) => this.ctx.nameOf({ id });
 
   private finish(own: MiniGameResult) {
+    const place =
+      this.game.race && placeOf(this.rows, this.ctx.you, this.nameOf);
     this.done = {
       ...own,
+      ...(place ? { summary: `${place} · ${own.summary}` } : {}),
       details: [
         'Everybody:',
         ...finalLines(this.rows, this.nameOf, this.game.unit),

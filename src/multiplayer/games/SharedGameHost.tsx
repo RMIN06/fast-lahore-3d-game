@@ -10,7 +10,9 @@ import { nearestSpot } from '../../minigames/spots';
 import type { MiniGameContext, PlayerHandle } from '../../minigames/types';
 import type { Venue } from '../../minigames/venue';
 import { useAppStore } from '../../state/app-store';
+import { vehicleBoxes } from '../../driving/api';
 import { driver } from '../../driving/hook';
+import { clearFx, gameSpeed } from '../../fx/screen';
 import { useGuideStore } from '../../state/guide-store';
 import {
   gameInput,
@@ -26,6 +28,7 @@ import { usePlayerStore } from '../../state/player-store';
 import { taskData, useTaskStore } from '../../state/task-store';
 import { useWorldStore } from '../../state/world-store';
 import { gamesTables } from '../../systems/fixtures';
+import { keepAside } from '../../systems/keep';
 import { rng } from '../../systems/npc';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import { loadedCampus } from '../../world/campus';
@@ -61,7 +64,7 @@ import { useRoomStore, wire } from '../store';
 import { hiddenFriends } from '../scene/hidden';
 import { placeAside } from './aside';
 import type { Ground } from './beside';
-import { courtOf, isIn } from './court';
+import { courtOf, isIn, ownScore } from './court';
 import { SHARED_GAMES, titleOf } from './index';
 import { hideTurn, notesOf, showNote, showTurn } from './order';
 
@@ -157,6 +160,7 @@ export class Host {
     () => physicsRef.current?.world,
     this.root,
     () => physicsRef.current?.furniture?.() ?? 0,
+    vehicleBoxes,
   );
   /** The match on this computer; the others it has heard of are over. */
   private id: number | undefined;
@@ -171,6 +175,7 @@ export class Host {
   private stays = false;
   private shy: ReturnType<typeof setTimeout> | undefined;
   private brought = 0;
+  private bestsBack: (() => void) | undefined;
   private broughtAt = -Infinity;
   private queue: [from: string, event: unknown][] = [];
   private listener: ((from: string, event: unknown) => void) | undefined;
@@ -337,6 +342,9 @@ export class Host {
     const { session } = this.runner;
     const hidden = [...hiddenFriends];
     this.runner.stop();
+    if (session) clearFx();
+    this.bestsBack?.();
+    this.bestsBack = undefined;
     hideTurn();
     hiddenFriends.clear();
     if (!aside || !hidden.length || !session || session.freeMovement) return;
@@ -599,6 +607,8 @@ export class Host {
     this.look();
     const court = this.court!;
     this.place = placeIn(match, useRoomStore.getState());
+    // What is played with friends does not count among the own best results.
+    this.bestsBack = keepAside();
     let session;
     try {
       session = this.runner.start(
@@ -613,6 +623,9 @@ export class Host {
       return this.giveUp('The game could not be started.');
     }
     sessionRef.current = session;
+    clearFx(0);
+    // A key pressed on the start screen means nothing in the game.
+    gameInput.clear();
     // Those of the other court play at the same place, unseen from here.
     for (const p of useRoomStore.getState().peers)
       if (match.second && isIn(match, p.id)) hiddenFriends.add(p.id);
@@ -706,7 +719,10 @@ export class Host {
 
   private play(delta: number) {
     const session = this.runner.session!;
-    session.update(Math.min(delta, 0.25));
+    // Slow motion only where nobody waits for the clock of another one.
+    const speed = this.court?.sides === 'each' ? gameSpeed() : 1;
+    session.update(Math.min(delta, 0.25) * speed);
+    if (session.quit) return useMiniGameStore.getState().exit();
     const now = useMiniGameStore.getState().active!;
     // The code of the game came only now.
     if (
@@ -738,7 +754,11 @@ export class Host {
           // "Play again" offers it to everybody once more.
           mode: now.mode,
           summary: result.summary,
-          score: result.score,
+          score: ownScore(
+            result.score,
+            this.court,
+            useRoomStore.getState().you,
+          ),
           finished: true,
           details: result.details ?? [],
         },
@@ -748,8 +768,9 @@ export class Host {
     this.letIn(session);
     this.hudTimer += delta;
     // A bar one has to stop must not lag behind.
+    const { hud: seen } = useMiniGameStore.getState();
     const quick =
-      useMiniGameStore.getState().hud?.charge !== undefined ? 0.03 : 0.1;
+      (seen?.world?.panel?.needle ?? seen?.charge) !== undefined ? 0.03 : 0.1;
     if (this.hudTimer < quick) return;
     this.hudTimer = 0;
     const hud = session.hud();

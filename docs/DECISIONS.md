@@ -1084,7 +1084,7 @@ The owner chose from three concepts: the first picture and the loading of A, the
 
 ## Repairs of the owner's list — 2026-12-30
 
-- **Bomb F Block can be lost.** Finding and planting have a clock each, worked out from the length of the ways, and shorter with every evening that was won (down to 70 %). From the first box on a guard looks for the player; three times caught ends the evening. All numbers are in `bombfblock/clock.ts` and `seeker.ts` and are chosen by feel. Friends share the clock of the host and have no guard during the search. A player with an older version simply sees no clock.
+- **Bomb F Block can be lost.** Finding and planting have a clock each, worked out from the length of the ways, and shorter with every evening that was won (down to 70 %). From the first box on a guard looks for the player; three times caught ends the evening. All numbers are in `bombfblock/clock.ts` and `seeker.ts` and are chosen by feel. Friends share the clock of the host; since 30 December 2026 the guard looks for them, too. A player with an older version simply sees no clock.
 - **The motorbike leans at most 24 degrees** (before 41) and with a soft spring, so it is not the true physics of a fast bend any more.
 - **The mouse wheel zooms** (`src/state/zoom.ts`). On foot and driving it moves the camera, which still stops at walls. In games that lead their own camera it only changes the lens, so nothing about the game itself changes. Every one remembers its own.
 - **One board of carrom is a game.** It ends by itself three seconds after the last coin; the match to 25 over several boards is gone.
@@ -1110,6 +1110,8 @@ The owner chose from three concepts: the first picture and the loading of A, the
 
 - **Replay for all.** A tape is never sent. In futsal the leader sends one line, `goal`: how long before the line the foot was at the ball. Every page finds on its own tape when the ball crossed the line, so all see the same pictures equally long after the leader. One key alone ends nothing: when all have pressed one (`skip`), it ends for all. If the leader plays again, it ends everywhere. In cricket every page shows its own replay of the same ball; the next ball ends it.
 - **A friend comes in, and one more match** (`src/multiplayer/again.ts`). The room server cannot change the teams of a match. So the leader's page ends it at the next break, offers the same game again, the pages say yes by themselves, and the new match takes over score, half and clock (futsal) or the balls so far (cricket). The waiting friend comes in after 25 seconds at the latest. No new server is needed. A page from before this day does not say yes by itself: after 7 seconds it is an ordinary offer, and the match begins from zero.
+- **The computer bowls only when its field stands.** Before, its ball was told first and the page that told it waited up to 4 seconds for its own men to walk. After the host had left, the ball was over for the batter before this page had shown it.
+- **A slow line** is tested with two real pages and 150 ms between them (`tests/multiplayer-far.spec.ts`): your own step, shot, bat and run may not wait for the line, and nobody may jump.
 - **Left out:** changing the team during a match. It is possible on the start screen.
 - New messages are new kinds, never new fields of old ones: older pages leave them out.
 ## 30 December 2026: clothes that move a little, and joins between movements
@@ -1165,6 +1167,16 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Shadows of what stands still are kept** (`still-shadows.ts`) in a picture of their own. It is drawn anew when the shadow box moves on, the sun has turned, something was moved, and every 1.5 seconds; people and driven vehicles are drawn on top each time. Its parts wait for a picture in which shadows are due anyway, or walking had shadows in nearly every picture.
 - **No long picture:** the shader of the sky's reflection is kept instead of being built anew every 12 minutes of the day, and the place of the group photo is looked for in small pieces.
 - **In the evening two of three cars drive home** (`data/details/evening.json`, `src/driving/evening.ts`): each has its own hour between 16:40 and 20:30 and is back between 7:00 and 8:20, the same for everybody. How many and when is a guess after the photos of evenings. A car goes while the player looks elsewhere. Motorbikes, cars that were driven or pushed, and those of a hiding place stay; during a game nothing changes.
+## The other games in a room, as good as alone (30 December 2026)
+
+- **Bomb F Block has its guard with friends, too** (`src/multiplayer/games/bomb-seeker.ts`). There is one for all, led by the page of the match's host; he comes at the gate after the first box. Every page says itself when it stands in his light (`thief`), so nobody is caught by a picture that is 150 ms old. He runs after one, and the others are free meanwhile: luring him away is part of the game.
+- **Being caught in a room costs only the way back.** Three catches do not end the evening there, because one friend could end it for all. The shared clock ends it.
+- **Once more with R** works in every game of a room that has no second court, also in the games where everybody plays for himself. It uses `again.ts` of futsal and cricket. Coming in during a match stays with those two: the others are short.
+- **The card at the end** says won or lost from the own side (`ownScore` in `court.ts`). Who only looks on gets neither.
+- **Ghost race and rain dash** say first who of the friends was best (`race` in `each-games.ts`): you won, level, or who is first. In the other games of this kind friends work together, so nobody wins there.
+- **Best results alone stay as they are:** what is played in a room is not noted among them.
+- The kites tick and warn in the last 15 seconds, as the games alone do.
+- New messages (`seek`, `thief`) are new kinds. A page from before this day leaves them out and has no guard.
 - **Setting off at a run** the legs take up the real speed at once (`PICK_UP`), and the last 4 % of a leg's length are stretched slowly (`SNAP`), so that no knee snaps.
 - **After a jump** the deep crouch of the clip is not played any more: the body goes on down as fast as it fell, into the knees, over feet that stay (`land` in `people.ts`).
 - **Turning back at a run** the body gathers its turn (`Facing`) and goes round on the ball of the foot that is down; the free foot is lifted over the ground.

@@ -166,6 +166,7 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
   basketball: { open: same('basketball'), hides: true },
   raindash: {
     open: same('raindash'),
+    race: true,
     // On the way the dry pages; there, always more than somebody on the way.
     points: (s) => {
       const { score } = s.result() ?? {};
@@ -188,6 +189,7 @@ const GAMES: Partial<Record<MiniGameId, EachGame>> = {
   },
   ghostrace: {
     open: same('ghostrace'),
+    race: true,
     // A hundred for each ring, and ten for each second before the ghost goes home.
     points: (s) => {
       const { delta, time = 0 } = s.result()?.score ?? {};

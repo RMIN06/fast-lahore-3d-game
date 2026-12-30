@@ -51,12 +51,16 @@ function plain(code: string) {
       send({ t: 'answer', offer: m.offer.id, yes: true });
     if (m.t === 'match') match = m.match ?? undefined;
   };
-  const timer = setInterval(
-    () => match && send({ t: 'play', match: match.id, e: me }),
-    200,
-  );
+  const also: { word?: Record<string, unknown> | undefined } = {};
+  const timer = setInterval(() => {
+    if (!match) return;
+    send({ t: 'play', match: match.id, e: me });
+    if (also.word) send({ t: 'play', match: match.id, e: also.word });
+  }, 200);
   return {
     me,
+    also,
+    you: () => you,
     close() {
       clearInterval(timer);
       socket.close();
@@ -108,6 +112,28 @@ test('Bomb F Block: a friend finds boxes for you, and talks while you put the la
   await page.waitForTimeout(600);
   await page.keyboard.press('KeyE');
   await expect.poll(() => game<number>(page, 'return g.have')).toBe(1);
+  // Now the guard looks for them, too. His light finds the friend: he runs after
+  // him, and the others are free until he has him.
+  await expect
+    .poll(() => game<boolean>(page, 'return Boolean(g.seeker)'))
+    .toBe(true);
+  const guard = await game<[number, number, number]>(
+    page,
+    'return g.seeker.at',
+  );
+  const [gx, gy, gz] = guard;
+  friend.me.at = [gx + 5, gy, gz];
+  friend.also.word = { k: 'thief', at: friend.me.at, sure: 1, rides: false };
+  await expect
+    .poll(() => game<string>(page, 'return g.seeker.who'))
+    .toBe(friend.you());
+  await expect(page.getByText('Now look for the boxes!')).toBeVisible();
+  await page.screenshot({ path: '.superpowers/shots/bomb-seeker.png' });
+  friend.also.word = undefined;
+  friend.me.caught = 1;
+  await expect
+    .poll(() => game<boolean>(page, 'return g.seeker.hunts'))
+    .toBe(false);
   friend.me.f = await game<string[]>(
     page,
     'return g.hidden.map((h) => h.hide.id)',

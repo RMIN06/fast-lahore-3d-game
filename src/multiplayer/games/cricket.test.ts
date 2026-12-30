@@ -1446,6 +1446,42 @@ describe('cricket together', () => {
       }
     }, 300_000);
 
+  test('the computer bowls for whoever has left only when its field stands', () => {
+    // Else the ball is over at the batter's while they still walk here, and
+    // this page never shows it.
+    const r = room(3, { seed: 79 });
+    const host = r.list[0]!;
+    while (host.game.at < 2 || host.game.phase !== 'play') r.run(0.05);
+    const from = host.game.at;
+    host.gone = true;
+    r.patch({
+      host: 'p2',
+      teams: withoutPlayer(r.match().teams, 'p1', 'two'),
+    });
+    const told = new Map<string, number>();
+    let most = 0,
+      balls = 0;
+    r.run(900, ({ id, game: g }) => {
+      if (id !== 'p2' || !bot(g, 'bowler') || g.log.length !== g.at) return;
+      const key = String(g.at);
+      if (g.phase === 'ready' && g['deliveries'].has(g.at)) {
+        if (!told.has(key)) told.set(key, r.now());
+      } else if (g.phase === 'runup' && told.has(key)) {
+        most = Math.max(most, r.now() - told.get(key)!);
+        told.delete(key);
+        balls += 1;
+      }
+    });
+    expect(balls).toBeGreaterThan(2);
+    // The last step to the place (CATCHES_UP), and a slow picture.
+    expect(most).toBeLessThan(0.7);
+    const log = same(r);
+    for (const f of r.list.slice(1))
+      for (let b = from + 1; b < log.length; b += 1)
+        expect(f.scores.has(b), `${f.id} has not seen ball ${b}`).toBe(true);
+    r.dispose();
+  }, 300_000);
+
   test('nobody is left waiting for a page that sleeps, even the host', () => {
     for (const who of [0, 1]) {
       const r = room(2);
