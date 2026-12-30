@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { keepFit, readFit } from '../systems/own-face';
+import type { Found } from '../systems/own-head';
 import {
   keepPicture,
   pictureProblem,
@@ -18,10 +19,10 @@ interface PictureState {
   looking: boolean;
   /** The own figure has the face of the picture. */
   faceOn: boolean;
-  /** Where the face is in the picture, once it was found. */
-  points: number[] | undefined;
+  /** Where face and hair are in the picture, once they were found. */
+  found: Found | undefined;
   showFace: (on: boolean) => void;
-  mark: (points: number[] | undefined) => void;
+  mark: (found: Found | undefined) => void;
   /** What went wrong with the last file, in words for the player. */
   problem: string | undefined;
   choose: (file: File) => Promise<void>;
@@ -32,11 +33,11 @@ export const usePictureStore = create<PictureState>((set, get) => ({
   ...readFit(typeof localStorage === 'undefined' ? undefined : localStorage),
   showFace: (faceOn) => {
     set({ faceOn });
-    keepFit(localStorage, { faceOn, points: get().points });
+    keepFit(localStorage, { faceOn, found: get().found });
   },
-  mark: (points) => {
-    set({ points });
-    keepFit(localStorage, { faceOn: get().faceOn, points });
+  mark: (found) => {
+    set({ found });
+    keepFit(localStorage, { faceOn: get().faceOn, found });
   },
   picture:
     typeof localStorage === 'undefined' ? undefined : readPicture(localStorage),

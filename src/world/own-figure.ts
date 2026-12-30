@@ -1,9 +1,11 @@
-import { makeFace } from '../realism/own-face';
+import { freeFace, makeFace } from '../realism/own-face';
 import type { OwnFace } from '../realism/own-face';
+import { loadPerson } from '../realism/people';
 import type { PersonId } from '../realism/people';
 import { usePictureStore } from '../state/picture-store';
 import { pixelsOf } from '../systems/look-from-picture';
 import type { Pixels } from '../systems/look-from-picture';
+import type { Found } from '../systems/own-head';
 
 // Whoever is the player on this screen wears the face of the player's own picture. The
 // picture is opened once, and each body gets its sheet once, however many places show it.
@@ -18,16 +20,15 @@ export function openPicture(picture: string): Promise<Pixels> {
   return opened;
 }
 
-let looked: Promise<number[] | undefined> | undefined,
-  inWhat: string | undefined;
+let looked: Promise<Found | undefined> | undefined, inWhat: string | undefined;
 /**
- * Where the face is in the kept picture. The finder is downloaded only for a picture it
+ * Face and hair in the kept picture. The finder is downloaded only for a picture it
  * has not seen; nothing: no face in it. It fails when the finder cannot be loaded, and
  * may then be asked again.
  */
-export function facePoints(picture: string): Promise<number[] | undefined> {
-  const { points } = usePictureStore.getState();
-  if (points) return Promise.resolve(points);
+export function faceIn(picture: string): Promise<Found | undefined> {
+  const { found } = usePictureStore.getState();
+  if (found) return Promise.resolve(found);
   if (inWhat !== picture || !looked) {
     inWhat = picture;
     looked = (async () => {
@@ -37,35 +38,36 @@ export function facePoints(picture: string): Promise<number[] | undefined> {
         import('./face-finder'),
         image.decode(),
       ]);
-      const found = await findPoints(image);
+      const seen = await findPoints(image);
       const store = usePictureStore.getState();
-      if (found && store.picture === picture) store.mark(found);
-      return found;
+      if (seen && store.picture === picture) store.mark(seen);
+      return seen;
     })();
     looked.catch(() => (inWhat = undefined));
   }
   return looked;
 }
 
-/** Sheets that are made, with what they were made from. The newest few are enough. */
+/** Heads that are made, with what they were made from. The newest few are enough. */
 const made: { key: string; face: OwnFace | undefined }[] = [];
 const MOST = 4;
 
 async function faceFor(person: PersonId, tone: string) {
   const { picture, faceOn } = usePictureStore.getState();
   if (!picture || !faceOn) return undefined;
-  const points = await facePoints(picture);
-  if (!points) return undefined;
-  const [pixels, bodies] = await Promise.all([
+  const found = await faceIn(picture);
+  if (!found) return undefined;
+  const [pixels, bodies, body] = await Promise.all([
     openPicture(picture),
     import('../realism/face-points.json'),
+    loadPerson(person),
   ]);
   const key = [person, tone, picture.length, picture.slice(-60)].join();
   const there = made.find((m) => m.key === key);
   if (there) return there.face;
-  const face = makeFace(person, bodies.default, pixels, points, tone);
+  const face = makeFace(person, bodies.default, body, pixels, found, tone);
   made.push({ key, face });
-  while (made.length > MOST) made.shift()!.face?.sheet.dispose();
+  while (made.length > MOST) freeFace(made.shift()!.face);
   return face;
 }
 

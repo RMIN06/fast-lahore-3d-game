@@ -14,7 +14,7 @@ import { LookPanel } from './LookPanel';
 import { usePictureStore } from '../state/picture-store';
 import { PICTURE_TYPES } from '../systems/own-picture';
 import { ovalOf } from '../systems/own-face';
-import { facePoints, openPicture } from '../world/own-figure';
+import { faceIn, openPicture } from '../world/own-figure';
 import { readLook, takeAfter } from '../systems/look-from-picture';
 import type { Reading } from '../systems/look-from-picture';
 import { GateScene } from './title/GateScene';
@@ -40,8 +40,8 @@ export function RegisterScreen() {
   // The figure takes after the picture, also after one that was kept from another day.
   const picture = usePictureStore((s) => s.picture);
   const taken = useRef<Reading>(undefined);
-  const { faceOn, points } = usePictureStore();
-  const faced = !!picture && faceOn && !!points;
+  const { faceOn, found } = usePictureStore();
+  const faced = !!picture && faceOn && !!found;
   const [faceTab, setFaceTab] = useState(false);
   // The new face is shown from close by for a moment, then the whole figure again.
   const [fresh, setFresh] = useState(false);
@@ -57,26 +57,26 @@ export function RegisterScreen() {
       usePictureStore.setState({ looking: true });
       const pixels = await openPicture(picture);
       // Without the finder (no internet) the colours are read as well as they can be.
-      const points = await facePoints(picture).catch(() => null);
+      const face = await faceIn(picture).catch(() => null);
       const seen = readLook(
         pixels,
-        points ? ovalOf(points, pixels) : undefined,
+        face ? ovalOf(face.points, pixels) : undefined,
       );
       if (!live) return;
       usePictureStore.setState({
         looking: false,
-        faceless: points === undefined || (!points && !seen),
+        faceless: face === undefined || (!face && !seen),
       });
-      if (!seen || points === undefined) return;
+      if (!seen || face === undefined) return;
       const before = taken.current;
       taken.current = seen;
-      if (points && usePictureStore.getState().faceOn) setFresh(true);
+      if (face && usePictureStore.getState().faceOn) setFresh(true);
       setAvatar((now) =>
         takeAfter(
           now,
           seen,
           before,
-          !!points && usePictureStore.getState().faceOn,
+          !!face && usePictureStore.getState().faceOn,
         ),
       );
     })().catch(() => {

@@ -62,7 +62,7 @@ for (const id of ids) {
   [sheet.width, sheet.height] = [W, H];
   const c = sheet.getContext('2d')!;
   c.drawImage(pen.domElement, 0, 0);
-  const found = await findPoints(sheet);
+  const found = (await findPoints(sheet))?.points;
   if (!found) throw new Error(`No face on ${id}`);
   people[id] = {
     eyes: Math.round(eyes * 1e4) / 1e4,

@@ -21,8 +21,8 @@ import type { Camera, Object3D } from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { patch } from './materials';
-import { putFace } from './own-face';
-import type { OwnFace } from './own-face';
+import { dyeHair, hairMesh, putFace } from './own-face';
+import type { HairMesh, OwnFace } from './own-face';
 import { createPose, parseClips } from './people-clips';
 import type { Clip, ClipSet, PoseBuffer } from './people-clips';
 import { patiently } from './patiently';
@@ -393,16 +393,19 @@ export function personSurface(
     envMapIntensity: 0.85,
   });
   if (map) map.anisotropy = 4;
-  patch(m, face ? 'person-face' : 'person', (s) => {
-    s.vertexShader = s.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
+  patch(
+    m,
+    face ? (face.hair ? 'person-face-hair' : 'person-face') : 'person',
+    (s) => {
+      s.vertexShader = s.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
         attribute vec4 mask; varying vec4 vMask; varying vec3 vCloth; varying vec3 vSkinTone; varying vec3 vScarf;${WEAR_VERTEX_HEAD}`,
-      )
-      .replace(
-        '#include <skinning_vertex>',
-        `#include <skinning_vertex>${CLOTH_VERTEX}
+        )
+        .replace(
+          '#include <skinning_vertex>',
+          `#include <skinning_vertex>${CLOTH_VERTEX}
         vMask = mask; vCloth = vec3(1.0); vSkinTone = vec3(1.0); vScarf = ${UNDYED};
         #ifdef USE_SKINNING
           vec4 cloth = texelFetch(boneTexture, ivec2(0, 15), 0);
@@ -414,16 +417,16 @@ export function personSurface(
           if (chosen > 0.001 && chosen < 2.999) vScarf = scarf;
         #endif
         ${WEAR_VERTEX}`,
-      );
-    s.fragmentShader = s.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
+        );
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
         varying vec4 vMask; varying vec3 vCloth; varying vec3 vSkinTone; varying vec3 vScarf;${WEAR_FRAGMENT_HEAD}`,
-      )
-      .replace(
-        '#include <map_fragment>',
-        `#include <map_fragment>
+        )
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
         #ifdef USE_MAP
         { // From some metres away the picture of the hair is a small one, in which single
           // hairs are half clear: without this the head looks nearly bald from there.
@@ -441,14 +444,14 @@ export function personSurface(
         diffuseColor.rgb *= mix(vec3(1.0), dyed, vMask.b * (1.0 - added)) * mix(vec3(1.0), vSkinTone, vMask.g);
         diffuseColor.rgb *= mix(vec3(1.0), veiled / vec3(${BAKED}), scarfed);
         diffuseColor = mix(diffuseColor, vec4(${SOCK}, 1.0), added);`,
-      )
-      .replace(
-        '#include <roughnessmap_fragment>',
-        `float roughnessFactor = vMask.r;`,
-      )
-      .replace(
-        '#include <lights_fragment_end>',
-        `#include <lights_fragment_end>
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `float roughnessFactor = vMask.r;`,
+        )
+        .replace(
+          '#include <lights_fragment_end>',
+          `#include <lights_fragment_end>
         #if NUM_DIR_LIGHTS > 0
         { // Light bleeds a little past the shadow line on skin, tinted by what is under it.
           float ndl = dot(normal, directionalLights[0].direction);
@@ -456,9 +459,10 @@ export function personSurface(
           reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * vec3(0.16, 0.055, 0.03) * wrap * vMask.g;
         }
         #endif`,
-      );
-    if (face) putFace(s, face);
-  });
+        );
+      if (face) putFace(s, face);
+    },
+  );
   return m;
 }
 
@@ -672,6 +676,7 @@ export class PersonRig {
   private plainSkin: MeshStandardMaterial | undefined;
   private ownFace: OwnFace | undefined;
   private faced: MeshStandardMaterial | undefined;
+  private ownHair: HairMesh | undefined;
   private sleeve: Parameters<typeof writeWear>[3];
   /** Whose body it is: another one than asked for when her scarf could not be loaded. */
   private get body(): PersonId {
@@ -1018,6 +1023,11 @@ export class PersonRig {
     this.faced?.dispose();
     this.faced = ownFace && personSurface(skin.map, skin.normalMap, ownFace);
     mesh.material = this.faced ?? skin;
+    this.ownHair?.removeFromParent();
+    this.ownHair?.material.dispose();
+    this.ownHair = ownFace && hairMesh(ownFace, mesh);
+    if (this.ownHair) mesh.add(this.ownHair);
+    dyeHair(this.ownHair, this.wearing?.hair);
   }
 
   private change(): void {
@@ -1155,6 +1165,7 @@ export class PersonRig {
   /** What is worn beside the colour of the shirt or dress. */
   dress(wear: Wear | undefined): void {
     this.wearing = wear;
+    dyeHair(this.ownHair, wear?.hair);
     if (this.colours) this.tint(...this.colours);
   }
 
@@ -1937,6 +1948,7 @@ export class PersonRig {
     if (this.mesh) this.group.remove(this.mesh);
     this.mesh = undefined;
     this.faced?.dispose();
+    this.ownHair?.material.dispose();
     this.faced = undefined;
     this.motion = undefined;
     this.bones.boneTexture!.dispose();
