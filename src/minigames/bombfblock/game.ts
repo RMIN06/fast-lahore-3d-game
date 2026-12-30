@@ -224,7 +224,7 @@ export class BombGame extends WorldGame {
   protected inside = PEOPLE;
   /** The same people from above, for the brakes; the last one is the table. */
   private readonly circles: Circle[] = [];
-  private readonly car = carFor({
+  protected readonly car = carFor({
     people: () => this.fromAbove(),
     accident: () => this.stand(),
     safe: () => this.own || isFilm(this.step),
@@ -360,10 +360,6 @@ export class BombGame extends WorldGame {
   /** So many catches end the evening. */
   protected get patience(): number {
     return CATCHES;
-  }
-  /** Does somebody go about while one looks for the boxes? */
-  protected get searched(): boolean {
-    return true;
   }
   /** The clock has run out here. */
   protected over(dt: number): boolean {
@@ -633,9 +629,9 @@ export class BombGame extends WorldGame {
     this.seeker = undefined;
   }
   /** Somebody else looks for the boxes: from the first find on. */
-  private searching(dt: number) {
+  protected searching(dt: number) {
     const next = this.hidden[0];
-    if (!this.searched || !this.found1 || !next) return;
+    if (!this.found1 || !next) return;
     const { player } = this.ctx,
       feet = player.feet();
     if (!this.seeker) {
@@ -673,7 +669,7 @@ export class BombGame extends WorldGame {
     if (s.runs && !this.taking && this.away(s.at) < HOLDS) this.nabbed();
   }
   /** He has somebody by the sleeve. */
-  private nabbed() {
+  protected nabbed() {
     this.caught += 1;
     this.chasing = 0.001;
     this.seeker!.lose();

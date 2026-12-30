@@ -14,14 +14,14 @@ export const RUNS = 5.4;
 /** So near he has somebody by the sleeve (m). */
 export const HOLDS = 1.5;
 /** So long without seeing anybody, or running at all, and he gives up (s). */
-const LOSES = 3.2,
+export const LOSES = 3.2,
   BREATH = 13,
   /** Then he stands and gets his breath back, and sees nothing (s). */
   REST = 5;
 /** He goes about so far from the box (m). */
 const RING = [6, 14] as const;
 /** So sure, and he stops to look (0..1). */
-const DOUBTS = 0.3;
+export const DOUBTS = 0.3;
 /** So long he stands and looks around (s). */
 const LOOKS = 2.4;
 /** A new way to somebody who runs (s). */
@@ -49,12 +49,12 @@ export const mayAppear = (
 export class Seeker extends Guard {
   /** He goes round this place. */
   private place: Vec3;
-  private stands = 0;
+  protected stands = 0;
   private going = false;
-  private ran = 0;
-  private unseen = 0;
-  private path = 0;
-  private rest = 0;
+  protected ran = 0;
+  protected unseen = 0;
+  protected path = 0;
+  protected rest = 0;
   /** The moment he begins to run, and the moment he gives up. */
   onRun?: () => void;
   onLost?: () => void;
@@ -72,11 +72,12 @@ export class Seeker extends Guard {
   get runs(): boolean {
     return this.way === 'after';
   }
-  /** The box he looks for now. */
-  seek(place: Vec3, player: readonly number[]) {
+  /** The box he looks for now, and everybody who must not see him appear. */
+  seek(place: Vec3, ...players: (readonly number[])[]) {
     if (place !== this.place) this.stands = Math.min(this.stands, 0.3);
     this.place = place;
-    if (this.runs || !mayAppear(this.at, place, player)) return;
+    if (this.way === 'after') return;
+    if (!players.every((p) => mayAppear(this.at, place, p))) return;
     const at = this.beside();
     if (!at) return;
     this.body.put(at);
@@ -118,7 +119,7 @@ export class Seeker extends Guard {
     }
     this.shine(dt);
   }
-  private wonder(dt: number, player: readonly number[]) {
+  protected wonder(dt: number, player: readonly number[]) {
     const { body } = this,
       [x, , z] = body.at;
     body.goto(undefined);
@@ -128,7 +129,7 @@ export class Seeker extends Guard {
   }
   /** He stops and stays where he is. */
   lose() {
-    if (!this.runs) return;
+    if (this.way !== 'after') return;
     this.way = 'round';
     this.sure = 0;
     this.rest = this.stands = REST;
@@ -170,7 +171,7 @@ export class Seeker extends Guard {
     if (way && way.length > 1) body.goto(way, this.plan.pace);
     else this.stands = 0.4;
   }
-  private turn(want: number, k: number) {
+  protected turn(want: number, k: number) {
     this.yaw +=
       Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) *
       Math.min(1, k);
