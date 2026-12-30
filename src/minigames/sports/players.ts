@@ -1,4 +1,7 @@
 import { skinOf } from '../../systems/wardrobe';
+import { useAppStore } from '../../state/app-store';
+import { wearOwnFace } from '../../world/own-figure';
+import type { OwnFace } from '../../realism/own-face';
 import {
   Bone,
   Color,
@@ -13,6 +16,7 @@ import type { Camera, MeshStandardMaterial, Object3D } from 'three';
 import {
   LOD_DISTANCES,
   PEOPLE,
+  personSurface,
   SCARF_AT,
   loadClips,
   loadPerson,
@@ -191,6 +195,11 @@ class PersonFigure implements Figure {
   private pants: TrackPants | undefined;
   private level = 1;
   private gone = false;
+  private mesh: SkinnedMesh | undefined;
+  private ownFace: OwnFace | undefined;
+  private faced: MeshStandardMaterial | undefined;
+  /** Stops looking for another picture. */
+  unface?: () => void;
   /** Bones by name, for the shade under the feet (src/realism/contact-shade.ts). */
   private named: ReadonlyMap<string, Bone> | undefined;
   private clock: number;
@@ -287,6 +296,8 @@ class PersonFigure implements Figure {
     mesh.onBeforeRender = (_r, _s, camera) => this.range(this.choose(camera));
     mesh.onBeforeShadow = (_r, _o, camera) =>
       this.range(Math.max(this.choose(camera), 1));
+    this.mesh = mesh;
+    this.face(this.ownFace);
     this.group.add(mesh);
     if (this.bibLook) {
       this.bib = new Bib(shape, this.bibLook, skeleton);
@@ -337,9 +348,21 @@ class PersonFigure implements Figure {
       this.lids[i]!.quaternion.x = -(0.045 + 0.255 * blink);
   }
 
+  /** The face of the player's own picture on this one (own-face.ts). */
+  face(own: OwnFace | undefined) {
+    this.ownFace = own;
+    const skin = this.shape?.clean ?? this.asset?.material;
+    if (!this.mesh || !skin) return;
+    this.faced?.dispose();
+    this.faced = own && personSurface(skin.map, skin.normalMap, own);
+    this.mesh.material = this.faced ?? skin;
+  }
+
   dispose() {
     if (this.gone) return;
     this.gone = true;
+    this.unface?.();
+    this.faced?.dispose();
     shadeBodies.delete(this);
     this.group.clear();
     this.bib?.dispose();
@@ -410,6 +433,8 @@ export class Players {
         ? { ...avatar.wear, cloth: undefined }
         : avatar?.wear,
     );
+    if (avatar && avatar === useAppStore.getState().profile?.avatar)
+      figure.unface = wearOwnFace(figure, person, skinOf(avatar));
     this.made.push(figure);
     // Without a browser there is nothing to load or to draw.
     if (typeof document !== 'undefined') {

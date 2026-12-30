@@ -5,6 +5,8 @@ import type { PerspectiveCamera } from 'three';
 import type { MotionInput } from '../realism/people-motion';
 import { OPEN_END } from '../realism/people-prayer';
 import { CharacterRig } from '../world/character-mesh';
+import { wearOwnFace } from '../world/own-figure';
+import { skinOf } from '../systems/wardrobe';
 import { soleAt } from '../world/footing';
 import { CharacterAnimator, proportions } from '../systems/character';
 import type RAPIER from '@dimforge/rapier3d-compat';
@@ -241,6 +243,10 @@ export function PlayerRig() {
   const character = useMemo(
     () => new CharacterRig(avatar.body, avatar),
     [avatar],
+  );
+  useEffect(
+    () => wearOwnFace(character, character.person, skinOf(avatar)),
+    [character, avatar],
   );
   // A room with friends throws the own body, too (src/multiplayer/scene/toss.ts).
   character.group.userData['rig'] = character;

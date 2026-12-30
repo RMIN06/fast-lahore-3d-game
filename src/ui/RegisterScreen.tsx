@@ -10,6 +10,7 @@ import {
 import type { Avatar } from '../systems/save';
 import { playerConfigFor } from '../systems/player-controller';
 import { AvatarView } from './AvatarView';
+import { FaceFit } from './FaceFit';
 import { LookPanel } from './LookPanel';
 import { usePictureStore } from '../state/picture-store';
 import { PICTURE_TYPES } from '../systems/own-picture';
@@ -46,7 +47,7 @@ export function RegisterScreen() {
         if (!seen) return;
         const before = taken.current;
         taken.current = seen;
-        setAvatar((now) => takeAfter(now, seen, before));
+        setAvatar((now) => takeAfter(now, seen, before, usePictureStore.getState().faceOn));
       });
     return () => {
       live = false;
@@ -194,8 +195,10 @@ export function RegisterScreen() {
 
 /** A picture of one's own in place of the drawn face; it stays in this browser. */
 function OwnPicture() {
-  const { picture, problem, faceless, choose, remove } = usePictureStore();
+  const { picture, problem, faceless, faceOn, choose, remove } =
+    usePictureStore();
   const file = useRef<HTMLInputElement>(null);
+  const [fitting, setFitting] = useState(false);
   return (
     <>
       {picture && (
@@ -227,9 +230,17 @@ function OwnPicture() {
       {picture && !problem && (
         <p className="card__took" role="status">
           {faceless
-            ? 'No face found: choose your look by hand.'
-            : 'Your figure takes after it.'}
+            ? 'No face found.'
+            : faceOn
+              ? 'Your figure has your face.'
+              : 'Your figure takes after it.'}{' '}
+          <button type="button" onClick={() => setFitting(true)}>
+            Fit the face
+          </button>
         </p>
+      )}
+      {picture && fitting && (
+        <FaceFit picture={picture} onDone={() => setFitting(false)} />
       )}
       {problem && (
         <p className="card__problem" role="alert">

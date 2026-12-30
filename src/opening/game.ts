@@ -34,6 +34,8 @@ import { playerConfigFor } from '../systems/player-controller';
 import { DEFAULT_AVATAR } from '../systems/save';
 import { WEATHERS } from '../systems/weather';
 import { CharacterRig, personFor } from '../world/character-mesh';
+import { wearOwnFace } from '../world/own-figure';
+import { skinOf } from '../systems/wardrobe';
 import { loadedCampus } from '../world/campus';
 import { outdoorBaseAt } from '../world/interiors';
 import { linesOf, otherBlock, rounded, soft, spring, vertigo } from './script';
@@ -167,12 +169,14 @@ const pull = (
 /** The player as others see them. */
 class You {
   readonly rig: CharacterRig;
+  private readonly unface: () => void;
   private readonly motion: MotionInput = { state: 'idle', distance: 0, dt: 0 };
   /** What they do while standing. */
   doing?: ActName | undefined;
   constructor(parent: THREE.Object3D) {
     const avatar = useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
     this.rig = new CharacterRig(avatar.body, avatar);
+    this.unface = wearOwnFace(this.rig, this.rig.person, skinOf(avatar));
     parent.add(this.rig.group);
   }
   get yaw() {
@@ -191,6 +195,7 @@ class You {
     this.rig.move(m);
   }
   dispose() {
+    this.unface();
     this.rig.group.removeFromParent();
     this.rig.dispose();
   }

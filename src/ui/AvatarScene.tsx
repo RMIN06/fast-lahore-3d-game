@@ -8,6 +8,7 @@ import { proportions, statePose } from '../systems/character';
 import type { Avatar } from '../systems/save';
 import { loadPerson } from '../realism/people';
 import { CharacterRig, personFor } from '../world/character-mesh';
+import { wearOwnFace } from '../world/own-figure';
 import { prefersStill } from './motion';
 
 /** The figure looks a little to the left, at the guard. Characters face -Z, the camera looks from +Z. */
@@ -46,6 +47,8 @@ function Person({
   const next = useRef(avatar);
   const since = useRef(0);
   useEffect(() => () => rig.dispose(), [rig]);
+  const tone = skinOf(avatar);
+  useEffect(() => wearOwnFace(rig, rig.person, tone), [rig, tone]);
   useEffect(() => {
     // Colours go on at once, also while another cut of hair is still on its way.
     if (avatar.body !== worn.body) return;
