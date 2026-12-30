@@ -111,8 +111,8 @@ const GRACE = 6;
 const TICK = 1;
 /**
  * The bowler runs in already, and here somebody is still on his way: so long
- * the run-up waits for him, then he is there. When the computer bowls nobody is
- * ahead of the others, and there is time to walk (s).
+ * the run-up waits for him, then he is there. The computer bowls only when all
+ * stand, and the batter himself may wait longer: the others follow him (s).
  */
 const CATCHES_UP = 0.6,
   STROLLS = 4;
@@ -1748,7 +1748,8 @@ export class SharedCricket extends Cricket {
       if (this.wait >= 0) return;
       // Nobody walks about any more when the bowler sets off.
       if (!this.bodies.settled) {
-        const patience = this.runs.has(at) ? CATCHES_UP : STROLLS;
+        const patience =
+          this.runs.has(at) || !this.decides ? CATCHES_UP : STROLLS;
         if (time - this.fixedAt < patience) return;
         this.bodies.settle();
       }
@@ -1771,7 +1772,12 @@ export class SharedCricket extends Cricket {
       this.play = this.newPlay();
       this.tellPlan(false);
     }
-    if (spent > COMPUTER_THINKS) this.robotBowls();
+    // Once the ball is told, the batter's computer waits for nobody here.
+    if (
+      spent > COMPUTER_THINKS + STROLLS ||
+      (spent > COMPUTER_THINKS && this.bodies.settled)
+    )
+      this.robotBowls();
   }
   /** A friend bowls this ball, and he is there. */
   private get humanBowls() {
