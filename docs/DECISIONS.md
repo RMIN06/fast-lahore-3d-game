@@ -1190,3 +1190,8 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Matches** do not go below 72 % of the screen's pixels in each direction. A sharpness chosen by the player and the fixed choices are never touched.
 - **The new size is set before the picture is drawn** (`QualityDriver.tsx`), or the canvas is empty for one picture.
 - **Halls, prayers, bodies and cars** are worked out in pieces of a few milliseconds while the game runs (`rooms-view.ts`, `src/systems/soon.ts`). A hall that is not finished keeps its dark door glass; closer than 10 m it is finished at once.
+### Repairs from the complete tests (30 December 2026)
+
+- **The things of a small game stay out of the picture behind its start card until the driver has their shaders** (`MiniGameHost.tsx`). Built at first sight they stopped the card and its tutorial for seconds. Whoever starts sooner sees them at once.
+- **A film without a background gives its decoder back** when it leaves the page (`SeeThrough.tsx`).
+- The tests count no listeners that React puts on a picture or film, because they go with the element. "Ten games one after the other" proves it with what the browser still holds.

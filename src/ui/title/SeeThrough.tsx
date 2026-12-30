@@ -26,8 +26,16 @@ export function SeeThrough({
     if (!video) return;
     // React does not write the attribute, and without it a browser may refuse to begin.
     video.muted = true;
+    // Taken away below, and React begins every effect twice in development.
+    if (!video.hasAttribute('src')) video.src = film;
     void video.play().catch(() => undefined);
-  }, []);
+    return () => {
+      // A film that is only taken off the page keeps its decoder until the browser tidies up.
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    };
+  }, [film]);
   if (calm || failed || !film)
     return <img className={className} src={still} alt="" draggable={false} />;
   return (
