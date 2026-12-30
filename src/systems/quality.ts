@@ -195,6 +195,18 @@ export function guessStep(gpu: string): number {
   return 2;
 }
 
+/**
+ * The best step Automatic may try on this chip. The film pass from "Medium plus" on
+ * needs a second version of every shader, and drawing into it costs a small chip that
+ * shares its memory with the processor more than it has: a try only brings a stop.
+ */
+export const bestStep = (gpu: string): number =>
+  /iris|uhd|hd graphics|vega|radeon\(tm\) graphics|adreno|swiftshader|llvmpipe/i.test(
+    gpu,
+  )
+    ? STEPS.findIndex((s) => s.post) - 1
+    : STEPS.length - 1;
+
 const WINDOW_MS = 1500;
 /** Frame rates Automatic can aim for. */
 export const TARGETS = [30, 45, 60] as const;
@@ -216,6 +228,8 @@ export const PACE: Record<
 export const SHARES = [1, 0.9, 0.8, 0.72] as const;
 /** Fewer pixels have to bring at least this much, or the processor is the limit. */
 const GAIN = 0.96;
+/** Part of the picture time that does not depend on the pixels, a guess. */
+const OTHER = 0.15;
 /** Calm time before more pixels are tried; doubled after each try that failed. */
 const SHARE_CALM_MS = 20_000;
 const SHARE_WAIT_MOST = 320_000;
@@ -246,6 +260,8 @@ export interface GovernorOptions {
   step: number;
   /** Highest step this computer already failed at (remembered between visits). */
   ceiling?: number;
+  /** Highest step that is ever tried here, see `bestStep`. */
+  most?: number;
   target?: TargetFps;
 }
 
@@ -286,9 +302,17 @@ export class QualityGovernor {
   private shareCalm = 0;
   private target: TargetFps;
 
-  constructor({ step, ceiling = STEPS.length, target = 60 }: GovernorOptions) {
+  private readonly most: number;
+
+  constructor({
+    step,
+    ceiling = STEPS.length,
+    most = STEPS.length - 1,
+    target = 60,
+  }: GovernorOptions) {
     this.target = target;
-    this.step = clampStep(step);
+    this.most = most;
+    this.step = Math.min(most, clampStep(step));
     this.ceiling = Math.max(1, ceiling);
   }
 
@@ -378,7 +402,7 @@ export class QualityGovernor {
           this.sharpTry = -1;
         }
         this.before = { time, share: this.share };
-        this.setShare(this.share + (time > pace.slow ? 2 : 1));
+        this.setShare(this.enough(time));
         return undefined;
       }
     }
@@ -403,7 +427,7 @@ export class QualityGovernor {
     }
     if (
       this.calm >= CALM_MS &&
-      this.step < STEPS.length - 1 &&
+      this.step < this.most &&
       this.step + 1 < this.ceiling
     ) {
       this.tried = this.step + 1;
@@ -418,6 +442,20 @@ export class QualityGovernor {
     this.sinceFail = 0;
     this.wait *= 2;
     return this.move(this.step - down);
+  }
+
+  /**
+   * The first share that should be fast enough. In one go, because each change
+   * makes the chip finish its work first, and that is one late picture.
+   */
+  private enough(time: number): number {
+    const all = SHARES[this.share]! ** 2;
+    const to = SHARES.findIndex(
+      (s, i) =>
+        i > this.share &&
+        time * (OTHER + (1 - OTHER) * (s ** 2 / all)) < 970 / this.target,
+    );
+    return to < 0 ? SHARES.length - 1 : to;
   }
 
   private setShare(to: number): void {

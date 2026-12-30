@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import {
   advice,
+  bestStep,
   FIXED,
   guessStep,
   pictureTime,
@@ -113,6 +114,20 @@ test('graphics chip names give a sensible first guess', () => {
     5,
   );
   expect(guessStep('')).toBe(2);
+});
+
+test('a small chip never tries the film pass, whatever was remembered', () => {
+  const iris = bestStep(
+    'ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11)',
+  );
+  expect(STEPS[iris]!.post).toBe(false);
+  expect(STEPS[iris + 1]!.post).toBe(true);
+  const g = new QualityGovernor({ step: 5, most: iris });
+  expect(g.step).toBe(iris);
+  play(g, () => 6, 60);
+  expect(g.step).toBe(iris);
+  expect(bestStep('NVIDIA GeForce RTX 3060')).toBe(STEPS.length - 1);
+  expect(bestStep('AMD Radeon 780M Graphics')).toBe(STEPS.length - 1);
 });
 
 test('the last good step is remembered for the same chip only', () => {

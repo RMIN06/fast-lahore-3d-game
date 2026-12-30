@@ -210,6 +210,9 @@ async function ready(
   await shadersReady(gl);
 }
 
+/** A film pass that was on for less than this was only a try. */
+const FILM_TRY_MS = 60_000;
+
 export function RealWorld({ visible }: { visible: boolean }) {
   const { gl, scene, camera } = useThree();
   const settings = useAppStore((s) => s.settings);
@@ -222,9 +225,20 @@ export function RealWorld({ visible }: { visible: boolean }) {
   if (failure) throw failure; // shown by GameErrorBoundary
   const quality = presetOf(settings);
   // Once on, the film pass stays for this visit (without its glow): taking it
-  // away would need yet another version of every shader.
+  // away would need yet another version of every shader. Only a short try by
+  // Automatic is taken back: the versions from before it are still there, and the
+  // pass alone would make every lower step slower.
   const [film, setFilm] = useState(quality.post);
   if (quality.post && !film) setFilm(true);
+  const tried = useRef(quality.post ? -Infinity : Infinity);
+  useEffect(() => {
+    if (quality.post) {
+      if (tried.current === Infinity) tried.current = performance.now();
+    } else if (performance.now() - tried.current < FILM_TRY_MS) {
+      setFilm(false);
+      tried.current = Infinity;
+    }
+  }, [quality.post]);
   const filmed = useRef(false);
   useEffect(() => {
     filmed.current = film;

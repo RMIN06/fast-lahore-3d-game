@@ -1180,3 +1180,12 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Setting off at a run** the legs take up the real speed at once (`PICK_UP`), and the last 4 % of a leg's length are stretched slowly (`SNAP`), so that no knee snaps.
 - **After a jump** the deep crouch of the clip is not played any more: the body goes on down as fast as it fell, into the knees, over feet that stay (`land` in `people.ts`).
 - **Turning back at a run** the body gathers its turn (`Facing`) and goes round on the ball of the foot that is down; the free foot is lifted over the ground.
+
+## 30 December 2026: 60 pictures a second in Automatic
+
+- **Fine steps inside each step** (`SHARES` in `src/systems/quality.ts`): when the picture comes later than 60 times a second, Automatic first draws fewer pixels (90, 80, 72 %) and only then takes a step down. If fewer pixels bring less than 4 %, the processor is the limit and the full resolution comes back. After 20 calm seconds more pixels are tried; each failed try doubles the wait (at most 320 s).
+- **The mean counts, not only the middle picture:** a screen shows a picture of 20 ms after 16.7 or after 33.3 ms, and the middle of those still says 16.7.
+- **A better step that is late in its first 20 seconds is given back** instead of being drawn with fewer pixels.
+- **Matches** do not go below 72 % of the screen's pixels in each direction. A sharpness chosen by the player and the fixed choices are never touched.
+- **The new size is set before the picture is drawn** (`QualityDriver.tsx`), or the canvas is empty for one picture.
+- **Halls and prayers** are worked out in pieces of a few milliseconds before they are seen (`rooms-view.ts`, `src/systems/soon.ts`). A hall that is not finished keeps its dark door glass; closer than 10 m it is finished at once.

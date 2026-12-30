@@ -9,6 +9,7 @@ import { drawnScale, useSceneStore } from '../state/scene-store';
 import { useWorldStore } from '../state/world-store';
 import { presetOf, setAutomaticStep } from '../systems/presets';
 import {
+  bestStep,
   QUALITY_KEY,
   QualityGovernor,
   remember,
@@ -46,7 +47,10 @@ export function QualityDriver() {
         info ? info.UNMASKED_RENDERER_WEBGL : context.RENDERER,
       ),
     );
-    const governor = new QualityGovernor(startingPoint(gpu, stored()));
+    const governor = new QualityGovernor({
+      ...startingPoint(gpu, stored()),
+      most: bestStep(gpu),
+    });
     setAutomaticStep(governor.step);
     return { governor, gpu };
   }, [gl]);
