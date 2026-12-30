@@ -10,6 +10,7 @@ import { loadedCampus } from '../world/campus';
 import { BUSH } from '../world/ground-map';
 import { footMap, setFootShade, withoutVehicles } from './foot-shade';
 import { makeLampGlow } from './lamp-glow';
+import { lifts } from './lift';
 import { mergeLamps, type LampPoint } from './lamps';
 import { worldMaterial } from './materials';
 import { joinFar } from './far-blocks';
@@ -440,7 +441,8 @@ export async function loadWorld(
   group.add(farBlocks.group);
   let gone = false,
     stirs = true,
-    vehicleChanges = 0;
+    vehicleChanges = 0,
+    liftsSeen = lifts.count;
   const world: World = {
     group,
     parts: new Map(loaded.map((p) => [p.name, p])),
@@ -453,8 +455,12 @@ export async function loadWorld(
     vehicles,
     moves: new Set([...gates.map((g) => g.group), birds, cat.group]),
     stirred: () => {
-      const now = stirs || vehicles.changes !== vehicleChanges;
+      const now =
+        stirs ||
+        vehicles.changes !== vehicleChanges ||
+        lifts.count !== liftsSeen;
       stirs = false;
+      liftsSeen = lifts.count;
       vehicleChanges = vehicles.changes;
       return now;
     },

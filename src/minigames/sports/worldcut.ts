@@ -6,6 +6,7 @@ import type {
   Object3D,
 } from 'three';
 import type { Pieces } from '../../realism/cull/pieces';
+import { lifted } from '../../realism/lift';
 
 // The campus already shows still stumps, goal nets, a hoop ring and badminton
 // nets. During a game the moving ones stand in exactly the same place, so the
@@ -128,6 +129,8 @@ export function cutWorld(
   boxes: readonly CutBox[],
   key: string,
 ): { restore: () => void; triangles: number } {
+  // A pole that a car has bent goes back to its place first.
+  for (const back of lifted) back();
   let root = from;
   while (root.parent) root = root.parent;
   const undo: (() => void)[] = [];

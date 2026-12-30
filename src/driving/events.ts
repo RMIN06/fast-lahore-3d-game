@@ -1,6 +1,9 @@
 // What happens to vehicles, told to whoever wants to know: pushing, bushes, glass,
 // damage, health. The objects are used again: a listener copies what it keeps.
 
+/** Softer than this a pole only rattles (m/s): poles.ts. */
+export const TOUCH = 2.5;
+
 export type Struck = 'wall' | 'vehicle' | 'bush' | 'thing';
 export interface Crash {
   /** `home ?? id` of the vehicle, so that it stays the same when it is taken. */
