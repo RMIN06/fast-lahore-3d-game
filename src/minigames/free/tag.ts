@@ -6,6 +6,23 @@ import * as THREE from 'three';
 export const FONT =
   "Bahnschrift, 'DIN Alternate', 'Roboto Condensed', 'Arial Narrow', sans-serif";
 
+/** Anything in the scene that is a gauge for playing says so in its `userData`. */
+const hide = (o: THREE.Object3D) => {
+  if (o.userData.gauge) o.traverse(off);
+};
+const show = (o: THREE.Object3D) => {
+  if (o.userData.gauge) o.traverse(on);
+};
+const off = (o: THREE.Object3D) => o.layers.disableAll();
+const on = (o: THREE.Object3D) => o.layers.set(0);
+/**
+ * Gauges and signs are drawn over everything: behind a start card or the Esc menu
+ * they would shine through. The game itself may go on showing and hiding them.
+ */
+export function gauges(root: THREE.Object3D, shown: boolean): void {
+  root.traverse(shown ? show : hide);
+}
+
 export class Tag {
   readonly sprite: THREE.Sprite;
   private readonly canvas: HTMLCanvasElement | undefined;
@@ -37,6 +54,7 @@ export class Tag {
     }
     this.sprite = new THREE.Sprite(material);
     this.sprite.renderOrder = order;
+    this.sprite.userData.gauge = true;
     this.size(width);
   }
 

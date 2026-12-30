@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Group } from 'three';
 import { vehicleBoxes } from '../driving/api';
 import { cardOf, hasSetupScreen } from '../minigames/cards';
+import { gauges } from '../minigames/free/tag';
 import { LazySession } from '../minigames/lazy';
 import { MINIGAMES } from '../minigames/registry';
 import { MiniGameRunner } from '../minigames/runner';
@@ -53,6 +54,8 @@ export function MiniGameHost() {
   const hudTimer = useRef(0);
   /** The game whose shaders have been asked for. */
   const asked = useRef<object>();
+  /** Its gauges are away: a card or its menu is up. */
+  const quiet = useRef(false);
 
   useEffect(
     () => () => {
@@ -182,6 +185,13 @@ export function MiniGameHost() {
         .then(() => {
           root.visible = true;
         });
+    }
+    if (store.card || store.menu) {
+      quiet.current = true;
+      gauges(root, false); // each time: a game may make new ones meanwhile
+    } else if (quiet.current) {
+      quiet.current = false;
+      gauges(root, true);
     }
     const overlay = useAppStore.getState().overlay;
     if (PAUSING.includes(overlay)) return;
