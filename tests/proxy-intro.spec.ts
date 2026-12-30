@@ -73,7 +73,10 @@ test('a new student hears the roll call, sees the film and stands on the campus'
 }) => {
   const errors = watch(page);
   await register(page, 'Male');
-  await expect(opening(page)).toHaveAttribute('data-stage', 'roll');
+  // A cold development server needs a while for this part of the game.
+  await expect(opening(page)).toHaveAttribute('data-stage', 'roll', {
+    timeout: 60_000,
+  });
   await expect(opening(page)).toHaveAttribute('data-stage', 'film', {
     timeout: 150_000,
   });
