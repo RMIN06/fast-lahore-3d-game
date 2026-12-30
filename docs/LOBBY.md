@@ -1,8 +1,8 @@
 # The lobby: who is online, open chat, invitations
 
-**State: built and tested on one computer, not deployed, switched off.** Without `VITE_LOBBY_URL` the published game loads and shows nothing of it. Playing alone and the rooms for friends do not depend on it.
+**State: online since 30 December 2026** as `fast-lahore-lobby` on the owner's own Cloudflare account (free plan). The rooms (`fast-lahore-rooms`) are on another account and share no limits with it. All checks of `scripts/lobby-check.mjs` passed on the internet. Without `VITE_LOBBY_URL` the game shows nothing of it. Playing alone and the rooms for friends do not depend on it.
 
-Tested on 30 December 2026 with the real program `lobby-worker.ts` on Cloudflare's own software on this computer (`wrangler dev`): `scripts/lobby-check.mjs` passed, and `scripts/lobby-load.mjs` with **150 people who talk**: 451 lines in 45 seconds, all 67,650 copies arrived, half of them within 6 ms, 95 of 100 within 23 ms, the slowest after 49 ms, no line closed. Two browsers meet, talk and play in one room (`tests/multiplayer-lobby.spec.ts`). **Not yet tested:** the server on the internet.
+Tested on 30 December 2026 with the real program `lobby-worker.ts` on Cloudflare's own software on this computer (`wrangler dev`): `scripts/lobby-check.mjs` passed, and `scripts/lobby-load.mjs` with **150 people who talk**: 451 lines in 45 seconds, all 67,650 copies arrived, half of them within 6 ms, 95 of 100 within 23 ms, the slowest after 49 ms, no line closed. Two browsers meet, talk and play in one room (`tests/multiplayer-lobby.spec.ts`).
 
 ## What it does
 
