@@ -1,3 +1,4 @@
+import { skinOf } from '../../systems/wardrobe';
 import {
   Bone,
   BufferAttribute,
@@ -476,7 +477,7 @@ export class OwnLimbs {
       ...avatar,
       outfitColor: shirt,
     });
-    this.skin = avatar.skinTone;
+    this.skin = skinOf(avatar);
     if (typeof document !== 'undefined')
       void this.load().catch((error: unknown) =>
         console.warn('Own hands could not be loaded:', error),

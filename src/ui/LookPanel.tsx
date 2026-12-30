@@ -4,6 +4,7 @@ import { BODIES, SKIN_TONES } from '../systems/save';
 import type { Avatar } from '../systems/save';
 import {
   clothsOf,
+  HAIR_COLORS,
   LEG_COLORS,
   OUTFIT_COLORS,
   SCARF_COLORS,
@@ -51,7 +52,7 @@ const PARTS: Record<Avatar['body'], readonly (readonly [Part, string])[]> = {
   male: [
     ['cloth', 'Shirt'],
     ['legs', 'Trousers'],
-    ['skin', 'Skin'],
+    ['skin', 'Face'],
   ],
   female: [
     ['cloth', 'Dress'],
@@ -60,6 +61,8 @@ const PARTS: Record<Avatar['body'], readonly (readonly [Part, string])[]> = {
     ['skin', 'Skin'],
   ],
 };
+/** Who has glasses without being asked. */
+const HAS_GLASSES = { male: 'long', female: 'covered' } as const;
 const HAIRS = ['short', 'long', 'tied', 'covered'] as const;
 
 export function LookPanel({
@@ -180,12 +183,39 @@ export function LookPanel({
           />
         )}
         {part === 'skin' && (
-          <Swatches
-            label="Skin tone"
-            colours={SKIN_TONES}
-            value={avatar.skinTone}
-            onPick={(skinTone) => onChange({ ...avatar, skinTone })}
-          />
+          <>
+            <Swatches
+              label="Skin tone"
+              colours={SKIN_TONES}
+              value={wear?.tone ?? avatar.skinTone}
+              onPick={(skinTone) =>
+                onChange({
+                  ...avatar,
+                  skinTone,
+                  ...(wear && { wear: { ...wear, tone: undefined } }),
+                })
+              }
+            />
+            {!woman && (
+              <Colours
+                label="Hair colour"
+                colours={HAIR_COLORS}
+                value={wear?.hair}
+                onPick={(hair) => put({ hair })}
+                auto={['As it grew', () => put({ hair: undefined })]}
+              />
+            )}
+            <label className="look__glasses">
+              <input
+                type="checkbox"
+                checked={
+                  wear?.glasses ?? HAS_GLASSES[avatar.body] === avatar.hair
+                }
+                onChange={(e) => put({ glasses: e.target.checked })}
+              />
+              Glasses
+            </label>
+          </>
         )}
       </div>
       <label className="look__shades">

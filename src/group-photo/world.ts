@@ -1,3 +1,4 @@
+import { skinOf } from '../systems/wardrobe';
 import { Color, PerspectiveCamera } from 'three';
 import type { Camera, Object3D } from 'three';
 import { JUMP_APEX } from '../realism/acts/photo';
@@ -533,7 +534,7 @@ export class GroupPhotoWorld {
       { body: avatar.body, look: { ...avatar, person }, key: 'photo:player' },
     );
     actor.nameless = true;
-    actor.rig!.tint(new Color(avatar.outfitColor), new Color(avatar.skinTone));
+    actor.rig!.tint(new Color(avatar.outfitColor), new Color(skinOf(avatar)));
     const { yaw } = this.place;
     this.me = {
       member: {

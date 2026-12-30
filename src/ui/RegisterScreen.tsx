@@ -13,6 +13,8 @@ import { AvatarView } from './AvatarView';
 import { LookPanel } from './LookPanel';
 import { usePictureStore } from '../state/picture-store';
 import { PICTURE_TYPES } from '../systems/own-picture';
+import { pixelsOf, readLook, takeAfter } from '../systems/look-from-picture';
+import type { Reading } from '../systems/look-from-picture';
 import { GateScene } from './title/GateScene';
 import { useSheet } from './title/stage';
 import { useArrival, useFarewell } from './title/travel';
@@ -30,6 +32,26 @@ export function RegisterScreen() {
   const [departmentId, setDepartmentId] = useState('');
   const [avatar, setAvatar] = useState<Avatar>(DEFAULT_AVATAR);
   const [handed, setHanded] = useState(false);
+  // The figure takes after the picture, also after one that was kept from another day.
+  const picture = usePictureStore((s) => s.picture);
+  const taken = useRef<Reading>(undefined);
+  useEffect(() => {
+    if (!picture) return;
+    let live = true;
+    void pixelsOf(picture)
+      .then(readLook, () => undefined)
+      .then((seen) => {
+        if (!live) return;
+        usePictureStore.setState({ faceless: !seen });
+        if (!seen) return;
+        const before = taken.current;
+        taken.current = seen;
+        setAvatar((now) => takeAfter(now, seen, before));
+      });
+    return () => {
+      live = false;
+    };
+  }, [picture]);
   const page = useSheet<HTMLDivElement>();
   const photo = useRef<HTMLCanvasElement>(null);
   const warning = rollNumber.trim() ? rollNumberWarning(rollNumber) : undefined;
@@ -172,7 +194,7 @@ export function RegisterScreen() {
 
 /** A picture of one's own in place of the drawn face; it stays in this browser. */
 function OwnPicture() {
-  const { picture, problem, choose, remove } = usePictureStore();
+  const { picture, problem, faceless, choose, remove } = usePictureStore();
   const file = useRef<HTMLInputElement>(null);
   return (
     <>
@@ -202,6 +224,13 @@ function OwnPicture() {
           }}
         />
       </div>
+      {picture && !problem && (
+        <p className="card__took" role="status">
+          {faceless
+            ? 'No face found: choose your look by hand.'
+            : 'Your figure takes after it.'}
+        </p>
+      )}
       {problem && (
         <p className="card__problem" role="alert">
           {problem}

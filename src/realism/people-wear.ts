@@ -368,8 +368,11 @@ const LEG_AT = 4,
   PRINT_AT = 12,
   EDGING_AT = 16,
   ARM_AT = 20,
-  WAY_AT = 24;
+  WAY_AT = 24,
+  HAIR_AT = 28;
 const GREY = 0.72;
+/** Light of the hair as it is painted (linear). */
+const GROWN = 0.016;
 
 export interface Dress {
   person: string;
@@ -400,6 +403,16 @@ export function colours({ person, outfit, skin, wear, own, scarf }: Dress) {
   return { cloth, legs, veil };
 }
 
+/** Who was built with glasses. */
+const HAS_GLASSES: ReadonlySet<string> = new Set(['student_m2', 'student_f4']);
+/** 3: only the frame of the sunglasses is put on; 4: his own are taken off. */
+const clear = (person: string, glasses: boolean | undefined): number =>
+  glasses === undefined || glasses === HAS_GLASSES.has(person)
+    ? 0
+    : glasses
+      ? 3
+      : 4;
+
 /** Writes scarf, prints, trousers and sunglasses behind the tints; `at` is the place of the scarf. */
 export function writeWear(
   data: Float32Array,
@@ -421,9 +434,14 @@ export function writeWear(
     KIND_AT,
     kind(CLOTHS, wear?.cloth),
     kind(SCARF_PRINTS, wear?.print),
-    wear?.shades ? 2 : 0,
+    wear?.shades ? 2 : clear(person, wear?.glasses),
     1,
   );
+  // Women have no hair to be seen, only brows.
+  const hair =
+    isWoman(person) || !wear?.hair ? undefined : new Color(wear.hair);
+  if (hair) put(HAIR_AT, hair.r, hair.g, hair.b, 2);
+  else put(HAIR_AT, 1, 1, 1, 1);
   printOn(cloth, skin).toArray(data, at + PRINT_AT);
   printOn(veil, skin).toArray(data, at + EDGING_AT);
   if (joints) {
@@ -441,14 +459,21 @@ export function writeWear(
 
 export const WEAR_VERTEX_HEAD = /* glsl */ `
   attribute vec4 wear;
-  varying vec4 vPrint; varying vec4 vStand; varying vec4 vArm;`;
+  varying vec4 vPrint; varying vec4 vStand; varying vec4 vArm; varying vec4 vHair;`;
 /** After the tints were read. Without a chosen kind (1 or less) nothing changes. */
 export const WEAR_VERTEX = /* glsl */ `
   vPrint = vec4(0.0); vStand = vec4(position, 0.0); vArm = vec4(-1.0, 0.0, 0.0, wear.x / 255.0);
   int part = int(wear.y + 0.5);
-  vec4 kinds = vec4(0.0);
+  vec4 kinds = vec4(0.0); vHair = vec4(0.0);
   #ifdef USE_SKINNING
     kinds = texelFetch(boneTexture, ivec2(4, 15), 0);
+    vec4 dye = texelFetch(boneTexture, ivec2(9, 15), 0);
+    // Hair and brows by their roughness; on the skin of scalp and beard it says how much grows there.
+    if (dye.a > 1.5 && position.y > 1.3 && mask.b < 0.01) {
+      float grows = mask.g > 0.5 ? clamp((mask.r - 0.68) / 0.18, 0.0, 1.0)
+        : mask.g < 0.01 && mask.a < 0.1 && (abs(mask.r - 0.68) < 0.012 || abs(mask.r - 0.8) < 0.012) ? 1.0 : 0.0;
+      vHair = vec4(dye.rgb, grows);
+    }
     vec4 legs = texelFetch(boneTexture, ivec2(3, 15), 0);
     bool veil = mask.a > 0.2 && mask.a < 0.6;
     if (part == ${LEGS}) {
@@ -468,11 +493,11 @@ export const WEAR_VERTEX = /* glsl */ `
       vArm.z = d.z - max(vArm.x - arm.w, 0.0) * way.z;
     }
   #endif
-  if (part == ${SHADES} && kinds.z < 1.5 || part == ${OWN_GLASSES} && kinds.z > 1.5) transformed = vec3(0.0, 1.0, 0.0);
+  if (part == ${SHADES} && (kinds.z < 1.5 || kinds.z > 3.5 || kinds.z > 2.5 && mask.r < 0.2) || part == ${OWN_GLASSES} && kinds.z > 1.5) transformed = vec3(0.0, 1.0, 0.0);
   if (part == ${SHADES}) vStand.w = 2.0;`;
 
 export const WEAR_FRAGMENT_HEAD = /* glsl */ `
-  varying vec4 vPrint; varying vec4 vStand; varying vec4 vArm;
+  varying vec4 vPrint; varying vec4 vStand; varying vec4 vArm; varying vec4 vHair;
   const vec3 THREAD = vec3(0.78, 0.43, 0.06);
   float inkHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float ink(float d, float px) { return 1.0 - smoothstep(-px, px, d); }
@@ -519,6 +544,14 @@ export const WEAR_FRAGMENT_HEAD = /* glsl */ `
 /** In front of the tints: `dyed` and `veiled` are the colours after the print. */
 export const WEAR_FRAGMENT = /* glsl */ `
   vec3 dyed = vCloth, veiled = vScarf;
+  if (vHair.a > 0.01) {
+    // Strands keep their light and shade; only what is dark on the skin is hair.
+    float shade = dot(diffuseColor.rgb, vec3(0.25, 0.6, 0.15));
+    float grown = vMask.g > 0.5 ? vHair.a * (1.0 - smoothstep(0.05, 0.13, shade)) : vHair.a;
+    vec3 strand = vHair.rgb * (vMask.g > 0.5 ? clamp(shade / 0.05, 0.4, 1.0) : clamp(shade / ${GROWN}, 0.45, 2.2));
+    if (vMask.g > 0.5) strand /= max(vSkinTone, vec3(0.05));
+    diffuseColor.rgb = mix(diffuseColor.rgb, strand, grown);
+  }
   vec3 slope = fwidth(vStand.xyz);
   float px = max(0.75 * length(slope), 0.0002);
   if (vPrint.a > 1.5) {

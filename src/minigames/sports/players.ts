@@ -1,3 +1,4 @@
+import { skinOf } from '../../systems/wardrobe';
 import {
   Bone,
   Color,
@@ -398,7 +399,7 @@ export class Players {
     const figure = new PersonFigure(
       person,
       spec.shirt,
-      avatar?.skinTone,
+      avatar && skinOf(avatar),
       (hash(spec.id) % 997) / 997,
       spec.bib,
       spec.pants,

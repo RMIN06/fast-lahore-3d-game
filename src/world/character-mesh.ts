@@ -1,3 +1,4 @@
+import { skinOf } from '../systems/wardrobe';
 import { Color } from 'three';
 import type { BufferGeometry } from 'three';
 import type { AnimState, Body, Euler, Pose } from '../systems/character';
@@ -129,7 +130,7 @@ export class CharacterRig extends PersonRig {
     this.dress(look.wear);
     this.tint(
       new Color(look.outfitColor),
-      new Color(look.skinTone),
+      new Color(skinOf(look)),
       shared ? NPC_TONE : 1,
     );
     this.shared = shared;

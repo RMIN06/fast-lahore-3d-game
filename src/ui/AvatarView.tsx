@@ -1,3 +1,4 @@
+import { skinOf } from '../systems/wardrobe';
 import { Component, lazy, Suspense, useRef, useState } from 'react';
 import type { PointerEvent, ReactNode, RefObject } from 'react';
 import type { Avatar } from '../systems/save';
@@ -40,7 +41,7 @@ function Figure({ avatar }: { avatar: Avatar }) {
           fill={scarf}
         />
       )}
-      <circle cx={30} cy={19} r={11} fill={avatar.skinTone} />
+      <circle cx={30} cy={19} r={11} fill={skinOf(avatar)} />
     </svg>
   );
 }

@@ -78,6 +78,16 @@ export const LEG_COLORS = [
   '#4a1f2c', // maroon
 ] as const;
 
+/** Hair of men; no choice leaves it as it grew. */
+export const HAIR_COLORS = [
+  '#17130f', // black
+  '#2f2018', // dark brown
+  '#54382a', // brown
+  '#7a4a2c', // henna
+  '#6d6a66', // grey
+  '#b9b6b0', // white
+] as const;
+
 /** Shirts of men and dresses of women. */
 export const CLOTHS = [
   'plain',
@@ -106,8 +116,18 @@ export const wearSchema = z.object({
   scarf: hexColour.optional().catch(undefined),
   print: z.enum(SCARF_PRINTS).optional().catch(undefined),
   shades: z.boolean().optional().catch(undefined),
+  /** Clear glasses: put on, or (false) taken off somebody who has his own. */
+  glasses: z.boolean().optional().catch(undefined),
+  /** Skin between the tones of the list, from the player's own picture. */
+  tone: hexColour.optional().catch(undefined),
+  hair: hexColour.optional().catch(undefined),
 });
 export type Wear = z.infer<typeof wearSchema>;
+/** The skin as it is drawn. */
+export const skinOf = (look: {
+  skinTone: string;
+  wear?: Wear | undefined;
+}): string => look.wear?.tone ?? look.skinTone;
 
 // ---------------------------------------------------------------- colours as numbers
 
