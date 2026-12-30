@@ -135,7 +135,7 @@ export const VOLLEYBALL_NET: {
   const { uv, w, h } = south.cricket.volleyball;
   const [x, z] = southPoint(uv);
   return {
-    materials: ['rust', 'goal_net', 'white'],
+    materials: ['rust', 'goal_net', 'white', 'plain'],
     box: {
       center: [x, h / 2, z],
       u: unit(south.frame.u as Mutable),
