@@ -1,3 +1,4 @@
+import { skinOf } from '../../../systems/wardrobe';
 import { Quaternion, Vector3 } from 'three';
 import type { Object3D, PerspectiveCamera } from 'three';
 import groundJson from '../../../../data/details/ground.json';
@@ -204,14 +205,10 @@ class RainDash extends WorldGame {
 
     const avatar = useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
     this.eyeHigh = proportions(avatar.body).eyeHeight;
-    this.umbrella = new Umbrella(
-      this.root,
-      avatar.skinTone,
-      avatar.outfitColor,
-    );
-    this.folder = new Folder(avatar.skinTone, avatar.outfitColor);
+    this.umbrella = new Umbrella(this.root, skinOf(avatar), avatar.outfitColor);
+    this.folder = new Folder(skinOf(avatar), avatar.outfitColor);
     this.root.add(this.folder.group);
-    this.second = fist(avatar.skinTone, avatar.outfitColor, true);
+    this.second = fist(skinOf(avatar), avatar.outfitColor, true);
     this.second.visible = false;
     this.root.add(this.second);
     this.undo.push(() => this.folder.dispose());

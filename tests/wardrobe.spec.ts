@@ -44,6 +44,7 @@ test('any colour, a print and an own picture: kept here, seen on the phone, sent
     i.naturalHeight,
   ]);
   expect(size).toEqual([206, 256]);
+  await expect(page.locator('.card__took')).toBeVisible();
   await page.screenshot({ path: 'test-results/wardrobe-card.png' });
 
   await page.getByRole('button', { name: 'Start' }).click();
@@ -67,4 +68,66 @@ test('any colour, a print and an own picture: kept here, seen on the phone, sent
     ),
   ).toBeNull();
   expect(errors).toEqual([]);
+});
+
+test('the figure takes after an own picture, and only colours of it are kept', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await page.goto('/');
+  await toMenu(page);
+  await page.getByRole('button', { name: 'New game' }).click();
+  await page.getByLabel('Roll number *').fill('00L-0000');
+  await page.getByLabel('Department *').selectOption('cs');
+  // An invented face, painted here: dark skin, brown hair, a green shirt.
+  const drawn = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 412;
+    canvas.height = 512;
+    const pen = canvas.getContext('2d')!;
+    const oval = (c: string, x: number, y: number, a: number, b: number) => {
+      pen.fillStyle = c;
+      pen.beginPath();
+      pen.ellipse(x, y, a, b, 0, 0, Math.PI * 2);
+      pen.fill();
+    };
+    pen.fillStyle = '#7f98a8';
+    pen.fillRect(0, 0, 412, 512);
+    oval('#3a2418', 208, 196, 83, 103);
+    pen.fillStyle = '#7d5034';
+    pen.fillRect(176, 220, 64, 140);
+    pen.fillStyle = '#1d6b45';
+    pen.fillRect(38, 344, 340, 168);
+    oval('#7d5034', 208, 220, 68, 92);
+    oval('#1a120e', 182, 204, 12, 6);
+    oval('#1a120e', 234, 204, 12, 6);
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'me.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(drawn, 'base64'),
+  });
+  await expect(page.getByText('Your figure takes after it.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Face' }).click();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'test-results/wardrobe-face.png' });
+  await page.getByRole('button', { name: 'Start' }).click();
+  await waitForGame(page);
+  const avatar = await page.evaluate(async () => {
+    const { useAppStore } = (await import(
+      '/src/state/app-store.ts' as string
+    )) as {
+      useAppStore: { getState(): { profile?: { avatar: unknown } } };
+    };
+    return useAppStore.getState().profile?.avatar;
+  });
+  expect(avatar).toMatchObject({
+    hair: 'short',
+    skinTone: '#7a4e33',
+    wear: {
+      tone: expect.stringMatching(/^#[67]/) as unknown,
+      hair: expect.stringMatching(/^#[34]/) as unknown,
+    },
+  });
 });

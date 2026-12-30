@@ -11,6 +11,8 @@ import {
 
 interface PictureState {
   picture: string | undefined;
+  /** The picture was looked at and no face was found in it. */
+  faceless: boolean;
   /** What went wrong with the last file, in words for the player. */
   problem: string | undefined;
   choose: (file: File) => Promise<void>;
@@ -20,6 +22,7 @@ interface PictureState {
 export const usePictureStore = create<PictureState>((set) => ({
   picture:
     typeof localStorage === 'undefined' ? undefined : readPicture(localStorage),
+  faceless: false,
   problem: undefined,
   choose: async (file) => {
     const problem = pictureProblem(file);
@@ -28,6 +31,7 @@ export const usePictureStore = create<PictureState>((set) => ({
       const picture = await shrinkPicture(file);
       const kept = keepPicture(localStorage, picture);
       set({
+        faceless: false,
         picture,
         problem: kept
           ? undefined
@@ -39,6 +43,6 @@ export const usePictureStore = create<PictureState>((set) => ({
   },
   remove: () => {
     removePicture(localStorage);
-    set({ picture: undefined, problem: undefined });
+    set({ picture: undefined, faceless: false, problem: undefined });
   },
 }));

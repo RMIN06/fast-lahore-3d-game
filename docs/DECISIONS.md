@@ -1214,3 +1214,10 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Arm wrestling with friends:** before the pairs are known there is one line at the top and no sign over the hands.
 - **New things wait for their own shader** (`src/realism/fresh.ts`): what a game, a car or the birds bring is drawn as soon as the driver has built its shader, at most 6 seconds later. Until now the whole picture stopped for it, 3.3 seconds at the start of futsal with friends. This replaces the waiting behind the start card.
 - **Slim poles give way** (owner's order of the same day; `src/driving/poles.ts`): lamps with their banners and flags, signposts, floodlights, flagpoles and the volleyball net. The first hit stops the vehicle and dents it, and the pole leans; the next one bends it; the third lays it down (from 50 km/h two are enough, never one) and the vehicle goes on with about half its speed. The light of a fallen lamp is out. It is mended after five minutes when nobody is near, at once with a new start and when a match clears the ground. Friends see the same, because each hit is told to them. Walls, trees, goals, gates and posts that carry a roof stay hard.
+
+## A figure that takes after one's own picture (30 December 2026)
+
+- **What is taken from the picture** (`src/systems/look-from-picture.ts`): the tone of the skin, colour and length of the hair, a beard, the colour of the shirt. The game finds the face itself, without a library and without the internet. Everything can be changed by hand afterwards; hair colour and clear glasses are new choices under "Face".
+- **The photograph is not put on the face of the figure.** The game has invented people only (AGENTS.md, rule 6), and nobody can check whose photograph it is: figures fight, fall and burn here. Man or woman is never guessed, and a woman stays covered.
+- **The picture stays in this browser.** Friends get the colours only, in the note about clothes that was there before (`wear`). An older version leaves out what it does not know.
+- Glasses are not read from the picture: it is too unsure.

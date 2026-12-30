@@ -1,3 +1,4 @@
+import { skinOf } from '../../systems/wardrobe';
 import * as THREE from 'three';
 import { takeAway } from '../../realism/furniture';
 import { useAppStore } from '../../state/app-store';
@@ -225,7 +226,7 @@ export class RushSession implements Session {
     ctx.scene.add(this.root);
     const avatar = useAppStore.getState().profile?.avatar ?? DEFAULT_AVATAR;
     this.hands = new Hands(
-      avatar.skinTone,
+      skinOf(avatar),
       avatar.outfitColor,
       this.stall.paint,
       typeof window !== 'undefined' && prefersStill(),

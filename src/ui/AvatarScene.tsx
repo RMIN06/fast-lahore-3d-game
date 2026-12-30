@@ -1,3 +1,4 @@
+import { skinOf } from '../systems/wardrobe';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
@@ -48,7 +49,7 @@ function Person({
   useEffect(() => {
     if (!sameBody(avatar, worn)) return;
     rig.dress(avatar.wear);
-    rig.tint(new Color(avatar.outfitColor), new Color(avatar.skinTone));
+    rig.tint(new Color(avatar.outfitColor), new Color(skinOf(avatar)));
   }, [rig, worn, avatar]);
   useEffect(() => {
     const before = next.current;
