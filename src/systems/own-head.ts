@@ -284,7 +284,7 @@ export function shaped(at: Float32Array, { grid }: Shape): Float32Array {
 /** Once round the head (from the face, over the right of the picture), and from the top down. */
 export const HAIR_GRID = { round: 72, down: 36 } as const;
 /** The picture of the hair; the upper half is for the loose strands. */
-export const HAIR_SHEET = { width: 512, height: 512 } as const;
+export const HAIR_SHEET = { width: 1024, height: 512 } as const;
 /** Both halves keep this far from each other: seen from afar they would mix. */
 const RIM = 0.05;
 /** From the top this far down (rad). */
@@ -319,11 +319,13 @@ export const maskAt = (m: Mask, x: number, y: number) => {
 
 /** Where hair ends at the side and at the back (m from the eyes), by the way round (degrees). */
 const EDGE: readonly (readonly [number, number])[] = [
-  [0, 0.02],
-  [55, 0.0],
-  [72, -0.016],
-  [84, -0.014],
-  [93, 0.006],
+  [0, 0.03],
+  [55, 0.026],
+  [68, 0.02],
+  [78, -0.012],
+  [86, -0.026],
+  [93, -0.02],
+  [98, 0.004],
   [110, 0.008],
   [122, -0.02],
   [135, -0.045],
@@ -605,8 +607,7 @@ export function hairOf(
     for (let y = 0; y < half; y += 1)
       for (let x = 0; x < W; x += 1) {
         const u = ((x + 0.5) / W) * round,
-          v =
-            clamp(((y + 0.5) / half - RIM) / (1 - 2 * RIM), 0, 0.9999) * down;
+          v = clamp(((y + 0.5) / half - RIM) / (1 - 2 * RIM), 0, 0.9999) * down;
         const c = Math.min(round - 1, Math.floor(u)),
           r = Math.min(down - 1, Math.floor(v));
         const [s, t] = [u - c, v - r];
@@ -649,12 +650,14 @@ export function hairOf(
             seen;
         const i = (y * W + x) * 4;
         // In front the picture says where hair is; at the sides and behind the edge of a haircut.
-        const wild = (soft(lane * 260, 7) - 0.5) * 0.007;
-        const cut = smooth(-0.004, 0.004, py - edgeAt(deg) + wild);
-        const face = smooth(72, 54, deg) * (pz > middle ? 1 : 0);
+        // The edge is not cut: it thins out into strands of different length.
+        const long = soft(lane * 300, 7) * 0.7 + soft(lane * 90, 8) * 0.3;
+        const thin = (x: number) => smooth(-0.12, 0.12, x - long);
+        const cut = thin((py - edgeAt(deg) + 0.008) / 0.016);
+        const face = smooth(68, 52, deg) * (pz > middle ? 1 : 0);
         const a =
           (1 - face) * cut +
-          face * smooth(0.12, 0.5, hair) * smooth(0.0, 0.02, py + 0.03);
+          face * thin((hair - 0.08) / 0.55) * smooth(0.0, 0.02, py + 0.03);
         const tone = clamp(shade * 0.4) * 255;
         sheet.set([tone, tone, tone, Math.round(clamp(a) * 255)], i);
         // Loose strands: every few lanes one, and none near the edge.
