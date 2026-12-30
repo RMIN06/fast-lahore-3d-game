@@ -71,6 +71,9 @@ async function atTheWheel(page: Page) {
     const { crowd } = await load<typeof import('../src/state/salam-store')>(
       '/src/state/salam-store.ts',
     );
+    // The people come after the campus: without them every place looks free.
+    while (crowd.people.size === 0)
+      await new Promise((r) => setTimeout(r, 100));
     const { campus } = loadedCampus;
     const quiet = quietPlaces(campus, interiorLayouts(campus));
     const still = [...crowd.people.values()].map(({ npc }) => ({
@@ -81,9 +84,12 @@ async function atTheWheel(page: Page) {
     const { fleet } = (window as Handle).__drive! as Shown & {
       begin(v: Vehicle, atOnce: boolean): void;
     };
-    const p = fleet.parked.find(
-      (q) => q.kind === 'sedan' && !q.gone && mayBurn(q, quiet, still),
-    );
+    // Farthest from anybody who sits: the car park is full to the walls of the blocks.
+    const room = (q: { x: number; z: number }) =>
+      Math.min(...still.map((s) => Math.hypot(s.x - q.x, s.z - q.z)));
+    const p = fleet.parked
+      .filter((q) => q.kind === 'sedan' && !q.gone && mayBurn(q, quiet, still))
+      .sort((a, b) => room(b) - room(a))[0];
     if (!p) throw new Error('no car where a fire may be');
     usePlayerStore.getState().requestTeleport({
       position: [p.x, p.y, p.z + 2.6],
