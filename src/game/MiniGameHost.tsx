@@ -11,7 +11,7 @@ import { nearestSpot } from '../minigames/spots';
 import { gamesTables } from '../systems/fixtures';
 import { noteFinished } from '../systems/best-results';
 import { clearFx, gameSpeed } from '../fx/screen';
-import { askShaders, shadersReady } from '../realism/prepare';
+import { Fresh } from '../realism/fresh';
 import { presetOf } from '../systems/presets';
 import { rng, hash } from '../systems/npc';
 import { gameClock } from '../state/clock-store';
@@ -52,8 +52,6 @@ export function MiniGameHost() {
     [root],
   );
   const hudTimer = useRef(0);
-  /** The game whose shaders have been asked for. */
-  const asked = useRef<object>();
   /** Its gauges are away: a card or its menu is up. */
   const quiet = useRef(false);
 
@@ -172,20 +170,6 @@ export function MiniGameHost() {
     }
     const session = runner.session;
     if (!session) return;
-    // Its things come into the picture when the driver has their shaders. Built at
-    // first sight they stopped the start card and its tutorial for seconds.
-    if (!store.card) root.visible = true;
-    else if (asked.current !== session && root.children.length > 0) {
-      asked.current = session;
-      root.visible = false;
-      const { post } = presetOf(useAppStore.getState().settings);
-      void askShaders(gl, scene, camera, root, post)
-        .then(() => shadersReady(gl))
-        .catch((e: unknown) => console.warn('Shaders of the game', e))
-        .then(() => {
-          root.visible = true;
-        });
-    }
     if (store.card || store.menu) {
       quiet.current = true;
       gauges(root, false); // each time: a game may make new ones meanwhile
@@ -272,6 +256,17 @@ export function MiniGameHost() {
       useMiniGameStore.setState({ hud: session.hud() });
     }
   });
+
+  // Its things come into the picture when the driver has their shaders. Built at first
+  // sight they stopped the start card, its tutorial and the first seconds of a match.
+  const fresh = useMemo(
+    () => new Fresh(gl, scene, camera),
+    [gl, scene, camera],
+  );
+  useEffect(() => () => fresh.dispose(), [fresh]);
+  useFrame(() =>
+    fresh.look(root, presetOf(useAppStore.getState().settings).post),
+  );
 
   return <primitive object={root} />;
 }

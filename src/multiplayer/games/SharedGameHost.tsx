@@ -13,6 +13,7 @@ import { useAppStore } from '../../state/app-store';
 import { vehicleBoxes } from '../../driving/api';
 import { driver } from '../../driving/hook';
 import { clearFx, gameSpeed } from '../../fx/screen';
+import { Fresh } from '../../realism/fresh';
 import { useGuideStore } from '../../state/guide-store';
 import {
   gameInput,
@@ -30,6 +31,7 @@ import { useWorldStore } from '../../state/world-store';
 import { gamesTables } from '../../systems/fixtures';
 import { keepAside } from '../../systems/keep';
 import { rng } from '../../systems/npc';
+import { presetOf } from '../../systems/presets';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import { loadedCampus } from '../../world/campus';
 import { interiorLayouts } from '../../world/interiors';
@@ -808,7 +810,7 @@ export class Host {
 }
 
 export function SharedGameHost() {
-  const { camera, gl } = useThree();
+  const { camera, gl, scene } = useThree();
   const host = useMemo(() => new Host(camera, gl), [camera, gl]);
   useEffect(() => {
     const stops = [
@@ -821,6 +823,15 @@ export function SharedGameHost() {
       host.dispose();
     };
   }, [host]);
-  useFrame((_, delta) => host.frame(delta));
+  const fresh = useMemo(
+    () => new Fresh(gl, scene, camera),
+    [gl, scene, camera],
+  );
+  useEffect(() => () => fresh.dispose(), [fresh]);
+  useFrame((_, delta) => {
+    host.frame(delta);
+    // The kits and goals of a match stopped its first seconds.
+    fresh.look(host.root, presetOf(useAppStore.getState().settings).post);
+  });
   return <primitive object={host.root} />;
 }

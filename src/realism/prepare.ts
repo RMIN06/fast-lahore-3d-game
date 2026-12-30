@@ -44,31 +44,38 @@ export function texturesOf(
   return found;
 }
 
+/** Is this something that is drawn with a shader? */
+export const isDrawn = (
+  o: Object3D,
+): o is Object3D & { material: Material | Material[] } =>
+  o instanceof Mesh ||
+  o instanceof Points ||
+  o instanceof Line ||
+  o instanceof Sprite;
+
 /**
- * One object for every shader needed below `root`: a material gets another shader for
- * copies, bones and what its geometry carries, and else shares it.
+ * Names of the shaders this thing needs: a material gets another shader for copies, bones and
+ * what its geometry carries, and else shares it.
  */
+export function shaderKeys(
+  o: Object3D & { material: Material | Material[] },
+): string[] {
+  const { attributes } = (o as unknown as Mesh).geometry as BufferGeometry;
+  const kind = [
+    o instanceof InstancedMesh && (o.instanceColor ? 'colours' : 'copies'),
+    o instanceof SkinnedMesh,
+    attributes.color?.itemSize,
+    Boolean(attributes.tangent),
+  ].join();
+  return [o.material].flat().map((m) => `${m.uuid} ${kind}`);
+}
+
+/** One object for every shader needed below `root`. */
 export function shaderSamples(root: Object3D): Object3D[] {
   const found = new Map<string, Object3D>();
   root.traverse((o) => {
-    if (!(
-      o instanceof Mesh ||
-      o instanceof Points ||
-      o instanceof Line ||
-      o instanceof Sprite
-    ))
-      return;
-    const { attributes } = o.geometry as BufferGeometry;
-    const kind = [
-      o instanceof InstancedMesh && (o.instanceColor ? 'colours' : 'copies'),
-      o instanceof SkinnedMesh,
-      attributes.color?.itemSize,
-      Boolean(attributes.tangent),
-    ].join();
-    for (const m of [o.material].flat() as Material[]) {
-      const key = `${m.uuid} ${kind}`;
-      if (!found.has(key)) found.set(key, o);
-    }
+    if (!isDrawn(o)) return;
+    for (const key of shaderKeys(o)) if (!found.has(key)) found.set(key, o);
   });
   return [...new Set(found.values())];
 }
