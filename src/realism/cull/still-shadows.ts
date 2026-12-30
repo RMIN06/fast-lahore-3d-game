@@ -1,6 +1,6 @@
 import { DirectionalLight, Frustum, Mesh, Object3D } from 'three';
 import type { Camera, WebGLRenderer } from 'three';
-import { due, partsFor, share, type Aim } from './still-plan';
+import { due, hurry, partsFor, share, type Aim } from './still-plan';
 
 /**
  * Sun shadows in two layers. Nearly everything that throws a shadow outside stands still: walls,
@@ -36,6 +36,8 @@ export class StillShadows {
   private readonly ends: number[] = [];
   /** The next part to draw, -1: nothing is being drawn. */
   private part = -1;
+  /** Pictures since the last part was drawn. */
+  private waited = 0;
   private usable = false;
   private age = 0;
   private readonly root = new Object3D();
@@ -96,7 +98,11 @@ export class StillShadows {
       (!this.usable || due(this.drawn, wanted, this.age, this.stirred))
     )
       this.begin();
-    if (this.part >= 0) gl.shadowMap.needsUpdate = true; // the parts are drawn from within
+    // The parts are drawn from within, with the shadows of what moves: when those are due anyway.
+    if (this.part < 0) return;
+    this.waited += 1;
+    if (hurry(this.usable, this.ends.length, this.waited))
+      gl.shadowMap.needsUpdate = true;
   }
 
   /** The still picture is of no use any more: another size, or another campus. */
@@ -174,6 +180,7 @@ export class StillShadows {
       shadowMap.needsUpdate = true;
     }
     this.seen.parts += 1;
+    this.waited = 0;
     this.part += 1;
     if (this.part < ends.length) return;
     this.part = -1;

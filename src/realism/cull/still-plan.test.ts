@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { due, FRESH, PARTS, partsFor, share, type Aim } from './still-plan';
+import {
+  due,
+  FRESH,
+  hurry,
+  PARTS,
+  partsFor,
+  share,
+  type Aim,
+} from './still-plan';
 
 const at = (x: number, z: number, dx = 0.3, dz = 0.2): Aim => {
   const dy = Math.sqrt(1 - dx * dx - dz * dz);
@@ -15,6 +23,12 @@ describe('when the still shadows are drawn anew', () => {
     expect(due(at(4, 8), at(4, 8, 0.303), 0.5, false)).toBe(true);
     expect(due(at(4, 8), at(4, 8), 0.5, true)).toBe(true);
     expect(due(at(4, 8), at(4, 8), FRESH + 0.1, false)).toBe(true);
+  });
+  test('a part waits for shadows that are due, but not long, and never after a jump', () => {
+    expect(hurry(true, PARTS, 1)).toBe(false);
+    expect(hurry(true, PARTS, 4)).toBe(true);
+    expect(hurry(true, 2, 1)).toBe(true);
+    expect(hurry(false, PARTS, 1)).toBe(true);
   });
   test('spread out for a step, at once for a jump', () => {
     expect(partsFor(at(0, 0), at(4, 0))).toBe(PARTS);

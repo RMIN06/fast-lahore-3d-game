@@ -20,6 +20,19 @@ export const FRESH = 1.5;
 /** Pictures over which a new one is spread while the player walks. */
 export const PARTS = 5;
 
+/** Pictures that the next part waits for shadows that are drawn anyway: weak chips and moonlight have them rarely. */
+const PATIENCE = 4;
+
+/**
+ * Must the next part be drawn now, also when no shadows are due in this picture? Each part on its own
+ * costs a copy of the whole shadow picture: walking had shadows in nearly every picture that way.
+ */
+export const hurry = (
+  usable: boolean,
+  parts: number,
+  waited: number,
+): boolean => !usable || parts < PARTS || waited >= PATIENCE;
+
 /** How far the wanted box lies from the drawn one (m). */
 export const moved = (a: Aim, b: Aim): number =>
   Math.hypot(a.x - b.x, a.z - b.z);

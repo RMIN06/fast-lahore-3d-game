@@ -1,4 +1,5 @@
 import { pointInPolygon } from '../systems/campus-geometry';
+import { atOnce, inSlices } from '../systems/slices';
 import type { Vec2 } from '../types/campus';
 import { loadedCampus } from '../world/campus';
 import { outdoorBaseAt } from '../world/interiors';
@@ -64,7 +65,7 @@ function freeCircle(x: number, z: number, radius: number): boolean {
   return true;
 }
 
-function find(): PhotoPlace | undefined {
+function* find(): Generator<undefined, PhotoPlace | undefined> {
   const { place } = groupPhoto();
   const lawn = area(place.area);
   const [fx, fz] = photoLandmark();
@@ -77,6 +78,7 @@ function find(): PhotoPlace | undefined {
     }
   spots.sort((a, b) => a[0] - b[0]);
   for (const [far, x, z] of spots) {
+    yield;
     if (!pointInPolygon([x, z], lawn)) continue;
     if (isPrayerPlace(x, z, place.awayFromPrayer)) continue;
     if (!freeCircle(x, z, ROOM)) continue;
@@ -96,17 +98,18 @@ function find(): PhotoPlace | undefined {
       if (!open) continue;
       const at: Vec3 = [x, groundAt(x, z, 0), z];
       const yaw = Math.atan2(-Math.sin(a), -Math.cos(a));
-      return { at, yaw, camera: step(CAMERA_AWAY), far: runUp(at) };
+      return { at, yaw, camera: step(CAMERA_AWAY), far: yield* runUp(at) };
     }
   }
   return undefined;
 }
 
 /** The far end of the longest open way over the grass, up to 16 m. */
-function runUp(at: Vec3): Vec3 {
+function* runUp(at: Vec3): Generator<undefined, Vec3> {
   let best: Vec3 = at,
     most = 0;
   for (let k = 0; k < 48; k += 1) {
+    yield;
     const a = (k * Math.PI) / 24;
     for (let d = 6; d <= 16; d += 0.5) {
       const x = at[0] + Math.sin(a) * d,
@@ -122,4 +125,12 @@ function runUp(at: Vec3): Vec3 {
 let found: { place: PhotoPlace | undefined } | undefined;
 /** Looked for once; undefined when nothing fits any more after a change of the campus. */
 export const photoPlace = (): PhotoPlace | undefined =>
-  (found ??= { place: find() }).place;
+  (found ??= { place: atOnce(find()) }).place;
+/** The same in small pieces: looked for at once it stops the picture for a third of a second. */
+export async function seekPhotoPlace(): Promise<PhotoPlace | undefined> {
+  if (!found) {
+    const place = await inSlices(find(), undefined, () => 3);
+    found ??= { place };
+  }
+  return found.place;
+}

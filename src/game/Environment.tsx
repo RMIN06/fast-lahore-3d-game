@@ -101,7 +101,19 @@ export function Environment() {
     const generator = new PMREMGenerator(gl);
     const room = new Scene();
     // Single stars are too small for a picture that is only light.
-    room.add(makeSky(false));
+    const light = makeSky(false);
+    room.add(light);
+    // three.js throws its shader for the empty background away after every picture and builds it anew
+    // for the next: a stop of a tenth of a second, every few minutes of the day. Counted once more, it stays.
+    let kept = false;
+    light.onBeforeRender = () => {
+      const shader = gl.info.programs?.find(
+        (p) => p.name === 'PMREM.Background',
+      );
+      if (kept || !shader) return;
+      kept = true;
+      shader.usedTimes += 1;
+    };
     let image: WebGLRenderTarget | undefined;
     return {
       refresh() {
