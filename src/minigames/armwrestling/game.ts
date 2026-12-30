@@ -269,6 +269,10 @@ export class ArmSession implements Session {
   protected get sides(): readonly [string, string] | undefined {
     return undefined;
   }
+  /** Friends: do two sit there who are known? Before that the sign has nothing to say. */
+  protected get paired(): boolean {
+    return true;
+  }
   protected get view(): View {
     return VIEW;
   }
@@ -536,9 +540,10 @@ export class ArmSession implements Session {
     const { sprite } = sign;
     // It makes room for the arms of the winner.
     sprite.visible =
-      phase === 'ready' ||
-      phase === 'play' ||
-      (phase === 'down' && this.t < SAID);
+      this.paired &&
+      (phase === 'ready' ||
+        phase === 'play' ||
+        (phase === 'down' && this.t < SAID));
     if (!sprite.visible) return;
     const now = read(round, phase === 'play', this.holding);
     const line =

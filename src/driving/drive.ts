@@ -58,6 +58,8 @@ import { Garage } from './model';
 import type { Lamps } from './model';
 import type { Controls } from './motion';
 import { panes } from './panes';
+import { poles } from './poles';
+import { scorch } from './scorch';
 import type { DrivePart, DriveView } from './parts';
 import { pushing } from './pushing';
 import { Rider } from './rider';
@@ -193,6 +195,8 @@ export class Drive {
       pushing(this.shown),
       bushes(this.shown),
       panes(this.shown),
+      scorch(this.shown),
+      poles(this.shown),
       wearing,
       evenings(this.shown),
     ];

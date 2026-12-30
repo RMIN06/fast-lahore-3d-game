@@ -14,6 +14,8 @@ import { Net, catchBall } from './net';
 import { forSport } from './outfit';
 import type { Sheet } from './net';
 import { Workshop, trianglesOf } from './props';
+import { atOnce } from '../../systems/slices';
+import { joinParts } from '../../realism/cull/join-parts';
 import { cutWorld } from './worldcut';
 
 // Equipment, nets and the small helpers behind the five sports.
@@ -143,10 +145,41 @@ describe('pieces the campus already shows', () => {
     const boxes = [{ center: [0, 0, 0], u: [1, 0], half: [1, 1, 1] } as const];
     const cut = cutWorld(game, 'south', ['goal_net'], boxes, 'test');
     expect(cut.triangles).toBe(1);
-    expect(Array.from(g.index!.array)).toEqual([3, 4, 5]);
+    // The list keeps its length: the cut triangle has three times the same corner.
+    expect(Array.from(g.index!.array)).toEqual([0, 0, 0, 3, 4, 5]);
     cut.restore();
     expect(g.index).toBe(full);
+    expect(Array.from(g.index!.array)).toEqual([0, 1, 2, 3, 4, 5]);
     expect(cutWorld(game, 'north', ['goal_net'], boxes, 'x').triangles).toBe(0);
+  });
+
+  test('also when several parts are drawn by one mesh', () => {
+    const material = new MeshBasicMaterial({ name: 'cement' });
+    const parts = ['south', 'north'].map((name, i) => {
+      const part = new Group();
+      part.name = `part:${name}`;
+      part.add(new Mesh(new BoxGeometry().translate(i * 5, 0, 0), material));
+      return part;
+    });
+    const joined = atOnce(joinParts(parts));
+    const world = new Group(),
+      game = new Group();
+    world.add(...parts, joined, game);
+    const { index } = (joined.children[0] as Mesh).geometry;
+    const before = Array.from(index!.array);
+    const cut = cutWorld(
+      game,
+      'south',
+      ['cement'],
+      [{ center: [0, 0, 0], u: [1, 0], half: [1, 1, 1] }],
+      'test',
+    );
+    expect(cut.triangles).toBe(12);
+    const gone = Array.from(index!.array).slice(0, 36);
+    expect(gone.every((v, i) => v === gone[i - (i % 3)])).toBe(true);
+    expect(Array.from(index!.array).slice(36)).toEqual(before.slice(36));
+    cut.restore();
+    expect(Array.from(index!.array)).toEqual(before);
   });
 });
 

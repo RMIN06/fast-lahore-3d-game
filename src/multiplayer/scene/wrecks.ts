@@ -1,5 +1,5 @@
 import * as driving from '../../driving/api';
-import { driveEvents } from '../../driving/events';
+import { driveEvents, TOUCH } from '../../driving/events';
 import type { Crash } from '../../driving/events';
 import type { Sharing, Stand, Wreck } from '../../driving/sharing';
 import { FIRST_DELAY_MS } from '../net/track';
@@ -157,7 +157,8 @@ export class Wrecks {
   }
 
   private crash(c: Crash): void {
-    if (!c.driven || c.what === 'bush' || c.speed < HEARD) return;
+    const heard = c.what === 'thing' ? TOUCH : HEARD; // a pole counts its hits
+    if (!c.driven || c.what === 'bush' || c.speed < heard) return;
     const now = this.now();
     if (now - this.crashed < CRASH_MS || !this.company()) return;
     this.crashed = now;

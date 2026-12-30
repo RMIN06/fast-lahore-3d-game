@@ -36,6 +36,19 @@ export const lampLight = { value: new Vector4(0, FADE_FROM, FADE_TO, 0) };
 /** The lamps of the campus are this much stronger than a lamp of brightness 1 in the shaders. */
 export const OUTDOORS = 1.8;
 
+/** Lamps that lie on the ground (driving/poles.ts): no light within `r` of there. */
+export interface LampOut {
+  x: number;
+  z: number;
+  r: number;
+}
+export const lampsOut = new Set<LampOut>();
+const isOut = (l: LampPoint): boolean => {
+  for (const o of lampsOut)
+    if (Math.hypot(l[0] - o.x, l[2] - o.z) < o.r) return true;
+  return false;
+};
+
 /** Writes the lamps nearest to `eye` into the shader slots, `power` times as bright; far ones fade out. */
 export function nearestLamps(
   lamps: readonly LampPoint[],
@@ -49,7 +62,7 @@ export function nearestLamps(
   if (brightness > 0.01) {
     const near = lamps
       .map((l) => ({ l, d: Math.hypot(l[0] - eye.x, l[2] - eye.z) }))
-      .filter((e) => e.d < FADE_TO)
+      .filter((e) => e.d < FADE_TO && !(lampsOut.size && isOut(e.l)))
       .sort((a, b) => a.d - b.d)
       .slice(0, slots.length + 1);
     // The first lamp left out sets where the last slot has fully faded.

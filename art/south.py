@@ -380,6 +380,8 @@ rng = random.Random(3)
 ragged = [(s * pl * (i / 9) if t else s * pl, t * (pw + rng.uniform(-0.06, 0.1))) for s, t, ks in ((-1, -1, range(9, 0, -1)), (1, -1, range(0, 10)), (1, 1, range(9, 0, -1)), (-1, 1, range(0, 10))) for i in ks]
 flat("concrete_pale", [on_pitch(*p) for p in ragged], 0.182)
 walk.append({"polygon": [[round(c, 2) for c in on_pitch(*p)] for p in ((-pl, -pw), (pl, -pw), (pl, pw), (-pl, pw))], "y": 0.18})
+# The worn ground from there to behind the bowler's wicket is as high as the lawn, but no blade grows on it.
+walk.append({"polygon": [[round(c, 2) for c in on_pitch(*p)] for p in ((pl, -pw), (a1_, -pw), (a1_, pw), (pl, pw))], "y": 0.176})
 for s in (-1, 1):
     x = mid_ + s * half
     for a, b in (((x, -1.32), (x, 1.32)), ((x - s * 1.22, -1.45), (x - s * 1.22, 1.45)),

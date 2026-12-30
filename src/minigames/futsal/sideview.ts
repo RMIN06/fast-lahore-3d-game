@@ -3,6 +3,7 @@ import south from '../../../data/details/south.json';
 import type { Stage } from '../sports/stage';
 import { clamp } from '../sports/stage';
 import type { Side } from './control';
+import { setRoom } from '../../realism/plants-material';
 
 // The view of a television camera: high beside the court, always looking
 // straight across it, following the ball softly. It never turns, so that a key
@@ -28,6 +29,10 @@ const GOAL = 5,
 /** A hard ball shakes it so much (m), for about this long (s). */
 const SHAKE = 0.07,
   CALM = 0.09;
+/** Leaves are left out from the camera to so far over the side line, beyond the goal lines, and up to here (m). */
+const LEAVES = { behind: 4, over: 1.5, beyond: 14, up: 16 };
+
+const corner = new Vector3();
 
 export interface Seen {
   /** Ball: court metres and speed along the court. */
@@ -134,11 +139,15 @@ export class SideView {
     const want = on ? this.side : 0;
     // Every time: they come a little later than the match.
     this.people(want);
+    if (want) this.leaves(want);
     if (want === this.open) return;
     this.restore?.();
     this.restore = undefined;
     this.open = want;
-    if (!want) return;
+    if (!want) {
+      setRoom();
+      return;
+    }
     const { stage } = this;
     const { edge, y } = stage.court;
     const mine = edge.filter(([x, z]) => stage.b(x, z) * want > 0);
@@ -199,8 +208,26 @@ export class SideView {
     this.restore = () => undo.forEach((fn) => fn());
   }
 
+  /** The crowns of the trees behind the side line hang between camera and court. */
+  private leaves(side: Side) {
+    const { u, v, length, width, y } = this.stage.court;
+    const long = length / 2 + LEAVES.beyond,
+      from = width / 2 - LEAVES.over,
+      to = width / 2 + FAR + LEAVES.behind;
+    this.stage.p(0, 0, 0, corner);
+    // The box counts across to one fixed hand of `u`, the court to its own.
+    const hand = (v[0] * -u[1] + v[1] * u[0]) * side;
+    setRoom({
+      origin: [corner.x, corner.z],
+      u,
+      size: [-long, long, hand > 0 ? from : -to, hand > 0 ? to : -from],
+      top: y + LEAVES.up,
+    });
+  }
+
   dispose() {
     this.people(0);
+    if (this.open) setRoom();
     this.restore?.();
     this.restore = undefined;
     this.open = 0;

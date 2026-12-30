@@ -87,8 +87,11 @@ export function* findWalls(
         roof = Math.min(roof, faces.roof(x + ix * deep, z + iz * deep));
       }
       whole &&= roof > LOW && roof < Infinity;
-      for (let y = FOOT; y < roof - 0.2 && whole; y += EVERY)
+      for (let y = FOOT; y < roof - 0.2 && whole; y += EVERY) {
         whole = faces.along(fromX, y, fromZ, ix, iz, 1.5 + REACH);
+        // Each look goes through a whole square of the model.
+        yield;
+      }
       if (whole) {
         if (start >= 0 && Math.abs(roof - top) > 1.5) close(k);
         if (start < 0) start = k;

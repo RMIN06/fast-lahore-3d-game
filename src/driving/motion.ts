@@ -76,10 +76,42 @@ export interface Hit {
   felt?: number;
 }
 
-/** More than this up or down within PROBE metres is a stair, a wall or an edge: no way. */
+/**
+ * More than this up or down from one place to the next is a wall or an edge: no way. The places
+ * are nearer together than the treads of a stair, so each of its steps counts for itself.
+ */
 export const STEP_UP = 0.3,
   STEP_DOWN = 0.36;
-const PROBE = [0.35, 0.7, 1.05];
+const PROBE = [0.175, 0.35, 0.525, 0.7, 0.875, 1.05];
+/** Steeper than this (rise per metre) is no stair: somebody has piled up terraces. */
+const STEEP = 0.75;
+/** Metres between two looks on the way to a place (`climb`). */
+const TREAD = 0.175;
+
+/**
+ * Height of the ground at (x1, z1) when wheels can get there from (x0, z0) at the height `y`,
+ * step by step; undefined when a wall, an edge or a hole is between.
+ */
+export function climb(
+  ground: Surroundings['ground'],
+  x0: number,
+  z0: number,
+  y: number,
+  x1: number,
+  z1: number,
+): number | undefined {
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / TREAD));
+  let last = y;
+  for (let i = 1; i <= n; i += 1) {
+    const t = i / n;
+    if (!ground(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, last + 0.7, under))
+      return undefined;
+    const rise = under.y - last;
+    if (rise >= STEP_UP || rise <= -STEP_DOWN) return undefined;
+    last = under.y;
+  }
+  return last;
+}
 /** Two vehicles that overlap move apart by this share at once, and never by more (m). */
 const APART = 0.8,
   APART_MOST = 0.12;
@@ -666,12 +698,16 @@ export class Motion {
         const x = this.worldX(ax, z),
           w = this.worldZ(ax, z);
         const there = env.ground(x, w, last + 0.7, under);
-        const rise = there ? under.y - here : -9;
-        if (rise < STEP_UP && rise > -STEP_DOWN) {
+        const rise = there ? under.y - last : -9;
+        if (
+          rise < STEP_UP &&
+          rise > -STEP_DOWN &&
+          Math.abs(under.y - here) < STEP_UP + STEEP * far
+        ) {
           last = under.y;
           continue;
         }
-        if (this.kerb(env, x, w, here)) return;
+        if (this.kerb(env, x, w, last)) return;
         break;
       }
     }
@@ -783,7 +819,6 @@ export class Motion {
   /** Height and slope from the ground under the wheels. */
   private settle(env: Surroundings, dt: number): void {
     const { spec, under: h } = this;
-    const from = this.y + 0.6;
     let found = 0;
     for (let i = 0; i < 4; i += 1) {
       const z = i % 2 ? spec.track : -spec.track;
@@ -792,6 +827,8 @@ export class Motion {
         continue;
       }
       const x = i < 2 ? spec.front : spec.rear;
+      // On a stair the wheels in front stand far higher than the middle.
+      const from = this.y + Math.max(0.6, this.slope * x + 0.4);
       if (env.ground(this.worldX(x, z), this.worldZ(x, z), from, under)) {
         // How quickly it throws the wheel up or lets it fall.
         const step = Math.abs(under.y - h[i]!);
