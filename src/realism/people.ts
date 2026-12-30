@@ -1770,7 +1770,7 @@ export class PersonRig {
         if (i === ids.jaw)
           x -=
             this.mouth !== undefined
-              ? 0.17 * this.mouth
+              ? 0.23 * this.mouth
               : 0.028 *
                 this.talk *
                 (0.5 +

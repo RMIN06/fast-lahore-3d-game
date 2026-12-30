@@ -171,15 +171,23 @@ async function make(card: Card): Promise<Cut> {
       l.exposure * 0.7,
     );
   };
-  people.forEach(({ rig }) => (rig.mouth = 0));
-  pose(0);
-  gl.render(scene, camera);
-  const shut = photo();
-  people[0]!.rig.mouth = 1;
-  pose(0);
-  const open = photo();
-  const cut = edged(shut),
+  const speaker = people[0]!.rig;
+  let shut = photo(),
+    open = shut,
+    box: ReturnType<typeof differ>;
+  // Until nothing but the mouth moves between the two pictures.
+  for (let i = 0; i < 8; i += 1) {
+    people.forEach(({ rig }) => (rig.mouth = 0));
+    pose(0);
+    shut = photo();
+    speaker.mouth = 1;
+    pose(0);
+    open = photo();
     box = differ(shut, open);
+    if (box && box[2] < 120 * SIZE && box[3] < 120 * SIZE) break;
+    await new Promise((go) => setTimeout(go, 200));
+  }
+  const cut = edged(shut);
   for (const { rig } of people) {
     rig.group.removeFromParent();
     rig.dispose();
