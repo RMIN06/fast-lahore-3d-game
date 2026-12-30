@@ -31,7 +31,7 @@ export function Notices() {
   const reasons = useHudStore((s) => s.reasons);
   const hunt = useHudStore((s) => s.hunt);
   const recalled = useHudStore((s) => s.recalled);
-  const fights = useFightStore((s) => s.on);
+  const fights = useFightStore((s) => s.on && !s.friend);
   // The mark is filled when the stamp hits the letter.
   const notices = useLateRise(real);
 

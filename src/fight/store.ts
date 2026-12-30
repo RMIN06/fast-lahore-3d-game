@@ -9,6 +9,8 @@ export interface FightShown {
   warns: boolean;
   /** He has given up. */
   tame: boolean;
+  /** With a friend in the room: no guard and no notice come of it. */
+  friend?: boolean | undefined;
 }
 export const QUIET: FightShown = {
   on: false,
@@ -25,7 +27,8 @@ export function tellFight(now: FightShown): void {
     old.on !== now.on ||
     old.left !== now.left ||
     old.warns !== now.warns ||
-    old.tame !== now.tame
+    old.tame !== now.tame ||
+    old.friend !== now.friend
   )
-    useFightStore.setState(now);
+    useFightStore.setState({ friend: undefined, ...now });
 }

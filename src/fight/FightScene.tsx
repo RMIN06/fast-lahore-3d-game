@@ -335,7 +335,13 @@ export default function FightScene() {
             tame: o.tame,
           }
         : foe
-          ? { on: true, left: foe.health, warns: false, tame: false }
+          ? {
+              on: true,
+              left: foe.health,
+              warns: false,
+              tame: false,
+              friend: true,
+            }
           : QUIET,
     );
     const { bar } = fighting;

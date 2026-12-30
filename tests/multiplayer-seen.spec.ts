@@ -382,6 +382,9 @@ test('two friends fight: the blow hurts, the other one hits back, no notice', as
     });
   expect(await punch(a)).toBe(friends!.ids[1]);
   await expect.poll(() => health(b), { timeout: 10_000 }).toBeLessThan(100);
+  // Nobody warns of a notice that does not come.
+  await expect(b.getByTestId('fight-hud')).toBeVisible();
+  await expect(b.getByTestId('notices')).not.toHaveAttribute('data-hunt', /./);
   await b.screenshot({ path: `${SHOTS}/seen-duel.png` });
   await punch(b);
   await expect.poll(() => health(a), { timeout: 10_000 }).toBeLessThan(100);
