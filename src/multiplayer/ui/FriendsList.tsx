@@ -9,6 +9,8 @@ import { useWhereabouts } from './company';
 const NEWS_MS = 5000;
 /** Who stood there last: a list that only comes back after a menu is no news. */
 let told = '';
+/** Until when it is news (ms of the clock): also for a list that is drawn anew. */
+let until = 0;
 
 /** Who is here: for a moment when it changes, and with the key that calls the HUD back. */
 export function FriendsList() {
@@ -18,11 +20,14 @@ export function FriendsList() {
   );
   const [fresh, setFresh] = useState(false);
   useEffect(() => {
-    if (who === told) return;
-    told = who;
-    if (!who) return setFresh(false);
+    if (who !== told) {
+      told = who;
+      until = Date.now() + NEWS_MS;
+    }
+    const left = until - Date.now();
+    if (!who || left <= 0) return setFresh(false);
     setFresh(true);
-    const timer = window.setTimeout(() => setFresh(false), NEWS_MS);
+    const timer = window.setTimeout(() => setFresh(false), left);
     return () => window.clearTimeout(timer);
   }, [who]);
   return who && (recalled || fresh) ? <List keys={recalled} /> : null;

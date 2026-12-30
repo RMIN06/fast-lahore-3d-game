@@ -66,6 +66,10 @@ test('three presses to a room, one key to a game', async ({ browser }) => {
     await expect(row).toContainText(/\d+ m/);
     await b.screenshot({ path: `${SHOTS}/ways-list.png` });
     await b.keyboard.up('Tab');
+    // It goes by itself: only a change or the key brings it back.
+    await expect(b.getByTestId('friends-list')).toHaveCount(0, {
+      timeout: 10_000,
+    });
 
     // Dot walks off, then goes back to him.
     await b.evaluate(async () => {

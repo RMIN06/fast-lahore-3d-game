@@ -521,8 +521,14 @@ html:is([data-photo], [data-camera]) .friends-side {
   display: none;
 }
 /* The clock and the task step back behind the plate, as with other menus. */
-:root:has(.panel.friends) .hud-clock {
+:root:has(.panel.friends) .hud-time,
+:root:has(.friends-list li:nth-child(4)) :is(.hud-time, .world-plate) {
   opacity: 0;
+}
+@media (max-height: 620px) {
+  :root:has(.friends-list) .hud-time {
+    opacity: 0;
+  }
 }
 /* The rare things of the panel. */
 .friends details > summary {
