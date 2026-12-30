@@ -1212,3 +1212,4 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Leaves between the futsal camera and the court are not drawn** while the match is seen from the side (`sideview.ts`).
 - **The worn ground at the bowler's wicket has its own height in the walking map** (`art/south.py`); people sank 17 cm into it.
 - **Arm wrestling with friends:** before the pairs are known there is one line at the top and no sign over the hands.
+- **New things wait for their own shader** (`src/realism/fresh.ts`): what a game, a car or the birds bring is drawn as soon as the driver has built its shader, at most 6 seconds later. Until now the whole picture stopped for it, 3.3 seconds at the start of futsal with friends. This replaces the waiting behind the start card.
