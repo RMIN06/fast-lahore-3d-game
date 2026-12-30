@@ -304,6 +304,14 @@ test('two friends press every button', async ({ browser }) => {
     await a.evaluate(() => window.__room!.store.getState().endMatch());
     await expect(b.getByTestId('friends-teams')).toHaveCount(0);
 
+    // The result stands there for both until it is closed; before that O does nothing.
+    for (const page of [a, b]) {
+      await expect(
+        page.getByText('The game is over for everybody.'),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Close', exact: true }).click();
+    }
+
     // Leading goes over with a second press; the new leader takes the old one out.
     await openPanel(a);
     await press(a, 'Make leader, Bilal K');
