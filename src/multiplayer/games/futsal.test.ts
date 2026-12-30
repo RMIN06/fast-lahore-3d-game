@@ -938,6 +938,34 @@ describe('one pitch, several computers', () => {
       expect([...did].filter((d) => !saw.has(d))).toEqual([]);
     });
 
+  test('a keeper has caught your shot: the ball stays in his hands, wherever the leader has it', () => {
+    const r = room(2, { mode: '5v5' });
+    r.run(3);
+    const [host, guest] = r.list as [Friend, Friend];
+    resume(host.game.match);
+    const keeper = host.game.men.find((m) => m.keeper && m.team === 0)!;
+    host.game['owner'] = undefined;
+    host.game['holder'] = keeper;
+    host.game['holding'] = 5;
+    r.run(0.6);
+    const g = guest.game;
+    expect(g['holder']?.n).toBe(keeper.n);
+    expect(g['inHand']?.n).toBe(keeper.n);
+    // Your own kick still counts here, and on this screen he stands elsewhere.
+    g['ownUntil'] = g['time'] + 1;
+    const mark = g['ballTrack'].newest!;
+    mark.x += 3.2;
+    const before = shown(guest).clone();
+    const h = [0, 0, -1, keeper.n, -1, 0, 0, 0];
+    g['learnBall']({ h } as unknown as Parameters<(typeof g)['learnBall']>[0]);
+    let most = 0;
+    for (let i = 0; i < 6; i += 1) {
+      g.update(1 / 60);
+      most = Math.max(most, shown(guest).distanceTo(before));
+    }
+    expect(most).toBeLessThan(0.6);
+  });
+
   test('V: the other camera for yourself alone, and play goes on', () => {
     const r = room(2, { view: 'side' });
     r.run(3);
