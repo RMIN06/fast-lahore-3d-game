@@ -120,7 +120,7 @@ for (const [id, mode] of [
 
     // The wheel: nearer.
     if (id !== 'kites') {
-      const far = () => game<number>(a, 'return g.seat.goal.far');
+      const far = () => game<number>(a, 'return (g.seat ?? g.chair).goal.far');
       const before = (await far())!;
       await a.mouse.move(480, 200);
       await a.mouse.wheel(0, -300);
