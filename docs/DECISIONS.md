@@ -1135,6 +1135,7 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Being caught in a room costs only the way back.** Three catches do not end the evening there, because one friend could end it for all. The shared clock ends it.
 - **Once more with R** works in every game of a room that has no second court, also in the games where everybody plays for himself. It uses `again.ts` of futsal and cricket. Coming in during a match stays with those two: the others are short.
 - **The card at the end** says won or lost from the own side (`ownScore` in `court.ts`). Who only looks on gets neither.
+- **Games that everybody plays for himself** say first who of the friends was best (`placeOf` in `each-table.ts`): you won, level, or who is first.
 - **Best results alone stay as they are:** what is played in a room is not noted among them.
 - The kites tick and warn in the last 15 seconds, as the games alone do.
 - New messages (`seek`, `thief`) are new kinds. A page from before this day leaves them out and has no guard.

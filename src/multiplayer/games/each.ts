@@ -12,6 +12,7 @@ import { hiddenFriends } from '../scene/hidden';
 import {
   eachEvent,
   finalLines,
+  placeOf,
   pointsIn,
   tableOf,
   waitsFor,
@@ -244,8 +245,10 @@ export class SharedEach implements Session {
   private nameOf = (id: string) => this.ctx.nameOf({ id });
 
   private finish(own: MiniGameResult) {
+    const place = placeOf(this.rows, this.ctx.you, this.nameOf);
     this.done = {
       ...own,
+      ...(place ? { summary: `${place} · ${own.summary}` } : {}),
       details: [
         'Everybody:',
         ...finalLines(this.rows, this.nameOf, this.game.unit),
