@@ -13,7 +13,9 @@ import { AvatarView } from './AvatarView';
 import { LookPanel } from './LookPanel';
 import { usePictureStore } from '../state/picture-store';
 import { PICTURE_TYPES } from '../systems/own-picture';
-import { pixelsOf, readLook, takeAfter } from '../systems/look-from-picture';
+import { ovalOf } from '../systems/own-face';
+import { facePoints, openPicture } from '../world/own-figure';
+import { readLook, takeAfter } from '../systems/look-from-picture';
 import type { Reading } from '../systems/look-from-picture';
 import { GateScene } from './title/GateScene';
 import { useSheet } from './title/stage';
@@ -21,6 +23,9 @@ import { useArrival, useFarewell } from './title/travel';
 import './title/register.css';
 
 const ARRIVAL_MS = 560;
+
+/** A new face is shown from close by so long (ms). */
+const SHOWN = 6000;
 
 /** Registration (GAMEPLAY_SPEC §1): the student card for the guard. Fictional, local only. */
 export function RegisterScreen() {
@@ -35,19 +40,48 @@ export function RegisterScreen() {
   // The figure takes after the picture, also after one that was kept from another day.
   const picture = usePictureStore((s) => s.picture);
   const taken = useRef<Reading>(undefined);
+  const { faceOn, points } = usePictureStore();
+  const faced = !!picture && faceOn && !!points;
+  const [faceTab, setFaceTab] = useState(false);
+  // The new face is shown from close by for a moment, then the whole figure again.
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => {
+    if (!fresh) return;
+    const wait = setTimeout(() => setFresh(false), SHOWN);
+    return () => clearTimeout(wait);
+  }, [fresh]);
   useEffect(() => {
     if (!picture) return;
     let live = true;
-    void pixelsOf(picture)
-      .then(readLook, () => undefined)
-      .then((seen) => {
-        if (!live) return;
-        usePictureStore.setState({ faceless: !seen });
-        if (!seen) return;
-        const before = taken.current;
-        taken.current = seen;
-        setAvatar((now) => takeAfter(now, seen, before));
+    void (async () => {
+      usePictureStore.setState({ looking: true });
+      const pixels = await openPicture(picture);
+      // Without the finder (no internet) the colours are read as well as they can be.
+      const points = await facePoints(picture).catch(() => null);
+      const seen = readLook(
+        pixels,
+        points ? ovalOf(points, pixels) : undefined,
+      );
+      if (!live) return;
+      usePictureStore.setState({
+        looking: false,
+        faceless: points === undefined || (!points && !seen),
       });
+      if (!seen || points === undefined) return;
+      const before = taken.current;
+      taken.current = seen;
+      if (points && usePictureStore.getState().faceOn) setFresh(true);
+      setAvatar((now) =>
+        takeAfter(
+          now,
+          seen,
+          before,
+          !!points && usePictureStore.getState().faceOn,
+        ),
+      );
+    })().catch(() => {
+      if (live) usePictureStore.setState({ looking: false, faceless: true });
+    });
     return () => {
       live = false;
     };
@@ -183,10 +217,16 @@ export function RegisterScreen() {
         </p>
         <div className="register__figure">
           {arrived && (
-            <AvatarView avatar={avatar} height={height} photo={photo} />
+            <AvatarView
+              avatar={avatar}
+              height={height}
+              photo={photo}
+              atYou={faced}
+              close={faceTab || (faced && fresh)}
+            />
           )}
         </div>
-        <LookPanel avatar={avatar} onChange={setAvatar} />
+        <LookPanel avatar={avatar} onChange={setAvatar} onPart={setFaceTab} />
       </form>
     </div>
   );
@@ -194,7 +234,16 @@ export function RegisterScreen() {
 
 /** A picture of one's own in place of the drawn face; it stays in this browser. */
 function OwnPicture() {
-  const { picture, problem, faceless, choose, remove } = usePictureStore();
+  const {
+    picture,
+    problem,
+    faceless,
+    looking,
+    faceOn,
+    showFace,
+    choose,
+    remove,
+  } = usePictureStore();
   const file = useRef<HTMLInputElement>(null);
   return (
     <>
@@ -226,9 +275,20 @@ function OwnPicture() {
       </div>
       {picture && !problem && (
         <p className="card__took" role="status">
-          {faceless
-            ? 'No face found: choose your look by hand.'
-            : 'Your figure takes after it.'}
+          {looking ? (
+            'Looking for your face …'
+          ) : faceless ? (
+            'No face found. Take one from the front, in good light.'
+          ) : (
+            <label>
+              <input
+                type="checkbox"
+                checked={faceOn}
+                onChange={(e) => showFace(e.target.checked)}
+              />
+              My face on my figure
+            </label>
+          )}
         </p>
       )}
       {problem && (

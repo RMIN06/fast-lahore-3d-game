@@ -1,17 +1,17 @@
 import type { SaveStorage } from './save';
 
 // A picture of one's own for the student card and the phone. It is cut to the
-// frame, made small and kept in this browser alone: nothing else in the game
-// reads it, and it is in no message to the room server or to friends.
+// frame, made small and kept in this browser alone: it is in no
+// message to the room server or to friends. The own figure wears it (own-face.ts).
 
 export const PICTURE_KEY = 'fast-lahore.own-picture.v1';
 /** The kinds of files that are taken. */
 export const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
-/** The kept picture (px): the frame of the card, 172 to 214. */
-export const PICTURE = { width: 206, height: 256 } as const;
+/** The kept picture (px): the frame of the card, 172 to 214, fine enough for a face in the game. */
+export const PICTURE = { width: 618, height: 768 } as const;
 const MOST_BYTES = 25 * 1024 * 1024;
 /** A kept picture is far smaller; anything longer was not made here. */
-const MOST_TEXT = 200_000;
+const MOST_TEXT = 600_000;
 const KEPT = /^data:image\/(?:jpeg|webp|png);base64,[A-Za-z0-9+/]+=*$/;
 
 export const isPicture = (text: unknown): text is string =>

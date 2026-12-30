@@ -1,12 +1,12 @@
 import { DEFAULT_AVATAR, SKIN_TONES } from './save';
 import type { Avatar } from './save';
-import { rgbToHsv, toHex, toRgb } from './wardrobe';
+import { HAIR_COLORS, rgbToHsv, toHex, toRgb } from './wardrobe';
 import type { Rgb, Wear } from './wardrobe';
 
 // The figure of the player takes after the player's own picture: the tone of the
-// skin, colour and length of the hair, a beard, the colour of the shirt. The picture
-// itself is on nobody's face and leaves this browser with nobody; what comes out of
-// it are a few colours, the same that can be chosen by hand beside the card.
+// skin, colour and length of the hair, a beard, the colour of the shirt. These are
+// the same few colours that can be chosen by hand beside the card. The face itself is
+// laid on the figure by own-face.ts. The picture leaves this browser with nobody.
 // Whether somebody is a man or a woman is never guessed.
 
 export interface Pixels {
@@ -242,8 +242,11 @@ export function toneFor(seen: Rgb): Rgb {
 }
 
 /** What a picture tells of somebody; nothing when there is no face in it. */
-export function readLook(p: Pixels): Reading | undefined {
-  const f = findFace(p);
+export function readLook(
+  p: Pixels,
+  /** Where the face is, when that is known for sure (own-face.ts). */
+  f: Face | undefined = findFace(p),
+): Reading | undefined {
   if (!f) return undefined;
   const cheeks = [
     ...field(p, f, [-0.55, -0.25, 0.08, 0.34]),
@@ -266,10 +269,14 @@ export function readLook(p: Pixels): Reading | undefined {
   if (hair && strands.length > crown.length * 0.45) {
     const { h, s, v } = rgbToHsv(hair);
     // Hair is brown, black or grey; the rest is a lamp or a cap.
-    const natural = s < 0.25 || h < 55 || h > 330;
+    // Black hair has the tint of the light and of the wall behind: that is no colour of its own.
+    const black = v < 0.24;
+    const natural = black || s < 0.25 || h < 55 || h > 330;
     if (natural) {
       const k = Math.min(1, 0.5 / Math.max(v, 0.01));
-      out.hair = toHex(hair.map((c) => c * k) as unknown as Rgb);
+      out.hair = black
+        ? HAIR_COLORS[0]
+        : toHex(hair.map((c) => c * k) as unknown as Rgb);
       const like = (c: Rgb) =>
         c.reduce((sum, x, i) => sum + Math.abs(x - hair[i]!), 0) < 0.3;
       const beside = [-1, 1].map((side) => {
@@ -301,6 +308,8 @@ export function takeAfter(
   avatar: Avatar,
   seen: Reading,
   before?: Reading,
+  /** The face of the picture is on the figure, and the beard with it: no second one under it. */
+  faced = false,
 ): Avatar {
   const far = (tone: string) =>
     Math.abs(light(toRgb(tone)) - light(toRgb(seen.tone)));
@@ -313,7 +322,7 @@ export function takeAfter(
   const outfitColor = (free && seen.shirt) || avatar.outfitColor;
   if (avatar.body === 'female')
     return { ...avatar, skinTone, outfitColor, wear };
-  const hair = seen.long ? 'tied' : seen.beard ? 'long' : 'short';
+  const hair = seen.long ? 'tied' : seen.beard && !faced ? 'long' : 'short';
   return {
     ...avatar,
     skinTone,

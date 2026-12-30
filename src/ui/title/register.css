@@ -390,3 +390,25 @@ img.card__photo {
   font: 700 17.5px/1 var(--text);
   cursor: pointer;
 }
+
+.card__took label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}
+.card__took input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #1d5a45;
+}
+.avatar-stage--close .avatar-stage__inside {
+  mask-image:
+    linear-gradient(#000 68%, transparent 92%),
+    linear-gradient(90deg, transparent, #000 22% 78%, transparent);
+  mask-composite: intersect;
+}
+.avatar-stage--close .avatar-stage__height {
+  visibility: hidden;
+}

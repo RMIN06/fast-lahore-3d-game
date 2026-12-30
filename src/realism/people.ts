@@ -21,6 +21,8 @@ import type { Camera, Object3D } from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { patch } from './materials';
+import { putFace } from './own-face';
+import type { OwnFace } from './own-face';
 import { createPose, parseClips } from './people-clips';
 import type { Clip, ClipSet, PoseBuffer } from './people-clips';
 import { patiently } from './patiently';
@@ -378,6 +380,7 @@ const BAKED = new Color('#d9cbb8')
 export function personSurface(
   map: Texture | null,
   normalMap: Texture | null,
+  face?: OwnFace,
 ): MeshStandardMaterial {
   const m = new MeshStandardMaterial({
     name: 'person',
@@ -390,7 +393,7 @@ export function personSurface(
     envMapIntensity: 0.85,
   });
   if (map) map.anisotropy = 4;
-  patch(m, 'person', (s) => {
+  patch(m, face ? 'person-face' : 'person', (s) => {
     s.vertexShader = s.vertexShader
       .replace(
         '#include <common>',
@@ -454,6 +457,7 @@ export function personSurface(
         }
         #endif`,
       );
+    if (face) putFace(s, face);
   });
   return m;
 }
@@ -664,6 +668,10 @@ export class PersonRig {
   private colours: Parameters<PersonRig['tint']> | undefined;
   /** Prints, trousers, scarf and sunglasses. */
   private wearing: Wear | undefined;
+  /** What the body is drawn with when it does not have the face of a picture. */
+  private plainSkin: MeshStandardMaterial | undefined;
+  private ownFace: OwnFace | undefined;
+  private faced: MeshStandardMaterial | undefined;
   private sleeve: Parameters<typeof writeWear>[3];
   /** Whose body it is: another one than asked for when her scarf could not be loaded. */
   private get body(): PersonId {
@@ -952,6 +960,7 @@ export class PersonRig {
     });
 
     const mesh = new SkinnedMesh(asset.geometry, asset.material);
+    this.plainSkin = asset.material;
     mesh.name = `person:${this.person}`;
     mesh.bindMode = DetachedBindMode;
     mesh.skeleton = this.bones;
@@ -964,6 +973,7 @@ export class PersonRig {
       this.range(Math.max(this.level, 1) as Level);
     };
     this.mesh = mesh;
+    this.reface();
     this.group.add(mesh);
     this.advance();
     this.praying(asset);
@@ -991,7 +1001,23 @@ export class PersonRig {
     if (!this.mesh) return;
     this.shown = cut;
     this.mesh.geometry = cut.geometry;
-    if (cloth) this.mesh.material = cloth;
+    if (cloth) {
+      this.plainSkin = cloth;
+      this.reface();
+    }
+  }
+
+  /** This figure has the face of the player's own picture (own-face.ts); nothing: its own again. */
+  face(own: OwnFace | undefined): void {
+    this.ownFace = own;
+    this.reface();
+  }
+  private reface(): void {
+    const { mesh, plainSkin: skin, ownFace } = this;
+    if (!mesh || !skin) return;
+    this.faced?.dispose();
+    this.faced = ownFace && personSurface(skin.map, skin.normalMap, ownFace);
+    mesh.material = this.faced ?? skin;
   }
 
   private change(): void {
@@ -1910,6 +1936,8 @@ export class PersonRig {
     this.disposed = true;
     if (this.mesh) this.group.remove(this.mesh);
     this.mesh = undefined;
+    this.faced?.dispose();
+    this.faced = undefined;
     this.motion = undefined;
     this.bones.boneTexture!.dispose();
     const { asset } = this;

@@ -60,9 +60,15 @@ export function AvatarView({
   avatar,
   height,
   photo,
+  atYou,
+  close = false,
 }: {
   avatar: Avatar;
   height: number;
+  /** It looks at the player and not at the guard. */
+  atYou?: boolean;
+  /** Head and shoulders in place of the whole figure. */
+  close?: boolean;
   photo?: RefObject<HTMLCanvasElement>;
 }) {
   const [webgl] = useState(webglAvailable);
@@ -80,7 +86,7 @@ export function AvatarView({
   };
   return (
     <div
-      className="avatar-stage"
+      className={`avatar-stage${close ? ' avatar-stage--close' : ''}`}
       role="img"
       aria-label="Avatar preview"
       title="Pull to turn"
@@ -91,7 +97,13 @@ export function AvatarView({
         {webgl ? (
           <DrawnInstead drawn={drawn}>
             <Suspense fallback={null}>
-              <AvatarScene avatar={avatar} photo={photo} pulled={pulled} />
+              <AvatarScene
+                avatar={avatar}
+                photo={photo}
+                pulled={pulled}
+                atYou={atYou}
+                close={close}
+              />
             </Suspense>
           </DrawnInstead>
         ) : (
