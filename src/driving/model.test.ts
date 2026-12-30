@@ -145,6 +145,31 @@ test('two cars of a kind: only the one that was hit has dents', async () => {
   expect(a.lenses[0]!.y).toBeGreaterThan(0);
 });
 
+test('no window is broken before something has hit it', async () => {
+  garage = new Garage();
+  const a = await make('sedan'),
+    b = await make('sedan');
+  /** Front, back, right, left as the shader gets them. */
+  const panes = (o: Group) => {
+    const s = {
+      vertexShader: ShaderLib.standard.vertexShader,
+      fragmentShader: ShaderLib.standard.fragmentShader,
+      uniforms: {} as Record<string, { value: { toArray(): number[] } }>,
+    };
+    (pane(o).material as MeshStandardMaterial).onBeforeCompile(
+      s as never,
+      undefined as never,
+    );
+    return s.uniforms.uPanes!.value.toArray();
+  };
+  expect(panes(a.group)).toEqual([0, 0, 0, 0]);
+  a.look({ ...HIT, glass: ['whole', 'whole', 'whole', 'gone'] });
+  expect(panes(a.group)).toEqual([0, 0, 0, 2]);
+  expect(panes(b.group)).toEqual([0, 0, 0, 0]);
+  a.look({ dents: [], glass: WHOLE, burnt: false, dark: false });
+  expect(panes(a.group)).toEqual([0, 0, 0, 0]);
+});
+
 test('the pieces of a car that is gone are used again, without its dents', async () => {
   garage = new Garage();
   const a = await make('sedan');

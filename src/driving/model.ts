@@ -138,9 +138,12 @@ function makeSkin(from: THREE.BufferGeometry, most: number): Skin {
 
 /**
  * Windows. Whole and broken ones are drawn by the same program.
- * @param panes front, back, right, left: 0 whole, 1 cracked, 2 gone
+ * @param panes front, back, right, left: 0 whole, 1 cracked, 2 gone. All four numbers are
+ * given: a plain `Vector4` ends with 1, and every car had a cracked left side.
  */
-function glassOf(panes = new THREE.Vector4()): THREE.MeshStandardMaterial {
+function glassOf(
+  panes = new THREE.Vector4(0, 0, 0, 0),
+): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({
     name: 'car-glass',
     color: 0x10181a,
@@ -344,7 +347,7 @@ class CarModel implements VehicleModel {
   };
   private readonly headLens = [new THREE.Vector3(), new THREE.Vector3()];
   /** Its windows once one of them is broken; the program is that of the whole ones. */
-  private readonly broke = new THREE.Vector4();
+  private readonly broke = new THREE.Vector4(0, 0, 0, 0);
   private readonly broken = glassOf(this.broke);
 
   constructor(
