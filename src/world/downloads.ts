@@ -43,21 +43,28 @@ let parts: ReadonlySet<string> = partsAtStart([]);
 const line = { bytes: 0, busy: 0, since: 0 };
 
 const rank = (file: string) => rankOf(file, parts);
-let favourite = '';
+let favourites: ReadonlySet<string> = new Set();
 /** What somebody waits for goes before what is only fetched ahead at the same rank. */
 const turnOf = ({ file, wanted }: Job) =>
-  wanted && favourite && file.startsWith(favourite)
-    ? -1
-    : rank(file) + (wanted ? 0 : 0.5);
+  favourites.has(file) ? -1 : rank(file) + (wanted ? 0 : 0.5);
 
 /**
- * Files of this folder that somebody waits for go before everything else, until the
- * returned function is called: the player's figure on the registration page.
+ * These files are fetched at once, before everything else, until the returned function is
+ * called: the player's figure on the registration page. Nothing new begins beside them.
  */
-export function favour(folder: string): () => void {
-  favourite = folder;
+export function favour(files: readonly string[]): () => void {
+  const mine = new Set(files);
+  favourites = mine;
+  for (const file of files)
+    if (!jobs.has(file) && !complete.has(file)) add(file, false);
+  next();
   return () => {
-    favourite = '';
+    const last = favourites === mine;
+    if (last) favourites = new Set();
+    // What arrived and nobody asked for is not kept.
+    for (const file of files)
+      if (jobs.get(file)?.here && !favourites.has(file)) jobs.delete(file);
+    if (last) next();
   };
 }
 
@@ -133,6 +140,12 @@ function next(): void {
     const late = setTimeout(release, HOLD_AT_MOST);
     void work().then(release, release);
   }
+  // Favourites do not wait until one of the others is through.
+  for (const file of favourites) {
+    const job = jobs.get(file);
+    if (job && !job.running) job.start();
+  }
+  if ([...favourites].some((f) => jobs.get(f)?.here === false)) return;
   const hurry = holding > 0 || urgent();
   while (running < AT_ONCE) {
     let best: Job | undefined,
@@ -201,7 +214,8 @@ function add(file: string, wanted: boolean): Job {
             complete.add(file);
             job.here = true;
             // Kept until somebody asks only if that is soon; the browser stores the rest.
-            if (job.wanted || rank(file) >= LATER) jobs.delete(file);
+            if (job.wanted || (rank(file) >= LATER && !favourites.has(file)))
+              jobs.delete(file);
           },
           () => jobs.delete(file),
         )

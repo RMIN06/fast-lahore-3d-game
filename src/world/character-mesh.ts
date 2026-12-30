@@ -9,6 +9,7 @@ import {
   personInfo,
   PersonRig,
 } from '../realism/people';
+import { STUDENTS } from '../systems/students';
 import type { Level, LevelHandle, PersonId } from '../realism/people';
 import type { ActName } from '../realism/acts';
 import type { MotionInput } from '../realism/people-motion';
@@ -32,22 +33,6 @@ export interface SharedCharacter {
   person: PersonId;
   rigs: Set<CharacterRig>;
 }
-
-/** The avatar's hair choice picks one of four students per body. */
-const STUDENTS: Record<Body, Record<Avatar['hair'], PersonId>> = {
-  male: {
-    short: 'student_m1',
-    long: 'student_m2',
-    tied: 'student_m4',
-    covered: 'student_m3',
-  },
-  female: {
-    short: 'student_f1',
-    long: 'student_f2',
-    tied: 'student_f3',
-    covered: 'student_f4',
-  },
-};
 
 /** Who shows this look; someone not built (yet) is replaced by another student. */
 export const personFor = (body: Body, look: Look): PersonId => {
