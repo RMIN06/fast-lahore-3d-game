@@ -5,10 +5,8 @@ import {
   SRGBColorSpace,
 } from 'three';
 import type { WebGLProgramParametersWithUniforms } from 'three';
-import { HEADS, layFace, SHEET, SHEET_SIZE } from '../systems/own-face';
-import type { Marks } from '../systems/own-face';
+import { layFace, SHEET, SHEET_SIZE } from '../systems/own-face';
 import type { Pixels } from '../systems/look-from-picture';
-import { isWoman } from './people-covered';
 import type { PersonId } from './people';
 
 // The player's own picture on the head of the player's own figure: the sheet of
@@ -21,29 +19,23 @@ export interface OwnFace {
   eyes: number;
 }
 
-/** Height of the eyes at rest (m), measured on the bodies (own-face.test.ts). */
-export const EYES: Readonly<Partial<Record<PersonId, number>>> = {
-  student_m1: 1.6465,
-  student_m2: 1.5974,
-  student_m3: 1.6903,
-  student_m4: 1.6702,
-  student_f1: 1.527,
-  student_f2: 1.4951,
-  student_f3: 1.5799,
-  student_f4: 1.5184,
-};
+/** src/realism/face-points.json: where the points of a face are on each body (src/dev/face). */
+export interface FacePoints {
+  triangles: number[];
+  people: Partial<Record<string, { eyes: number; points: number[] }>>;
+}
 
 export function makeFace(
   person: PersonId,
+  { triangles, people }: FacePoints,
   picture: Pixels,
-  marks: Marks,
+  points: readonly number[],
   tone: string,
 ): OwnFace | undefined {
-  const eyes = EYES[person];
-  if (eyes === undefined) return undefined;
-  const head = HEADS[isWoman(person) ? 'female' : 'male'];
+  const head = people[person];
+  if (!head) return undefined;
   const sheet = new DataTexture(
-    layFace(picture, marks, head, tone),
+    layFace(picture, points, head.points, triangles, tone),
     SHEET_SIZE,
     SHEET_SIZE,
   );
@@ -53,7 +45,7 @@ export function makeFace(
   sheet.generateMipmaps = true;
   sheet.anisotropy = 4;
   sheet.needsUpdate = true;
-  return { sheet, eyes };
+  return { sheet, eyes: head.eyes };
 }
 
 /** Roughness of an eye and of brows and lashes in the mask (art/people.py). */

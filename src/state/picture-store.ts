@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import { keepFit, readFit } from '../systems/own-face';
-import type { Marks } from '../systems/own-face';
 import {
   keepPicture,
   pictureProblem,
@@ -15,12 +14,14 @@ interface PictureState {
   picture: string | undefined;
   /** The picture was looked at and no face was found in it. */
   faceless: boolean;
+  /** The face is being looked for. */
+  looking: boolean;
   /** The own figure has the face of the picture. */
   faceOn: boolean;
-  /** Eyes, mouth and chin as the player put them; nothing: as they were found. */
-  marks: Marks | undefined;
+  /** Where the face is in the picture, once it was found. */
+  points: number[] | undefined;
   showFace: (on: boolean) => void;
-  mark: (marks: Marks | undefined) => void;
+  mark: (points: number[] | undefined) => void;
   /** What went wrong with the last file, in words for the player. */
   problem: string | undefined;
   choose: (file: File) => Promise<void>;
@@ -31,15 +32,16 @@ export const usePictureStore = create<PictureState>((set, get) => ({
   ...readFit(typeof localStorage === 'undefined' ? undefined : localStorage),
   showFace: (faceOn) => {
     set({ faceOn });
-    keepFit(localStorage, { faceOn, marks: get().marks });
+    keepFit(localStorage, { faceOn, points: get().points });
   },
-  mark: (marks) => {
-    set({ marks });
-    keepFit(localStorage, { faceOn: get().faceOn, marks });
+  mark: (points) => {
+    set({ points });
+    keepFit(localStorage, { faceOn: get().faceOn, points });
   },
   picture:
     typeof localStorage === 'undefined' ? undefined : readPicture(localStorage),
   faceless: false,
+  looking: false,
   problem: undefined,
   choose: async (file) => {
     const problem = pictureProblem(file);
@@ -47,7 +49,7 @@ export const usePictureStore = create<PictureState>((set, get) => ({
     try {
       const picture = await shrinkPicture(file);
       const kept = keepPicture(localStorage, picture);
-      // The marks of another picture say nothing about this one.
+      // The points of another picture say nothing about this one.
       get().mark(undefined);
       set({
         faceless: false,

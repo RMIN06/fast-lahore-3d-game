@@ -10,11 +10,12 @@ import {
 import type { Avatar } from '../systems/save';
 import { playerConfigFor } from '../systems/player-controller';
 import { AvatarView } from './AvatarView';
-import { FaceFit } from './FaceFit';
 import { LookPanel } from './LookPanel';
 import { usePictureStore } from '../state/picture-store';
 import { PICTURE_TYPES } from '../systems/own-picture';
-import { pixelsOf, readLook, takeAfter } from '../systems/look-from-picture';
+import { ovalOf } from '../systems/own-face';
+import { facePoints, openPicture } from '../world/own-figure';
+import { readLook, takeAfter } from '../systems/look-from-picture';
 import type { Reading } from '../systems/look-from-picture';
 import { GateScene } from './title/GateScene';
 import { useSheet } from './title/stage';
@@ -39,16 +40,34 @@ export function RegisterScreen() {
   useEffect(() => {
     if (!picture) return;
     let live = true;
-    void pixelsOf(picture)
-      .then(readLook, () => undefined)
-      .then((seen) => {
-        if (!live) return;
-        usePictureStore.setState({ faceless: !seen });
-        if (!seen) return;
-        const before = taken.current;
-        taken.current = seen;
-        setAvatar((now) => takeAfter(now, seen, before, usePictureStore.getState().faceOn));
+    void (async () => {
+      usePictureStore.setState({ looking: true });
+      const pixels = await openPicture(picture);
+      // Without the finder (no internet) the colours are read as well as they can be.
+      const points = await facePoints(picture).catch(() => null);
+      const seen = readLook(
+        pixels,
+        points ? ovalOf(points, pixels) : undefined,
+      );
+      if (!live) return;
+      usePictureStore.setState({
+        looking: false,
+        faceless: points === undefined || (!points && !seen),
       });
+      if (!seen || points === undefined) return;
+      const before = taken.current;
+      taken.current = seen;
+      setAvatar((now) =>
+        takeAfter(
+          now,
+          seen,
+          before,
+          !!points && usePictureStore.getState().faceOn,
+        ),
+      );
+    })().catch(() => {
+      if (live) usePictureStore.setState({ looking: false, faceless: true });
+    });
     return () => {
       live = false;
     };
@@ -195,10 +214,17 @@ export function RegisterScreen() {
 
 /** A picture of one's own in place of the drawn face; it stays in this browser. */
 function OwnPicture() {
-  const { picture, problem, faceless, faceOn, choose, remove } =
-    usePictureStore();
+  const {
+    picture,
+    problem,
+    faceless,
+    looking,
+    faceOn,
+    showFace,
+    choose,
+    remove,
+  } = usePictureStore();
   const file = useRef<HTMLInputElement>(null);
-  const [fitting, setFitting] = useState(false);
   return (
     <>
       {picture && (
@@ -229,18 +255,21 @@ function OwnPicture() {
       </div>
       {picture && !problem && (
         <p className="card__took" role="status">
-          {faceless
-            ? 'No face found.'
-            : faceOn
-              ? 'Your figure has your face.'
-              : 'Your figure takes after it.'}{' '}
-          <button type="button" onClick={() => setFitting(true)}>
-            Fit the face
-          </button>
+          {looking ? (
+            'Looking for your face …'
+          ) : faceless ? (
+            'No face found. Take one from the front, in good light.'
+          ) : (
+            <label>
+              <input
+                type="checkbox"
+                checked={faceOn}
+                onChange={(e) => showFace(e.target.checked)}
+              />
+              My face on my figure
+            </label>
+          )}
         </p>
-      )}
-      {picture && fitting && (
-        <FaceFit picture={picture} onDone={() => setFitting(false)} />
       )}
       {problem && (
         <p className="card__problem" role="alert">

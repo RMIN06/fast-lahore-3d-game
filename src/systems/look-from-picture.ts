@@ -242,8 +242,11 @@ export function toneFor(seen: Rgb): Rgb {
 }
 
 /** What a picture tells of somebody; nothing when there is no face in it. */
-export function readLook(p: Pixels): Reading | undefined {
-  const f = findFace(p);
+export function readLook(
+  p: Pixels,
+  /** Where the face is, when that is known for sure (own-face.ts). */
+  f: Face | undefined = findFace(p),
+): Reading | undefined {
   if (!f) return undefined;
   const cheeks = [
     ...field(p, f, [-0.55, -0.25, 0.08, 0.34]),
