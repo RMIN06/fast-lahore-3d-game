@@ -10,6 +10,16 @@
   pointer-events: auto;
   cursor: pointer;
 }
+/* The way to the next task stands over this button, not in it. */
+:root:has(.lobby-door) .guide-card:not(.lobby-door) {
+  bottom: calc(
+    (
+        var(--hud-edge) +
+          max(var(--map-h) - 34px, min(72px, var(--map-h) - 66px) + 80px)
+      ) *
+      var(--ui)
+  );
+}
 .lobby-door i {
   width: 10px;
   height: 10px;

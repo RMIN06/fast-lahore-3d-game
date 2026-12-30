@@ -878,9 +878,11 @@ html:has(.friends-card) .controls-hint {
   min-height: 0;
   border-color: var(--kit-light);
 }
-/* The keys scroll in a low window, the tutorial is always there. */
+/* The keys scroll in a low window, the tutorial is always there. The width is said once
+   more: alone the board is narrower, and a published game loads that rule after this file. */
 .lobby__beside .ground__keys {
   display: flex;
+  width: min(100%, 560px);
   flex-direction: column;
 }
 .lobby__beside .ground__keys > :not(h3, button) {

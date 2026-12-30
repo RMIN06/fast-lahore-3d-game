@@ -461,6 +461,9 @@ export class SharedArm extends ArmSession {
   private stands(log: string) {
     return standing(log, this.bouts, this.toWin);
   }
+  protected override get paired(): boolean {
+    return Boolean(this.turns?.started && this.bouts?.length);
+  }
   protected override get view(): View {
     return this.room?.watching ? ASIDE : super.view;
   }
@@ -923,9 +926,9 @@ export class SharedArm extends ArmSession {
         : '';
     const { watching } = this.room;
     return {
-      // Nobody sits there before the pairs are known.
+      // Nobody sits there before the pairs are known: the one line says for whom it waits.
       score: !bouts.length
-        ? `${nameA} 0 – 0 ${nameB}`
+        ? status
         : `${this.called(me)} ${this.wins[0]} – ${this.wins[1]} ${this.name}`,
       status: pairs + status,
       keys: yours
@@ -936,7 +939,7 @@ export class SharedArm extends ArmSession {
         : watching
           ? 'You watch · Esc: stop watching'
           : `${place} You are in ${turns.teamName(near)}, on the near side. Esc: leave`,
-      ...(bouts.length ? { board: this.table(status) } : {}),
+      board: this.table(status),
     };
   }
   /** Names and strength stand on the sign over the hands. */
