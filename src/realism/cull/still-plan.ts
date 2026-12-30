@@ -21,7 +21,7 @@ export const FRESH = 1.5;
 export const PARTS = 5;
 
 /** Pictures that the next part waits for shadows that are drawn anyway: weak chips and moonlight have them rarely. */
-const PATIENCE = 4;
+const PATIENCE = 8;
 
 /**
  * Must the next part be drawn now, also when no shadows are due in this picture? Each part on its own

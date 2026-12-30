@@ -26,7 +26,7 @@ describe('when the still shadows are drawn anew', () => {
   });
   test('a part waits for shadows that are due, but not long, and never after a jump', () => {
     expect(hurry(true, PARTS, 1)).toBe(false);
-    expect(hurry(true, PARTS, 4)).toBe(true);
+    expect(hurry(true, PARTS, 8)).toBe(true);
     expect(hurry(true, 2, 1)).toBe(true);
     expect(hurry(false, PARTS, 1)).toBe(true);
   });
