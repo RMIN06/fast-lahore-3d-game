@@ -5,7 +5,8 @@
 <folder>/picks.json says for each voice of the opening film which recording it is:
   {"present-a": {"take": "takes/present-a-3.wav", "from": 0.1, "to": 1.2, "room": 0.2, "db": 0}}
 from/to: seconds, only needed when silence does not end it; room: how much of the class
-room one hears (0 to 1); db: louder or quieter than the others. The voices are made by a
+room one hears (0 to 1); db: louder or quieter than the others. {"silent": 0.9}: not recorded,
+its words are only read, for so many seconds. The voices are made by a
 computer from a description, nobody real speaks. Each is trimmed, brought to one
 loudness and written as an Ogg Opus file of its own; they stand behind each other in one
 file. Needs numpy, scipy and ffmpeg.
@@ -80,6 +81,9 @@ def main(folder: pathlib.Path) -> None:
     picks = json.loads((folder / "picks.json").read_text(encoding="utf8"))
     voices, data = {}, b""
     for name, p in picks.items():
+        if "silent" in p:
+            voices[name] = [len(data), 0, p["silent"], ""]
+            continue
         x = read(folder / p["take"])
         x = x[int(p.get("from", 0) * RATE): int(p["to"] * RATE) if "to" in p else None]
         x = signal.sosfilt(signal.butter(2, 75, "high", fs=RATE, output="sos"), x)

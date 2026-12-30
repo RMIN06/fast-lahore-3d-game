@@ -79,6 +79,8 @@ export function loadVoices(): Promise<Map<VoiceId, AudioBuffer>> {
     await Promise.all(
       (Object.keys(VOICES) as VoiceId[]).map(async (id) => {
         const [from, bytes] = VOICES[id];
+        // Not recorded: its words are only read.
+        if (!bytes) return;
         all.set(id, await ctx.decodeAudioData(file.slice(from, from + bytes)));
       }),
     );

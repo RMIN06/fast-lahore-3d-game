@@ -466,6 +466,8 @@ export class Proxy implements Session {
     line: string,
     a: string,
     b: string,
+    /** To the left of the middle. */
+    aside = 270,
   ): Draw {
     return (u, _dt, _k, g) => {
       if (!g) return;
@@ -474,7 +476,7 @@ export class Proxy implements Session {
           s?.says !== undefined && mouthOf(s.says, u - (s.word ?? 0)) > 0.35;
       paperOf(g, a, b, u, 330, 420);
       const cut = this.cuts.get(id);
-      if (cut) slide(g, cut, u, open, -270);
+      if (cut) slide(g, cut, u, open, -aside);
       const k = pop((u - 0.08) / 0.2),
         k2 = pop((u - 0.12) / 0.2);
       say(g, name, mix(1700, 900, k), 270, {
@@ -625,6 +627,7 @@ export class Proxy implements Session {
         'Beta… CARD?!',
         TEAL,
         '#3ccabd',
+        345,
       ),
       // The face, then the whole garden.
       face: (u, dt, _k, g) => {
@@ -656,7 +659,7 @@ export class Proxy implements Session {
       },
       roses: (u, dt, k, g) => {
         const h = Math.max(0, 1.15 * (1 - ((k - 0.5) / 0.32) ** 2)),
-          q = this.on(13.4 + k * 1.6, mix(2.9, -2.9, k)),
+          q = this.on(14.4 + k * 1.6, mix(2.9, -2.9, k)),
           [rx, rz] = lane.right,
           dir = Math.atan2(-(rx * -5.1 + ax * 2.2), -(rz * -5.1 + az * 2.2));
         this.hero.pose(
@@ -667,10 +670,11 @@ export class Proxy implements Session {
           (h > 0.02 ? 2.9 : 5) * dt,
           0.15,
         );
-        const e = this.on(11.7, -0.55),
-          m = this.on(15, mix(0.5, -0.6, k));
+        // Past the lamp in the flowers.
+        const e = this.on(12.9, -0.55),
+          m = this.on(16, mix(0.5, -0.6, k));
         this.aim([e[0], 0.85, e[2]], [m[0], 1.15 + h * 0.4, m[2]], 62, 0.05);
-        const his = this.on(17.2, -1.9);
+        const his = this.on(18.2, -1.9);
         this.does('mali', his, yawTo(his, q), dt, 'crowd.ohNo', oh(u));
         if (g) rush(g, u, 0.35);
       },
@@ -886,13 +890,15 @@ export class Proxy implements Session {
         if (g) rush(g, u, 0.3);
       },
       feet: (u, dt, _k, g) => {
-        const d = 8 + u * 7.2,
-          p = this.on(d, 2.3),
-          e = this.on(d + 1.4, 3.1);
-        this.run(p, forward, 7.2, dt);
+        const d = this.wayLong * 0.2 + u * 7.2,
+          a = pointAlong(this.way, d),
+          e = pointAlong(this.way, d + 1.4).at,
+          p = a.at;
+        p[1] = this.floor(p[0], p[2]);
+        this.run(p, a.yaw, 7.2, dt);
         this.give(this.hero, this.cup);
         this.aim(
-          [e[0], p[1] + 0.22, e[2]],
+          [e[0] + 0.5, p[1] + 0.22, e[2]],
           [p[0], p[1] + 0.35, p[2]],
           58,
           0.12,
@@ -999,8 +1005,8 @@ export class Proxy implements Session {
         this.does(this.hero, stop(), -Math.PI / 2 - 0.6, dt, 'photo.call');
         this.give(this.hero, this.cup);
         this.aim(
-          this.in(-2.6 + u * 0.12, 0.75, 1.75),
-          this.in(0.6, 5, 0.95),
+          this.in(-3.2 + u * 0.12, 0.75, 1.75),
+          this.in(-0.4, 5, 1.05),
           56 - u * 2,
         );
       },
@@ -1015,8 +1021,8 @@ export class Proxy implements Session {
         );
         if (!g || u < 0.45) return;
         g.fillStyle = INK;
-        g.fillRect(-W, 560, W * 3, 110);
-        say(g, 'This is the wrong class.', W / 2, 617, { size: 66 });
+        g.fillRect(-W, 536, W * 3, 110);
+        say(g, 'This is the wrong class.', W / 2, 593, { size: 66 });
       },
       // The face of somebody who understands.
       oh: (u, dt) => {
@@ -1109,18 +1115,27 @@ export class Proxy implements Session {
     g.fillStyle = 60 - c < 9 ? PINK : GOLD;
     g.fillRect(-184, -48, 352, 84);
     g.restore();
-    say(g, `08:29:${String(seconds).padStart(2, '0')}`, W - 252, 64, {
-      size: 58,
-      fill: INK,
-      turn: 0.03,
-      scale: 1 + 0.12 * Math.exp(-part * 9),
-    });
-    say(g, `.${String(Math.floor(part * 100)).padStart(2, '0')}`, W - 136, 71, {
-      size: 36,
-      fill: INK,
-      turn: 0.03,
-      align: 'left',
-    });
+    // Every digit in a place of its own: they are not equally wide, and they run.
+    g.save();
+    g.translate(W - 222, 62);
+    g.rotate(0.03);
+    let x = -152;
+    const put = (n: number, size: number, wide: number, y: number) => {
+      say(g, DIGITS[n]!, x + wide / 2, y, { size, fill: INK });
+      x += wide;
+    };
+    const two = (n: number, size: number, wide: number, y: number) => {
+      put(Math.floor(n / 10), size, wide, y);
+      put(n % 10, size, wide, y);
+    };
+    two(8, 58, 35, 0);
+    put(10, 58, 17, 0);
+    two(29, 58, 35, 0);
+    put(10, 58, 17, 0);
+    two(seconds, 58, 35, 0);
+    put(11, 36, 12, 7);
+    two(Math.floor(part * 100), 36, 22, 7);
+    g.restore();
   }
 
   // ---- the player's own figure for the title
@@ -1318,6 +1333,8 @@ const isCard = (id: ShotId): boolean =>
   id === 'girls' ||
   id === 'danish' ||
   id === 'tipu';
+/** The clock's: no text is made for every picture. */
+const DIGITS = [...'0123456789:.'];
 const KITES_OVER: readonly Vec3[] = [
     [5.9, 14.2, 16.5],
     [12.5, 15, 22],

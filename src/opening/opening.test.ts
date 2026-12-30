@@ -78,11 +78,26 @@ describe('the voices', () => {
       expect(secondsOf(id), id).toBeGreaterThan(0.2);
       expect(secondsOf(id), id).toBeLessThan(3.5);
       const open = Array.from({ length: 100 }, (_, i) => mouthOf(id, i / 25));
-      expect(Math.max(...open), id).toBeGreaterThan(0.6);
+      // What is not recorded is only read: nobody moves the mouth without a sound.
+      if (VOICES[id][1]) expect(Math.max(...open), id).toBeGreaterThan(0.6);
+      else expect(Math.max(...open), id).toBe(0);
       expect(mouthOf(id, secondsOf(id) + 0.2)).toBe(0);
       expect(mouthOf(id, -0.1)).toBe(0);
     }
   });
+});
+
+it('has a recording of what the owner asked for', () => {
+  for (const id of [
+    'present-a',
+    'present-b',
+    'present-c',
+    'present-d',
+    'hero-m',
+    'hero-f',
+    'wrong',
+  ] as const)
+    expect(VOICES[id][1], id).toBeGreaterThan(1000);
 });
 
 describe('the film', () => {

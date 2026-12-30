@@ -19,7 +19,8 @@ import {
 import type { FurnitureKind } from '../systems/fixtures';
 
 // The wrong class: a classroom of the film's own, no room of the campus. In its own
-// metres: x to the right, z away from the board. It has no ceiling, the sky lights it.
+// metres: x to the right, z away from the board. The sky lights it: its ceiling throws no
+// shadow.
 
 export interface Classroom {
   group: Group;
@@ -110,6 +111,33 @@ export async function makeRoom(): Promise<Classroom> {
     [7.8, 9],
   ] as const)
     box([5, 5.2], [1, 2.7], z, WALL);
+  for (const z of [0.8, 3.4, 6]) {
+    const frame = 0x4a4f57;
+    for (const x of [0, 0.88, 1.74])
+      box([5.06, 5.12], [1, 2.7], [z + x, z + x + 0.06], frame, 0.5);
+    for (const y of [1, 1.95, 2.64])
+      box([5.06, 5.12], [y, y + 0.06], [z, z + 1.8], frame, 0.5);
+  }
+  const flat = (
+    color: Color,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    d: number,
+  ) => {
+    const m = new Mesh(
+      new PlaneGeometry(w, d),
+      new MeshBasicMaterial({ color }),
+    );
+    m.rotation.x = Math.PI / 2;
+    m.position.set(x, y, z);
+    group.add(m);
+  };
+  flat(new Color(0xcfc0a2), 0, 3.4, 4.5, 10.4, 9.4);
+  for (const x of [-2.5, 2.5])
+    for (const z of [2.2, 4.8, 7.4])
+      flat(new Color(1.6, 1.55, 1.4), x, 3.38, z, 1.2, 0.3);
   // The side of the door.
   for (const z of [
     [0, 1],
@@ -121,7 +149,8 @@ export async function makeRoom(): Promise<Classroom> {
   box([-5.2, -5], [2.3, 3.4], [1, 2.3], WALL);
   const lit = new Mesh(
     new PlaneGeometry(6, 5),
-    new MeshBasicMaterial({ color: 0xffdf9e }),
+    // Brighter than white: the morning outside.
+    new MeshBasicMaterial({ color: new Color(2.4, 2, 1.4) }),
   );
   lit.position.set(-7.5, 1.5, 1.6);
   lit.rotation.y = Math.PI / 2;
