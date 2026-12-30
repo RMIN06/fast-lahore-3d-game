@@ -232,6 +232,22 @@ describe('a quiz for each', () => {
     ]);
   });
 
+  test('only in a race the card names the first one', async () => {
+    for (const race of [true, false]) {
+      const { all, run } = friends(2, { race });
+      const [a, b] = all as [Friend, Friend];
+      await run(1);
+      await answer(a, 4, () => run(0.2));
+      await answer(b, 2, () => run(0.2));
+      await run(1);
+      expect([a, b].map((f) => f.session.result()!.summary)).toEqual(
+        race
+          ? ['You won · 4 of 5', 'Friend is first · 2 of 5']
+          : ['4 of 5', '2 of 5'],
+      );
+    }
+  });
+
   test('who only looks on sees the table and plays nothing', async () => {
     const { all, run, place } = friends(2, {}, true);
     const [a, b, eyes] = all as [Friend, Friend, Friend];
