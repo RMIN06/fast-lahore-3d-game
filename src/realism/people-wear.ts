@@ -228,6 +228,8 @@ function addShades({ geometry, ranges }: Parts): Parts {
 
 /** Corners between two chances to pause; can be divided by 3. */
 const BIT = 768;
+/** Distances to a rim measured between two chances to pause. */
+const COMPARED = 20_000;
 
 /** Finds trousers, own glasses and the edges of cloth and scarf in every level, and adds the sunglasses. */
 export function* markWear({
@@ -285,7 +287,9 @@ export function* markWear({
     }
     yield;
     const pieces = new Map<number, { lo: number; hi: number; all: number[] }>();
+    let done = 0;
     for (const v of root.keys()) {
+      if ((done += 1) % BIT === 0) yield;
       const r = find(v);
       let piece = pieces.get(r);
       if (!piece) pieces.set(r, (piece = { lo: 9, hi: -9, all: [] }));
@@ -294,6 +298,7 @@ export function* markWear({
       piece.all.push(v);
     }
     const rims = new Map<number, Set<number>>();
+    yield;
     for (const [p, q] of edges.values()) {
       const r = find(p);
       if (!rims.has(r)) rims.set(r, new Set());
@@ -327,9 +332,13 @@ export function* markWear({
           up = at[e * 3 + 1]! - lo;
         return up < 0.1 || (x > 0.12 && up < 0.45) || x > far * 0.75;
       });
-      let n = 0;
+      let looked = 0;
       for (const v of all) {
-        if ((n += 1) % 64 === 0) yield;
+        // A long rim makes each corner slow: count what is compared, not the corners.
+        if ((looked += rim.length + 1) > COMPARED) {
+          looked = 0;
+          yield;
+        }
         let near = BORDER * BORDER;
         for (const e of rim) {
           const x = at[v * 3]! - at[e * 3]!,
