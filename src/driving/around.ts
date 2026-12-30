@@ -11,7 +11,7 @@ import {
 import { boxOf, boxOnBox } from './boxes';
 import { boxOnCircle, boxOnLine } from './walls';
 import type { Box2, Line } from './walls';
-import { plainContact } from './motion';
+import { climb, plainContact } from './motion';
 import type { Contact, GroundAt, Motion, Surroundings } from './motion';
 import type { ExitWorld, Spot } from './exit';
 import { soft } from './soft';
@@ -58,6 +58,9 @@ const NEAR = 16,
 const GROUND = groundJson as GroundMap;
 /** Below this one is in a basement: no lawns, no paving. */
 const CELLAR = -1;
+/** Nothing higher over the wheels than this is a step of a stair (m); the point looked at lies so far behind its front. */
+const CLIMBS = 1.6,
+  INTO = 0.12;
 
 export class Around implements Surroundings, ExitWorld {
   wet = 0;
@@ -206,6 +209,8 @@ export class Around implements Surroundings, ExitWorld {
       o.px = k.point1.x;
       o.pz = k.point1.z;
       const furniture = c.collisionGroups() === FURNITURE_GROUPS;
+      // The front of a stair step that the wheels will climb in a moment.
+      if (!furniture && this.isStep(v, k.point1)) continue;
       const hedge = soft.isHedge(c.handle);
       o.what = furniture && !hedge ? this.nameOf(c.handle, o.px, o.pz) : '';
       if (hedge) o.kind = 'bush';
@@ -227,6 +232,34 @@ export class Around implements Surroundings, ExitWorld {
     }
     return n;
   }
+
+  /** Is this point of the campus no higher than ground the wheels can get to from here? */
+  private isStep(v: Motion, p: { x: number; y: number; z: number }): boolean {
+    if (p.y > v.y + CLIMBS) return false;
+    const cos = Math.cos(v.yaw),
+      sin = Math.sin(v.yaw),
+      dx = p.x - v.x,
+      dz = p.z - v.z,
+      ahead = dx * cos - dz * sin,
+      side = dx * sin + dz * cos,
+      { spec } = v,
+      front = ahead > spec.mid;
+    // From the nearest axle straight on, and a little into the step.
+    const axle = front ? spec.front : spec.rear,
+      far = front ? ahead + INTO : ahead - INTO;
+    if (front ? far < axle : far > axle) return false;
+    const y = climb(
+      this.look,
+      v.x + cos * axle + sin * side,
+      v.z - sin * axle + cos * side,
+      v.y + v.slope * axle,
+      v.x + cos * far + sin * side,
+      v.z - sin * far + cos * side,
+    );
+    return y !== undefined && p.y < y + 0.03;
+  }
+  private readonly look = (x: number, z: number, from: number, out: GroundAt) =>
+    this.ground(x, z, from, out);
 
   /** The vehicles that slide or lie: box against box, without the physics world. */
   private sliding(v: Motion, out: Contact[], n: number): number {

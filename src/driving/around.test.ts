@@ -251,3 +251,36 @@ describe('the car ramp', () => {
     }
   });
 });
+
+describe('the stairs of F Block', () => {
+  test.each(['hatch', 'sedan', 'suv', 'van', 'bike'] as const)(
+    'a %s climbs both of them and stops before the house',
+    (kind) => {
+      const { footprint } = campus.buildings.find((b) => b.id === 'F')!;
+      for (const [from, to] of [
+        [
+          [92.3, 156.6],
+          [104, 154.4],
+        ],
+        [
+          [93, 196.4],
+          [103.2, 193.6],
+        ],
+      ] as const) {
+        const around = new Around(R, world, undefined, lines);
+        const car = new Motion(SPECS[kind]);
+        const yaw = Math.atan2(from[1] - to[1], to[0] - from[0]);
+        car.put({ x: from[0], y: 0, z: from[1], yaw }, around);
+        const low = car.y;
+        for (let i = 0; i < 480; i += 1) {
+          car.step(1 / 60, { gas: 1, brake: 0, steer: 0, hand: false }, around);
+          car.hits.length = 0;
+          expect(within(car.x, car.z, footprint!)).toBe(false);
+        }
+        // Eight steps of 15 cm; a long car has its tail still on the last ones.
+        expect(car.y - low).toBeGreaterThan(0.8);
+        expect(car.y).toBeLessThan(1.25);
+      }
+    },
+  );
+});
