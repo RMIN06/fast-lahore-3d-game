@@ -28,6 +28,7 @@ import { usePlayerStore } from '../../state/player-store';
 import { taskData, useTaskStore } from '../../state/task-store';
 import { useWorldStore } from '../../state/world-store';
 import { gamesTables } from '../../systems/fixtures';
+import { keepAside } from '../../systems/keep';
 import { rng } from '../../systems/npc';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import { loadedCampus } from '../../world/campus';
@@ -174,6 +175,7 @@ export class Host {
   private stays = false;
   private shy: ReturnType<typeof setTimeout> | undefined;
   private brought = 0;
+  private bestsBack: (() => void) | undefined;
   private broughtAt = -Infinity;
   private queue: [from: string, event: unknown][] = [];
   private listener: ((from: string, event: unknown) => void) | undefined;
@@ -341,6 +343,8 @@ export class Host {
     const hidden = [...hiddenFriends];
     this.runner.stop();
     if (session) clearFx();
+    this.bestsBack?.();
+    this.bestsBack = undefined;
     hideTurn();
     hiddenFriends.clear();
     if (!aside || !hidden.length || !session || session.freeMovement) return;
@@ -603,6 +607,8 @@ export class Host {
     this.look();
     const court = this.court!;
     this.place = placeIn(match, useRoomStore.getState());
+    // What is played with friends does not count among the own best results.
+    this.bestsBack = keepAside();
     let session;
     try {
       session = this.runner.start(

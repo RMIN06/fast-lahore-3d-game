@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PerspectiveCamera } from 'three';
 import { physicsRef, useMiniGameStore } from '../../state/minigame-store';
 import { usePlayerStore } from '../../state/player-store';
+import { bestOf, noteBest } from '../../minigames/world/best';
 import { DEFAULT_AVATAR } from '../../systems/save';
 import type { SharedContext } from '../contract';
 import type { Match } from '../protocol';
@@ -305,4 +306,26 @@ it('says why a game ended when the room is gone, and when it was ended for all',
   useRoomStore.setState({ match: undefined });
   frames();
   expect(told()).toBe('The game is over for everybody.');
+});
+
+it('best results of a match with friends are not kept, and the own ones are back after it', () => {
+  const kept = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+    removeItem: (k: string) => void kept.delete(k),
+  });
+  try {
+    noteBest('kites:day', 100);
+    settings(1);
+    useRoomStore.setState({ match: match(1, 'p1', 'p2') });
+    frames();
+    expect(plays()).toBe(true);
+    expect(bestOf('kites:day')).toBeUndefined();
+    noteBest('kites:day', 900);
+    esc();
+    expect(bestOf('kites:day')).toBe(100);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

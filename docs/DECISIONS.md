@@ -1070,7 +1070,7 @@ The owner chose from three concepts: the first picture and the loading of A, the
 
 ## Repairs of the owner's list — 2026-12-30
 
-- **Bomb F Block can be lost.** Finding and planting have a clock each, worked out from the length of the ways, and shorter with every evening that was won (down to 70 %). From the first box on a guard looks for the player; three times caught ends the evening. All numbers are in `bombfblock/clock.ts` and `seeker.ts` and are chosen by feel. Friends share the clock of the host and have no guard during the search. A player with an older version simply sees no clock.
+- **Bomb F Block can be lost.** Finding and planting have a clock each, worked out from the length of the ways, and shorter with every evening that was won (down to 70 %). From the first box on a guard looks for the player; three times caught ends the evening. All numbers are in `bombfblock/clock.ts` and `seeker.ts` and are chosen by feel. Friends share the clock of the host; since 30 December 2026 the guard looks for them, too. A player with an older version simply sees no clock.
 - **The motorbike leans at most 24 degrees** (before 41) and with a soft spring, so it is not the true physics of a fast bend any more.
 - **The mouse wheel zooms** (`src/state/zoom.ts`). On foot and driving it moves the camera, which still stops at walls. In games that lead their own camera it only changes the lens, so nothing about the game itself changes. Every one remembers its own.
 - **One board of carrom is a game.** It ends by itself three seconds after the last coin; the match to 25 over several boards is gone.
@@ -1128,3 +1128,13 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Days are hazy as in the photos:** paler sky near the ground, more haze, misty mornings that clear before noon, redder evenings with pink clouds. The numbers are read off the photos by eye.
 - **Shadows have an edge of about a quarter of a metre** on every quality step, with the same number of reads.
 - **The foot of walls, hedges, benches and posts is dark** (`src/realism/foot-shade.ts`): one picture of the campus from above, worked out while loading from outlines, solids and plants, read once by the ground. Parked cars keep their own shade.
+
+## The other games in a room, as good as alone (30 December 2026)
+
+- **Bomb F Block has its guard with friends, too** (`src/multiplayer/games/bomb-seeker.ts`). There is one for all, led by the page of the match's host; he comes at the gate after the first box. Every page says itself when it stands in his light (`thief`), so nobody is caught by a picture that is 150 ms old. He runs after one, and the others are free meanwhile: luring him away is part of the game.
+- **Being caught in a room costs only the way back.** Three catches do not end the evening there, because one friend could end it for all. The shared clock ends it.
+- **Once more with R** works in every game of a room that has no second court, also in the games where everybody plays for himself. It uses `again.ts` of futsal and cricket. Coming in during a match stays with those two: the others are short.
+- **The card at the end** says won or lost from the own side (`ownScore` in `court.ts`). Who only looks on gets neither.
+- **Best results alone stay as they are:** what is played in a room is not noted among them.
+- The kites tick and warn in the last 15 seconds, as the games alone do.
+- New messages (`seek`, `thief`) are new kinds. A page from before this day leaves them out and has no guard.
