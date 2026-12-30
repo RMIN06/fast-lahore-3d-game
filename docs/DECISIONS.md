@@ -1252,3 +1252,15 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Stone urns, tables, umbrellas, benches, cupboards, kerbs, walls and trees stay hard.** Slim poles keep their three hits.
 - **They stand again** after five minutes when nobody is near, at once with a new start and when a match clears the ground. A chair comes back as soon as somebody wants to sit on it.
 - **Friends see it without a word to the server:** every page throws what the vehicle of a friend touches there, as with the hedges. Somebody who joins later sees the things at their old places.
+
+## The new opening "Proxy!" (31 December 2026)
+
+- **Owner's choice** among three films of the evening before; it takes the place of "The last night", whose code is gone (it stays in the history, M25). Order: real voices for "Present, sir!" and "This is the wrong class.".
+- **Voices:** computer voices (VoxCPM2), designed from a written description, of invented people; no real person is recorded or copied. Each recording was compared with its text by speech recognition. Not recorded yet, so only read on the screen: the teacher's numbers and his other remarks in the roll call, "p-present, sir", "Oye! Meri chai!", and with a woman as the hero "Baji! Ball!" and "Sorry!" (`silent` in the list of the recordings). They are one small file, `public/audio/intro-voices.bin`; the word on the screen and the mouth of the speaker come with the voice (`PersonRig.mouth`).
+- **The runner is the player's own figure,** with clothes and own face; the picture stays in the browser. Nobody touches a woman: the cup changes hands without a touch, and the batsman calls "Baji!".
+- **While the campus loads there is no phone any more, but the attendance.** A worker draws it, so that it goes on in time while the page builds the campus. It waits as long as it must and always ends with the missing number.
+- **Time:** the film follows the clock of the sound card (`src/opening/sound.ts`). On a slow computer pictures are left out; it is never slower than its sound. In a hidden tab both stand still.
+- **Before the first shot every shot was drawn three times** behind the roll call, so that no shader is built in the film.
+- **The classroom is no room of the campus.** It is built for the film and stands on the empty cricket ground while it is seen. Gate, garden, fountain, road and ground are the real ones, by their ids (`data/opening.json`).
+- **One press of Esc or Space ends it.** Who has seen this film or the one before does not see it again by itself; "Watch the intro" in the menu shows it to whoever has a save.
+- **No blur of speed:** lines like in a comic instead. The pass for a blur does not run on small graphics chips.

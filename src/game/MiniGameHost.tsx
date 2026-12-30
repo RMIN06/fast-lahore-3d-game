@@ -13,6 +13,7 @@ import { noteFinished } from '../systems/best-results';
 import { clearFx, gameSpeed } from '../fx/screen';
 import { Fresh } from '../realism/fresh';
 import { presetOf } from '../systems/presets';
+import type { MiniGameDef } from '../minigames/types';
 import { rng, hash } from '../systems/npc';
 import { gameClock } from '../state/clock-store';
 import { PAUSING, useAppStore } from '../state/app-store';
@@ -27,12 +28,28 @@ import {
 import { taskData, useTaskStore } from '../state/task-store';
 import { loadedCampus } from '../world/campus';
 import { interiorLayouts } from '../world/interiors';
-import { LAST_NIGHT } from '../opening/script';
+import { PROXY } from '../opening/store';
 import { useTutorialStore } from '../tutorials/store';
 
 // M11: runs the active mini-game session inside the 3D scene. Sessions draw
 // under one group; the runner reports leaks (bodies, colliders, objects)
 // after every exit.
+
+/** The opening film (src/opening) is played like a game, but nobody finds it among them. */
+const OPENING: MiniGameDef = {
+  id: 'bombfblock',
+  title: 'Proxy!',
+  modes: [{ id: PROXY, label: 'Watch' }],
+  start: (ctx, mode) =>
+    new LazySession(
+      {
+        ...OPENING,
+        load: async () => (await import('../opening/film')).filmGame,
+      },
+      ctx,
+      mode,
+    ),
+};
 
 export function MiniGameHost() {
   const { camera, gl, scene } = useThree();
@@ -87,7 +104,7 @@ export function MiniGameHost() {
         card: undefined,
         menu: false,
         // The opening goes over into the first day, without a card.
-        ...(id && store.active?.mode !== LAST_NIGHT
+        ...(id && store.active?.mode !== PROXY
           ? {
               last: {
                 id,
@@ -102,7 +119,8 @@ export function MiniGameHost() {
       return;
     }
     if (request && physicsRef.current) {
-      const def = MINIGAMES[request.id];
+      const story = request.mode === PROXY,
+        def = story ? OPENING : MINIGAMES[request.id];
       const { R, world, player } = physicsRef.current;
       const spot = nearestSpot(
         gameSpotsHere(taskData().fixtures),
@@ -144,7 +162,7 @@ export function MiniGameHost() {
         ...(spot ? { spot } : {}),
       });
       sessionRef.current = session;
-      const story = request.mode === LAST_NIGHT;
+
       const card =
         story || hasSetupScreen(def.id) ? undefined : cardOf(def, request.mode);
       clearFx(0);
@@ -160,7 +178,7 @@ export function MiniGameHost() {
           id: request.id,
           venue: request.venue,
           card: Boolean(card),
-          title: story ? 'The last night' : def.title,
+          title: def.title,
           mode: request.mode,
           freeMovement: session.freeMovement,
           ownsCamera: session.ownsCamera,

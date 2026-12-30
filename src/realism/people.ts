@@ -783,6 +783,8 @@ export class PersonRig {
   private blink = 0;
   private nextBlink: number;
   private talk = 0;
+  /** A recorded voice opens the mouth this far (0 to 1); without it the mouth of a talking act moves on its own. */
+  mouth: number | undefined;
   private clock: number;
 
   constructor(
@@ -1767,10 +1769,12 @@ export class PersonRig {
         if (i === ids.lidL || i === ids.lidR) x -= 0.045 + 0.255 * this.blink; // lids rest a little lowered
         if (i === ids.jaw)
           x -=
-            0.028 *
-            this.talk *
-            (0.5 +
-              0.5 * Math.sin(this.clock * 17) * Math.sin(this.clock * 5.3));
+            this.mouth !== undefined
+              ? 0.23 * this.mouth
+              : 0.028 *
+                this.talk *
+                (0.5 +
+                  0.5 * Math.sin(this.clock * 17) * Math.sin(this.clock * 5.3));
         const rx = pw * x + px * w + py * z - pz * y;
         const ry = pw * y - px * z + py * w + pz * x;
         const rz = pw * z + px * y - py * x + pz * w;
