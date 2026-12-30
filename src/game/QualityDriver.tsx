@@ -5,13 +5,14 @@ import { useOpeningStore } from '../opening/store';
 import { curtainOpen } from '../state/curtain';
 import { useAppStore } from '../state/app-store';
 import { usePlayerStore } from '../state/player-store';
-import { useSceneStore } from '../state/scene-store';
+import { drawnScale, useSceneStore } from '../state/scene-store';
 import { useWorldStore } from '../state/world-store';
 import { presetOf, setAutomaticStep } from '../systems/presets';
 import {
   QUALITY_KEY,
   QualityGovernor,
   remember,
+  SHARES,
   startingPoint,
   STEPS,
 } from '../systems/quality';
@@ -24,9 +25,14 @@ const stored = () => {
   }
 };
 
+/** Never more pixels than the screen has. */
+const sharpest = (scale: number) =>
+  Math.min(window.devicePixelRatio || 1, scale);
+
 /** Watches real frame times and keeps the picture as good as stays smooth. */
 export function QualityDriver() {
   const { gl, camera } = useThree();
+  const setDpr = useThree((s) => s.setDpr);
   const settings = useAppStore((s) => s.settings);
   const { graphics, targetFps = 60 } = settings;
   const quality = presetOf(settings);
@@ -45,7 +51,26 @@ export function QualityDriver() {
     return { governor, gpu };
   }, [gl]);
 
+  /**
+   * At once, before the picture of this frame is drawn: a canvas that gets its
+   * new size after the drawing is shown empty for one picture.
+   */
+  const draw = (
+    change: Partial<{ step: number; share: number; scale: number }>,
+  ) => {
+    useSceneStore.setState(change);
+    setDpr(drawnScale(useSceneStore.getState()));
+  };
+
   useEffect(() => governor.aim(targetFps), [governor, targetFps]);
+
+  // Only Automatic takes pixels away, and never from a sharpness the player chose.
+  const fine = graphics === 'auto' && !settings.detail?.sharpness;
+  useEffect(() => {
+    governor.fine = fine;
+    governor.share = 0;
+    useSceneStore.setState({ share: 1 });
+  }, [governor, fine]);
 
   useEffect(() => {
     useSceneStore.setState({ step: governor.step });
@@ -71,8 +96,7 @@ export function QualityDriver() {
 
   useEffect(() => {
     // The canvas takes it as a prop: set only here, a menu would reset it.
-    const scale = Math.min(window.devicePixelRatio || 1, quality.scale);
-    useSceneStore.setState({ scale });
+    useSceneStore.setState({ scale: sharpest(quality.scale) });
     const lens = camera as PerspectiveCamera;
     lens.far = free ? 2000 : quality.viewDistance; // the overview shows the whole campus
     lens.updateProjectionMatrix();
@@ -86,11 +110,15 @@ export function QualityDriver() {
     if (!curtainOpen()) return governor.pause(3000);
     governor.held = useOpeningStore.getState().on;
     const next = governor.sample(delta * 1000);
-    if (next === undefined) return;
+    const share = SHARES[governor.share]!;
+    if (next === undefined) {
+      if (share !== useSceneStore.getState().share) draw({ share });
+      return;
+    }
     // The film's shaders are built in the background: measure after that.
     if (quality.post !== STEPS[next]!.post) governor.pause(8000);
     setAutomaticStep(next);
-    useSceneStore.setState({ step: next });
+    draw({ step: next, share, scale: sharpest(presetOf(settings).scale) });
     try {
       window.localStorage.setItem(QUALITY_KEY, remember(gpu, governor));
     } catch {
