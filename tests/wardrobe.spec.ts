@@ -8,7 +8,11 @@ test('any colour, a print and an own picture: kept here, seen on the phone, sent
   await page.setViewportSize({ width: 1280, height: 720 });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('console', (m) => {
+    // The face finder says as an error which part of it computes.
+    if (m.type() === 'error' && !m.text().startsWith('INFO:'))
+      errors.push(m.text());
+  });
   const sent: string[] = [];
   page.on('request', (r) => {
     if (r.method() !== 'GET') sent.push(r.url());
@@ -43,7 +47,7 @@ test('any colour, a print and an own picture: kept here, seen on the phone, sent
     i.naturalWidth,
     i.naturalHeight,
   ]);
-  expect(size).toEqual([206, 256]);
+  expect(size).toEqual([618, 768]);
   await expect(page.locator('.card__took')).toBeVisible();
   await page.screenshot({ path: 'test-results/wardrobe-card.png' });
 
@@ -70,66 +74,66 @@ test('any colour, a print and an own picture: kept here, seen on the phone, sent
   expect(errors).toEqual([]);
 });
 
-test('the figure takes after an own picture, and only colours of it are kept', async ({
+test('the figure has the face of an own picture, found and kept in this browser', async ({
   page,
 }) => {
   test.setTimeout(240_000);
+  const outside: string[] = [];
+  page.on('request', (r) => {
+    const url = new URL(r.url());
+    if (/^http/.test(url.protocol) && url.hostname !== 'localhost')
+      if (url.hostname !== '127.0.0.1') outside.push(r.url());
+    if (r.method() !== 'GET') outside.push(r.url());
+  });
+  const finder: string[] = [];
+  page.on('request', (r) => {
+    if (/face-finder.*task/.test(r.url())) finder.push(r.url());
+  });
   await page.goto('/');
   await toMenu(page);
   await page.getByRole('button', { name: 'New game' }).click();
   await page.getByLabel('Roll number *').fill('00L-0000');
   await page.getByLabel('Department *').selectOption('cs');
-  // An invented face, painted here: dark skin, brown hair, a green shirt.
-  const drawn = await page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 412;
-    canvas.height = 512;
-    const pen = canvas.getContext('2d')!;
-    const oval = (c: string, x: number, y: number, a: number, b: number) => {
-      pen.fillStyle = c;
-      pen.beginPath();
-      pen.ellipse(x, y, a, b, 0, 0, Math.PI * 2);
-      pen.fill();
-    };
-    pen.fillStyle = '#7f98a8';
-    pen.fillRect(0, 0, 412, 512);
-    oval('#3a2418', 208, 196, 83, 103);
-    pen.fillStyle = '#7d5034';
-    pen.fillRect(176, 220, 64, 140);
-    pen.fillStyle = '#1d6b45';
-    pen.fillRect(38, 344, 340, 168);
-    oval('#7d5034', 208, 220, 68, 92);
-    oval('#1a120e', 182, 204, 12, 6);
-    oval('#1a120e', 234, 204, 12, 6);
-    return canvas.toDataURL('image/png').split(',')[1]!;
-  });
-  await page.locator('input[type="file"]').setInputFiles({
-    name: 'me.png',
-    mimeType: 'image/png',
-    buffer: Buffer.from(drawn, 'base64'),
-  });
-  await expect(page.getByText('Your figure takes after it.')).toBeVisible();
-  await page.getByRole('tab', { name: 'Face' }).click();
-  await page.waitForTimeout(1500);
+  // Nobody pays for the finder who has no picture.
+  expect(finder).toEqual([]);
+  // Somebody without a face: said in words, and the figure stays as it is.
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles('public/favicon-180.png');
+  await expect(page.getByText('No face found')).toBeVisible();
+  // An invented man, drawn by the game itself (tests/fixtures).
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles('tests/fixtures/portrait.jpg');
+  const wish = page.getByRole('checkbox', { name: 'My face on my figure' });
+  await expect(wish).toBeChecked();
+  const own = () =>
+    page.evaluate(async () => {
+      const { faces } = (await import(
+        '/src/world/own-figure.ts' as string
+      )) as { faces: { worn: number } };
+      return faces.worn;
+    });
+  await expect.poll(own).toBe(1);
+  await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/wardrobe-face.png' });
+  await wish.uncheck();
+  await expect.poll(own).toBe(0);
+  await wish.check();
+  await expect.poll(own).toBe(1);
   await page.getByRole('button', { name: 'Start' }).click();
   await waitForGame(page);
-  const avatar = await page.evaluate(async () => {
-    const { useAppStore } = (await import(
-      '/src/state/app-store.ts' as string
-    )) as {
-      useAppStore: { getState(): { profile?: { avatar: unknown } } };
-    };
-    return useAppStore.getState().profile?.avatar;
-  });
-  expect(avatar).toMatchObject({
-    hair: 'short',
-    skinTone: '#7a4e33',
-    wear: {
-      tone: expect.stringMatching(/^#[67]/) as unknown,
-      hair: expect.stringMatching(/^#[34]/) as unknown,
-    },
-  });
+  await expect.poll(own).toBe(1);
+
+  // The next time the place of the face is known, and the finder is not needed.
+  finder.length = 0;
+  await page.evaluate(() => location.reload());
+  await toMenu(page);
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  await waitForGame(page);
+  await expect.poll(own).toBe(1);
+  expect(finder).toEqual([]);
+  expect(outside).toEqual([]);
 });
 
 test('the old figure stays until the body of the new one has arrived', async ({

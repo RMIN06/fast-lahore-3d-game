@@ -129,7 +129,7 @@ export function layFace(
   });
   /** What every value of the picture becomes, for each colour. */
   const table = cheek.map((c, k) => {
-    const gain = clamp(want[k]! / Math.max(linear(c), 0.004), 0.35, 3);
+    const gain = clamp(want[k]! / Math.max(linear(c), 0.004), 0.1, 4);
     return Float32Array.from({ length: 256 }, (_, v) =>
       clamp(back(linear(v / 255) * gain) * 255, 0, 255),
     );

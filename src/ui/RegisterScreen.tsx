@@ -24,6 +24,9 @@ import './title/register.css';
 
 const ARRIVAL_MS = 560;
 
+/** A new face is shown from close by so long (ms). */
+const SHOWN = 6000;
+
 /** Registration (GAMEPLAY_SPEC §1): the student card for the guard. Fictional, local only. */
 export function RegisterScreen() {
   const startNewGame = useAppStore((s) => s.startNewGame);
@@ -37,6 +40,16 @@ export function RegisterScreen() {
   // The figure takes after the picture, also after one that was kept from another day.
   const picture = usePictureStore((s) => s.picture);
   const taken = useRef<Reading>(undefined);
+  const { faceOn, points } = usePictureStore();
+  const faced = !!picture && faceOn && !!points;
+  const [faceTab, setFaceTab] = useState(false);
+  // The new face is shown from close by for a moment, then the whole figure again.
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => {
+    if (!fresh) return;
+    const wait = setTimeout(() => setFresh(false), SHOWN);
+    return () => clearTimeout(wait);
+  }, [fresh]);
   useEffect(() => {
     if (!picture) return;
     let live = true;
@@ -57,6 +70,7 @@ export function RegisterScreen() {
       if (!seen || points === undefined) return;
       const before = taken.current;
       taken.current = seen;
+      if (points && usePictureStore.getState().faceOn) setFresh(true);
       setAvatar((now) =>
         takeAfter(
           now,
@@ -203,10 +217,16 @@ export function RegisterScreen() {
         </p>
         <div className="register__figure">
           {arrived && (
-            <AvatarView avatar={avatar} height={height} photo={photo} />
+            <AvatarView
+              avatar={avatar}
+              height={height}
+              photo={photo}
+              atYou={faced}
+              close={faceTab || (faced && fresh)}
+            />
           )}
         </div>
-        <LookPanel avatar={avatar} onChange={setAvatar} />
+        <LookPanel avatar={avatar} onChange={setAvatar} onPart={setFaceTab} />
       </form>
     </div>
   );

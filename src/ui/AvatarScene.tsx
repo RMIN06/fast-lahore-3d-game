@@ -13,6 +13,12 @@ import { prefersStill } from './motion';
 
 /** The figure looks a little to the left, at the guard. Characters face -Z, the camera looks from +Z. */
 const AHEAD = Math.PI - 0.42;
+/** With the face of the player it looks at the player. */
+const AT_YOU = Math.PI;
+/** Where the camera stands and looks (m): the whole figure, and head and shoulders. */
+const WHOLE = { y: 1.15, z: 5.2, at: 0.93 },
+  /** From the eyes. */
+  CLOSE = { y: 0.03, z: 1.75, at: -0.13 };
 /** A change of clothes is one quick turn (s); the clothes change while the back is seen. */
 const TURN_S = 0.52,
   CHANGE_AT = 0.45;
@@ -32,9 +38,13 @@ function Person({
   avatar,
   photo,
   pulled,
+  atYou = false,
+  close = false,
 }: {
   avatar: Avatar;
   photo?: RefObject<HTMLCanvasElement> | undefined;
+  atYou?: boolean | undefined;
+  close?: boolean | undefined;
   pulled?: RefObject<number> | undefined;
 }) {
   const still = useMemo(prefersStill, []);
@@ -46,6 +56,8 @@ function Person({
   const spin = useRef(1);
   const next = useRef(avatar);
   const since = useRef(0);
+  const ahead = useRef(atYou ? AT_YOU : AHEAD);
+  const near = useRef(0);
   useEffect(() => () => rig.dispose(), [rig]);
   const tone = skinOf(avatar);
   useEffect(() => wearOwnFace(rig, rig.person, tone), [rig, tone]);
@@ -90,6 +102,13 @@ function Person({
   // Priority 1: this component draws, so that the photo is taken of the same moment.
   useFrame(({ clock, gl, scene, camera }, delta) => {
     rig.applyPose(statePose(p, 'idle', still ? 0 : clock.elapsedTime));
+    const ease = still ? 1 : 1 - Math.exp(-delta * 5);
+    ahead.current += ((atYou ? AT_YOU : AHEAD) - ahead.current) * ease;
+    near.current += (Number(close) - near.current) * ease;
+    const eyes = p.height * 0.935;
+    const mix = (a: number, b: number) => a + (b - a) * near.current;
+    camera.position.set(0, mix(WHOLE.y, eyes + CLOSE.y), mix(WHOLE.z, CLOSE.z));
+    camera.lookAt(0, mix(WHOLE.at, eyes + CLOSE.at), 0);
     const g = turn.current;
     if (g) {
       const before = spin.current;
@@ -99,12 +118,13 @@ function Person({
       const k = 1 - (1 - spin.current) ** 3;
       const lean = still ? 0 : mouse.current * 0.4;
       const by = ((pulled?.current ?? 0) / PULL) * Math.PI * 2;
-      g.rotation.y = AHEAD - lean + by + (k - 1) * Math.PI * 2;
+      g.rotation.y = ahead.current - lean + by + (k - 1) * Math.PI * 2;
     }
     gl.render(scene, camera);
     since.current += delta;
     const card = photo?.current;
-    if (!card || since.current < PHOTO_EVERY) return;
+    // From close by the cut for the card would be somewhere else.
+    if (!card || since.current < PHOTO_EVERY || near.current > 0.01) return;
     since.current = 0;
     const pen = card.getContext('2d'),
       from = gl.domElement;
@@ -135,9 +155,15 @@ export default function AvatarScene({
   avatar,
   photo,
   pulled,
+  atYou,
+  close,
 }: {
   avatar: Avatar;
   photo?: RefObject<HTMLCanvasElement> | undefined;
+  /** It looks at the player and not at the guard. */
+  atYou?: boolean | undefined;
+  /** Head and shoulders in place of the whole figure. */
+  close?: boolean | undefined;
   /** How far the figure was pulled to the right (px). */
   pulled?: RefObject<number> | undefined;
 }) {
@@ -167,7 +193,13 @@ export default function AvatarScene({
         <circleGeometry args={[0.36, 40]} />
         <meshBasicMaterial color="#1a1024" transparent opacity={0.4} />
       </mesh>
-      <Person avatar={avatar} photo={photo} pulled={pulled} />
+      <Person
+        avatar={avatar}
+        photo={photo}
+        pulled={pulled}
+        atYou={atYou}
+        close={close}
+      />
     </Canvas>
   );
 }

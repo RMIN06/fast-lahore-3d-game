@@ -62,7 +62,7 @@ test('anything else in that place is not shown', () => {
     'https://example.com/a.jpg',
     'data:image/svg+xml;base64,AAAA',
     `${SMALL}" onerror="x`,
-    `data:image/jpeg;base64,${'A'.repeat(300_000)}`,
+    `data:image/jpeg;base64,${'A'.repeat(700_000)}`,
   ]) {
     expect(isPicture(bad)).toBe(false);
     const s = store();

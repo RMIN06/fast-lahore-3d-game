@@ -817,6 +817,14 @@ END OF TERMS AND CONDITIONS
 
 
 ========================================================================
+MediaPipe face finder: @mediapipe/tasks-vision 0.10.17 and its model face_landmarker (Apache-2.0)
+
+Copyright The MediaPipe Authors, https://github.com/google-ai-edge/mediapipe. Both are unchanged. They are loaded only when a player adds a picture.
+
+The text of the Apache License 2.0 is the one above, under the Draco decoder.
+
+
+========================================================================
 Recorded sounds (CC BY 4.0, CC BY 3.0 and CC0 1.0)
 
 Cut, cleaned, layered and brought to one loudness for this game. Each recording is the copyright of its author, who offers it under the licence named here (CC0: given to the public domain).

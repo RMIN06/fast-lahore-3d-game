@@ -68,9 +68,12 @@ const HAIRS = ['short', 'long', 'tied', 'covered'] as const;
 export function LookPanel({
   avatar,
   onChange,
+  onPart,
 }: {
   avatar: Avatar;
   onChange: (next: Avatar) => void;
+  /** Another part is being chosen: the figure is seen from close by for the face. */
+  onPart?: (face: boolean) => void;
 }) {
   const [part, setPart] = useState<Part>('cloth');
   const woman = avatar.body === 'female';
@@ -119,7 +122,10 @@ export function LookPanel({
             type="button"
             role="tab"
             aria-selected={part === id}
-            onClick={() => setPart(id)}
+            onClick={() => {
+              setPart(id);
+              onPart?.(id === 'skin');
+            }}
           >
             {name}
           </button>

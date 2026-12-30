@@ -1218,6 +1218,16 @@ The owner chose from three concepts: the first picture and the loading of A, the
 ## A figure that takes after one's own picture (30 December 2026)
 
 - **What is taken from the picture** (`src/systems/look-from-picture.ts`): the tone of the skin, colour and length of the hair, a beard, the colour of the shirt. The game finds the face itself, without a library and without the internet. Everything can be changed by hand afterwards; hair colour and clear glasses are new choices under "Face".
-- **The photograph is not put on the face of the figure.** The game has invented people only (AGENTS.md, rule 6), and nobody can check whose photograph it is: figures fight, fall and burn here. Man or woman is never guessed, and a woman stays covered.
+- Man or woman is never guessed, and a woman stays covered. (The photograph was not on the face at first; see the next chapter.)
 - **The picture stays in this browser.** Friends get the colours only, in the note about clothes that was there before (`wear`). An older version leaves out what it does not know.
 - Glasses are not read from the picture: it is too unsure.
+
+## The player's own face on the player's own figure (30 December 2026)
+
+- **Owner's order of the same day:** whoever plays and adds a picture has exactly that face on the own figure, on the card, on the campus, in the first film and in the sports. This changes rule 6 for this one figure only: the people of the campus and the friends in a room keep invented faces.
+- **How:** the face finder MediaPipe gives 468 points in the picture (`src/world/face-finder.ts`). The same points were measured on the eight bodies (`src/dev/face`, `src/realism/face-points.json`). Every small triangle between them goes from the picture to its place on the head (`src/systems/own-face.ts`), the skin gets the tone of the body, and the shader lays it over skin and eyes from the front (`src/realism/own-face.ts`). Hair, scarf and glasses of the figure stay.
+- **Library** (owner's yes): `@mediapipe/tasks-vision` 0.10.17, which drei brought along already. Not 1.x: those versions report their use to Google. This one asks no server; a test watches that.
+- **The picture stays in this browser** and is sent to nobody. The finder (about 13 MB, a good third of that is the model) is downloaded only when somebody adds a picture, and only once: the points are kept beside the picture.
+- **Friends do not see the face yet,** only the colours. That needs a place that keeps pictures; the owner wants to talk about a database with the second developer.
+- The kept picture is now 618 by 768 points, a smaller one from before still works. A box under the card takes the face off again.
+- A picture from the side or with sunglasses gives a worse face; the card asks for one from the front.
