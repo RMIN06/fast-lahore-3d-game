@@ -206,8 +206,7 @@
 }
 /* A card or the Esc menu of a game has the whole left side. The panel of the board
    games is at the right: there the row stays. */
-:root:has(.start-card, .game-menu, .cards-page, .page)
-  .friends-row {
+:root:has(.start-card, .game-menu, .cards-page, .page) .friends-row {
   display: none;
 }
 /* Beside a menu plate, not behind it: an offer may come while one is open. */

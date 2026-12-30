@@ -574,6 +574,8 @@ const KINDS = (
   'futsal quick two,chess medium two,quiz surprise each,ghostrace gate5-f each'
 ).split(',');
 test('nothing on anything in the other kinds of games', async ({ browser }) => {
+  // Four games one after the other.
+  test.setTimeout(420_000);
   const stop = await startRooms();
   try {
     const { pages, close } = await openFriends(browser, 2);
