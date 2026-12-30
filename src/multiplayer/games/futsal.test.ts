@@ -1,5 +1,5 @@
 import { Group, PerspectiveCamera } from 'three';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import campusJson from '../../../data/campus.json';
 import outdoor from '../../../data/details/outdoor.json';
 import { resume } from '../../minigames/futsal/rules';
@@ -867,6 +867,10 @@ describe('one pitch, several computers', () => {
 
   for (const view of ['side', 'behind'] as const)
     test(`${view}: nobody on the screen of a guest jumps, and what friends do is seen`, () => {
+      // Breath and commentary take chance from here: the same match every time.
+      const chance = vi
+        .spyOn(Math, 'random')
+        .mockImplementation(rng(Number(process.env.CHANCE ?? 5)));
       const r = room(4, { lag: 0.08, uneven: 0.07, fps: 60, view });
       const [host, guest] = r.list;
       const { game } = guest!;
@@ -930,6 +934,7 @@ describe('one pitch, several computers', () => {
       console.log(
         `${view}: men at most ${most.toFixed(1)} m/s, 99.5% under ${nearly.toFixed(1)}, ball ${quickest.toFixed(0)} m/s, ${did.size} motions, not seen: ${[...did].filter((d) => !saw.has(d)).join()}`,
       );
+      chance.mockRestore();
       expect(nearly).toBeLessThan(SPRINT * 1.05);
       // Slides and jumps at the ball are quicker than a sprint.
       expect(most).toBeLessThan(view === 'side' ? SPRINT * 1.15 : FAST * 1.02);

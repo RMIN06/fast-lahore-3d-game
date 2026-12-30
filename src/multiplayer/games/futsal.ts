@@ -81,6 +81,8 @@ type FriendKick = Extract<FutsalEvent, { k: 'shot' | 'pass' | 'tackle' }>;
 const SOFT_LEAD = 9;
 /** Farther off than this is another place, not a small mistake (m). */
 const JUMP = 3;
+/** A mistake up to here is made good by gliding while the game goes on (m). */
+const GLIDES = 9;
 /** A friend asks for the ball for so long, as the game for one has it (s). */
 const CALL = 1.5;
 /** His foot may be this much farther off: what he sees is a little old (m). */
@@ -1245,8 +1247,11 @@ export class SharedFutsal extends FutsalMatch {
       this.drawn = 'guessed';
       this.guess = from;
     }
-    // Each mistake for itself: some small ones together are no other place.
-    if (elsewhere(q)) off.set(0, 0, 0);
+    // Each mistake for itself: some small ones together are no other place. In the
+    // middle of play nobody lays it elsewhere: there a ball you had only here glides.
+    const playing = this.match.phase === 'play' && !this.match.restart;
+    if (elsewhere(q) && !(playing && q.lengthSq() < GLIDES * GLIDES))
+      off.set(0, 0, 0);
   }
   /** So much later, without a sound. */
   private runOn(time: number) {
