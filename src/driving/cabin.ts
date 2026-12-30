@@ -41,7 +41,10 @@ export const wheelPlace = (spec: VehicleSpec) => ({
   r: 0.178,
 });
 
-export function makeCabin(spec: VehicleSpec): THREE.BufferGeometry {
+/** A chance to pause after every piece: src/systems/soon.ts. */
+export function* makeCabin(
+  spec: VehicleSpec,
+): Generator<undefined, THREE.BufferGeometry> {
   const b = BUILD[spec.kind]!;
   const [sx, sy, sz] = spec.seat;
   const wide = (spec.half[1] - 0.13) * 2;
@@ -104,7 +107,9 @@ export function makeCabin(spec: VehicleSpec): THREE.BufferGeometry {
     [[0.46, 0.16, wide - 0.12], [bench + 0.08, sy - 0.1, 0], CLOTH, 0.05, 0.06],
     [[0.14, 0.56, wide - 0.12], [bench - 0.2, sy + 0.2, 0], CLOTH, 0.05, 0.22],
   );
-  const parts = pieces.map(([size, at, colour, round, tilt]) => {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const [size, at, colour, round, tilt] of pieces) {
+    yield;
     const g = new RoundedBoxGeometry(
       ...size,
       2,
@@ -112,8 +117,9 @@ export function makeCabin(spec: VehicleSpec): THREE.BufferGeometry {
     );
     if (tilt) g.rotateZ(tilt);
     g.translate(...at);
-    return tinted(g, colour);
-  });
+    parts.push(tinted(g, colour));
+  }
+  yield;
   const all = mergeGeometries(parts);
   parts.forEach((p) => p.dispose());
   return all;

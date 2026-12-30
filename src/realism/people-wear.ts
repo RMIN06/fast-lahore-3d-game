@@ -226,8 +226,14 @@ function addShades({ geometry, ranges }: Parts): Parts {
 
 // ---------------------------------------------------------------- which part is what
 
+/** Corners between two chances to pause; can be divided by 3. */
+const BIT = 768;
+
 /** Finds trousers, own glasses and the edges of cloth and scarf in every level, and adds the sunglasses. */
-export function markWear({ geometry, ranges }: Parts): Parts {
+export function* markWear({
+  geometry,
+  ranges,
+}: Parts): Generator<undefined, Parts> {
   const at = geometry.getAttribute('position').array;
   const mask = geometry.getAttribute('mask').array;
   const index = geometry.getIndex()!.array;
@@ -248,6 +254,7 @@ export function markWear({ geometry, ranges }: Parts): Parts {
     const same = new Map<string, number>();
     const root = new Map<number, number>();
     for (let i = start; i < start + count; i += 1) {
+      if (i % BIT === 0) yield;
       const v = index[i]!;
       if (root.has(v)) continue;
       const key = `${[0, 1, 2].map((k) => Math.round(at[v * 3 + k]! * 5000)).join()},${mask[v * 4]},${mask[v * 4 + 2]}`;
@@ -263,7 +270,8 @@ export function markWear({ geometry, ranges }: Parts): Parts {
       return r;
     };
     const edges = new Map<string, [number, number]>();
-    for (let i = start; i < start + count; i += 3)
+    for (let i = start; i < start + count; i += 3) {
+      if (i % BIT === 0) yield;
       for (let k = 0; k < 3; k += 1) {
         const a = index[i + k]!,
           b = index[i + ((k + 1) % 3)]!;
@@ -274,6 +282,8 @@ export function markWear({ geometry, ranges }: Parts): Parts {
         if (edges.has(key)) edges.delete(key);
         else edges.set(key, [p, q]);
       }
+    }
+    yield;
     const pieces = new Map<number, { lo: number; hi: number; all: number[] }>();
     for (const v of root.keys()) {
       const r = find(v);
@@ -290,6 +300,7 @@ export function markWear({ geometry, ranges }: Parts): Parts {
       rims.get(r)!.add(p).add(q);
     }
     for (const [r, { lo, hi, all }] of pieces) {
+      yield;
       const skin = mask[r * 4 + 1]! > 128;
       const tinted = mask[r * 4 + 2]! > 128;
       if (skin) continue;
@@ -316,7 +327,9 @@ export function markWear({ geometry, ranges }: Parts): Parts {
           up = at[e * 3 + 1]! - lo;
         return up < 0.1 || (x > 0.12 && up < 0.45) || x > far * 0.75;
       });
+      let n = 0;
       for (const v of all) {
+        if ((n += 1) % 64 === 0) yield;
         let near = BORDER * BORDER;
         for (const e of rim) {
           const x = at[v * 3]! - at[e * 3]!,

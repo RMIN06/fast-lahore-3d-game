@@ -1185,7 +1185,8 @@ The owner chose from three concepts: the first picture and the loading of A, the
 
 - **Fine steps inside each step** (`SHARES` in `src/systems/quality.ts`): when the picture comes later than 60 times a second, Automatic first draws fewer pixels (90, 80, 72 %) and only then takes a step down. If fewer pixels bring less than 4 %, the processor is the limit and the full resolution comes back. After 20 calm seconds more pixels are tried; each failed try doubles the wait (at most 320 s).
 - **The mean counts, not only the middle picture:** a screen shows a picture of 20 ms after 16.7 or after 33.3 ms, and the middle of those still says 16.7.
+- **Small chips (Iris, UHD, Vega) never try the film pass** (`bestStep`): a try built a second version of every shader, and the pass stayed on for the rest of the visit, also at lower steps. On other chips a try that failed is taken back.
 - **A better step that is late in its first 20 seconds is given back** instead of being drawn with fewer pixels.
 - **Matches** do not go below 72 % of the screen's pixels in each direction. A sharpness chosen by the player and the fixed choices are never touched.
 - **The new size is set before the picture is drawn** (`QualityDriver.tsx`), or the canvas is empty for one picture.
-- **Halls and prayers** are worked out in pieces of a few milliseconds before they are seen (`rooms-view.ts`, `src/systems/soon.ts`). A hall that is not finished keeps its dark door glass; closer than 10 m it is finished at once.
+- **Halls, prayers, bodies and cars** are worked out in pieces of a few milliseconds while the game runs (`rooms-view.ts`, `src/systems/soon.ts`). A hall that is not finished keeps its dark door glass; closer than 10 m it is finished at once.

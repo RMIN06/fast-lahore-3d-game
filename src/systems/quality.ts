@@ -290,7 +290,7 @@ export class QualityGovernor {
   private sinceFail = 0;
   private slowWindows = 0;
   private lateWindows = 0;
-  /** Since the last step or share (ms). */
+  /** Since the last step (ms). */
   private since = 0;
   /** Picture time and share before pixels were taken away, until it is known what that brought. */
   private before: { time: number; share: number } | undefined;
@@ -468,6 +468,7 @@ export class QualityGovernor {
     this.share = 0;
     this.sharpTry = -1;
     this.before = undefined;
+    this.since = 0;
     this.quiet();
     return this.step;
   }
@@ -478,7 +479,6 @@ export class QualityGovernor {
     this.shareCalm = 0;
     this.slowWindows = 0;
     this.lateWindows = 0;
-    this.since = 0;
     this.settle = SETTLE_MS;
   }
 }

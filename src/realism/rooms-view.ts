@@ -189,10 +189,7 @@ export class BlockView {
     // Begun already: only the rest is left.
     const begun = this.ahead?.floor === floor ? this.ahead.work : undefined;
     if (begun) this.ahead = undefined;
-    this.show(
-      floor,
-      atOnce(begun ?? buildFloor(this.layout, floor, this.sheet)),
-    );
+    this.show(floor, atOnce(begun ?? this.work(floor)));
     this.buildMs = performance.now() - start;
   }
 
@@ -316,10 +313,16 @@ export class BlockView {
       if (floor && !this.floors.has(floor.floorId))
         this.ahead = {
           floor,
-          work: buildFloor(this.layout, floor, this.sheet),
+          work: this.work(floor),
         };
     }
     if (this.ahead) this.buildSome(this.ahead.floor);
+  }
+
+  /** The first floor of a block draws the signs as well. */
+  private *work(floor: FloorLayout): Generator<unknown, FloorModel> {
+    yield* this.sheet.drawing;
+    return yield* buildFloor(this.layout, floor, this.sheet);
   }
 
   private floor(id: string): FloorLayout {
@@ -330,7 +333,7 @@ export class BlockView {
   private buildSome(wanted: FloorLayout): void {
     this.ahead ??= {
       floor: wanted,
-      work: buildFloor(this.layout, wanted, this.sheet),
+      work: this.work(wanted),
     };
     const { floor, work } = this.ahead,
       end = performance.now() + SLICE;

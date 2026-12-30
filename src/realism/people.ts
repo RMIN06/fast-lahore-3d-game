@@ -46,7 +46,9 @@ import type { Act, HeldSpec } from './acts';
 import { fitClip } from './people-fit';
 import { onLap } from './people-lap';
 import { prayerWork } from './people-prayer';
-import { Soon, soon } from '../systems/soon';
+import { atOnce } from '../systems/slices';
+import { beside, Soon, soon } from '../systems/soon';
+import { curtainOpen } from '../state/curtain';
 import { ArmReach, TABLE_TOP } from './people-reach';
 import { SEAT, SeatFit } from './people-seat';
 import { parseSocks, withoutShoes } from './people-socks';
@@ -183,7 +185,7 @@ const files = {
       await loadFile(`world/people/${id}.glb`),
       '',
     );
-    return covered(id, readPerson(scene, clips));
+    return covered(id, await readPerson(scene, clips));
   },
   socks: async (clips: ClipSet): Promise<SockSet> =>
     parseSocks(await loadFile('world/people/socks.glb'), clips.skeleton.names),
@@ -235,7 +237,10 @@ export function loadPerson(id: PersonId): Promise<PersonAsset> {
 }
 
 /** Merge the three levels into one geometry and read the joints. */
-function readPerson(scene: Object3D, clips: ClipSet): PersonAsset {
+async function readPerson(
+  scene: Object3D,
+  clips: ClipSet,
+): Promise<PersonAsset> {
   scene.updateMatrixWorld(true);
   const meshes: SkinnedMesh[] = [];
   scene.traverse((o) => {
@@ -251,9 +256,12 @@ function readPerson(scene: Object3D, clips: ClipSet): PersonAsset {
     if (i >= 0) bone.getWorldPosition(at).toArray(joints, i * 3);
     return i;
   });
-  const { geometry, ranges } = mergeLevels(
-    meshes.map((m) => m.geometry),
-    order,
+  const { geometry, ranges } = await beside(
+    merging(
+      meshes.map((m) => m.geometry),
+      order,
+    ),
+    curtainOpen(),
   );
   const source = meshes[0]!.material as MeshStandardMaterial;
   meshes.forEach((m) => m.geometry.dispose());
@@ -267,10 +275,18 @@ function readPerson(scene: Object3D, clips: ClipSet): PersonAsset {
 }
 
 /** One geometry out of the levels; the vertex colour becomes the `mask` attribute. */
-export function mergeLevels(
+export const mergeLevels = (
   parts: readonly BufferGeometry[],
   order: readonly number[],
-): Pick<PersonAsset, 'geometry' | 'ranges'> {
+): Merged => atOnce(merging(parts, order));
+
+type Merged = Pick<PersonAsset, 'geometry' | 'ranges'>;
+
+/** The same in small pieces, for people who come in while the game runs. */
+function* merging(
+  parts: readonly BufferGeometry[],
+  order: readonly number[],
+): Generator<undefined, Merged> {
   const vertices = parts.reduce(
     (n, g) => n + g.getAttribute('position').count,
     0,
@@ -294,6 +310,7 @@ export function mergeLevels(
     const si = g.getAttribute('skinIndex');
     const sw = g.getAttribute('skinWeight');
     for (let i = 0; i < p.count; i += 1) {
+      if (i % 256 === 0) yield;
       const v = v0 + i;
       for (let k = 0; k < 3; k += 1) {
         position[v * 3 + k] = p.getComponent(i, k);
@@ -331,8 +348,11 @@ export function mergeLevels(
   geometry.setAttribute('skinIndex', new BufferAttribute(skinIndex, 4));
   geometry.setAttribute('skinWeight', new BufferAttribute(skinWeight, 4, true));
   geometry.setIndex(new BufferAttribute(index, 1));
+  yield;
   markScalp(geometry);
-  const worn = markWear({ geometry, ranges });
+  yield;
+  const worn = yield* markWear({ geometry, ranges });
+  yield;
   markCloth(worn.geometry);
   return worn;
 }

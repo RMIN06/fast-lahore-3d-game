@@ -46,6 +46,7 @@ import {
   withDoorLights,
 } from '../realism/wall-wash';
 import { coloursReady, loadDetails } from '../realism/pictures';
+import { heldSample } from '../realism/held';
 import { personSample } from '../realism/people';
 import {
   askAlone,
@@ -259,7 +260,7 @@ export function RealWorld({ visible }: { visible: boolean }) {
     const aniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
     // The driver builds the shaders of rooms, people and walls while the campus is on its way.
     const samples = { rooms: roomSamples(aniso), person: personSample() };
-    samples.rooms.add(shellSample());
+    samples.rooms.add(shellSample(), heldSample());
     for (const sample of [...Object.values(samples), worldSample(aniso), scene])
       void ask(sample).catch(() => undefined);
     // Pictures of what has come go to the graphics chip while the rest is on its way.

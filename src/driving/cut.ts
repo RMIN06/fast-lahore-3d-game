@@ -191,10 +191,10 @@ export function finer(g: THREE.BufferGeometry, longest = FINE): void {
 }
 
 /** Takes the model apart. The pieces keep their places; the source is used up. */
-export function takeApart(
+export function* takeApart(
   spec: VehicleSpec,
   source: THREE.BufferGeometry,
-): Map<Part, THREE.BufferGeometry> {
+): Generator<undefined, Map<Part, THREE.BufferGeometry>> {
   const position = source.getAttribute('position'),
     normal = source.getAttribute('normal'),
     color = source.getAttribute('color'),
@@ -204,6 +204,7 @@ export function takeApart(
   const lists = new Map<Part, number[]>();
   const face: Face = { x: 0, y: 0, z: 0, r: 0, g: 0, b: 0, metal: 0, nx: 0 };
   for (let i = 0; i < count; i += 3) {
+    if (i % 768 === 0) yield;
     const v = [0, 1, 2].map((k) => (index ? index.getX(i + k) : i + k));
     const mean = (
       a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute,
@@ -225,6 +226,7 @@ export function takeApart(
   const out = new Map<Part, THREE.BufferGeometry>();
   for (const [part, corners] of lists) {
     if (part === 'spare') continue;
+    yield;
     const g = new THREE.BufferGeometry();
     // Only the corners it needs.
     const place = new Map<number, number>();
@@ -253,6 +255,7 @@ export function takeApart(
       g.setAttribute(name, new THREE.BufferAttribute(data, size));
     }
     g.setIndex(mine);
+    yield;
     if (part === 'body' || part === 'door') finer(g);
     g.computeBoundingSphere();
     g.computeBoundingBox();

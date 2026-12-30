@@ -261,6 +261,18 @@ test('a better step that is late is given back, not drawn softer', () => {
   expect(g).toMatchObject({ step: 3, share: 0, ceiling: 4 });
 });
 
+test('a try for more pixels on a step that had proved itself never costs the step', () => {
+  const g = new QualityGovernor({ step: 2, ceiling: 4 });
+  // Up to 3 in the open, then under the trees, where only the lowest share is enough.
+  const { changes } = screen(
+    g,
+    (t) => ({ gpu: (s) => (s > 3 ? 40 : t < 40_000 ? 12 : 27), cpu: 8 }),
+    90,
+  );
+  expect(changes.filter((c) => c.t > 40).every((c) => c.step === 3)).toBe(true);
+  expect(changes.filter((c) => c.t > 40).length).toBeGreaterThan(2);
+});
+
 test('a screen of 120 Hz does not cost pixels', () => {
   const g = new QualityGovernor({ step: 3, ceiling: 4 });
   const { changes } = screen(g, () => ({ gpu: () => 14, cpu: 6 }), 60, 120);

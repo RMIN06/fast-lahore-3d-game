@@ -15,6 +15,8 @@ import type { PictureId } from './rooms-style';
  */
 export interface SignSheet {
   texture: THREE.CanvasTexture;
+  /** Draws the signs one after the other; until then the sheet is plain. */
+  drawing: Generator<undefined, void>;
   places: Map<string, Rect>;
   dispose: () => void;
 }
@@ -109,6 +111,7 @@ export function signSheet(layout: InteriorLayout): SignSheet {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   const places = new Map<string, Rect>();
+  const jobs: (() => void)[] = [];
   const place = (
     id: string,
     x: number,
@@ -124,13 +127,15 @@ export function signSheet(layout: InteriorLayout): SignSheet {
       v0: 1 - (y + h - 1) / height,
       v1: 1 - (y + 1) / height,
     });
-    g.save();
-    g.beginPath();
-    g.rect(x, y, w, h);
-    g.clip();
-    g.translate(x, y);
-    draw();
-    g.restore();
+    jobs.push(() => {
+      g.save();
+      g.beginPath();
+      g.rect(x, y, w, h);
+      g.clip();
+      g.translate(x, y);
+      draw();
+      g.restore();
+    });
   };
   /** Text that shrinks until it fits. */
   const write = (
@@ -308,7 +313,13 @@ export function signSheet(layout: InteriorLayout): SignSheet {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
-  return { texture, places, dispose: () => texture.dispose() };
+  const drawing = (function* () {
+    for (const draw of jobs) {
+      draw();
+      yield;
+    }
+  })();
+  return { texture, drawing, places, dispose: () => texture.dispose() };
 }
 
 /** Pixels per metre of each picture on the sheet. */

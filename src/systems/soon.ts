@@ -1,4 +1,4 @@
-import { atOnce } from './slices';
+import { atOnce, inSlices } from './slices';
 
 // Work that will be needed later in play (a prayer, a pose for a body): done a
 // little in every picture, so that it takes none of them long.
@@ -39,6 +39,33 @@ export class Soon<T> {
       } else if (performance.now() >= end) return false;
     }
     return true;
+  }
+}
+
+/** Longest piece of `beside` in one picture (ms). */
+const PIECE = 3;
+
+/**
+ * Runs work to its end beside the running game, one short piece in each picture.
+ * Behind the loading screen (`playing` is false) it goes as fast as other loading.
+ */
+export async function beside<T>(
+  work: Generator<unknown, T>,
+  playing: boolean,
+): Promise<T> {
+  // A hidden page draws no pictures to wait for.
+  if (!playing || typeof document === 'undefined' || document.hidden)
+    return (await inSlices(work))!;
+  for (;;) {
+    const end = performance.now() + PIECE;
+    do {
+      const { done, value } = work.next();
+      if (done) return value;
+    } while (performance.now() < end);
+    await new Promise((next) => {
+      requestAnimationFrame(next);
+      setTimeout(next, 100); // hidden meanwhile
+    });
   }
 }
 

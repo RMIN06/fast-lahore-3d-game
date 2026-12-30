@@ -12,6 +12,7 @@ import type { Dent, Glass, Panes } from './damage';
 import type { Motion } from './motion';
 import type { VehicleSpec } from './specs';
 import { SPECS } from './specs';
+import { beside } from '../systems/soon';
 
 /** Which of the two lamps. */
 export type Side = 'none' | 'right' | 'left' | 'both';
@@ -222,7 +223,6 @@ function lined(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
 
 /** Parts of one kind, shared by all cars of it. */
 class Kit {
-  readonly cabin: THREE.BufferGeometry;
   readonly steering: THREE.BufferGeometry;
   readonly inside = catchesDash(
     new THREE.MeshStandardMaterial({
@@ -252,8 +252,8 @@ class Kit {
     readonly spec: VehicleSpec,
     readonly parts: Map<Part, THREE.BufferGeometry>,
     readonly paint: THREE.MeshStandardMaterial,
+    readonly cabin: THREE.BufferGeometry,
   ) {
-    this.cabin = makeCabin(spec);
     this.steering = makeSteering(wheelPlace(spec).r);
   }
   skin(part: Part, most: number): Skin {
@@ -690,14 +690,15 @@ export class Garage {
   private kit(kind: VehicleKind): Promise<Kit> {
     let kit = this.kits.get(kind);
     if (!kit) {
-      kit = loadVehicle(kind).then(
-        ({ geometry, material }) =>
-          new Kit(
-            SPECS[kind],
-            takeApart(SPECS[kind], geometry),
-            lined(material),
-          ),
-      );
+      kit = loadVehicle(kind).then(async ({ geometry, material }) => {
+        const spec = SPECS[kind];
+        return new Kit(
+          spec,
+          await beside(takeApart(spec, geometry), true),
+          lined(material),
+          await beside(makeCabin(spec), true),
+        );
+      });
       kit.catch(() => this.kits.delete(kind));
       this.kits.set(kind, kit);
     }

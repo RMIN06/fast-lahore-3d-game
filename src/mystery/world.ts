@@ -109,6 +109,8 @@ export class MysteryWorld {
   private lanternZ = 0;
   private sky = 0;
   private sweepIn = 0;
+  /** Something was built in this sweep. */
+  private built = false;
   /** Places still to be worked out: one per frame, so that nothing is felt. */
   private readonly unknown: At[] = [
     ...ITEMS.map((i) => i.at),
@@ -165,6 +167,12 @@ export class MysteryWorld {
   private keep(id: string, at: At, build: () => Thing, seen: Set<string>) {
     seen.add(id);
     if (this.things.has(id)) return;
+    // One thing in each picture; the others follow in the next ones.
+    if (this.built) {
+      this.sweepIn = 0;
+      return;
+    }
+    this.built = true;
     const spot = spotAt(at),
       thing = build();
     thing.group.position.set(...spot.position);
@@ -213,6 +221,7 @@ export class MysteryWorld {
 
   private sweep(x: number, y: number, z: number) {
     if (!this.open) return;
+    this.built = false;
     const s = useMysteryStore.getState();
     const targets: Interactable[] = [];
     const things = new Set<string>(),
@@ -294,8 +303,8 @@ export class MysteryWorld {
       const id = `table:${f.id}`;
       if (!inReach(id, f.at)) continue;
       this.keep(id, f.at, buildEmptyTable, things);
-      const shown = this.things.get(id)!;
-      shown.clear ??= solidTable(shown.spot);
+      const shown = this.things.get(id);
+      if (shown) shown.clear ??= solidTable(shown.spot);
     }
     // The open case.
     const c = CASES.find((k) => k.id === s.caseId);
