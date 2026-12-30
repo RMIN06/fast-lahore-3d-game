@@ -263,6 +263,7 @@ export class Bodies {
     const bat = shop.bat(you ? 0x8c2a22 : 0x2a4a7a);
     const helmet = shop.helmet(0.104, cap);
     who.holdThing(bat);
+    who.figure.hat = helmet;
     who.wear(helmet, 'head', undefined, new Vector3(0, 0.062, -0.002));
     const kit = [bat, helmet, ...this.pads(who)];
     this.kit.set(who, kit);

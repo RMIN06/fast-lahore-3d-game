@@ -13,9 +13,10 @@ import {
   RGBAFormat,
   SkinnedMesh,
   SRGBColorSpace,
+  Vector2,
 } from 'three';
 import type { WebGLProgramParametersWithUniforms } from 'three';
-import { layFace, SHEET, SHEET_SIZE } from '../systems/own-face';
+import { bearded, layFace, SHEET, SHEET_SIZE } from '../systems/own-face';
 import type { Pixels } from '../systems/look-from-picture';
 import {
   depthsOf,
@@ -39,6 +40,10 @@ export interface OwnFace {
   shape: DataTexture;
   /** The hair of the picture; nothing: the figure keeps its own. */
   hair?: { geometry: BufferGeometry; map: DataTexture } | undefined;
+  /** Skin where the body has a beard and the picture has none; nothing: the beard stays. */
+  shaven?: Color | undefined;
+  /** Lower edge of the cap of this body, in front and behind (m); hair stays under it. */
+  brim?: Vector2 | undefined;
   /** Height of the eyes of this body at rest (m). */
   eyes: number;
 }
@@ -101,6 +106,32 @@ function skullOf({ geometry, ranges }: Body, eyes: number) {
 }
 type Body = Pick<PersonAsset, 'geometry' | 'ranges'>;
 
+/** Roughness of a cap in the mask (art/people.py). */
+const CAP = 0.88;
+/** Lower edge of the cap a body wears, if it wears one. */
+function brimOf({ geometry, ranges }: Body, eyes: number): Vector2 | undefined {
+  const p = geometry.getAttribute('position'),
+    mask = geometry.getAttribute('mask'),
+    from = geometry.getIndex()!.array,
+    [near] = ranges;
+  let [front, back, n] = [Infinity, Infinity, 0];
+  for (let k = near!.start; k < near!.start + near!.count; k += 1) {
+    const v = from[k]!;
+    if (
+      Math.abs(mask.getX(v) - CAP) > 0.006 ||
+      mask.getY(v) > 0.01 ||
+      p.getY(v) < eyes + 0.02
+    )
+      continue;
+    n += 1;
+    if (p.getZ(v) < -0.06) front = Math.min(front, p.getY(v));
+    if (p.getZ(v) > 0.02) back = Math.min(back, p.getY(v));
+  }
+  return n > 60 && front < Infinity && back < Infinity
+    ? new Vector2(front, back)
+    : undefined;
+}
+
 export function makeFace(
   person: PersonId,
   { triangles, people }: FacePoints,
@@ -148,7 +179,15 @@ export function makeFace(
     SHEET_SIZE,
     SHEET_SIZE,
   );
-  const face: OwnFace = { sheet, shape, eyes: head.eyes };
+  const face: OwnFace = {
+    sheet,
+    shape,
+    eyes: head.eyes,
+    brim: brimOf(body, head.eyes),
+    shaven: bearded(sheet.image.data as Uint8Array, head.points, tone)
+      ? undefined
+      : new Color(tone),
+  };
   if (!hair) return face;
   const n = hair.position.length / 3,
     p = hair.position;
@@ -182,6 +221,8 @@ export function freeFace(face: OwnFace | undefined): void {
   face?.hair?.map.dispose();
 }
 
+/** Lower edge of a helmet above the eyes (m). */
+const HELMET = 0.02;
 /** Black, as most hair here is, when nobody chose a colour. */
 const PLAIN_HAIR = '#1b1512';
 /** The sheet has the middle of the strands at this light (sRGB 0.4). */
@@ -191,8 +232,13 @@ export type HairMesh = SkinnedMesh<BufferGeometry, MeshStandardMaterial>;
 export function hairMesh(
   own: OwnFace,
   body: SkinnedMesh,
+  /** Whether a helmet is on: its hair is under it. */
+  helmet?: () => boolean,
 ): HairMesh | undefined {
   if (!own.hair) return undefined;
+  const none = new Vector2(9, 9),
+    under = new Vector2(1, 1).multiplyScalar(own.eyes + HELMET),
+    brim = { value: own.brim ?? none };
   const mesh = new SkinnedMesh(
     own.hair.geometry,
     new MeshStandardMaterial({
@@ -204,6 +250,30 @@ export function hairMesh(
       envMapIntensity: 0.8,
     }),
   );
+  mesh.material.onBeforeCompile = (s) => {
+    s.uniforms.ownBrim = brim;
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vRest;')
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvRest = position.yz;',
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec2 vRest; uniform vec2 ownBrim;',
+      )
+      .replace(
+        '#include <map_fragment>',
+        `if (vRest.x > mix(ownBrim.x, ownBrim.y, smoothstep(-0.1, 0.06, vRest.y)) + 0.003) discard;
+        #include <map_fragment>`,
+      );
+  };
+  mesh.material.customProgramCacheKey = () => 'own-hair';
+  if (helmet)
+    mesh.onBeforeRender = () => {
+      brim.value = helmet() ? under : (own.brim ?? none);
+    };
   mesh.name = 'own-hair';
   mesh.bindMode = body.bindMode;
   mesh.bind(body.skeleton, body.bindMatrix);
@@ -227,11 +297,13 @@ const EYE = '0.0784',
 /** Adds the face to the shader of people.ts, behind all colours of skin and hair. */
 export function putFace(
   s: WebGLProgramParametersWithUniforms,
-  { sheet, shape, eyes, hair }: OwnFace,
+  { sheet, shape, eyes, hair, shaven }: OwnFace,
 ): void {
   s.uniforms.ownFace = { value: sheet };
   s.uniforms.ownShape = { value: shape };
   s.uniforms.ownEyes = { value: eyes };
+  s.uniforms.ownSkin = { value: shaven ?? new Color(0) };
+  s.uniforms.ownShaven = { value: shaven ? 1 : 0 };
   s.vertexShader = s.vertexShader
     .replace(
       '#include <common>',
@@ -253,12 +325,17 @@ export function putFace(
     .replace(
       '#include <common>',
       `#include <common>
-      varying float vAhead; uniform sampler2D ownFace; uniform float ownEyes;`,
+      varying float vAhead; uniform sampler2D ownFace; uniform float ownEyes, ownShaven; uniform vec3 ownSkin;`,
     )
     .replace(
       'float roughnessFactor = vMask.r;',
       `float roughnessFactor = vMask.r;
       ${hair ? `if (abs(vMask.r - ${HAIR}) < 0.012 && vMask.g < 0.01 && vMask.b < 0.01 && vMask.a < 0.1) discard;` : ''}
+      // A beard the body has and the picture has not.
+      if (vMask.g > 0.3 && vStand.z < 0.03 && vStand.y > ownEyes - 0.2 && vStand.y < ownEyes + 0.02) {
+        float lit = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) / max(dot(ownSkin, vec3(0.3, 0.59, 0.11)), 0.001);
+        diffuseColor.rgb = mix(diffuseColor.rgb, ownSkin, ownShaven * (1.0 - smoothstep(0.55, 0.9, lit)));
+      }
       if (vStand.z < -0.03 && vStand.y > ownEyes - ${SHEET.down.toFixed(3)} && vStand.y < ownEyes + ${SHEET.up.toFixed(3)}) {
         vec2 at = vec2(0.5 - vStand.x / ${(2 * SHEET.side).toFixed(3)}, (vStand.y - ownEyes + ${SHEET.down.toFixed(3)}) / ${(SHEET.up + SHEET.down).toFixed(3)});
         vec4 own = texture2D(ownFace, at);

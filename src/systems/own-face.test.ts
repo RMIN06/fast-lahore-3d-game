@@ -3,6 +3,7 @@ import faces from '../realism/face-points.json';
 import { PEOPLE } from '../realism/people';
 import type { Pixels } from './look-from-picture';
 import {
+  bearded,
   closed,
   FACE_POINTS,
   goodPoints,
@@ -92,11 +93,12 @@ describe('the sheet', () => {
       const [mx, my] = at(i);
       const sheet = lay(
         paint((x, y) =>
-          Math.hypot(x - mx, y - my) < 4 ? [20, 40, 220] : SKIN,
+          // Not blue: what the sky does to dark places is taken out.
+          Math.hypot(x - mx, y - my) < 4 ? [230, 30, 30] : SKIN,
         ),
       );
-      const [r, , b] = pixel(sheet, ...onHead(i));
-      expect(b! - r!).toBeGreaterThan(60);
+      const [r, g] = pixel(sheet, ...onHead(i));
+      expect(r! - g!).toBeGreaterThan(SKIN[0] - SKIN[1] + 60);
     }
   });
   test('ends softly inside the face', () => {
@@ -137,14 +139,43 @@ test('the points are kept in whole numbers, and only good ones come back', () =>
     setItem: (k: string, v: string) => void map.set(k, v),
     removeItem: (k: string) => void map.delete(k),
   };
-  expect(readFit(store)).toEqual({ faceOn: true, points: undefined });
-  keepFit(store, { faceOn: false, points: seen });
+  expect(readFit(store)).toEqual({ faceOn: true, found: undefined });
+  const depth = Array.from({ length: FACE_POINTS }, (_, i) => (i % 9) / 100);
+  const hair = {
+    width: 4,
+    height: 3,
+    data: Uint8Array.from({ length: 12 }, (_, i) => i * 20),
+  };
+  keepFit(store, { faceOn: false, found: { points: seen, depth, hair } });
   const back = readFit(store);
   expect(back.faceOn).toBe(false);
-  back.points!.forEach((v, i) => expect(v).toBeCloseTo(seen[i]!, 3));
+  back.found!.points.forEach((v, i) => expect(v).toBeCloseTo(seen[i]!, 3));
+  back.found!.depth.forEach((v, i) => expect(v).toBeCloseTo(depth[i]!, 3));
+  expect(back.found!.hair).toEqual(hair);
   for (const bad of ['{', 'null', '{"points":[1,2]}', '{"points":"x"}']) {
     map.set([...map.keys()][0]!, bad);
-    expect(readFit(store).points).toBeUndefined();
+    expect(readFit(store).found).toBeUndefined();
   }
   expect(goodPoints(seen.map(() => 0.5))).toBe(false);
+});
+
+test('a beard of the body stays only when the picture has one, too', () => {
+  const [, mouth] = at(61),
+    [, chin] = at(152);
+  const jaw = (colour: readonly number[]) =>
+    bearded(
+      layFace(
+        paint((_, y) => (y > mouth - 14 && y < chin + 20 ? colour : SKIN)),
+        seen,
+        head,
+        faces.triangles,
+        '#c89678',
+        SIZE,
+      ),
+      head,
+      '#c89678',
+      SIZE,
+    );
+  expect(jaw(SKIN)).toBe(false);
+  expect(jaw([35, 26, 22])).toBe(true);
 });

@@ -1114,6 +1114,7 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **A slow line** is tested with two real pages and 150 ms between them (`tests/multiplayer-far.spec.ts`): your own step, shot, bat and run may not wait for the line, and nobody may jump.
 - **Left out:** changing the team during a match. It is possible on the start screen.
 - New messages are new kinds, never new fields of old ones: older pages leave them out.
+
 ## 30 December 2026: clothes that move a little, and joins between movements
 
 - **Hems swing** (`src/realism/people-cloth.ts`): the free part of a kameez or an apron below the waist, and the loose legs of a shalwar below that hem. They trail behind the legs, swing on after a stop, open a little in a turn and stir in the wind. This replaces "clothes do not swing by themselves" from before.
@@ -1150,6 +1151,7 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Names over heads** fade from 28 to 50 m and step back closer than 3 m, so that they do not cover a face.
 - **Lobby:** the sign "looks for players" (docs/LOBBY.md). Its protocol grew without a new number, because it has never been online. Invitations are now remembered in the connection: before, an answer that came after the server had slept was lost.
 - **The address `/`** of both servers answers 200, so that the browser log shows no error. For the rooms this counts from the next deployment; until then the old one works as before.
+
 ## Light, air and nights, second round — 2026-12-30
 
 - **The moon is not where the real one stands.** It crosses the north, because the real one is behind the fronts of the campus all night. Its light, the light from all sides and the exposure are chosen so that brick, paths and faces can be read; the sky itself is as dark as before.
@@ -1167,6 +1169,7 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Shadows of what stands still are kept** (`still-shadows.ts`) in a picture of their own. It is drawn anew when the shadow box moves on, the sun has turned, something was moved, and every 1.5 seconds; people and driven vehicles are drawn on top each time. Its parts wait for a picture in which shadows are due anyway, or walking had shadows in nearly every picture.
 - **No long picture:** the shader of the sky's reflection is kept instead of being built anew every 12 minutes of the day, and the place of the group photo is looked for in small pieces.
 - **In the evening two of three cars drive home** (`data/details/evening.json`, `src/driving/evening.ts`): each has its own hour between 16:40 and 20:30 and is back between 7:00 and 8:20, the same for everybody. How many and when is a guess after the photos of evenings. A car goes while the player looks elsewhere. Motorbikes, cars that were driven or pushed, and those of a hiding place stay; during a game nothing changes.
+
 ## The other games in a room, as good as alone (30 December 2026)
 
 - **Bomb F Block has its guard with friends, too** (`src/multiplayer/games/bomb-seeker.ts`). There is one for all, led by the page of the match's host; he comes at the gate after the first box. Every page says itself when it stands in his light (`thief`), so nobody is caught by a picture that is 150 ms old. He runs after one, and the others are free meanwhile: luring him away is part of the game.
@@ -1190,6 +1193,7 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Matches** do not go below 72 % of the screen's pixels in each direction. A sharpness chosen by the player and the fixed choices are never touched.
 - **The new size is set before the picture is drawn** (`QualityDriver.tsx`), or the canvas is empty for one picture.
 - **Halls, prayers, bodies and cars** are worked out in pieces of a few milliseconds while the game runs (`rooms-view.ts`, `src/systems/soon.ts`). A hall that is not finished keeps its dark door glass; closer than 10 m it is finished at once.
+
 ### Repairs from the complete tests (30 December 2026)
 
 - **The things of a small game stay out of the picture behind its start card until the driver has their shaders** (`MiniGameHost.tsx`). Built at first sight they stopped the card and its tutorial for seconds. Whoever starts sooner sees them at once.
@@ -1231,3 +1235,12 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Friends do not see the face yet,** only the colours. That needs a place that keeps pictures; the owner wants to talk about a database with the second developer.
 - The kept picture is now 618 by 768 points, a smaller one from before still works. A box under the card takes the face off again.
 - A picture from the side or with sunglasses gives a worse face; the card asks for one from the front.
+
+## Head and hair of the picture, too (30 December 2026)
+
+- **Owner's order:** the face was not alike enough, and the hair has to match as well. The picture was only painted on a head that is the same for everybody.
+- **The head is shaped after the picture** (`src/systems/own-head.ts`). The finder also says how deep each point lies. The photographed head is turned and sized until it fits the head of the body; what is left over is the difference between the two people, and the head is moved by 70 percent of it, at most 2 cm. Jaw, nose, brow and length of the face come from there. The back of the head stays: no picture shows it.
+- **Hair:** a second model of MediaPipe (`hair_segmenter`, 0.8 MB, loaded only with a picture) says where hair is. Outline, hairline and strands come from the picture. **Sides and back are a guess,** an ordinary short cut, because a picture from the front does not show them. The ready-made hair of the body is not drawn then. Women stay covered: no hair is looked for.
+- A beard of the body goes when the picture has none. Under a cap or a helmet no hair is seen.
+- **Light:** the haze of a selfie, a tint of the sky and the shadow on one side are taken out, so that the light of the game is the only one. The card has a softer lamp on the player.
+- Points, depth and the outline of the hair are kept in this browser beside the picture. A picture from before is looked at once more. Nothing of it is sent.

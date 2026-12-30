@@ -131,7 +131,7 @@ export function licencesText(): string {
     chapter(
       `${about('@mediapipe/tasks-vision').name} ${about('@mediapipe/tasks-vision').version} (Apache-2.0)`,
       'The text of the Apache License 2.0 is the one above, under the Draco decoder.',
-      'The MediaPipe face finder and its model face_landmarker. Copyright The MediaPipe Authors, https://github.com/google-ai-edge/mediapipe. Both are unchanged. They are loaded only when a player adds a picture.',
+      'The MediaPipe face finder with its models face_landmarker and hair_segmenter. Copyright The MediaPipe Authors, https://github.com/google-ai-edge/mediapipe. All are unchanged. They are loaded only when a player adds a picture.',
     ),
     chapter(
       'Recorded sounds (CC BY 4.0, CC BY 3.0 and CC0 1.0)',

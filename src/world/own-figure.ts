@@ -72,7 +72,7 @@ async function faceFor(person: PersonId, tone: string) {
 }
 
 /** How many figures wear it now, for the tests. */
-export const faces = { worn: 0 };
+export const faces = { worn: 0, hair: false };
 
 /** Puts the own face on this figure and follows every change of the picture, until the answer is called. */
 export function wearOwnFace(
@@ -94,6 +94,7 @@ export function wearOwnFace(
         if (!live || mine !== turn) return;
         figure.face(face);
         count(!!face);
+        faces.hair = !!face?.hair;
       },
       () => undefined, // a picture that cannot be opened: the figure keeps its own face
     );

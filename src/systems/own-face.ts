@@ -293,6 +293,45 @@ export function layFace(
   return out;
 }
 
+/** Points along the jaw below the ears, and the corners of the mouth on the same side. */
+const JAWS = [
+  [172, 61],
+  [136, 61],
+  [150, 61],
+  [397, 291],
+  [365, 291],
+  [379, 291],
+] as const;
+/** Whether the face on this sheet has a beard along the jaw. */
+export function bearded(
+  sheet: Uint8Array,
+  onHead: readonly number[],
+  tone: string,
+  size = SHEET_SIZE,
+): boolean {
+  const light = (r: number, g: number, b: number) =>
+    linear(r) * 0.3 + linear(g) * 0.59 + linear(b) * 0.11;
+  const [r, g, b] = toRgb(tone);
+  const skin = light(r!, g!, b!);
+  let dark = 0;
+  for (const [jaw, mouth] of JAWS) {
+    const at = (a: number) =>
+      onHead[jaw * 2 + a]! * 0.82 + onHead[mouth * 2 + a]! * 0.18;
+    const x = Math.round(((at(0) / SHEET.side + 1) / 2) * size),
+      y = Math.round(((at(1) + SHEET.down) / (SHEET.up + SHEET.down)) * size);
+    let [sum, n] = [0, 0];
+    for (let dy = -3; dy <= 3; dy += 1)
+      for (let dx = -3; dx <= 3; dx += 1) {
+        const i =
+          (clamp(y + dy, 0, size - 1) * size + clamp(x + dx, 0, size - 1)) * 4;
+        sum += light(sheet[i]! / 255, sheet[i + 1]! / 255, sheet[i + 2]! / 255);
+        n += 1;
+      }
+    if (sum / n < skin * 0.45) dark += 1;
+  }
+  return dark >= 4;
+}
+
 /** Lamp and sun of the picture go: the light on the figure is that of the game. */
 const EVEN = 0.8,
   CELLS = 32;
@@ -314,7 +353,7 @@ function even(out: Uint8Array, size: number, want: readonly number[]): void {
       );
       // Brows, eyes, a beard and hair are dark by themselves.
       // Under the mouth it is mostly the shade of the chin.
-      const low = y < size * 0.4 ? 0.2 : 0.4;
+      const low = y < size * 0.4 ? 0.12 : 0.4;
       if (l < goal * low || l > goal * 2.6) continue;
       const c = cell(y) * CELLS + cell(x);
       sum[c]! += l;
@@ -332,7 +371,7 @@ function even(out: Uint8Array, size: number, want: readonly number[]): void {
           s += g * sum[cy * CELLS + cx]!;
           w += g * n[cy * CELLS + cx]!;
         }
-      gain[y * CELLS + x] = clamp((goal / (s / w)) ** EVEN, 0.6, 2.1);
+      gain[y * CELLS + x] = clamp((goal / (s / w)) ** EVEN, 0.6, 2.8);
     }
   for (let y = 0; y < size; y += 1)
     for (let x = 0; x < size; x += 1) {
@@ -349,9 +388,20 @@ function even(out: Uint8Array, size: number, want: readonly number[]): void {
       const l = bright(c3[0]!, c3[1]!, c3[2]!);
       // The sky colours a picture, most of all where it is dark: brows and eyes are no blue.
       const plain = 0.85 - 0.55 * smooth(0.12, 0.7, l / goal);
+      // Light that is given back to the skin makes brows and eyes no paler; the shade
+      // under nose and lips goes.
+      const own = (l / goal) * g ** (1 / EVEN),
+        up = smooth(
+          -0.045,
+          -0.02,
+          ((y + 0.5) / size) * (SHEET.up + SHEET.down) - SHEET.down,
+        );
+      const full =
+        g ** (up * smooth(0.2, 0.65, own) + (1 - up) * smooth(0.02, 0.16, own));
       for (let k = 0; k < 3; k += 1)
         out[i + k] = clamp(
-          back((c3[k]! + ((want[k]! * l) / goal - c3[k]!) * plain) * g) * 255,
+          back((c3[k]! + ((want[k]! * l) / goal - c3[k]!) * plain) * full) *
+            255,
           0,
           255,
         );
