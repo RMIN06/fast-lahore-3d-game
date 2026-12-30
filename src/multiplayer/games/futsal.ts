@@ -1183,6 +1183,9 @@ export class SharedFutsal extends FutsalMatch {
       pitch.inside = inside as -1 | 0 | 1;
       return;
     }
+    // In the hands of a keeper it is where he stands on this screen (`caught`).
+    const by = this.men[e.h[3]] ?? (this.carried ? this.taker : undefined);
+    if (by && by === this.inHand) return;
     // Your own ball is right, as long as the leader does not have it elsewhere.
     const m = this.ballTrack.newest;
     if (!m || Math.hypot(m.x - ball.x, m.y - ball.y, m.z - ball.z) < JUMP)
