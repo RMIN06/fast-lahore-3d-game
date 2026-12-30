@@ -1,5 +1,6 @@
 import type { ActName } from '../realism/acts';
 import type { AnimState } from '../systems/character';
+import type { Seen } from './extra';
 
 // The few lines the walk, the people and the screen need to know about a fight.
 // No heavy imports: PlayerRig and Npcs load at the start, the fight comes later.
@@ -32,6 +33,10 @@ export interface OwnPart {
 
 export const fighting: {
   person?: ((id: string) => Bout | undefined) | undefined;
+  /** The same for the fight of a friend in the room (src/multiplayer/scene/harm.ts). */
+  guests?: ((id: string) => Bout | undefined) | undefined;
+  /** Who of the campus takes part in the fight of this player now. */
+  cast?: (() => readonly (Seen & { id: string })[]) | undefined;
   /** Undefined: walks and stands as always. */
   /** Without an `act` the body does it by itself (hit by the car of a friend). */
   own?: (Omit<OwnPart, 'act'> & { act?: ActName }) | undefined;

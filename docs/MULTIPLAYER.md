@@ -99,12 +99,18 @@ Only between friends in a private room, for those without a microphone (owner's 
 
 Cricket, futsal, badminton, table tennis, the free throws and the shootout, and Bomb F Block run the same match as for one player: the class for friends extends the one in `src/minigames/`, so what comes there later comes to friends too. What friends miss (28 December 2026):
 
-What the campus itself got later also stays on the own computer:
+- **Fighting a friend:** a blow never reaches a friend. The others see the fight with a man of the campus, but not the people who stop and look on.
+- **Best results:** what is played in a room is not noted (`docs/DECISIONS.md`, 30 December 2026).
+- **Coming in during a match** works in cricket and futsal only, and teams are chosen before the match.
 
-- **Vehicles:** a car that was pushed, dented or burnt, a fallen motorbike, flattened hedges and the broken glass of the buildings. A friend sees the car another one drives, always whole.
-- **Health:** the arc at the round map is your own. Friends do not see that somebody is hurt, has an accident or wakes up at the Medical Centre.
-- **Fights:** only with people of the campus, never with a friend. The others see neither the blows nor the man who fights, nor the guard.
-- **Round map:** it shows no friends.
+What friends see of each other on the campus since 30 December 2026:
+
+- **Round map:** a dot in the colour of each friend (`src/ui/minimap-friends.ts`), at the edge when he is farther away, pale when he is on another floor or away.
+- **Vehicles** (`scene/wrecks.ts`, `src/driving/sharing.ts`): dents, broken glass, smoke, fire and the blast; motorbikes and cars that were pushed; glass of buildings that breaks in a crash. The page of the driver says it (notes `car`, `stand`, `crash`, `home`), every other page shows it with its own code. Hedges need no word: each page lays them down under the vehicle it sees. Whoever comes later is told everything by the friend who has been there longest.
+- **Health** (`scene/harm.ts`): somebody who is hurt has a bar under his name and flinches; who is down lies on the ground until he wakes at the Medical Centre (note `well`).
+- **Fights** (`scene/harm.ts`): the blows, the man who fights and the guard (notes `act` and `bout`).
+
+A page from before that day leaves these notes out and shows everything whole, as it did.
 
 Seven more games for one are shared through the same hooks (`forFriends`, `fromFriend`): **book hunt** (one list, three more books for each friend, a wrong shelf costs all of them 5 s), **photo hunt** (one album, a photograph of 70 points or more counts for all), **chai rush** (one till and one goal; who leaves a friend hungry makes the others impatient), **bike repair** (one row of bikes), **parking puzzle** (one car park, everybody begins at another yard), **rain dash** (who is there keeps the office open 10 s longer) and **ghost race** (a ring before the jogger is 1 s less for all). Three stories are shared as well: **FYP demo** (one machine: a part is repaired once for all, a spark brings the judges sooner to everybody), **radio** (one audience hears the right buttons and the slips of all) and **rumours** (a wrong guess is crossed out for all, the right one begins to shimmer). Exam week, farewell and society week are still played side by side. The table shows what everybody did himself.
 
@@ -126,7 +132,7 @@ A game says its keys in `keys` or in `help`. The bar shows only words with a key
 
 Who only watches or waits stands beside the ground (`games/beside.ts`, `makeRoom` in `games/SharedGameHost.tsx`), on every page.
 
-Everybody who is online, with an open chat: `docs/LOBBY.md` (switched off).
+Everybody who is online, with an open chat: `docs/LOBBY.md` (online since 30 December 2026).
 
 ## Trying it on one computer
 

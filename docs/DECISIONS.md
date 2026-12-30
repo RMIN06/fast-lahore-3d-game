@@ -1195,3 +1195,11 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **The things of a small game stay out of the picture behind its start card until the driver has their shaders** (`MiniGameHost.tsx`). Built at first sight they stopped the card and its tutorial for seconds. Whoever starts sooner sees them at once.
 - **A film without a background gives its decoder back** when it leaves the page (`SeeThrough.tsx`).
 - The tests count no listeners that React puts on a picture or film, because they go with the element. "Ten games one after the other" proves it with what the browser still holds.
+
+## Friends see what happens to each other (30 December 2026)
+
+- **Every page tells only what it has caused itself.** Who drives says how his car is bent and what he has pushed; who fights says where the man stands. The others show it with the code they have already, and never tell it on. So nothing goes round in circles.
+- **The worse state wins** when two pages know different things about one car. A repair is said on its own (`home`).
+- **A burning car of a friend goes up when his page says so,** never where a player sits. When his word is lost, it burns out quietly after a few seconds more.
+- **No new kind of message for the server:** all of it goes as notes, so the rooms server stays as it is.
+- **Nobody can hit a friend.** That would be a new game and not a gap.

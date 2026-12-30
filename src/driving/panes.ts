@@ -569,6 +569,7 @@ class Panes {
     this.off = [
       driveEvents.onCrash((c) => this.crash(c)),
       driveEvents.onBlast((b) => this.blast(b)),
+      driveEvents.onSeen((c) => this.crash(c)),
     ];
   }
 

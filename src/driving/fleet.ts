@@ -62,7 +62,22 @@ export interface Awake extends Loose {
   nx: number;
   nz: number;
   by: string | undefined;
+  /** The page of a friend says where it goes, and nothing here moves it. */
+  led?: Led | undefined;
 }
+interface Led extends Pose {
+  lean: number;
+  /** Seconds until it is there. */
+  left: number;
+  /** It stays there. */
+  rests: boolean;
+}
+/** News of a sliding one come so often (s); it glides over the gap. */
+const GLIDES = 0.28;
+/** Further than this it is simply put there (m). */
+const LEAPS = 12;
+/** Without news for so long it stays where it is (s). */
+const UNLED = 3;
 /** Not more than these slide at once; the next one stands like a wall. */
 export const MOST = 6;
 
@@ -168,9 +183,16 @@ const boxAt = (
   hz: spec.half[1],
 });
 
+const same = (a: number, b: number) =>
+  Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 0.02;
+const leanOf = (at: Motion | Parked): number =>
+  'down' in at ? at.down : (at.lean ?? 0);
+
 export class Fleet implements LooseVehicles {
   readonly parked: Parked[] = [];
   readonly real: Vehicle[] = [];
+  /** Those friends drive; ride.ts of the rooms moves and draws them. */
+  readonly friends: Vehicle[] = [];
   private readonly owner = new Map<number, Parked[]>();
   readonly awake: Awake[] = [];
   /** Motorbikes that lie and rest. */
@@ -455,6 +477,52 @@ export class Fleet implements LooseVehicles {
     if (m.lies) this.low.push(a);
   }
 
+  /**
+   * The page of a friend says where this one is (`name`: its parking place).
+   * @returns false when too many slide just now: try again.
+   */
+  lead(name: string, to: Pose & { lean: number }, rests: boolean): boolean {
+    const real = this.real.find((v) => v.home === name);
+    // At the wheel of this player it goes where he drives.
+    if (real && real.motion === this.driven?.motion) return true;
+    const id = real?.id ?? name;
+    let a = this.awake.find((b) => b.id === id);
+    if (a && !a.led) return true;
+    const at =
+      real?.motion ?? this.parked.find((p) => p.id === name && !p.gone);
+    if (!at) return true;
+    const far = Math.hypot(to.x - at.x, to.z - at.z);
+    if (!a && far < 0.04 && same(to.yaw, at.yaw) && same(to.lean, leanOf(at)))
+      return true;
+    a ??= this.wake(id);
+    if (!a) return this.awake.length < MOST;
+    const { x, y, z, yaw, lean } = to;
+    a.led = { x, y, z, yaw, lean, left: far > LEAPS ? 0 : GLIDES, rests };
+    return true;
+  }
+  /** One that is led goes on; true when it is where it stays. */
+  glide(a: Awake, dt: number): boolean {
+    const { led, motion: m } = a;
+    if (!led || dt <= 0) return false;
+    const k = led.left <= dt ? 1 : dt / led.left;
+    led.left -= dt;
+    const dx = (led.x - m.x) * k,
+      dz = (led.z - m.z) * k;
+    m.x += dx;
+    m.y += (led.y - m.y) * k;
+    m.z += dz;
+    m.vx = dx / dt;
+    m.vz = dz / dt;
+    const turn = led.yaw - m.yaw;
+    m.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
+    m.lean += (led.lean - m.lean) * k;
+    if (k < 1) return false;
+    m.down = led.lean;
+    if (!led.rests && led.left > -UNLED) return false;
+    a.led = undefined;
+    return true;
+  }
+
   /** The picture of a parked one goes to where it slides now. */
   show(a: Awake): void {
     const { motion: m, parked: p } = a;
@@ -482,6 +550,8 @@ export class Fleet implements LooseVehicles {
     }
     const a = this.awake.find((b) => b.id === k.id);
     if (!a) return;
+    // From here on it is the push of this player.
+    a.led = undefined;
     a.motion.give(k.px, k.pz, jx, jz);
     const j = Math.hypot(jx, jz);
     if (v === this.driven?.motion) a.age = 0;

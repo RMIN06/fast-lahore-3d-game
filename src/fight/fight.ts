@@ -4,7 +4,7 @@ import type { ActName } from '../realism/acts';
 import { Opponent } from './brain';
 import { behindCorner, Guard, nearestGuard } from './guards';
 import type { Bout, OwnPart } from './hook';
-import type { Ring } from './mover';
+import type { Mover, Ring } from './mover';
 import { LOOKS, Onlooker } from './onlooker';
 import {
   BLOWS,
@@ -141,6 +141,14 @@ export class Fight {
   /** For `guard` of the health store: does this one go past the player? */
   dodges(h: Hurt): boolean {
     return (h.by === 'punch' || h.by === 'kick') && safeAt(this.jump?.t);
+  }
+
+  /** The man, the guard and those on their way home, for friends in a room. */
+  cast(): Mover[] {
+    const { opponent, guard } = this;
+    return [opponent, guard, ...this.leaving.values()].filter(
+      (m) => m !== undefined,
+    );
   }
 
   person(

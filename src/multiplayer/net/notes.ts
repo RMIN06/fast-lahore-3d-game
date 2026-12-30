@@ -53,6 +53,33 @@ export type Settings = z.infer<typeof settingsSchema>;
 
 /** No vehicle gives anybody more speed than this (m/s). */
 export const MOST_PUSH = 20;
+/** Vehicles in one note, at most. */
+export const MOST_CARS = 12;
+/** A parking place: the same on every computer. */
+const parking = z.string().regex(/^(yard|cellar):\d{1,4}$/);
+const metres = z.number().min(-2000).max(2000);
+/** Within a vehicle (m), or an angle (rad). */
+const small = z.number().min(-7).max(7);
+const FIGHT_ACTS = [
+  'fight.ready',
+  'fight.jab',
+  'fight.cross',
+  'fight.kick',
+  'fight.warn',
+  'fight.dodgeL',
+  'fight.dodgeR',
+  'fight.dodgeB',
+  'fight.hit',
+  'fight.stagger',
+  'fight.hands',
+  'fight.stepback',
+  'fight.down',
+  'fight.stop',
+] as const;
+export type FightAct = (typeof FIGHT_ACTS)[number];
+/** '': nothing any more. */
+const fightAct = z.enum([...FIGHT_ACTS, '']);
+const seconds = z.number().min(0).max(60);
 const id = z.number().int();
 export const noteSchema = z.discriminatedUnion('k', [
   /** From the leader or the host: the settings of this offer or match (the ids are the same). */
@@ -88,6 +115,81 @@ export const noteSchema = z.discriminatedUnion('k', [
   z.strictObject({ k: z.literal('join'), id }),
   z.strictObject({ k: z.literal('more'), id }),
   z.strictObject({ k: z.literal('next'), id }),
+  /**
+   * scene/wrecks.ts, new on 30 December 2026: vehicles that are bent, burn or are
+   * burnt out; those that were pushed (`r`: they rest there); one that is whole at
+   * its place again; and a crash of the one he drives.
+   */
+  z.strictObject({
+    k: z.literal('car'),
+    v: z
+      .array(
+        z.strictObject({
+          id: z.union([parking, z.literal('')]),
+          mine: z.boolean(),
+          damage: z.number().min(0).max(100),
+          dents: z
+            .array(z.tuple([small, small, z.number().min(0).max(1), small]))
+            .max(4),
+          panes: z.string().regex(/^[012]{4}$/),
+          state: z.union([
+            z.literal(0),
+            z.literal(1),
+            z.literal(2),
+            z.literal(3),
+          ]),
+          boom: z.boolean(),
+        }),
+      )
+      .max(MOST_CARS),
+  }),
+  z.strictObject({
+    k: z.literal('stand'),
+    v: z
+      .array(z.tuple([parking, metres, metres, metres, small, small]))
+      .max(MOST_CARS),
+    r: z.boolean(),
+  }),
+  /**
+   * scene/harm.ts, of the same day: his health; what his body does in a fight
+   * (seconds into it); and who of the campus fights with him: id, place, the way he
+   * looks, how he moves, his act.
+   */
+  z.strictObject({
+    k: z.literal('well'),
+    h: z.number().int().min(0).max(100),
+    down: z.boolean(),
+  }),
+  z.strictObject({ k: z.literal('act'), a: fightAct, t: seconds }),
+  z.strictObject({
+    k: z.literal('bout'),
+    v: z
+      .array(
+        z.tuple([
+          z.string().regex(/^[a-z0-9:_-]{1,64}$/i),
+          metres,
+          metres,
+          metres,
+          small,
+          z.enum(['idle', 'walk', 'run']),
+          fightAct,
+          seconds,
+        ]),
+      )
+      .max(4),
+  }),
+  z.strictObject({ k: z.literal('home'), id: parking }),
+  z.strictObject({
+    k: z.literal('crash'),
+    x: metres,
+    y: metres,
+    z: metres,
+    nx: z.number().min(-1.01).max(1.01),
+    nz: z.number().min(-1.01).max(1.01),
+    v: z.number().min(0).max(MOST_PUSH),
+    /** Into a wall: glass may break. */
+    w: z.boolean(),
+  }),
   /** He watches this match. */
   z.strictObject({ k: z.literal('view'), id }),
   /** An event of a match for those who watch it. */

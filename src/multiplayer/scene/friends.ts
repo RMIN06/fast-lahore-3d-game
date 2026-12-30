@@ -35,6 +35,9 @@ import { Sign } from './sign';
 import { colourOf } from '../ui/colours';
 import { knockedOf, Tosses } from './toss';
 import type { Body } from './toss';
+import { Harm } from './harm';
+import { Wrecks } from './wrecks';
+import type { FriendOnMap } from '../../ui/menus/map-friends';
 
 /** A ready phrase stays over the head this long (ms). */
 const PHRASE_MS = 6000;
@@ -108,6 +111,12 @@ export class Friends {
     () => this.body,
     (id) => this.list.find((f) => f.peer.id === id)?.track.delay,
   );
+  /** Bent and burning vehicles, and those that were pushed. */
+  private readonly wrecks = new Wrecks(
+    (id) => this.list.find((f) => f.peer.id === id)?.track.delay,
+  );
+  /** Who is hurt, and who fights. */
+  private readonly harm = new Harm(this.group);
   private readonly stops: (() => void)[];
 
   constructor(
@@ -138,6 +147,8 @@ export class Friends {
     const now = performance.now();
     this.tell(now);
     this.tosses.update(dt, camera);
+    this.wrecks.update();
+    this.harm.update(dt);
     const { peers, said, you } = useRoomStore.getState();
     const { seated, notify } = useTaskStore.getState();
     if (peers !== this.peers) this.sync(peers, now);
@@ -162,7 +173,9 @@ export class Friends {
       const flies = this.tosses.place(f.peer.id, dt, f.point);
       const line = said[f.peer.id];
       const age = line ? now - line.at : Infinity;
-      f.motion.act = line && actOf(line.phrase, age, this.farFrom(f));
+      f.motion.actTime = undefined;
+      if (inside || sitting || flies || !this.harm.pose(f.peer.id, f.motion))
+        f.motion.act = line && actOf(line.phrase, age, this.farFrom(f));
       this.lookRound(f, talker, age);
       this.move(f, dt, inside, flies);
       this.tosses.lift(f.peer.id, f.rig);
@@ -195,6 +208,8 @@ export class Friends {
         line && age < PHRASE_MS ? PHRASES[line.phrase] : undefined,
         this.speaking(f.peer.id),
         f.peer.away,
+        undefined,
+        this.harm.health(f.peer.id),
       );
       const { x, y, z } = f.point;
       if (f.rig.joint('head', joint))
@@ -237,6 +252,20 @@ export class Friends {
     }
   }
 
+  /** For the maps, twenty times a second: where everybody is. */
+  places(): readonly FriendOnMap[] {
+    return this.list
+      .filter((f) => f.known)
+      .map(({ peer, point }) => ({
+        id: peer.id,
+        name: peer.name,
+        colour: colourOf(peer.id),
+        at: [point.x, point.z],
+        y: point.y,
+        away: peer.away,
+      }));
+  }
+
   /** For tests: who is drawn where. */
   seen() {
     return this.list.map((f) => ({
@@ -255,6 +284,7 @@ export class Friends {
       boards:
         this.along?.k(f.peer.id) ??
         (this.rides instanceof Object ? this.rides.k(f.peer.id) : undefined),
+      act: f.motion.act,
       sign: f.sign.sprite.visible ? { ...f.sign.words } : undefined,
     }));
   }
@@ -262,6 +292,8 @@ export class Friends {
   dispose(): void {
     for (const stop of this.stops) stop();
     this.tosses.dispose();
+    this.wrecks.dispose();
+    this.harm.dispose();
     while (this.list.length) this.drop(this.list.length - 1);
     this.along?.dispose();
     if (this.rides instanceof Object) this.rides.dispose();

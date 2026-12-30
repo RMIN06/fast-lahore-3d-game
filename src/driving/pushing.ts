@@ -169,7 +169,8 @@ export const pushing: MakePart = (d) => {
     }
     const pieces = Math.max(1, Math.ceil(dt * 60 - 0.01));
     for (let i = 0; i < pieces; i += 1)
-      for (const { motion: m } of fleet.awake) {
+      for (const { motion: m, led } of fleet.awake) {
+        if (led) continue;
         // Who prays or sits stays: it stops before them, whatever pushed it.
         const most = safeSpeed(m, v.people),
           speed = m.speed;
@@ -183,6 +184,12 @@ export const pushing: MakePart = (d) => {
     for (let i = fleet.awake.length - 1; i >= 0; i -= 1) {
       const a = fleet.awake[i]!,
         m = a.motion;
+      if (a.led) {
+        a.felt = m.hits.length = 0;
+        if (fleet.glide(a, dt)) fleet.sleep(a);
+        else fleet.show(a);
+        continue;
+      }
       tell(a, dt);
       if (m.down) {
         const side = Math.sign(m.down);
@@ -229,6 +236,7 @@ export const pushing: MakePart = (d) => {
   };
 
   const onBlast = (b: Blast) => {
+    if (b.told) return;
     const near: { id: string; d: number }[] = [];
     const see = (
       id: string,

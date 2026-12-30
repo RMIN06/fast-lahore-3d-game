@@ -38,16 +38,8 @@ function Together() {
     const made = new Friends(scene, speaking);
     friends.current = made;
     if (import.meta.env.DEV) window.__friends = () => made.seen();
-    // Friends stand on the large map too.
-    mapFriends.read = () => {
-      const { peers } = useRoomStore.getState();
-      return made.seen().flatMap(({ id, position: [x, , z] }) => {
-        const name = peers.find((p) => p.id === id)?.name;
-        return name && x !== undefined && z !== undefined
-          ? [{ id, name, at: [x, z] as const }]
-          : [];
-      });
-    };
+    // Friends stand on both maps too.
+    mapFriends.read = () => made.places();
     return () => {
       friends.current = undefined;
       mapFriends.read = undefined;

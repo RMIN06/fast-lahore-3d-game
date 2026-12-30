@@ -139,7 +139,15 @@ export const flat = {
    * The plants in a stripe of half the width `half` at (x, z), laid along `yaw`.
    * Those on a balcony above `y` stay. Tells how many fell.
    */
-  flatten(x: number, z: number, half: number, yaw: number, y?: number): number {
+  flatten(
+    x: number,
+    z: number,
+    half: number,
+    yaw: number,
+    y?: number,
+    /** Only the hedges with a box, for the vehicle of a friend. */
+    hedges = false,
+  ): number {
     let n = 0;
     for (let a = -1; a < 2; a += 1)
       for (let b = -1; b < 2; b += 1) {
@@ -147,7 +155,7 @@ export const flat = {
         if (!there) continue;
         for (const i of there) {
           const p = plants[i]!;
-          if (fenced[i] || state[i] === DOWN) continue;
+          if (Boolean(fenced[i]) !== hedges || state[i] === DOWN) continue;
           if ((p.x - x) ** 2 + (p.z - z) ** 2 > half * half) continue;
           if (y !== undefined && Math.abs((p.y ?? 0) - y) > 0.6) continue;
           if (lay(i, yaw)) n += 1;

@@ -33,6 +33,8 @@ import type { Vehicle } from './fleet';
 import { driver } from './hook';
 import { Motion } from './motion';
 import type { DriveView } from './parts';
+import { Sharing } from './sharing';
+import type { Wreck } from './sharing';
 import { SPECS } from './specs';
 
 // The numbers of the damage, and the part of driving with a small fleet of
@@ -161,9 +163,13 @@ function setup(n = 6) {
     gone: false,
   }));
   const real: Vehicle[] = [];
+  const friends: Vehicle[] = [];
   const fleet = {
     parked,
     real,
+    friends,
+    awake: [],
+    moved: new Map(),
     take(p: (typeof parked)[number]) {
       p.gone = true;
       const motion = new Motion(SPECS[p.kind]);
@@ -422,5 +428,101 @@ describe('the part of driving', () => {
     expect(part.ledger.all.size).toBe(0);
     expect(driver.dodge).toBeUndefined();
     expect(useFireStore.getState().show).toBeUndefined();
+  });
+});
+
+describe('friends in a room', () => {
+  /** Two computers with the same campus. */
+  const two = () => {
+    const [a, b] = [setup(), setup()];
+    const share = (s: typeof a) =>
+      new Sharing(s.d, s.part, (id) => s.part.home(id));
+    return { a, b, tells: share(a), hears: share(b) };
+  };
+
+  test('a bent parked car is bent for the others, and nobody says it twice', () => {
+    const { a, b, tells, hears } = two();
+    driveEvents.crash(crash({ vehicle: 'yard:0', speed: 11 }));
+    // Both parts hear the same event here: the second computer begins anew.
+    b.part.home();
+    const told = tells.wrecks();
+    expect(told).toHaveLength(1);
+    expect(tells.wrecks()).toHaveLength(0);
+    expect(hears.take('p2', told[0]!)).toBe(true);
+    const [one, other] = [a, b].map((s) => s.part.ledger.get('yard:0')!);
+    expect(other!.damage).toBeCloseTo(one!.damage, 0);
+    expect(other!.dents).toHaveLength(one!.dents.length);
+    expect(other!.panes).toEqual(one!.panes);
+    // No echo.
+    expect(hears.wrecks()).toHaveLength(0);
+    // Somebody new gets all of it.
+    expect(hears.wrecks(true)).toHaveLength(1);
+    a.part.dispose();
+    b.part.dispose();
+  });
+
+  test('the car a friend drives keeps its dents when he gets out', () => {
+    const { a, b, hears } = two();
+    const w: Wreck = {
+      id: '',
+      mine: true,
+      damage: 40,
+      dents: [[2, 0, 0.1, 0]],
+      panes: '1000',
+      state: 0,
+      boom: false,
+    };
+    // Not seen yet: it waits.
+    expect(hears.take('p2', w)).toBe(false);
+    const motion = new Motion(SPECS.sedan);
+    const v = hears.drives(
+      'p2',
+      { spec: SPECS.sedan, motion, model: undefined, colour: 1 },
+      undefined,
+      undefined,
+    );
+    expect(hears.take('p2', w)).toBe(true);
+    b.run(0.1);
+    expect(b.part.ledger.get('friend:p2')!.damage).toBe(40);
+    const stands = b.fleet.take(b.parked[3]!);
+    hears.gone(v, stands);
+    b.run(0.1);
+    expect(b.part.ledger.get('yard:3')!.dents).toHaveLength(1);
+    expect(b.fleet.friends).toHaveLength(0);
+    a.part.dispose();
+    b.part.dispose();
+  });
+
+  test('it goes up when the page of the driver says so, not by itself', () => {
+    const { a, b, hears } = two();
+    const fire: Wreck = {
+      id: 'yard:0',
+      mine: false,
+      damage: 100,
+      dents: [],
+      panes: '1111',
+      state: 3,
+      boom: false,
+    };
+    const blasts: Blast[] = [];
+    const off = driveEvents.onBlast((x) => blasts.push({ ...x }));
+    hears.take('p2', fire);
+    b.run(RING + 2);
+    expect(fireNow.at).toBeDefined();
+    expect(blasts).toHaveLength(0);
+    hears.take('p2', { ...fire, state: 2, boom: true });
+    b.run(0.1);
+    expect(blasts).toHaveLength(1);
+    expect(blasts[0]!.told).toBe(true);
+    // What it does to the others comes from the same page.
+    expect(b.part.ledger.get('yard:1')).toBeUndefined();
+    // His word is lost: it burns out all the same.
+    hears.take('p2', { ...fire, id: 'yard:3' });
+    b.run(RING + LONGER + 4);
+    expect(b.part.ledger.get('yard:3')!.burnt).toBe(true);
+    expect(blasts).toHaveLength(1);
+    off();
+    a.part.dispose();
+    b.part.dispose();
   });
 });

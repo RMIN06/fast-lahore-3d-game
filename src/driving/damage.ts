@@ -17,8 +17,10 @@ import {
   fireNow,
   FLEE,
   Flight,
+  LONGER,
   mayBurn,
   quietPlaces,
+  RING,
   useFireStore,
   wears,
 } from './burn';
@@ -30,7 +32,9 @@ import { driver } from './hook';
 import type { Dodge } from './hook';
 import { garages } from './model';
 import type { Side, VehicleModel } from './model';
-import type { DrivePart, DriveView, MakePart } from './parts';
+import type { DrivePart, DriveView } from './parts';
+import { round } from './sharing';
+import type { Wreck, WreckState } from './sharing';
 import { SPECS } from './specs';
 import type { VehicleSpec } from './specs';
 
@@ -110,6 +114,10 @@ export class Condition {
   dead = false;
   /** It has been on fire. */
   burnt = false;
+  /** … and it went up. */
+  boom = false;
+  /** The page of a friend tells how it goes on: here nothing decides when it goes up. */
+  led = false;
   /** Seconds since it was finished. */
   since = 0;
   /** Counts the changes one can see. */
@@ -167,6 +175,31 @@ export class Condition {
     this.panes[pane] = this.last = to;
     this.broke += 1;
     this.looks += 1;
+  }
+  /** As a friend's page has it, when that is worse. @returns whether something is new */
+  worsen(w: Wreck): boolean {
+    const mine: WreckState = this.burnt ? 2 : this.dead ? 1 : 0;
+    const worse = BADNESS[w.state] > BADNESS[mine];
+    if (!worse && w.damage <= this.damage) return false;
+    this.damage = Math.max(this.damage, w.damage);
+    if (w.dents.length)
+      this.dents.splice(
+        0,
+        this.dents.length,
+        ...w.dents.slice(0, DENTS).map(([x, z, depth, side]) => ({
+          x,
+          y: this.spec.kind === 'bike' ? 0.55 : 0.58,
+          z,
+          depth: Math.min(DEEP, depth),
+          side: side === 1,
+        })),
+      );
+    if (!this.burnt)
+      this.panes.forEach((_, i) =>
+        this.breakGlass(i, LEVELS[Number(w.panes[i])] ?? 'whole'),
+      );
+    this.looks += 1;
+    return true;
   }
   /** On the skin of the box nearest to (x, z); near an old one that gets deeper. */
   private dent(x: number, z: number, depth: number): void {
@@ -244,6 +277,16 @@ export function bentOf({ damage, dents, spec }: Condition): number {
   if (!worst || Math.abs(worst.z) < spec.half[1] * 0.25) return 0;
   return -Math.sign(worst.z) * Math.min(0.007, 0.05 * worst.depth);
 }
+
+/** Which state is worse; one on fire is not burnt out yet. */
+const BADNESS: Readonly<Record<WreckState, number>> = {
+  0: 0,
+  1: 1,
+  3: 2,
+  2: 3,
+};
+/** A fire that a friend tells about, when his word about its end is lost (s). */
+const FORGOTTEN = RING + LONGER + 3;
 
 /** All vehicles that have something, by the name that stays (`home ?? id`). */
 export class Ledger {
@@ -345,13 +388,77 @@ export class Wearing implements DrivePart {
     this.off = [
       driveEvents.onCrash((c) => this.crashed(c)),
       driveEvents.onBlast((b) => this.blown(b)),
+      driveEvents.onSeen((c) => this.crunch(c)),
     ];
+  }
+
+  // ---- friends ----
+
+  describe(c: Condition): Omit<Wreck, 'id' | 'mine'> {
+    const state: WreckState =
+      this.fire?.id === c.id ? 3 : c.burnt ? 2 : c.dead ? 1 : 0;
+    return {
+      // The fire begins in the next picture: then it is told.
+      damage: state ? FINISHED : Math.min(FINISHED - 1, round(c.damage, 10)),
+      dents: c.dents.map((d) => [
+        round(d.x),
+        round(d.z),
+        round(d.depth, 1000),
+        d.side ? 1 : 0,
+      ]),
+      panes: c.panes.map((g) => LEVELS.indexOf(g)).join(''),
+      state,
+      boom: c.boom,
+    };
+  }
+  /** A friend's page says how the vehicle `id` is; false when it is not here. */
+  hear(id: string, w: Wreck): boolean {
+    const v = this.find(id);
+    if (!v) return false;
+    const c = this.ledger.of(id, v.spec);
+    const burns = this.fire?.id === id;
+    const broke = c.broke;
+    if (!c.worsen(w)) return true;
+    this.wait = 0;
+    this.shatter(id, v, broke, 0, 0);
+    if (w.state === 2) {
+      c.boom = w.boom;
+      if (burns) this.told = w.boom ? 'blast' : 'out';
+      else c.finish(true);
+    } else if (w.state === 1) c.finish(false);
+    else if (w.state === 3) c.led = true;
+    return true;
+  }
+  /** It has another name now: a friend took it, or has left it here. */
+  rename(from: string, to: string): void {
+    const { all } = this.ledger;
+    const c = all.get(from);
+    if (from === to || !c) return;
+    all.delete(from);
+    const now = this.ledger.of(to, c.spec);
+    now.worsen({ ...this.describe(c), id: to, mine: false });
+    if (c.dead) now.finish(c.burnt);
+    if (this.fire?.id === from) this.fire.id = to;
+  }
+  /** How the led fire has ended, until the next picture. */
+  private told: 'blast' | 'out' | undefined;
+
+  private crunch(c: Crash): void {
+    if (c.speed > 6)
+      fxPlay('fx-drive-crunch', {
+        at: [c.x, c.y + 0.6, c.z],
+        gain: Math.min(1.1, 0.35 + c.speed / 16),
+      });
+    else fxPlay('fx-drive-bump', { at: [c.x, c.y + 0.6, c.z], gain: 0.6 });
+    this.d.effects.crash(c.x, c.y, c.z, Math.min(1, c.speed / 9));
   }
 
   // ---- who is it ----
 
   private real(id: string): Vehicle | undefined {
-    return this.d.fleet.real.find((v) => (v.home ?? v.id) === id);
+    const { real, friends } = this.d.fleet;
+    const its = (v: Vehicle) => (v.home ?? v.id) === id;
+    return friends.find(its) ?? real.find(its);
   }
   private parked(id: string): Parked | undefined {
     return this.d.fleet.parked.find((p) => p.id === id && !p.gone);
@@ -423,6 +530,8 @@ export class Wearing implements DrivePart {
 
   /** Every vehicle near a blast gets something, but none begins to burn. */
   private blown(b: Blast): void {
+    // His page says it of each of them.
+    if (b.told) return;
     const reach = (id: string, spec: VehicleSpec, at: Place) => {
       if (id === b.vehicle || Math.abs(at.y - b.y) > 3) return;
       if (Math.hypot(at.x - b.x, at.z - b.z) > BLAST_AT) return;
@@ -430,7 +539,9 @@ export class Wearing implements DrivePart {
       c.add(BLAST_DOES, FINISHED - 1);
       c.crackAll();
     };
-    for (const v of this.d.fleet.real) reach(v.home ?? v.id, v.spec, v.motion);
+    const { real, friends } = this.d.fleet;
+    for (const v of [...real, ...friends])
+      reach(v.home ?? v.id, v.spec, v.motion);
     for (const p of this.d.fleet.parked)
       if (!p.gone) reach(p.id, SPECS[p.kind], p);
     this.wait = 0;
@@ -460,6 +571,7 @@ export class Wearing implements DrivePart {
     }
     this.burning(dt, d, px, pz);
     for (const v of d.fleet.real) this.dress(v);
+    for (const v of d.fleet.friends) this.dress(v);
     if (d.car) this.slow(d.car, dt);
     this.smoke(dt, px, pz);
     this.wait -= dt;
@@ -624,6 +736,7 @@ export class Wearing implements DrivePart {
       if (!at || !c.repaired(Math.hypot(at.x - px, at.z - pz))) continue;
       const v = this.real(c.id);
       if (v && (v.home === undefined || v === d.car)) continue;
+      if (v && d.fleet.friends.includes(v)) continue;
       this.ledger.all.delete(c.id);
       if (v) sendHome(c.id);
       return;
@@ -721,12 +834,20 @@ export class Wearing implements DrivePart {
       fire.red = false;
       lookTo({ red: 0 }, 0.3);
     }
-    const end = fire.burn.update(dt, this.near, this.sits);
-    if (!end) return;
     const c = this.ledger.get(fire.id)!;
+    const own = fire.burn.update(dt, this.near, this.sits);
+    // The fire of a friend goes up when his page says so, or never where people sit.
+    const end = !c.led
+      ? own
+      : this.sits
+        ? 'out'
+        : (this.told ?? (c.since > FORGOTTEN ? 'out' : undefined));
+    this.told = undefined;
+    if (!end) return;
     const { id } = fire;
     this.stop();
     c.finish(true);
+    c.boom = end === 'blast';
     if (end === 'out') return;
     d.effects.boom(at.x, at.y + 0.5, at.z);
     fxPlay('fx-drive-blast', { at: [at.x, at.y + 0.8, at.z], gain: 1.2 });
@@ -741,6 +862,7 @@ export class Wearing implements DrivePart {
     blast.y = at.y;
     blast.z = at.z;
     blast.vehicle = id;
+    blast.told = c.led;
     driveEvents.blast(blast);
   }
 
@@ -925,5 +1047,3 @@ export class Wearing implements DrivePart {
     this.off.forEach((f) => f());
   }
 }
-
-export const damage: MakePart = (d) => new Wearing(d);

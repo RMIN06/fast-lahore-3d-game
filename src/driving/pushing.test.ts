@@ -624,3 +624,41 @@ test('people jump away from a pushed car as well', () => {
     SPECS.sedan.half[1],
   );
 });
+
+describe('pushed on the computer of a friend', () => {
+  test('a motorbike glides to where it lies there, with a box again', () => {
+    home();
+    const p = yard().find((q) => q.kind === 'bike')!;
+    const to = { x: p.x + 1.2, y: p.y, z: p.z, yaw: p.yaw + 0.4, lean: 1.3 };
+    const boxes = fleet.boxes().colliders;
+    expect(fleet.lead(p.id, to, true)).toBe(true);
+    let last = p.x;
+    for (let i = 0; i < 40; i += 1) {
+      part.update(1 / 60, view);
+      expect(Math.abs(p.x - last)).toBeLessThan(0.3);
+      last = p.x;
+    }
+    expect(p.x).toBeCloseTo(to.x, 2);
+    expect(p.lean).toBeCloseTo(1.3, 2);
+    expect(fleet.awake).toHaveLength(0);
+    expect(fleet.boxes().colliders).toBeGreaterThanOrEqual(boxes);
+    // The same word once more changes nothing.
+    expect(fleet.lead(p.id, to, true)).toBe(true);
+    expect(fleet.awake).toHaveLength(0);
+    home();
+  });
+  test('without more news it stays where it is; unknown ones are left out', () => {
+    home();
+    const p = yard()[0]!;
+    fleet.lead(
+      p.id,
+      { x: p.x + 1, y: p.y, z: p.z, yaw: p.yaw, lean: 0 },
+      false,
+    );
+    for (let i = 0; i < 60 * 4; i += 1) part.update(1 / 60, view);
+    expect(fleet.awake).toHaveLength(0);
+    const nowhere = { x: 0, y: 0, z: 0, yaw: 0, lean: 0 };
+    expect(fleet.lead('yard:9999', nowhere, true)).toBe(true);
+    home();
+  });
+});

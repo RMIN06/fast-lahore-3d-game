@@ -77,7 +77,7 @@ beforeAll(async () => {
   view = {
     car: undefined,
     effects: { root: new Group() },
-    fleet: { real: [], parked: [] },
+    fleet: { real: [], parked: [], friends: [] },
     around,
     people: [],
     camera: new PerspectiveCamera(),
@@ -282,3 +282,18 @@ test.each(['sedan', 'bike'] as const)(
     expect(through).toBeGreaterThanOrEqual(ways.length);
   },
 );
+
+test('the car of a friend lays the hedge down, too, and nothing slows it', () => {
+  flat.home();
+  const i = [...hedgesAt.values()].find((p) => p.length)![0]!;
+  const p = flat.plants[i]!;
+  const v = new Motion(SPECS.sedan);
+  v.put({ x: p.x - 3, y: p.y ?? 0, z: p.z, yaw: 0 });
+  view.fleet.friends.push({ motion: v, spec: v.spec } as never);
+  for (let n = 0; n < 40; n += 1) {
+    v.x += 0.15;
+    part.update(1 / 60, view);
+  }
+  view.fleet.friends.length = 0;
+  expect(flat.isFlat(i)).toBe(true);
+});

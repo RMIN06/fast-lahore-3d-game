@@ -4,7 +4,6 @@ import { Vector3 } from 'three';
 import type { Camera } from 'three';
 import { PAST_FURNITURE } from '../systems/furniture-colliders';
 import { fxPlay, fxWant } from '../fx/sound';
-import type { MotionInput } from '../realism/people-motion';
 import { useAppStore } from '../state/app-store';
 import { gameWaits } from '../state/game-waits';
 import { guard, useHealthStore } from '../state/health-store';
@@ -18,9 +17,8 @@ import { extras } from '../state/extras-store';
 import { actorPoses, useTaskStore } from '../state/task-store';
 import { loadedCampus } from '../world/campus';
 import { gateSpawn } from '../systems/campus-geometry';
-import { SKIN_TONES } from '../systems/save';
-import { CharacterRig } from '../world/character-mesh';
-import { EXTRA, Fight } from './fight';
+import { ExtraGuard } from './extra';
+import { Fight } from './fight';
 import type { Deeds, Keys, Me, Surroundings } from './fight';
 import { fighting } from './hook';
 import { Hands } from './keys';
@@ -192,7 +190,7 @@ export default function FightScene() {
     const health = joinHealth(() => fight);
     return { fight, health, hands: new Hands(() => fight.on) };
   }, [camera]);
-  const extra = useRef<{ rig: CharacterRig; motion: MotionInput }>();
+  const extra = useMemo(() => new ExtraGuard(scene), [scene]);
   const view = useRef<{ changed: boolean; calm: number }>({
     changed: false,
     calm: 0,
@@ -208,6 +206,7 @@ export default function FightScene() {
       const s = crowd.people.get(id);
       return s && fight.person(id, s.npc.position);
     };
+    fighting.cast = () => fight.cast();
     if (import.meta.env.DEV)
       (window as unknown as { __fight?: object }).__fight = {
         fight,
@@ -224,13 +223,10 @@ export default function FightScene() {
       fighting.person = undefined;
       fighting.own = undefined;
       useFightStore.setState(QUIET);
-      if (extra.current) {
-        scene.remove(extra.current.rig.group);
-        extra.current.rig.dispose();
-        extra.current = undefined;
-      }
+      fighting.cast = undefined;
+      extra.hide();
     };
-  }, [parts, scene]);
+  }, [parts, extra]);
 
   useFrame((_, delta) => {
     const { fight, hands } = parts;
@@ -308,34 +304,8 @@ export default function FightScene() {
 
     // The guard who is on no plan.
     const g = fight.guard;
-    if (g?.extra) {
-      extra.current ??= {
-        rig: new CharacterRig('male', {
-          skinTone: SKIN_TONES[2]!,
-          hair: 'short',
-          outfitColor: '#27324a',
-          person: 'guard',
-        }),
-        motion: { state: 'idle', distance: 0, dt: 0 },
-      };
-      const { rig, motion } = extra.current;
-      if (rig.group.parent !== scene) {
-        rig.group.name = EXTRA;
-        scene.add(rig.group);
-      }
-      rig.group.position.set(g.x, g.y, g.z);
-      rig.group.rotation.y = g.yaw;
-      motion.state = g.state;
-      motion.distance = g.moved;
-      motion.dt = dt;
-      motion.act = g.act;
-      motion.actTime = g.actTime;
-      rig.move(motion);
-    } else if (extra.current) {
-      scene.remove(extra.current.rig.group);
-      extra.current.rig.dispose();
-      extra.current = undefined;
-    }
+    if (g?.extra) extra.show(g, dt);
+    else extra.hide();
 
     const o = fight.on ? fight.opponent : undefined;
     tellFight(
