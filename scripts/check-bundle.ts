@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 const BUDGET = 40 * 1024 * 1024;
 /** All files together, so that games do not grow without end either. */
-const ALL = 60 * 1024 * 1024;
+const ALL = 64 * 1024 * 1024;
 /**
  * Only loaded when its game or card opens, or when the player comes near: spoken
  * commentary, callers of the radio, recorded sounds of games, cars and weather,

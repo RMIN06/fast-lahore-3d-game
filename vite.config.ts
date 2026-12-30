@@ -66,6 +66,13 @@ const pack: Plugin = {
   closeBundle() {
     for (const [file, data] of packed)
       if (existsSync(`dist/${file}`)) writeFileSync(`dist/${file}.gz`, data);
+    // The face finder and its model (src/world/face-finder.ts).
+    for (const file of readdirSync('dist/assets'))
+      if (/^(face-finder.*\.task|vision_wasm.*\.wasm)$/.test(file))
+        writeFileSync(
+          `dist/assets/${file}.gz`,
+          gzipSync(readFileSync(`dist/assets/${file}`), { level: 9 }),
+        );
   },
 };
 
