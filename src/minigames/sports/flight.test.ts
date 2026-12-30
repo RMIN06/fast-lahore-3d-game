@@ -2,6 +2,9 @@ import { describe, expect, test } from 'vitest';
 import cafe from '../../../public/world/cafe.json';
 import south from '../../../public/world/south.json';
 import southDetails from '../../../data/details/south.json';
+import { groundFaces } from '../../../scripts/read-ground';
+import { pointInPolygon } from '../../systems/campus-geometry';
+import { drawnGroundAt } from '../../world/footing';
 import type { Venue } from '../venue';
 import type { Vec3 } from '../types';
 import { BALLS, Flight, STEP, Ticker, meetHeight, solveLaunch } from './flight';
@@ -189,6 +192,32 @@ describe('courts stand where the campus draws them', () => {
     expect(toEdge(c, c.length / 2, 0, 1, 0)).toBeLessThan(8);
     expect(toEdge(c, c.length / 2, 0, -1, 0)).toBeGreaterThan(55);
     expect(within(c, ...(point(c, c.length / 2 + 2.1, 0) as P2))).toBe(true);
+  });
+  test('nobody sinks into the ground between the wickets and round them', async () => {
+    const c = cricketCourt(venue);
+    const faces = await groundFaces(
+      new URL('../../../public/world/south.glb', import.meta.url),
+      -0.5,
+      0.4,
+    );
+    for (
+      let along = -c.length / 2 - 1.2;
+      along < c.length / 2 + 0.9;
+      along += 0.2
+    )
+      for (const side of [-1, 0, 1]) {
+        const [x, z] = point(c, along, side) as P2;
+        const top = Math.max(
+          ...faces
+            // A loose brick lies there: feet go through it, it is no ground.
+            .filter(
+              (f) =>
+                f.material !== 'terracotta' && pointInPolygon([x, z], f.points),
+            )
+            .map((f) => f.y),
+        );
+        expect(Math.abs(drawnGroundAt(x, z) - top)).toBeLessThan(0.03);
+      }
   });
   test('the pitch lies where the satellite picture shows it', () => {
     const c = cricketCourt(venue);
