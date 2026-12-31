@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
-import { startNewGame, toMenu } from './helpers';
+import { PROTOCOL } from '../src/multiplayer/protocol';
+import { toMenu, waitForGame } from './helpers';
+import { ROOMS, startRooms } from './multiplayer-helpers';
 
 // Progress under the roll number, with the real account server and its database on this
 // computer. Only Google is played: a key of our own signs its word.
@@ -101,32 +103,39 @@ test.afterAll(() => {
   }
 });
 
+/** What Google says of an address. */
+async function word(email: string, aud: string | null, nonce: string | null) {
+  const words = [
+    { alg: 'RS256', kid: 'k1' },
+    {
+      iss: 'https://accounts.google.com',
+      sub: email,
+      aud,
+      nonce,
+      exp: Date.now() / 1000 + 3600,
+      hd: email.split('@')[1],
+      email,
+      email_verified: true,
+    },
+  ]
+    .map((part) => b64(JSON.stringify(part)))
+    .join('.');
+  const sign = await crypto.subtle.sign(
+    rsa,
+    keys.privateKey,
+    Buffer.from(words),
+  );
+  return `${words}.${b64(new Uint8Array(sign))}`;
+}
+
 /** A computer of its own, on which Google knows this address. */
 async function computer(browser: Browser, email: string): Promise<Page> {
   const context = await browser.newContext();
   await context.route('https://accounts.google.com/**', async (route) => {
     const asked = new URL(route.request().url()).searchParams;
     expect(asked.get('scope')).toBe('openid email');
-    const words = [
-      { alg: 'RS256', kid: 'k1' },
-      {
-        iss: 'https://accounts.google.com',
-        aud: asked.get('client_id'),
-        nonce: asked.get('nonce'),
-        exp: Date.now() / 1000 + 3600,
-        hd: email.split('@')[1],
-        email,
-        email_verified: true,
-      },
-    ]
-      .map((part) => b64(JSON.stringify(part)))
-      .join('.');
-    const sign = await crypto.subtle.sign(
-      rsa,
-      keys.privateKey,
-      Buffer.from(words),
-    );
-    const back = `${asked.get('redirect_uri')}#state=${asked.get('state')}&id_token=${words}.${b64(new Uint8Array(sign))}`;
+    const token = await word(email, asked.get('client_id'), asked.get('nonce'));
+    const back = `${asked.get('redirect_uri')}#state=${asked.get('state')}&id_token=${token}`;
     await route.fulfill({
       contentType: 'text/html',
       body: `<script>location.replace(${JSON.stringify(back)})</script>`,
@@ -179,6 +188,10 @@ test('what one plays on one computer goes on on the other', async ({
   test.setTimeout(300_000);
   const mine = 'l000000@lhr.nu.edu.pk';
   const one = await computer(browser, mine);
+  // No way into the game before the login.
+  for (const name of ['New game', 'Play with friends', 'Continue'])
+    await expect(line(one, name)).toBeHidden();
+  await one.screenshot({ path: '.superpowers/shots/account-first.png' });
   await signIn(one);
   await expect(line(one, 'Log out')).toBeVisible();
   await line(one, 'New game').click();
@@ -217,18 +230,29 @@ test('what one plays on one computer goes on on the other', async ({
   await two.context().close();
 });
 
-test('who has played without a login is asked once, and a stranger stays out', async ({
+test('who has played before the login is asked once, and a stranger stays out', async ({
   browser,
 }) => {
   test.setTimeout(240_000);
   const page = await computer(browser, 'l000000@lhr.nu.edu.pk');
-  await startNewGame(page, { roll: '00L-0009' });
-  await page.evaluate(async () => {
-    const app = '/src/state/app-store.ts';
-    const { useAppStore } = await import(/* @vite-ignore */ app);
-    useAppStore.getState().exitToTitle();
-  });
+  // A game from the time before the login.
+  const store = (does: 'register' | 'title') =>
+    page.evaluate(async (screen) => {
+      const app = '/src/state/app-store.ts';
+      const { useAppStore } = await import(/* @vite-ignore */ app);
+      if (screen === 'title') useAppStore.getState().exitToTitle();
+      else useAppStore.getState().setScreen(screen);
+    }, does);
+  await store('register');
+  await page.getByLabel('Roll number *').fill('00L-0009');
+  await page.getByLabel('Department *').selectOption('cs');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await waitForGame(page);
+  await store('title');
   await toMenu(page);
+  await expect(line(page, 'Continue')).toBeHidden();
+  await expect(line(page, 'Watch the intro')).toBeHidden();
+  await page.screenshot({ path: '.superpowers/shots/account-locked.png' });
   await signIn(page);
   await expect(line(page, 'Progress of my account')).toBeVisible({
     timeout: 30_000,
@@ -242,7 +266,7 @@ test('who has played without a login is asked once, and a stranger stays out', a
   const other = await computer(browser, 'l000000@example.com');
   await other.screenshot({ path: '.superpowers/shots/account-out.png' });
   await signIn(other);
-  await expect(other.getByText('Use your student account')).toBeVisible();
+  await expect(other.getByText('This is no student account')).toBeVisible();
   await expect(line(other, 'Log out')).toBeHidden();
   await other.context().close();
 });
@@ -261,3 +285,128 @@ async function startNewGameSigned(page: Page) {
     useOpeningStore.getState().end();
   });
 }
+
+const LOOK = {
+  body: 'male',
+  skinTone: '#d9a47c',
+  hair: 'short',
+  outfitColor: '#3a6ea5',
+};
+/** Somebody in a room without a page of the game. */
+async function player(email: string, first: object, guest = false) {
+  const login = await fetch(`${URL_}/login`, {
+    method: 'POST',
+    headers: { Origin: 'http://localhost:5180' },
+    body: JSON.stringify({
+      token: await word(email, CLIENT, 'n'),
+      nonce: 'n',
+      guest,
+    }),
+  });
+  const { session, roll } = (await login.json()) as Record<string, string>;
+  const { code } = first as { code?: string };
+  const socket = new WebSocket(`${ROOMS}/${code ? `room/${code}` : 'new'}`, [
+    'fast-lahore',
+    session!,
+  ]);
+  const heard: Record<string, unknown>[] = [];
+  socket.onmessage = (e) => {
+    if (typeof e.data === 'string')
+      heard.push(JSON.parse(e.data) as Record<string, unknown>);
+  };
+  const says = (m: object) => socket.send(JSON.stringify(m));
+  socket.onopen = () =>
+    says({ t: code ? 'join' : 'create', v: PROTOCOL, look: LOOK, ...first });
+  const hears = async (t: string) => {
+    await expect.poll(() => heard.some((m) => m.t === t)).toBe(true);
+    return heard.find((m) => m.t === t)!;
+  };
+  /** The number of somebody in the room. */
+  const numberOf = (name: string) =>
+    (
+      heard.findLast(
+        (m) => m.t === 'peer' && (m.peer as { name: string }).name === name,
+      )?.peer as { id: string } | undefined
+    )?.id;
+  return { roll, says, hears, numberOf, close: () => socket.close() };
+}
+const student = (n: number) => `l0000${n}@lhr.nu.edu.pk`;
+
+test('a guest agrees to the rules, has an ID, joins only, and three students ban him', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const stop = await startRooms();
+  try {
+    const page = await computer(browser, 'somebody@example.com');
+    await line(page, 'Play as guest').click();
+    await expect(page.getByText('Rules for guests')).toBeVisible();
+    await page.screenshot({ path: '.superpowers/shots/account-rules.png' });
+    await line(page, 'I agree, sign in with Google').click();
+    await expect(line(page, 'Log out')).toBeVisible();
+    await line(page, 'New game').click();
+    const name = page.getByLabel('Display name (optional)');
+    await expect(name).toHaveValue(/^Guest-\d{5}$/);
+    await expect(name).toHaveJSProperty('readOnly', true);
+    const id = await name.inputValue();
+    await page.getByLabel('Department *').selectOption('cs');
+    await page.screenshot({ path: '.superpowers/shots/account-card.png' });
+    await page.getByRole('button', { name: 'Start' }).click();
+    await waitForGame(page);
+
+    const leader = await player(student(21), { name: 'Leader', size: 8 });
+    const { code } = (await leader.hears('welcome')) as { code: string };
+    const two = await player(student(22), { name: 'Two', code });
+    const three = await player(student(23), { name: 'Three', code });
+    await three.hears('welcome');
+    await page.keyboard.press('o');
+    const panel = page.getByTestId('friends-panel');
+    await expect(panel).toBeVisible({ timeout: 30_000 });
+    await expect(panel.getByText('Make a room')).toBeHidden();
+    await page.screenshot({ path: '.superpowers/shots/account-join.png' });
+    await panel.getByLabel('Room code').fill(code);
+    await panel.getByRole('button', { name: 'Join' }).click();
+    await expect(panel.getByTestId('friend')).toHaveCount(3);
+    const guest = three.numberOf(id);
+    expect(guest).toBeDefined();
+    for (const p of [leader, leader, two]) p.says({ t: 'report', id: guest });
+    await page.waitForTimeout(1500);
+    await expect(panel.getByTestId('friend')).toHaveCount(3);
+    three.says({ t: 'report', id: guest });
+    await expect(panel.getByRole('alert')).toContainText('You are banned');
+    await page.reload();
+    await toMenu(page);
+    await expect(line(page, 'New game')).toBeHidden();
+    await expect(page.getByText('This guest is banned')).toBeVisible();
+    await page.screenshot({ path: '.superpowers/shots/account-banned.png' });
+    await page.context().close();
+
+    // A student sees the button, and only beside a guest.
+    const mine = await computer(browser, student(24));
+    await signIn(mine);
+    await expect(line(mine, 'Log out')).toBeVisible();
+    await startNewGameSigned(mine);
+    const other = await player('other@example.com', { name: 'Me', code }, true);
+    await other.hears('welcome');
+    expect(other.roll).not.toBe(id);
+    await mine.keyboard.press('o');
+    const room = mine.getByTestId('friends-panel');
+    await room.getByLabel('Your name in the room').fill('Ali');
+    await room.getByLabel('Room code').fill(code);
+    await room.getByRole('button', { name: 'Join' }).click();
+    const report = room.getByRole('button', { name: /Report/ });
+    await expect(report).toHaveCount(1);
+    await expect(report).toHaveAccessibleName(`Report, ${other.roll}`);
+    await report.click();
+    await room.screenshot({ path: '.superpowers/shots/account-report.png' });
+    await report.click();
+    await expect(room.getByText('Reported')).toBeVisible();
+    const { you } = (await other.hears('welcome')) as { you: string };
+    for (const p of [leader, two]) p.says({ t: 'report', id: you });
+    expect(await other.hears('refused')).toMatchObject({ why: 'banned' });
+    for (const p of [leader, two, three, other]) p.close();
+    await mine.context().close();
+  } finally {
+    await stop();
+  }
+});
