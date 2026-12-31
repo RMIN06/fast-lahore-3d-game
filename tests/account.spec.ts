@@ -324,9 +324,11 @@ async function player(email: string, first: object, guest = false) {
   /** The number of somebody in the room. */
   const numberOf = (name: string) =>
     (
-      heard.findLast(
-        (m) => m.t === 'peer' && (m.peer as { name: string }).name === name,
-      )?.peer as { id: string } | undefined
+      [...heard]
+        .reverse()
+        .find(
+          (m) => m.t === 'peer' && (m.peer as { name: string }).name === name,
+        )?.peer as { id: string } | undefined
     )?.id;
   return { roll, says, hears, numberOf, close: () => socket.close() };
 }
