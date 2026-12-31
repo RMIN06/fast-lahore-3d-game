@@ -386,6 +386,9 @@ test('two friends fight: the blow hurts, the other one hits back, no notice', as
       );
       while (!fight.spars && performance.now() < until)
         await new Promise((r) => requestAnimationFrame(r));
+      // Who was hit first is in the fight already, before his own fist flies.
+      while (!fight.swings && performance.now() < until)
+        await new Promise((r) => requestAnimationFrame(r));
       for (let i = 0; i < 20; i += 1)
         await new Promise((r) => requestAnimationFrame(r));
       clearInterval(press);
@@ -397,6 +400,15 @@ test('two friends fight: the blow hurts, the other one hits back, no notice', as
   await expect(b.getByTestId('fight-hud')).toBeVisible();
   await expect(b.getByTestId('notices')).not.toHaveAttribute('data-hunt', /./);
   await b.screenshot({ path: `${SHOTS}/seen-duel.png` });
+  // The blow has pushed him back: he steps up again and gets over it first.
+  await b.evaluate(async ([x, y, z]) => {
+    const player = '/src/state/player-store.ts';
+    const { usePlayerStore } = await import(/* @vite-ignore */ player);
+    usePlayerStore
+      .getState()
+      .requestTeleport({ position: [x, y + 0.05, z - 0.8], yaw: Math.PI });
+  }, at);
+  await b.waitForTimeout(1000);
   await punch(b);
   await expect.poll(() => health(a), { timeout: 10_000 }).toBeLessThan(100);
   await a.screenshot({ path: `${SHOTS}/seen-duel-a.png` });
