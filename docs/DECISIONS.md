@@ -1244,6 +1244,7 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - A beard of the body goes when the picture has none. Under a cap or a helmet no hair is seen.
 - **Light:** the haze of a selfie, a tint of the sky and the shadow on one side are taken out, so that the light of the game is the only one. The card has a softer lamp on the player.
 - Points, depth and the outline of the hair are kept in this browser beside the picture. A picture from before is looked at once more. Nothing of it is sent.
+
 ## Windows of the cars, and light things that fly (30 December 2026)
 
 - **The left windows were never broken.** Every car was drawn with cracked glass on its left side, because the shader got a 1 there from the start (`src/driving/model.ts`). Now glass is whole until something hits it.
@@ -1269,7 +1270,9 @@ The owner chose from three concepts: the first picture and the loading of A, the
 
 - **Owner's decision, both owners agree:** progress is saved under the roll number and goes on on any computer. The rule "no accounts" is changed for this; rooms still get neither an address nor a roll number.
 - **Sign in with Google, university accounts only.** The roll number is in the address, so nobody can take the number of somebody else. Codes by e-mail were left out: free mail services send too few a day.
+- **Guests** (owner's decision): with any Google account, after the rules, under an ID of the game. They join rooms and make none. Three reports of different students ban the Google account; students are never banned.
 - **Cloudflare D1** for the database: free, and beside the rooms. A small program of its own (`src/account/server`), so that a mistake there never stops a room.
-- **The browser stays the first place of everything.** The account gets a copy. Without a login, without internet and when the server is down the game is as before.
+- **The browser stays the first place of everything.** The account gets a copy. After the login the game also goes on when the server is down.
+- **Nobody plays without the login** (decided by the owner after the first test: with New game one could go around it). This changes the rule that playing alone needs no server: the first login in a browser needs it. Without the two settings of `docs/ACCOUNTS.md` the game has no login.
 - **Not saved:** the e-mail address, photos, the own face, anything about prayer and Quran.
 - **No library and no script of Google:** a small window of its own and one page (`public/signed-in.html`). The checks are written with what the browser and Cloudflare have.
