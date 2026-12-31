@@ -9,7 +9,7 @@
       "binding": "DB",
       "database_name": "fast-lahore-players",
       // Comes with `wrangler d1 create`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "ae474e8c-2c6e-4010-b9d7-59aae107481e",
     },
   ],
   // Nothing about players is written down.

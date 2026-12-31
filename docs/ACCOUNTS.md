@@ -1,6 +1,6 @@
 # Accounts of players: progress on any computer
 
-**State: built and tested on one computer, not online yet.** Without the two settings below the game shows nothing of it.
+**State (31 December 2026): the server, its database and the Google client are online** (Cloudflare account of the rooms). The live game shows it as soon as the two settings of step 3 below are set on Vercel and it is published again. Without them it shows nothing of accounts.
 
 A student signs in with Google, with the university account. The progress is kept under the roll number and is there on any computer. Playing without a login is the same as before: then everything stays in the browser.
 
@@ -53,9 +53,13 @@ The test starts the real server with a database of its own and plays Google with
 
 ## Opening it for players
 
+Steps 1 and 2 are done. They stand here for another account or another address.
+
 1. **Google** (once): a project of its own for the game at console.cloud.google.com, audience External and published, a client of the kind "Web application". Its redirect addresses are the addresses of the game with `/signed-in.html`, each exactly, also with its port.
 2. **Cloudflare:** `wrangler d1 create fast-lahore-players`; its id and the client ID go into `src/account/server/wrangler.jsonc`. Then `wrangler d1 execute fast-lahore-players --remote --file src/account/server/schema.sql --config src/account/server/wrangler.jsonc` and `wrangler deploy --config src/account/server/wrangler.jsonc`.
-3. **Vercel**, environment variables for Production, then publish again: `VITE_GOOGLE_CLIENT_ID`, and `VITE_PLAYERS_URL` = `https://<address>,https://<address>:8443` (why two: `docs/MULTIPLAYER.md`).
+3. **Vercel**, environment variables for Production, then publish again (no secrets; why two addresses: `docs/MULTIPLAYER.md`):
+   - `VITE_PLAYERS_URL` = `https://fast-lahore-players.fast-lahore-3d-game.workers.dev,https://fast-lahore-players.fast-lahore-3d-game.workers.dev:8443`
+   - `VITE_GOOGLE_CLIENT_ID` = `840177964529-vf4mp6ejknr5rmi8cqf9m9b5os16ihfj.apps.googleusercontent.com`
 
 **To close it:** delete the two variables on Vercel and publish again. The progress in the browsers stays.
 
