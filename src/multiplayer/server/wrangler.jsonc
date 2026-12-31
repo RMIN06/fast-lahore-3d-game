@@ -7,6 +7,14 @@
     "bindings": [{ "name": "HUBS", "class_name": "RoomHub" }],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomHub"] }],
+  // The accounts (src/account/server): who is a guest, and who is banned.
+  "services": [
+    {
+      "binding": "PLAYERS",
+      "service": "fast-lahore-players",
+      "entrypoint": "Rooms",
+    },
+  ],
   // Nothing about players is written down.
   "observability": { "enabled": false },
   "vars": { "ALLOWED_ORIGINS": "https://fast-lahore-3d-game.vercel.app" },

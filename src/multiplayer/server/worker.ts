@@ -4,7 +4,8 @@ import type {
   ObjectState,
   RoomSocket,
 } from 'cloudflare:workers';
-import { codeSchema } from '../protocol';
+import { codeSchema, LINE_NAME } from '../protocol';
+import type { Who } from '../protocol';
 import { Hub, anyLetter } from './hub';
 import type { Line, Note } from './hub';
 import type { RoomData } from './room';
@@ -15,6 +16,30 @@ interface Env {
   HUBS: ObjectNamespace;
   /** Addresses of the game, with commas between them. */
   ALLOWED_ORIGINS: string;
+  /** The accounts (src/account/server). Not there: nobody is asked who he is. */
+  PLAYERS?: {
+    who: (session: string) => Promise<Exclude<Who, undefined>>;
+    report: (guest: string, by: string) => Promise<boolean>;
+  };
+  /** 'on': nobody gets in without a login. Only after the game itself asks for one. */
+  LOGIN?: string;
+}
+
+/** Set by this program only, never by a page. */
+const WHO = 'X-Who';
+async function whoIs(request: Request, env: Env): Promise<Who> {
+  const [, pass] = (request.headers.get('Sec-WebSocket-Protocol') ?? '').split(
+    /,\s*/,
+  );
+  const unknown = env.LOGIN === 'on' ? 'login' : undefined;
+  if (!env.PLAYERS || !pass) return unknown;
+  try {
+    const who = await env.PLAYERS.who(pass);
+    return who === 'login' ? unknown : who;
+  } catch {
+    // The rooms go on when the accounts are down.
+    return undefined;
+  }
 }
 
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
@@ -48,6 +73,7 @@ export default {
       locationHint: 'apac',
     });
     const inner = new Request(`https://hub/${letter}`, request);
+    inner.headers.set(WHO, (await whoIs(request, env)) ?? '');
     return hub.fetch(inner);
   },
 };
@@ -57,11 +83,20 @@ const ROOM = 'room:';
 export class RoomHub extends DurableObject<Env> {
   private readonly lines = new Map<RoomSocket, Line>();
   private alarmAt = Infinity;
-  private readonly hub = new Hub((code, data) => {
-    void (data
-      ? this.ctx.storage.put(ROOM + code, data)
-      : this.ctx.storage.delete(ROOM + code));
-  });
+  private readonly hub = new Hub(
+    (code, data) => {
+      void (data
+        ? this.ctx.storage.put(ROOM + code, data)
+        : this.ctx.storage.delete(ROOM + code));
+    },
+    Date.now,
+    (guest, by) => {
+      const said = this.env.PLAYERS?.report(guest, by).then((banned) => {
+        if (banned) this.hub.ban(guest);
+      });
+      if (said) this.ctx.waitUntil(said.catch(() => undefined));
+    },
+  );
 
   constructor(ctx: ObjectState, env: Env) {
     super(ctx, env);
@@ -80,11 +115,19 @@ export class RoomHub extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const { 0: outside, 1: inside } = new WebSocketPair();
     this.ctx.acceptWebSocket(inside);
-    this.hub.open(this.lineOf(inside), new URL(request.url).pathname.slice(1));
+    this.hub.open(
+      this.lineOf(inside),
+      new URL(request.url).pathname.slice(1),
+      (request.headers.get(WHO) || undefined) as Who,
+    );
     await this.arm();
     return new Response(null, {
       status: 101,
       webSocket: outside,
+      // A browser closes the line when its word is not answered.
+      ...(request.headers.has('Sec-WebSocket-Protocol') && {
+        headers: { 'Sec-WebSocket-Protocol': LINE_NAME },
+      }),
     } as ResponseInit);
   }
 
