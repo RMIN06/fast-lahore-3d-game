@@ -157,6 +157,8 @@ let plan:
       kept: Kept | undefined;
       offer: number | undefined;
       begun: boolean;
+      /** The teams were told again after everybody had said yes. */
+      placed: boolean;
       timer: ReturnType<typeof setTimeout>;
     }
   | undefined;
@@ -196,6 +198,7 @@ export function regroup(
     kept,
     offer: undefined,
     begun: false,
+    placed: false,
     timer: setTimeout(giveUp, PATIENCE),
   };
   // In the match it comes before its end; the others hear the note.
@@ -234,7 +237,12 @@ function step() {
   if (plan.offer < 0) {
     plan.offer = offer.id;
     if (plan.match.sides === 'each') return start();
-    const old = plan.changed ? [] : plan.match.captains;
+    return place();
+  }
+  start();
+
+  function place() {
+    const old = plan!.changed ? [] : plan!.match.captains;
     arrange({
       teams: [a, b],
       captains: [
@@ -243,9 +251,7 @@ function step() {
       ],
       spare: [],
     });
-    return;
   }
-  start();
 
   function start() {
     if (!plan || !offer || plan.begun) return;
@@ -253,7 +259,12 @@ function step() {
     const seated = (t: 0 | 1) => idsOf(offer.teams[t]).join();
     // Everybody for himself: nobody has a place that must be right first.
     const placed = seated(0) === a.join() && seated(1) === b.join();
-    if (plan.match.sides === 'two' && !placed) return;
+    if (plan.match.sides === 'two' && !placed) {
+      // Whoever says yes later goes to the smaller team: once more, with all of them.
+      if (!plan.placed) place();
+      plan.placed = true;
+      return;
+    }
     plan.begun = true;
     begin();
   }

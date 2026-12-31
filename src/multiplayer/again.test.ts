@@ -253,6 +253,16 @@ test('the leader changes the teams between two matches, and all want one more', 
     [{ id: 'p1' }, { bot: 1 }],
     [{ id: 'p3' }, { id: 'p2' }],
   ];
+  // The server has put the last one who said yes into the smaller team.
+  offer(
+    ['p1', 'p2', 'p3'],
+    [
+      [{ id: 'p1' }, { id: 'p2' }],
+      [{ id: 'p3' }, { bot: 1 }],
+    ],
+  );
+  expect(sent('begin')).toHaveLength(0);
+  expect(sent('teams')).toHaveLength(2);
   offer(['p1', 'p2', 'p3'], changed);
   expect(sent('begin')).toHaveLength(1);
 });

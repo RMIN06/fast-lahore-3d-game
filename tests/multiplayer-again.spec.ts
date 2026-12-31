@@ -194,6 +194,19 @@ test('futsal: comes in with the score, one replay for both, once more', async ({
       line.y < button.y + button.height &&
       button.y < line.y + line.height,
   ).toBe(false);
+  // Only the leader changes the teams; the other one sees it at once.
+  await expect(b.getByRole('button', { name: 'Change teams' })).toHaveCount(0);
+  await a.keyboard.press('KeyT');
+  const board = a.getByTestId('friends-more').getByTestId('team-board');
+  await expect(board).toBeVisible();
+  await a.screenshot({ path: `${SHOTS}/again-teams.png` });
+  await board.getByRole('button', { name: /^Friend 2 to / }).click();
+  await expect(b.getByTestId('friends-more')).toContainText(
+    /Team A: .+ and .+/,
+  );
+  await a.keyboard.press('KeyT');
+  await expect(board).toHaveCount(0);
+  await b.screenshot({ path: `${SHOTS}/again-teams-b.png` });
   await a.keyboard.press('KeyR');
   await expect(b.getByTestId('friends-more')).toContainText('1 of 2');
   await b.keyboard.press('KeyR');
@@ -201,6 +214,7 @@ test('futsal: comes in with the score, one replay for both, once more', async ({
     await expect
       .poll(() => matchId(page), { timeout: 30_000 })
       .toBeGreaterThan(second!);
+  for (const page of [a, b]) expect(await teams(page)).toEqual([2, 0]);
   await expect
     .poll(() => b.evaluate(() => window.__pitch?.()?.match?.score.join('-')), {
       timeout: 60_000,
