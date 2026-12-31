@@ -88,3 +88,17 @@ test('after logging out nothing of the player is left but what stays here', () =
     'fast-lahore.settings.v1',
   ]);
 });
+
+type Card = { profile: { displayName?: string } };
+test('a guest is called by his ID, and has no name when he becomes a student', () => {
+  const s = played();
+  const guest = collect(s, 'Guest-10001');
+  expect((guest.save as Card).profile).toMatchObject({
+    rollNumber: 'Guest-10001',
+    displayName: 'Guest-10001',
+  });
+  apply(s, guest);
+  expect(
+    (collect(s, '00L-0000').save as Card).profile.displayName,
+  ).toBeUndefined();
+});

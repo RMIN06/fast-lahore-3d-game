@@ -54,6 +54,9 @@ const readAccount = (): Account | undefined => {
     return undefined;
   }
 };
+/** For the rooms: they ask the accounts who this is. */
+export const pass = (): string | undefined =>
+  accountsOpen ? readAccount()?.session : undefined;
 const keep = (a: Account) => localStorage.setItem(KEY, JSON.stringify(a));
 
 interface AccountState {
@@ -111,10 +114,15 @@ async function call(
   throw lost;
 }
 const WORDS: Record<string, string> = {
-  foreign: 'Use your student account of the Lahore campus, please.',
+  foreign:
+    'This is no student account of the Lahore campus. Take that one, or choose "Play as guest".',
+  banned:
+    'This guest is banned: three students have reported that the rules were broken.',
   invalid: 'Google did not confirm the account. Try again.',
   login: 'Your login has ended. Sign in again; your progress is still here.',
 };
+/** After these he is no longer signed in. */
+const ENDS = new Set(['login', 'banned']);
 const wordsFor = (e: unknown) =>
   e instanceof Refused
     ? (WORDS[e.why] ?? 'The accounts are busy. Try again later.')
@@ -169,15 +177,23 @@ function load(account: Account, theirs: AllProgress, rev: number) {
   location.reload();
 }
 
-/** Call it in the click itself. */
-export async function signIn() {
+/**
+ * Call it in the click itself.
+ * @param guest he has agreed to the rules, and any Google account will do
+ */
+export async function signIn(guest = false) {
   const word = askGoogle(client);
   set({
     busy: true,
-    note: 'Choose your university account in the new window.',
+    note: guest
+      ? 'Choose a Google account in the new window.'
+      : 'Choose your university account in the new window.',
   });
   try {
-    const said = await call('POST', '/login', await word);
+    const said = await call('POST', '/login', {
+      ...(await word),
+      ...(guest && { guest }),
+    });
     const { roll, rev, data } = answerSchema.parse(said);
     const { session } = z.object({ session: z.string() }).parse(said);
     set({ roll, note: undefined });
@@ -242,7 +258,7 @@ async function send(leaving: boolean): Promise<boolean> {
       keep({ ...account, rev, sent });
     return true;
   } catch (e) {
-    if (e instanceof Refused && e.why === 'login') forget(WORDS.login);
+    if (e instanceof Refused && ENDS.has(e.why)) forget(WORDS[e.why]);
     if (e instanceof Refused && e.why === 'newer') void look();
     return false;
   }
@@ -259,7 +275,7 @@ export async function look() {
     );
     if (useAppStore.getState().screen === 'title') follow(account, data, rev);
   } catch (e) {
-    if (e instanceof Refused && e.why === 'login') forget(WORDS.login);
+    if (e instanceof Refused && ENDS.has(e.why)) forget(WORDS[e.why]);
   }
 }
 
@@ -308,3 +324,8 @@ if (accountsOpen && typeof window !== 'undefined') {
   });
   void look();
 }
+
+/** The ID of a guest: he is called so everywhere. Undefined for students. */
+export const guestOf = (roll: string | undefined) =>
+  roll?.startsWith('Guest-') ? roll : undefined;
+export const guestName = () => guestOf(useAccountStore.getState().roll);

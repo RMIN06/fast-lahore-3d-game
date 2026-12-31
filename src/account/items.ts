@@ -6,13 +6,15 @@ type State = ReturnType<typeof useAccountStore.getState>;
 
 /**
  * The lines of the account in the main menu. `only`: a question that comes before
- * everything else.
+ * everything else. `locked`: nobody plays before the login.
  */
 export function accountItems(
   { roll, ask, busy }: State,
   sure: boolean,
   setSure: (sure: boolean) => void,
-): { only?: Item[]; more: Item[] } {
+  saved: boolean,
+  showRules: () => void,
+): { only?: Item[]; more: Item[]; locked?: boolean } {
   if (!accountsOpen) return { more: [] };
   if (ask) {
     const { save } = ask.theirs;
@@ -42,15 +44,25 @@ export function accountItems(
   }
   if (!roll)
     return {
+      locked: true,
       more: [
         {
           id: 'sign-in',
           label: 'Sign in with Google',
-          scene: 'guard',
-          small: true,
-          head: 'Keep your progress',
-          text: 'Use your university account. Your progress is saved under your roll number, and you go on with it on any computer.',
+          scene: 'arrive',
+          head: 'Students of FAST Lahore',
+          text: saved
+            ? 'Use your university account. What you have played in this browser is not lost: you go on with it after that.'
+            : 'Use your university account. Your progress is saved under your roll number, and you go on with it on any computer.',
           go: () => void signIn(),
+        },
+        {
+          id: 'guest',
+          label: 'Play as guest',
+          scene: 'meet',
+          head: 'Not a student of FAST Lahore?',
+          text: 'Any Google account will do. You get an ID from the game, play alone and join the rooms of friends. The rules come first.',
+          go: showRules,
         },
       ],
     };

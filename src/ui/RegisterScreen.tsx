@@ -19,7 +19,7 @@ import { readLook, takeAfter } from '../systems/look-from-picture';
 import type { Reading } from '../systems/look-from-picture';
 import { GateScene } from './title/GateScene';
 import { useSheet } from './title/stage';
-import { useAccountStore } from '../account/store';
+import { guestOf, useAccountStore } from '../account/store';
 import { useArrival, useFarewell } from './title/travel';
 import './title/register.css';
 
@@ -35,8 +35,9 @@ export function RegisterScreen() {
   const departments = loadedCampus.campus.departments;
   // Who has signed in has the number of the account.
   const signedIn = useAccountStore((s) => s.roll);
+  const guest = guestOf(signedIn);
   const [rollNumber, setRollNumber] = useState(signedIn ?? '');
-  const [displayName, setDisplayName] = useState('');
+  const [displayName, setDisplayName] = useState(guest ?? '');
   const [departmentId, setDepartmentId] = useState('');
   const [avatar, setAvatar] = useState<Avatar>(DEFAULT_AVATAR);
   const [handed, setHanded] = useState(false);
@@ -91,7 +92,8 @@ export function RegisterScreen() {
   }, [picture]);
   const page = useSheet<HTMLDivElement>();
   const photo = useRef<HTMLCanvasElement>(null);
-  const warning = rollNumber.trim() ? rollNumberWarning(rollNumber) : undefined;
+  const warning =
+    rollNumber.trim() && !guest ? rollNumberWarning(rollNumber) : undefined;
   const ready = rollNumber.trim().length > 0 && departmentId !== '';
   const height = playerConfigFor(avatar.body).height;
 
@@ -145,7 +147,7 @@ export function RegisterScreen() {
         <div className={`card ${ready ? 'card--ready' : ''}`}>
           <i className="card__slot" />
           <header aria-hidden>
-            <b>Student card</b>
+            <b>{guest ? 'Visitor card' : 'Student card'}</b>
             <span>Lahore campus</span>
           </header>
           <canvas
@@ -163,6 +165,8 @@ export function RegisterScreen() {
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 maxLength={40}
+                // A guest is called by his ID.
+                readOnly={guest !== undefined}
                 aria-label="Display name (optional)"
                 placeholder="Your name"
                 autoComplete="off"
@@ -170,7 +174,7 @@ export function RegisterScreen() {
               />
             </label>
             <label>
-              Roll number *
+              {guest ? 'ID' : 'Roll number *'}
               <input
                 value={rollNumber}
                 onChange={(e) => setRollNumber(e.target.value)}
@@ -218,7 +222,7 @@ export function RegisterScreen() {
         <p className="card__note">
           These are the departments on the campus map.{' '}
           {signedIn
-            ? 'Your progress is saved under your roll number.'
+            ? `Your progress is saved under your ${guest ? 'ID' : 'roll number'}.`
             : 'Everything stays in this browser.'}{' '}
           Your own picture is never sent anywhere, not even to friends.
         </p>

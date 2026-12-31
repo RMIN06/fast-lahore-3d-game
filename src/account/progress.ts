@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { LEGACY_SAVE_KEYS, parseSave, SAVE_KEY } from '../systems/save';
-import type { SaveStorage } from '../systems/save';
+import type { SaveGame, SaveStorage } from '../systems/save';
 
 // The progress of a player as one record: the saved game and what the features keep
 // (systems/keep.ts). Photos, the own face and the picture settings of this computer
@@ -46,6 +46,19 @@ const pages = (mystery: unknown): Page[] => {
   return Array.isArray(diary) ? (diary as Page[]) : [];
 };
 
+/** A guest is called by his ID; whoever was one before has no name yet. */
+function cardFor(
+  { displayName, ...rest }: SaveGame['profile'],
+  roll: string,
+): SaveGame['profile'] {
+  const name = roll.startsWith('Guest-')
+    ? roll
+    : displayName?.startsWith('Guest-')
+      ? undefined
+      : displayName;
+  return { ...rest, rollNumber: roll, ...(name && { displayName: name }) };
+}
+
 /** @param roll the number the progress goes under, whatever stood on the card before */
 export function collect(s: Storage, roll: string): AllProgress {
   const stored = s.getItem(SAVE_KEY);
@@ -66,7 +79,7 @@ export function collect(s: Storage, roll: string): AllProgress {
     save: loaded?.ok
       ? {
           ...loaded.save,
-          profile: { ...loaded.save.profile, rollNumber: roll },
+          profile: cardFor(loaded.save.profile, roll),
         }
       : null,
     keep,

@@ -15,9 +15,10 @@ import { Evening } from './title/Evening';
 import { Word } from './title/Word';
 import { wishForFriends } from './title/with-friends';
 import { accountItems } from '../account/items';
-import { accountsOpen, useAccountStore } from '../account/store';
+import { GuestRules } from '../account/GuestRules';
+import { accountsOpen, guestOf, useAccountStore } from '../account/store';
 
-type Panel = 'settings' | 'controls' | 'credits';
+type Panel = 'settings' | 'controls' | 'credits' | 'rules';
 
 export interface Item {
   id: string;
@@ -43,6 +44,7 @@ export function TitleScreen() {
   const [chosen, setChosen] = useState<string>();
   const [sure, setSure] = useState(false);
   const account = useAccountStore();
+  const guest = guestOf(account.roll);
   const [, refresh] = useState(0);
   const page = useSheet<HTMLDivElement>();
   const close = () => setPanel(undefined);
@@ -85,8 +87,10 @@ export function TitleScreen() {
       id: 'friends',
       label: 'Play with friends',
       scene: 'meet',
-      head: 'Open a room',
-      text: 'Send your friends the code. You walk the same campus and play every match together.',
+      head: guest ? 'Join a room' : 'Open a room',
+      text: guest
+        ? 'Join the room of a friend with the code. You walk the same campus and play every match together.'
+        : 'Send your friends the code. You walk the same campus and play every match together.',
       go: () => {
         wishForFriends(true);
         leave(() => (saved ? continueGame() : setScreen('register')));
@@ -174,8 +178,22 @@ export function TitleScreen() {
         },
       });
   }
-  const { only, more } = accountItems(account, sure, setSure);
+  const { only, more, locked } = accountItems(
+    account,
+    sure,
+    setSure,
+    !!saved,
+    () => setPanel('rules'),
+  );
   if (only) items.splice(0, items.length, ...only);
+  // Every way into the game waits for the login.
+  else if (locked)
+    items.splice(
+      0,
+      items.length,
+      ...more,
+      ...items.filter((i) => i.small && i.id !== 'intro'),
+    );
   else items.push(...more);
   const at = Math.max(
     0,
@@ -242,8 +260,8 @@ export function TitleScreen() {
         </div>
         <p className="title-legal">
           Fan-made, not an official FAST NUCES product.{' '}
-          {account.roll
-            ? 'Your progress is saved under your roll number.'
+          {accountsOpen
+            ? `Your progress is saved under your ${guest ? 'ID' : 'roll number'}.`
             : 'Your details stay in this browser.'}{' '}
           {accountsOpen && (
             <>
@@ -264,6 +282,7 @@ export function TitleScreen() {
       {panel === 'settings' && <SettingsPanel onClose={close} />}
       {panel === 'controls' && <ControlsPanel onClose={close} />}
       {panel === 'credits' && <CreditsPanel onClose={close} />}
+      {panel === 'rules' && <GuestRules onClose={close} />}
     </div>
   );
 }
