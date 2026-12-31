@@ -1,5 +1,6 @@
 import { isIn } from './games/court';
 import { create } from 'zustand';
+import { guestName } from '../account/store';
 import { useAppStore } from '../state/app-store';
 import type { RoomState, RoomWire } from './contract';
 import { RoomLine } from './net/line';
@@ -273,7 +274,10 @@ export const useRoomStore = create<RoomState>((set, get) => {
   return {
     ...ALONE,
     status: 'off',
-    create: (size, name) => enter(name, { t: 'create', size }),
+    create: (size, name) => {
+      if (guestName()) set({ problem: REFUSALS.guest });
+      else enter(name, { t: 'create', size });
+    },
     join: (text, name) => {
       const code = codeSchema.safeParse(text.trim().toUpperCase());
       if (code.success) enter(name, { t: 'join', code: code.data });
@@ -289,6 +293,7 @@ export const useRoomStore = create<RoomState>((set, get) => {
     say: (phrase) => send({ t: 'say', phrase }),
     remove: (id) => send({ t: 'remove', id }),
     lead: (id) => send({ t: 'lead', id }),
+    report: (id) => send({ t: 'report', id }),
     offerGame: (game, mode, sides, most) => {
       set({ problem: undefined });
       send({ t: 'offer', game, mode, sides, most });

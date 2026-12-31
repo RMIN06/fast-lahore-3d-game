@@ -46,6 +46,8 @@ export interface RoomState {
   /** Leader only. */
   remove: (id: string) => void;
   lead: (id: string) => void;
+  /** A student says that this guest breaks the rules. */
+  report: (id: string) => void;
   offerGame: (game: string, mode: string, sides: Sides, most: number) => void;
   /** Leader only: who plays with whom. */
   arrange: (plan: Plan) => void;
