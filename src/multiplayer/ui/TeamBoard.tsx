@@ -7,20 +7,24 @@ import { TEAM_NAMES } from './lobby-rules';
 import { useNameOf } from './names';
 import { led, moved, planOf } from './plan';
 import type { Place } from './plan';
+import type { Plan } from '../server/teams';
 
 /** Who plays with whom. The leader changes it with the buttons, everybody sees it. */
 export function TeamBoard({
   offer,
   leads,
   names,
+  between,
 }: {
-  offer: Offer;
+  offer: Pick<Offer, 'joined' | 'most' | 'teams' | 'captains' | 'second'>;
   leads: boolean;
   names: readonly [string, string];
+  /** Between two matches: there is no offer yet, and the names stay. */
+  between?: (plan: Plan) => void;
 }) {
   const nameOf = useNameOf();
   const plan = planOf(offer);
-  const { arrange } = useRoomStore.getState();
+  const arrange = between ?? useRoomStore.getState().arrange;
   const { most, second } = offer;
   const few = offer.joined.length > most * 2;
   const called = (to: Place) => (to === 'spare' ? 'court 2' : names[to]);
@@ -69,7 +73,7 @@ export function TeamBoard({
       <div className="lobby__teams">
         {([0, 1] as const).map((i) => (
           <div key={i} data-testid={`team-${'ab'[i]}`}>
-            {leads ? (
+            {leads && !between ? (
               <TeamName team={i} name={names[i]} />
             ) : (
               <h4>{names[i]}</h4>

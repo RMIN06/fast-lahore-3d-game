@@ -6,6 +6,7 @@ import {
   keptFor,
   mayComeIn,
   onceMore,
+  rearrange,
   regroup,
   teamsWith,
   useAgainStore,
@@ -229,4 +230,36 @@ test('two courts: no key for one more match, the others may still play', () => {
   useAgainStore.setState({ more: ['p2'] });
   onceMore();
   expect(kinds()).toEqual([]);
+});
+
+test('the leader changes the teams between two matches, and all want one more', () => {
+  const three: Match = { ...match(1), teams: withThird };
+  enter('p1', three);
+  ended(three);
+  hear({ t: 'match' });
+  rearrange([['p1'], ['p3', 'p2']]);
+  expect(again().teams).toEqual([['p1'], ['p3', 'p2']]);
+  // Moving alone begins nothing.
+  expect(kinds()).toEqual([]);
+  useAgainStore.setState({ more: ['p2', 'p3'] });
+  onceMore();
+  expect(kinds()).toEqual(['offer']);
+  offer(['p1'], [[{ id: 'p1' }], [{ bot: 1 }]]);
+  expect(sent('teams')[0]).toMatchObject({
+    teams: [['p1'], ['p3', 'p2']],
+    captains: ['p1', 'p3'],
+  });
+  const changed: Match['teams'] = [
+    [{ id: 'p1' }, { bot: 1 }],
+    [{ id: 'p3' }, { id: 'p2' }],
+  ];
+  offer(['p1', 'p2', 'p3'], changed);
+  expect(sent('begin')).toHaveLength(1);
+});
+
+test('only the leader moves people', () => {
+  enter('p2', match(1));
+  ended(match(1));
+  rearrange([['p2'], ['p1']]);
+  expect(again().teams).toBeUndefined();
 });

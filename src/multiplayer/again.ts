@@ -29,7 +29,7 @@ export interface Kept {
   seed: number;
   state: unknown;
 }
-type Teams = [string[], string[]];
+export type Teams = [string[], string[]];
 
 interface AgainState {
   /** The next match is on its way: no start screen, no result. */
@@ -41,6 +41,8 @@ interface AgainState {
   /** The match that has just been played to its end, and who wants one more. */
   ended: Match | undefined;
   more: readonly string[];
+  /** The leader has moved people since: the teams of the next match, captains first. */
+  teams: Teams | undefined;
 }
 const NOTHING: AgainState = {
   on: false,
@@ -48,6 +50,7 @@ const NOTHING: AgainState = {
   comers: [],
   ended: undefined,
   more: [],
+  teams: undefined,
 };
 export const useAgainStore = create<AgainState>(() => NOTHING);
 
@@ -119,18 +122,30 @@ export const mayRepeat = (m: Match | undefined): m is Match => {
   const { leader, you } = useRoomStore.getState();
   return repeats(m, leader) && isIn(m, you);
 };
+/** The leader may move people before the next match: two teams, one court. */
+export const mayRearrange = (m: Match | undefined): m is Match => {
+  const { leader, you } = useRoomStore.getState();
+  return mayRepeat(m) && m.sides === 'two' && you === leader;
+};
+/** Everybody sees it at once; it counts when all want one more. */
+export function rearrange(teams: Teams) {
+  const { ended } = useAgainStore.getState();
+  if (!mayRearrange(ended)) return;
+  useAgainStore.setState({ teams });
+  wire.sendNote({ k: 'teams', id: ended.id, t: teams }, 'teams');
+}
 function count() {
-  const { ended, more, on } = useAgainStore.getState();
+  const { ended, more, on, teams } = useAgainStore.getState();
   const { you, leader } = useRoomStore.getState();
   if (on || !mayRepeat(ended) || you !== leader) return;
   const here = stillHere(ended);
   if (here.length && here.every((id) => more.includes(id)))
-    regroup(ended, [], undefined);
+    regroup(ended, [], undefined, teams);
 }
 
 /** A match was played to its end on this page. */
 export const ended = (m: Match) =>
-  useAgainStore.setState({ ended: m, more: [] });
+  useAgainStore.setState({ ended: m, more: [], teams: undefined });
 
 // ------------------------------------------------------------- the leader
 
@@ -138,6 +153,7 @@ let plan:
   | {
       match: Match;
       teams: Teams;
+      changed: boolean;
       kept: Kept | undefined;
       offer: number | undefined;
       begun: boolean;
@@ -154,6 +170,8 @@ export function regroup(
   match: Match,
   comers: readonly string[],
   kept: Kept | undefined,
+  /** Not the old ones: captains first. */
+  changed?: Teams,
 ) {
   const room = useRoomStore.getState();
   const may = comers.length || kept ? goesOn : repeats;
@@ -162,16 +180,19 @@ export function regroup(
     room.you,
     ...room.peers.filter((p) => !p.away).map((p) => p.id),
   ]);
-  const wanted = teamsWith(
-    match,
-    comers.filter((id) => here.has(id)),
-    placesOf(match.game),
-  );
+  const wanted =
+    changed ??
+    teamsWith(
+      match,
+      comers.filter((id) => here.has(id)),
+      placesOf(match.game),
+    );
   if (!wanted) return void useAgainStore.setState({ comers: [] });
   const teams = wanted.map((t) => t.filter((id) => here.has(id))) as Teams;
   plan = {
     match,
     teams,
+    changed: Boolean(changed),
     kept,
     offer: undefined,
     begun: false,
@@ -213,7 +234,7 @@ function step() {
   if (plan.offer < 0) {
     plan.offer = offer.id;
     if (plan.match.sides === 'each') return start();
-    const old = plan.match.captains;
+    const old = plan.changed ? [] : plan.match.captains;
     arrange({
       teams: [a, b],
       captains: [
@@ -289,6 +310,16 @@ wire.onNote((from: string, note: Note) => {
     if (again.more.includes(from)) return;
     useAgainStore.setState({ more: [...again.more, from] });
     count();
+  } else if (note.k === 'teams') {
+    if (from !== leader || note.id !== again.ended?.id) return;
+    // Only those who have played, everybody once.
+    const all = note.t.flat();
+    const played = playersOf(again.ended);
+    if (
+      new Set(all).size === all.length &&
+      all.every((p) => played.includes(p))
+    )
+      useAgainStore.setState({ teams: note.t });
   } else if (note.k === 'join') {
     if (match?.id !== note.id || !goesOn(match, leader) || isIn(match, from))
       return;
