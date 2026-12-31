@@ -1264,3 +1264,12 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **The classroom is no room of the campus.** It is built for the film and stands on the empty cricket ground while it is seen. Gate, garden, fountain, road and ground are the real ones, by their ids (`data/opening.json`).
 - **One press of Esc or Space ends it.** Who has seen this film or the one before does not see it again by itself; "Watch the intro" in the menu shows it to whoever has a save.
 - **No blur of speed:** lines like in a comic instead. The pass for a blur does not run on small graphics chips.
+
+## Accounts of players (31 December 2026)
+
+- **Owner's decision, both owners agree:** progress is saved under the roll number and goes on on any computer. The rule "no accounts" is changed for this; rooms still get neither an address nor a roll number.
+- **Sign in with Google, university accounts only.** The roll number is in the address, so nobody can take the number of somebody else. Codes by e-mail were left out: free mail services send too few a day.
+- **Cloudflare D1** for the database: free, and beside the rooms. A small program of its own (`src/account/server`), so that a mistake there never stops a room.
+- **The browser stays the first place of everything.** The account gets a copy. Without a login, without internet and when the server is down the game is as before.
+- **Not saved:** the e-mail address, photos, the own face, anything about prayer and Quran.
+- **No library and no script of Google:** a small window of its own and one page (`public/signed-in.html`). The checks are written with what the browser and Cloudflare have.
