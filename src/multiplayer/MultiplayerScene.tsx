@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { SharedGameHost } from './games/SharedGameHost';
+import { company } from '../group-photo/store';
 import { shareClock } from './scene/clock';
 import { Friends } from './scene/friends';
+import { hiddenFriends } from './scene/hidden';
 import { mapFriends } from '../ui/menus/map-friends';
 import { useRoomStore } from './store';
 import { useVoiceStore } from './voice/store';
@@ -40,9 +42,19 @@ function Together() {
     if (import.meta.env.DEV) window.__friends = () => made.seen();
     // Friends stand on both maps too.
     mapFriends.read = () => made.places();
+    // Who stands near comes into the row of the group photo.
+    let posing: readonly string[] = [];
+    company.near = (at) => made.guests(at);
+    company.hide = (ids) => {
+      for (const id of posing) hiddenFriends.delete(id);
+      for (const id of ids) hiddenFriends.add(id);
+      posing = ids;
+    };
     return () => {
       friends.current = undefined;
       mapFriends.read = undefined;
+      company.hide?.([]);
+      company.near = company.hide = undefined;
       if (import.meta.env.DEV) delete window.__friends;
       made.dispose();
       ownClock();

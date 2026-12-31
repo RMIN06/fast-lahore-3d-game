@@ -26,6 +26,7 @@ import { atDoor } from './boarding';
 import { actOf, looksAt } from './alive';
 import { motionOf, vehicleOf } from './gait';
 import { lastOf } from './heard';
+import type { Guest } from '../../group-photo/store';
 import { hiddenFriends } from './hidden';
 import type { Passengers, Rides } from './ride';
 import { takenAlong } from './taken';
@@ -87,6 +88,8 @@ interface Friend {
 }
 
 const joint = new Vector3();
+/** So near to the group photo a friend is asked into the row (m). */
+const PHOTO_NEAR = 10;
 
 /** The bodies of the others in the room, and the news about your own. */
 export class Friends {
@@ -275,6 +278,20 @@ export class Friends {
               ? 'Not now.'
               : undefined,
       }));
+  }
+
+  /** For the group photo: who stands near that place on his own feet. */
+  guests([x, y, z]: readonly number[]): Guest[] {
+    const free = new Set([...this.onFoot()].map((b) => b.id));
+    return this.list
+      .filter(
+        ({ peer, point: p }) =>
+          free.has(peer.id) &&
+          !peer.away &&
+          Math.hypot(p.x - x!, p.z - z!) < PHOTO_NEAR &&
+          Math.abs(p.y - y!) < 2,
+      )
+      .map(({ peer }) => ({ id: peer.id, name: peer.name, look: peer.look }));
   }
 
   /** For the maps, twenty times a second: where everybody is. */
