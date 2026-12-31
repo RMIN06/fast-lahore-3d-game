@@ -1,5 +1,6 @@
 import { check } from './token';
 import type { Keys } from './token';
+import type { Who } from '../../multiplayer/protocol';
 
 // Accounts of players: a roll number, and the progress of the game under it
 // (docs/ACCOUNTS.md). No e-mail address, no picture, nothing about prayer.
@@ -41,6 +42,85 @@ const secret = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
     b.toString(16).padStart(2, '0'),
   ).join('');
+
+/** Guest-48213: given by the game, never chosen. */
+const newId = () =>
+  `Guest-${10_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 90_000)}`;
+const isGuest = (roll: string) => roll.startsWith('Guest-');
+/** A number may be taken already. */
+const TRIES = 20;
+
+/** The ID of this Google account; the same one every time. */
+async function guestOf(
+  db: Db,
+  sub: string,
+): Promise<{ id: string; banned_at: number | null } | null> {
+  const who = await hash(`google:${sub}`);
+  for (let i = 0; i < TRIES; i += 1) {
+    const known = await db
+      .prepare('SELECT id, banned_at FROM guests WHERE who = ?')
+      .bind(who)
+      .first<{ id: string; banned_at: number | null }>();
+    if (known) return known;
+    await db
+      .prepare(
+        'INSERT INTO guests (who, id) VALUES (?, ?) ON CONFLICT DO NOTHING',
+      )
+      .bind(who, newId())
+      .run();
+  }
+  return null;
+}
+const isBanned = async (db: Db, id: string) =>
+  (await db
+    .prepare('SELECT id FROM guests WHERE id = ? AND banned_at IS NOT NULL')
+    .bind(id)
+    .first()) !== null;
+
+const loginOf = async (db: Db, session: string, now: number) =>
+  (
+    await db
+      .prepare('SELECT roll FROM logins WHERE hash = ? AND until > ?')
+      .bind(await hash(session), now)
+      .first<{ roll: string }>()
+  )?.roll;
+
+/** For the rooms, which never hear a roll number. */
+export async function who(
+  db: Db,
+  session: string,
+  now = Date.now(),
+): Promise<Exclude<Who, undefined>> {
+  const roll = await loginOf(db, session, now);
+  if (!roll) return 'login';
+  if (!isGuest(roll))
+    return `student:${(await hash(`by:${roll}`)).slice(0, 16)}`;
+  return (await isBanned(db, roll)) ? 'banned' : (roll as `Guest-${string}`);
+}
+
+/** So many different students, and the guest is banned (decided by the owner). */
+export const REPORTS = 3;
+/** A student who has met this guest in a room reports him. @returns whether he is banned now */
+export async function report(
+  db: Db,
+  guest: string,
+  by: string,
+  now = Date.now(),
+): Promise<boolean> {
+  await db
+    .prepare(
+      'INSERT INTO reports (guest, by, at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+    )
+    .bind(guest, by, now)
+    .run();
+  await db
+    .prepare(
+      'UPDATE guests SET banned_at = ? WHERE id = ? AND banned_at IS NULL AND (SELECT COUNT(*) FROM reports WHERE guest = ?) >= ?',
+    )
+    .bind(now, guest, guest, REPORTS)
+    .run();
+  return isBanned(db, guest);
+}
 
 interface Row {
   rev: number;
@@ -87,42 +167,45 @@ export async function answer(
 ): Promise<Response> {
   const what = `${request.method} ${new URL(request.url).pathname}`;
   if (what === 'POST /login') {
-    const { token, nonce } = await bodyOf(request);
+    const { token, nonce, guest } = await bodyOf(request);
     if (typeof token !== 'string' || typeof nonce !== 'string')
       return no(400, 'invalid');
-    const who = await check(token, nonce, client, keys, now);
-    if ('why' in who) return no(403, who.why);
+    const is = await check(token, nonce, client, keys, now);
+    let roll: string;
+    if ('roll' in is) roll = is.roll;
+    // A guest has agreed to the rules first; the page says so.
+    else if (is.why === 'foreign' && guest === true) {
+      const known = await guestOf(db, is.sub);
+      if (!known) return no(503, 'busy');
+      if (known.banned_at !== null) return no(403, 'banned');
+      roll = known.id;
+    } else return no(403, is.why);
     const session = secret();
     await db
       .prepare(
         'INSERT INTO players (roll, rev, data, saved_at) VALUES (?, 0, NULL, ?) ON CONFLICT DO NOTHING',
       )
-      .bind(who.roll, now)
+      .bind(roll, now)
       .run();
     await db
       .prepare('DELETE FROM logins WHERE roll = ? AND until < ?')
-      .bind(who.roll, now)
+      .bind(roll, now)
       .run();
     await db
       .prepare('INSERT INTO logins (hash, roll, until) VALUES (?, ?, ?)')
-      .bind(await hash(session), who.roll, now + STAYS)
+      .bind(await hash(session), roll, now + STAYS)
       .run();
-    const row = await rowOf(who.roll);
-    return json({ session, ...told(who.roll, row!) });
+    const row = await rowOf(roll);
+    return json({ session, ...told(roll, row!) });
   }
 
   const session = /^Bearer ([0-9a-f]{64})$/.exec(
     request.headers.get('Authorization') ?? '',
   )?.[1];
-  const known = session && (await hash(session));
-  const login = known
-    ? await db
-        .prepare('SELECT roll FROM logins WHERE hash = ? AND until > ?')
-        .bind(known, now)
-        .first<{ roll: string }>()
-    : null;
-  if (!known || !login) return no(401, 'login');
-  const { roll } = login;
+  const roll = session && (await loginOf(db, session, now));
+  if (!session || !roll) return no(401, 'login');
+  if (what !== 'POST /logout' && isGuest(roll) && (await isBanned(db, roll)))
+    return no(403, 'banned');
 
   switch (what) {
     case 'GET /progress': {
@@ -142,11 +225,21 @@ export async function answer(
       return row ? json({ rev: row.rev }) : no(409, 'newer');
     }
     case 'POST /logout':
-      await db.prepare('DELETE FROM logins WHERE hash = ?').bind(known).run();
+      await db
+        .prepare('DELETE FROM logins WHERE hash = ?')
+        .bind(await hash(session))
+        .run();
       return json({});
     case 'DELETE /account':
       await db.prepare('DELETE FROM logins WHERE roll = ?').bind(roll).run();
       await db.prepare('DELETE FROM players WHERE roll = ?').bind(roll).run();
+      // Reports stay: nobody gets rid of them this way.
+      await db
+        .prepare(
+          'DELETE FROM guests WHERE id = ? AND id NOT IN (SELECT guest FROM reports)',
+        )
+        .bind(roll)
+        .run();
       return json({});
     default:
       return no(404, 'nothing here');

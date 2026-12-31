@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, test } from 'vitest';
-import { answer } from './players';
+import { answer, report, who } from './players';
 import type { Db } from './players';
 import { rollOf } from './token';
 
@@ -29,6 +29,7 @@ async function token(claims: object = {}, key = pair.privateKey) {
       nonce: 'n1',
       exp: NOW / 1000 + 3600,
       hd: 'lhr.nu.edu.pk',
+      sub: '1',
       email: 'l000000@lhr.nu.edu.pk',
       email_verified: true,
       ...claims,
@@ -161,4 +162,68 @@ test('only progress of the game is taken, and nothing of prayer', async () => {
   expect(await put({ save: null, keep: { big: 'x'.repeat(300_000) } })).toBe(
     400,
   );
+});
+
+const ELSEWHERE = { sub: '2', hd: undefined, email: 'somebody@example.com' };
+const asGuest = async (claims: object = ELSEWHERE) =>
+  ask('POST /login', { token: await token(claims), nonce: 'n1', guest: true });
+
+test('a guest gets one ID for his Google account, and progress under it', async () => {
+  const foreign = await ask('POST /login', {
+    token: await token(ELSEWHERE),
+    nonce: 'n1',
+  });
+  expect(foreign).toMatchObject({ status: 403, body: { why: 'foreign' } });
+  const { body } = await asGuest();
+  expect(body.roll).toMatch(/^Guest-\d{5}$/);
+  const data = { save: null, keep: { bests: 1 } };
+  await ask('PUT /progress', { base: 0, data }, body.session as string);
+  expect((await asGuest()).body).toMatchObject({
+    roll: body.roll,
+    rev: 1,
+    data,
+  });
+  expect((await asGuest({ ...ELSEWHERE, sub: '3' })).body.roll).not.toBe(
+    body.roll,
+  );
+  // A student who takes the way of the guests is a student.
+  expect((await asGuest({})).body.roll).toBe('00L-0000');
+});
+
+test('three different students ban a guest for good, and nobody a student', async () => {
+  const { body } = await asGuest();
+  const guest = body.roll as string,
+    session = body.session as string;
+  expect(await who(db, session, NOW)).toBe(guest);
+  const student = (
+    await ask('POST /login', { token: await token(), nonce: 'n1' })
+  ).body.session as string;
+  const by = await who(db, student, NOW);
+  // The rooms do not hear who it is.
+  expect(by).toMatch(/^student:[0-9a-f]{16}$/);
+  expect(await who(db, 'x', NOW)).toBe('login');
+
+  expect(await report(db, guest, 'a')).toBe(false);
+  expect(await report(db, guest, 'a')).toBe(false);
+  expect(await report(db, guest, 'a')).toBe(false);
+  expect(await report(db, guest, 'b')).toBe(false);
+  // Deleting the account does not wipe the reports.
+  await ask('DELETE /account', undefined, session);
+  const again = (await asGuest()).body;
+  expect(again.roll).toBe(guest);
+  expect(await report(db, guest, 'c')).toBe(true);
+  expect(await who(db, again.session as string, NOW)).toBe('banned');
+  expect(
+    await ask('GET /progress', undefined, again.session as string),
+  ).toMatchObject({
+    status: 403,
+    body: { why: 'banned' },
+  });
+  expect(await asGuest()).toMatchObject({
+    status: 403,
+    body: { why: 'banned' },
+  });
+
+  for (const x of ['a', 'b', 'c', 'd']) await report(db, '00L-0000', x);
+  expect((await ask('GET /progress', undefined, student)).status).toBe(200);
 });

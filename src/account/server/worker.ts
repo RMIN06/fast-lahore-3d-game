@@ -1,9 +1,10 @@
-import { answer } from './players';
+import { WorkerEntrypoint } from 'cloudflare:workers';
+import { answer, report, who } from './players';
 import type { Db } from './players';
 import { GOOGLE_KEYS } from './token';
 
 // The thin layer between Cloudflare and the accounts (players.ts). A program of its
-// own (wrangler.jsonc) beside the rooms: neither knows of the other.
+// own (wrangler.jsonc) beside the rooms.
 
 interface Env {
   DB: Db;
@@ -49,6 +50,16 @@ export default {
     return reply;
   },
 };
+
+/** Only for the rooms (binding PLAYERS there); it cannot be reached from the internet. */
+export class Rooms extends WorkerEntrypoint<Env> {
+  who(session: string) {
+    return who(this.env.DB, session);
+  }
+  report(guest: string, by: string) {
+    return report(this.env.DB, guest, by);
+  }
+}
 
 async function keysFrom(url: string): Promise<JsonWebKey[]> {
   if (kept && Date.now() - kept.at < HOUR) return kept.keys;

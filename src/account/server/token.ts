@@ -28,8 +28,9 @@ const read = (part: string): Record<string, unknown> => {
   return data as Record<string, unknown>;
 };
 
-/** `foreign`: a real account, but not one of a student of this campus. */
-export type Checked = { roll: string } | { why: 'invalid' | 'foreign' };
+/** `foreign`: a real account, but not one of a student of this campus; `sub` is its number at Google. */
+export type Checked =
+  { roll: string } | { why: 'invalid' } | { why: 'foreign'; sub: string };
 
 export async function check(
   token: string,
@@ -60,6 +61,8 @@ export async function check(
       !ISSUERS.includes(c.iss as string) ||
       c.aud !== client ||
       !nonce ||
+      typeof c.sub !== 'string' ||
+      !c.sub ||
       c.nonce !== nonce ||
       typeof c.exp !== 'number' ||
       c.exp + SLACK < s
@@ -70,7 +73,7 @@ export async function check(
       sure && HOMES.includes(c.hd as string) && typeof c.email === 'string'
         ? rollOf(c.email)
         : undefined;
-    return roll ? { roll } : { why: 'foreign' };
+    return roll ? { roll } : { why: 'foreign', sub: c.sub };
   } catch {
     return { why: 'invalid' };
   }

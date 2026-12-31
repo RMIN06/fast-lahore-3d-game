@@ -1,6 +1,6 @@
 {
   // Accounts of players and their saved progress (docs/ACCOUNTS.md). A program of
-  // its own; the rooms (src/multiplayer/server) do not know of it.
+  // its own; the rooms (src/multiplayer/server) ask it who is a guest.
   "name": "fast-lahore-players",
   "main": "worker.ts",
   "compatibility_date": "2026-12-01",
