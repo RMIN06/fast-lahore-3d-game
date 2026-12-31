@@ -1,6 +1,6 @@
+import { accountsOpen, guestName } from '../../account/store';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { useAppStore } from '../../state/app-store';
 import { useTaskStore } from '../../state/task-store';
 import { keepsKey } from '../../ui/arrow-focus';
 import type { MiniGameId } from '../../minigames/schema';
@@ -24,7 +24,7 @@ import { useFreeMouse } from './mouse';
 import { useLeaderName } from './names';
 import { useWatchable } from './watching';
 import { offerToAll, openLobby } from './start';
-import { firstName, gameWords, inviteLink, me, nameProblem } from './words';
+import { gameWords, inviteLink, me, nameAtFirst, nameProblem } from './words';
 
 const close = () => useFriendsStore.getState().close();
 
@@ -87,9 +87,8 @@ function Door() {
   const joining = useRoomStore((s) => s.status === 'joining');
   const problem = useRoomStore((s) => s.problem);
   const { create, join, leave } = useRoomStore.getState();
-  const [name, setName] = useState(
-    () => me.name ?? firstName(useAppStore.getState().profile?.displayName),
-  );
+  const [name, setName] = useState(nameAtFirst);
+  const guest = Boolean(guestName());
   const [asked] = useState(() => useFriendsStore.getState().invited);
   // Thrown out by a bad line: the way back is one press.
   const [back] = useState(() =>
@@ -203,6 +202,7 @@ function Door() {
           value={name}
           maxLength={NAME_LENGTH}
           autoComplete="off"
+          readOnly={guest}
           {...first(!named)}
           onChange={(e) => setName(e.target.value)}
         />
@@ -212,6 +212,13 @@ function Door() {
           <p role="status">Opening the room…</p>
           <button onClick={leave}>Cancel</button>
         </div>
+      ) : guest ? (
+        <>
+          {joinPart}
+          <p className="panel__hint">
+            Guests join the room of a friend. Only students can make one.
+          </p>
+        </>
       ) : comes ? (
         [joinPart, makePart]
       ) : (
@@ -254,7 +261,9 @@ function Room() {
   const talking = useVoiceStore((s) => s.talking);
   const muted = useVoiceStore((s) => s.muted);
   const { mute } = useVoiceStore.getState();
-  const { remove, lead, leave } = useRoomStore.getState();
+  const { remove, lead, leave, report } = useRoomStore.getState();
+  // Whom you have reported here already.
+  const [told, setTold] = useState<string[]>([]);
   const leads = leader === you;
   const watchable = useWatchable();
   const at = useWhereabouts();
@@ -338,6 +347,21 @@ function Room() {
             >
               {muted[p.id] ? 'Muted' : 'Mute'}
             </button>
+            {accountsOpen &&
+              !guestName() &&
+              /^Guest-\d/.test(p.name) &&
+              (told.includes(p.id) ? (
+                <small role="status">Reported</small>
+              ) : (
+                <Twice
+                  label="Report"
+                  name={p.name}
+                  act={() => {
+                    report(p.id);
+                    setTold([...told, p.id]);
+                  }}
+                />
+              ))}
             {leads && (
               <>
                 <Twice

@@ -270,6 +270,8 @@ export const clientMessage = z.discriminatedUnion('t', [
   /** From the host of a match, every BEAT_MS: his computer is awake. */
   z.strictObject({ t: z.literal('here') }),
   z.strictObject({ t: z.literal('leave') }),
+  /** From a student: this guest breaks the rules. */
+  z.strictObject({ t: z.literal('report'), id: playerIdSchema }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessage>;
 
@@ -281,6 +283,9 @@ export const REFUSALS = {
   busy: 'The rooms are full at the moment. Try again later.',
   invalid: 'The room did not understand this game.',
   playing: 'A game is on. Wait until it is over.',
+  guest: 'Guests cannot make a room. Join one of a friend with the code.',
+  banned: 'You are banned: three students have reported you.',
+  login: 'Your login has ended. Sign in again in the main menu.',
 } as const;
 export type Refusal = keyof typeof REFUSALS;
 
@@ -354,3 +359,16 @@ export const AWAY_MS = 45_000;
 export const BEAT_MS = 4000;
 /** Nobody moved or spoke for this long: the room lets the player go (ms). */
 export const ASLEEP_MS = 15 * 60_000;
+
+/**
+ * The login goes with the web socket as a second "protocol": a browser can send no
+ * header there, and in the address it would be written into logs.
+ */
+export const LINE_NAME = 'fast-lahore';
+/**
+ * What the accounts say of a line: a student (with a sign that tells students apart, not
+ * who it is), the ID of a guest, or why it stays out.
+ * Undefined: nothing was asked, or the accounts did not answer.
+ */
+export type Who =
+  `student:${string}` | `Guest-${string}` | 'banned' | 'login' | undefined;

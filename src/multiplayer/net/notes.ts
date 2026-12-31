@@ -127,6 +127,15 @@ export const noteSchema = z.discriminatedUnion('k', [
   z.strictObject({ k: z.literal('join'), id }),
   z.strictObject({ k: z.literal('more'), id }),
   z.strictObject({ k: z.literal('next'), id }),
+  /** again.ts, new on 31 December 2026: from the leader, the teams of the next match. */
+  z.strictObject({
+    k: z.literal('teams'),
+    id,
+    t: z.tuple([
+      z.array(playerIdSchema).max(8),
+      z.array(playerIdSchema).max(8),
+    ]),
+  }),
   /**
    * scene/wrecks.ts, new on 30 December 2026: vehicles that are bent, burn or are
    * burnt out; those that were pushed (`r`: they rest there); one that is whole at

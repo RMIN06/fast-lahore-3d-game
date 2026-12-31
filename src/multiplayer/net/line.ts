@@ -1,5 +1,7 @@
 import { AWAY_MS, REFUSALS, serverMessage } from '../protocol';
 import type { ClientMessage, ServerMessage } from '../protocol';
+import { LINE_NAME } from '../protocol';
+import { pass } from '../../account/store';
 
 // One line to the room server that comes back by itself after a loss.
 
@@ -100,9 +102,11 @@ export class RoomLine {
     const { hello } = this;
     clearTimeout(this.timer);
     let socket: WebSocket;
+    const login = pass();
     try {
       socket = new WebSocket(
         `${this.urls[this.at]}/${hello.t === 'create' ? 'new' : `room/${hello.code}`}`,
+        login ? [LINE_NAME, login] : [],
       );
     } catch {
       return this.end(NO_ANSWER);

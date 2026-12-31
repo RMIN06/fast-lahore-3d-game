@@ -128,7 +128,7 @@ test('a motorbike he runs over lies there for both, and his car is bent for both
         const was = bikes.map((q) => [q.x, q.z] as const);
         const v = drive.place('sedan', [x, y, z], yaw, 0x9c1a1c);
         v.enter(true);
-        await frame();
+        for (let i = 0; i < 120 && !drive.vehicle; i += 1) await frame();
         const car = drive.vehicle!;
         car.motion.vx = Math.cos(yaw) * 9;
         car.motion.vz = -Math.sin(yaw) * 9;
@@ -145,16 +145,23 @@ test('a motorbike he runs over lies there for both, and his car is bent for both
   expect(hit).toBeDefined();
   const bike = (page: Page) =>
     page.evaluate((id) => {
-      const p = (window as Handle).__drive!.fleet.parked.find(
-        (q) => q.id === id,
-      )!;
-      return [p.x, p.z, p.lean ?? 0].map((v) => Math.round(v * 10) / 10);
+      const { fleet } = (window as Handle).__drive!;
+      // Much bent it is a real one here, and no parked one any more.
+      const real = fleet.real.find((v) => v.home === id);
+      if (real) return [real.motion.x, real.motion.z, real.motion.down];
+      const p = fleet.parked.find((q) => q.id === id)!;
+      return [p.x, p.z, p.lean ?? 0];
     }, hit);
+  // Over the line go whole centimetres.
   await expect
-    .poll(async () => (await bike(a)).join() === (await bike(b)).join(), {
-      timeout: 40_000,
-    })
-    .toBe(true);
+    .poll(
+      async () => {
+        const [one, other] = [await bike(a), await bike(b)];
+        return Math.max(...one.map((v, i) => Math.abs(v - other[i]!)));
+      },
+      { timeout: 40_000 },
+    )
+    .toBeLessThan(0.05);
 
   // Against a wall, as the driving itself tells it.
   await a.evaluate(async () => {
@@ -178,7 +185,11 @@ test('a motorbike he runs over lies there for both, and his car is bent for both
     page.evaluate((other) => {
       const { parts, fleet, vehicle } = (window as Handle).__drive!;
       const v = other ? fleet.friends[0] : vehicle;
-      const c = v && (parts[3] as Wearing).ledger.get(v.home ?? v.id);
+      const c =
+        v &&
+        (
+          parts.find((p) => (p as Partial<Wearing>).ledger) as Wearing
+        ).ledger.get(v.home ?? v.id);
       return c && [Math.round(c.damage), c.dents.length];
     }, friend);
   const own = await harm(a, false);
@@ -375,6 +386,9 @@ test('two friends fight: the blow hurts, the other one hits back, no notice', as
       );
       while (!fight.spars && performance.now() < until)
         await new Promise((r) => requestAnimationFrame(r));
+      // Who was hit first is in the fight already, before his own fist flies.
+      while (!fight.swings && performance.now() < until)
+        await new Promise((r) => requestAnimationFrame(r));
       for (let i = 0; i < 20; i += 1)
         await new Promise((r) => requestAnimationFrame(r));
       clearInterval(press);
@@ -386,6 +400,15 @@ test('two friends fight: the blow hurts, the other one hits back, no notice', as
   await expect(b.getByTestId('fight-hud')).toBeVisible();
   await expect(b.getByTestId('notices')).not.toHaveAttribute('data-hunt', /./);
   await b.screenshot({ path: `${SHOTS}/seen-duel.png` });
+  // The blow has pushed him back: he steps up again and gets over it first.
+  await b.evaluate(async ([x, y, z]) => {
+    const player = '/src/state/player-store.ts';
+    const { usePlayerStore } = await import(/* @vite-ignore */ player);
+    usePlayerStore
+      .getState()
+      .requestTeleport({ position: [x, y + 0.05, z - 0.8], yaw: Math.PI });
+  }, at);
+  await b.waitForTimeout(1000);
   await punch(b);
   await expect.poll(() => health(a), { timeout: 10_000 }).toBeLessThan(100);
   await a.screenshot({ path: `${SHOTS}/seen-duel-a.png` });

@@ -506,6 +506,13 @@ html:has(.panel[role='dialog']) .friends-side {
   bottom: 24px;
   max-width: 300px;
 }
+.friends-more:has(.lobby__teams) {
+  max-width: 420px;
+}
+.friends-more > div,
+.friends-more > small {
+  flex-basis: 100%;
+}
 .friends-line b {
   color: #fff;
 }

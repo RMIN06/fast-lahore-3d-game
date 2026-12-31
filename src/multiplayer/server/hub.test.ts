@@ -10,7 +10,7 @@ import {
   matchSchema,
   serverMessage,
 } from '../protocol';
-import type { ClientMessage, GroupSize, ServerMessage } from '../protocol';
+import type { ClientMessage, GroupSize, ServerMessage, Who } from '../protocol';
 import { HELLO_MS, Hub, MAX_ROOMS } from './hub';
 import type { Line, Note } from './hub';
 import { HOST_SILENT_MS } from './room';
@@ -27,6 +27,7 @@ let now: number;
 let hub: Hub;
 let stored: Map<string, RoomData>;
 let writes: number;
+let reports: [guest: string, by: string][];
 const newHub = () =>
   new Hub(
     (code, data) => {
@@ -35,6 +36,7 @@ const newHub = () =>
       else stored.delete(code);
     },
     () => now,
+    (...report) => void reports.push(report),
   );
 
 class Player implements Line {
@@ -42,8 +44,8 @@ class Player implements Line {
   sounds: Uint8Array[] = [];
   closedWith?: string;
   note!: Note;
-  constructor() {
-    hub.open(this, 'K');
+  constructor(who?: Who) {
+    hub.open(this, 'K', who);
   }
   send = (data: string | Uint8Array) => {
     if (typeof data === 'string')
@@ -98,6 +100,7 @@ beforeEach(() => {
   now = 1_000_000;
   stored = new Map();
   writes = 0;
+  reports = [];
   hub = newHub();
 });
 
@@ -570,5 +573,50 @@ describe('sleep of the server', () => {
     expect(back.welcome().peers[0]!.away).toBe(true);
     pass(AWAY_MS);
     expect(back.last('gone')!.why).toBe('lost');
+  });
+});
+
+describe('guests', () => {
+  const comes = (who: Who, code: string) => {
+    const p = new Player(who);
+    p.says({ t: 'join', v: PROTOCOL, code, name: 'Friend', look: LOOK });
+    return p;
+  };
+  it('cannot make a room and have the name of the accounts', () => {
+    const p = new Player('Guest-10001');
+    p.says({ t: 'create', v: PROTOCOL, size: 5, name: 'X', look: LOOK });
+    expect(p.last('refused')).toMatchObject({ why: 'guest', end: true });
+    const leader = create();
+    comes('Guest-10001', leader.welcome().code);
+    expect(leader.last('peer')!.peer.name).toBe('Guest-10001');
+  });
+  it('lead only when no student is there', () => {
+    const [a] = group(1);
+    const { code } = a!.welcome();
+    const g = comes('Guest-10001', code);
+    const b = comes('student:b', code);
+    a!.says({ t: 'leave' });
+    expect(b.last('leader')!.id).toBe(b.id);
+    b.says({ t: 'leave' });
+    expect(g.last('leader')!.id).toBe(g.id);
+  });
+  it('are reported by students in the same room only, and banned at once', () => {
+    const [a] = group(1);
+    const { code } = a!.welcome();
+    const g = comes('Guest-10001', code),
+      h = comes('Guest-10002', code),
+      b = comes('student:b', code);
+    // Another guest, and somebody without a login; a student is never reported.
+    h.says({ t: 'report', id: g.id });
+    a!.says({ t: 'report', id: g.id });
+    b.says({ t: 'report', id: a!.id });
+    expect(reports).toEqual([]);
+    b.says({ t: 'report', id: g.id });
+    expect(reports).toEqual([['Guest-10001', 'b']]);
+    hub.ban('Guest-10001');
+    expect(g.last('refused')).toMatchObject({ why: 'banned', end: true });
+    expect(b.last('gone')).toMatchObject({ id: g.id });
+    expect(comes('banned', code).last('refused')!.why).toBe('banned');
+    expect(h.closedWith).toBeUndefined();
   });
 });

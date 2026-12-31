@@ -1,3 +1,4 @@
+import { guestName } from '../../account/store';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useAppStore } from '../../state/app-store';
@@ -7,7 +8,7 @@ import { mayOpen, useFriendsStore } from '../open';
 import { NAME_LENGTH } from '../protocol';
 import { useRoomStore } from '../store';
 import { useFreeMouse } from '../ui/mouse';
-import { firstName, gameWords, me, nameProblem } from '../ui/words';
+import { gameWords, me, nameAtFirst, nameProblem } from '../ui/words';
 import { SHARED_GAMES, titleOf } from '../games';
 import { ANY_GAME, LINE_LENGTH } from './protocol';
 import { startLobby, useLobbyStore, wordOf } from './store';
@@ -116,9 +117,7 @@ function Screen() {
 
 /** The name and the rules come before the first word. */
 function Entry() {
-  const [name, setName] = useState(
-    () => me.name ?? firstName(useAppStore.getState().profile?.displayName),
-  );
+  const [name, setName] = useState(nameAtFirst);
   const [wrong, setWrong] = useState<string>();
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -137,6 +136,7 @@ function Entry() {
           maxLength={NAME_LENGTH}
           autoComplete="off"
           data-testid="lobby-name"
+          readOnly={Boolean(guestName())}
           onChange={(e) => setName(e.target.value)}
         />
       </label>
@@ -284,7 +284,10 @@ function People() {
   const people = useLobbyStore((s) => s.people);
   const muted = useLobbyStore((s) => s.muted);
   const asked = useLobbyStore((s) => s.asked);
-  const joining = useRoomStore((s) => s.status === 'joining');
+  // A guest can only bring somebody into a room that is there.
+  const joining = useRoomStore(
+    (s) => s.status === 'joining' || (!s.code && Boolean(guestName())),
+  );
   const { mute, invite } = useLobbyStore.getState();
   const others = people
     .filter((p) => p.id !== you)

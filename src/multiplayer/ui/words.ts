@@ -1,3 +1,5 @@
+import { guestName } from '../../account/store';
+import { useAppStore } from '../../state/app-store';
 import { cardOf } from '../../minigames/cards';
 import { keysWithFriends } from '../../minigames/futsal/card';
 import { VIEWS } from '../../minigames/futsal/control';
@@ -21,10 +23,17 @@ export const firstName = (displayName: string | undefined): string =>
 
 /** Your name in the room; it stays the same until the page is closed. */
 export const me: { name?: string } = {};
+/** A guest is called by his ID, and nobody else is called so (nameProblem). */
+export const nameAtFirst = (): string =>
+  guestName() ??
+  me.name ??
+  firstName(useAppStore.getState().profile?.displayName);
 
 /** Why this name cannot be used, in words. */
 export function nameProblem(name: string): string | undefined {
   if (isRollNumber(name)) return 'Do not use your roll number.';
+  if (/^\s*guest/i.test(name) && name !== guestName())
+    return 'Only guests are called so. Choose another name.';
   return nameSchema.safeParse(name).success
     ? undefined
     : 'Write a name for the room first.';

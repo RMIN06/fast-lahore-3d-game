@@ -49,7 +49,8 @@ import { gameInput, physicsRef } from '../state/minigame-store';
 import { useTaskStore } from '../state/task-store';
 import { prayerTimes } from '../systems/prayer-times';
 import { photoPlace } from './place';
-import { deeds, useGroupPhotoStore } from './store';
+import { company, deeds, useGroupPhotoStore } from './store';
+import { DEFAULT_AVATAR } from '../systems/save';
 import { photoTime } from './times';
 import { extras } from '../state/extras-store';
 import { GroupPhotoWorld } from './world';
@@ -163,4 +164,33 @@ test('a friend with the phone waits while the player has a menu open', () => {
   useAppStore.setState({ overlay: null });
   run(30, () => heard.includes('laugh'));
   expect(heard).toContain('tick 1');
+});
+
+test('friends of the room who stand near are in the row, and go when it is over', () => {
+  const hidden: string[][] = [];
+  company.near = () => [
+    { id: 'p2', name: 'Bilal', look: DEFAULT_AVATAR },
+    { id: 'p3', name: 'Sara', look: { ...DEFAULT_AVATAR, body: 'female' } },
+  ];
+  company.hide = (ids) => hidden.push([...ids]);
+  try {
+    const names = () => friends.report().map((p) => p.name);
+    const before = names().length;
+    accept();
+    run(40, () => phase() === 'ready');
+    expect(phase()).toBe('ready');
+    expect(names()).toEqual(expect.arrayContaining(['Bilal', 'Sara']));
+    expect(hidden.at(-1)).toEqual(['p2', 'p3']);
+    // They are not among the choices: those are kept for the next time.
+    expect(useGroupPhotoStore.getState().friends).toHaveLength(before);
+    useCameraStore.getState().shoot();
+    run(9, () => phase() === 'after');
+    deeds.finish!();
+    run(0.3);
+    expect(phase()).toBe('look');
+    expect(names()).toHaveLength(before);
+    expect(hidden.at(-1)).toEqual([]);
+  } finally {
+    company.near = company.hide = undefined;
+  }
 });

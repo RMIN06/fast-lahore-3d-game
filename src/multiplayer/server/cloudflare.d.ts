@@ -16,6 +16,7 @@ declare module 'cloudflare:workers' {
     };
     acceptWebSocket: (socket: RoomSocket) => void;
     getWebSockets: () => RoomSocket[];
+    waitUntil: (work: Promise<unknown>) => void;
     blockConcurrencyWhile: <T>(work: () => Promise<T>) => Promise<T>;
   }
   export interface ObjectNamespace {
@@ -24,6 +25,10 @@ declare module 'cloudflare:workers' {
       id: unknown,
       options?: { locationHint?: 'apac' },
     ) => { fetch: (request: Request) => Promise<Response> };
+  }
+  /** What another program of the same account can call. */
+  export class WorkerEntrypoint<Env> {
+    protected readonly env: Env;
   }
   export class DurableObject<Env> {
     constructor(ctx: ObjectState, env: Env);

@@ -39,7 +39,8 @@ import {
 import type { Member, PhotoAct, Plan } from './formation';
 import type { PhotoPlace, Vec3 } from './place';
 import { laugh, tick } from './sounds';
-import { deeds, QUIET, useGroupPhotoStore } from './store';
+import { company, deeds, QUIET, useGroupPhotoStore } from './store';
+import type { Guest } from './store';
 import { atPrayer, photoTime } from './times';
 
 // The friends themselves: where each one stands, what each one does and says in
@@ -77,6 +78,9 @@ interface Person {
   /** Not in the picture: watches from behind the camera. */
   out: boolean;
 }
+
+/** Before the id of a friend of the room. */
+const GUEST = 'room:';
 
 const flat = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -213,6 +217,59 @@ export class GroupPhotoWorld {
       out: false,
       chance: (this.people.length * 0.618 + 0.21) % 1,
     });
+  }
+  /** Friends of the room who stand near come into the row, on this page only. */
+  private bring() {
+    this.sendOff();
+    const guests = company.near?.(this.place.at) ?? [];
+    guests.forEach((guest, i) => this.addGuest(guest, i));
+    company.hide?.(guests.map((g) => g.id));
+  }
+  private addGuest({ id, name, look }: Guest, i: number) {
+    const { body } = look;
+    const person = personFor(body, look);
+    const friend: Friend = {
+      id: GUEST + id,
+      name,
+      body,
+      person: [person],
+      color: look.outfitColor,
+      part: 'lively',
+    };
+    const actor = this.cast.add(
+      { id: friend.id, name, body },
+      { body, look: { ...look, person }, key: `photo:${friend.id}` },
+    );
+    actor.rig!.tint(new Color(look.outfitColor), new Color(skinOf(look)));
+    // It is dark while they come: from the end of their own side.
+    const side = body === 'male' ? -this.women : this.women;
+    actor.put(this.at(side * 2.6, 0.6 + i * 0.5), this.place.yaw);
+    this.people.push({
+      member: {
+        id: friend.id,
+        body,
+        part: 'lively',
+        height: personInfo(person).height,
+      },
+      actor,
+      friend,
+      slot: [...actor.position],
+      pose: 'photo.smile',
+      cues: [],
+      ready: true,
+      out: false,
+      chance: (this.people.length * 0.618 + 0.21) % 1,
+    });
+  }
+  /** Their own bodies are seen again, where they are now. */
+  private sendOff() {
+    for (let i = this.people.length - 1; i >= 0; i -= 1) {
+      const { id } = this.people[i]!.member;
+      if (!id.startsWith(GUEST)) continue;
+      this.cast.remove(id);
+      this.people.splice(i, 1);
+    }
+    company.hide?.([]);
   }
   private person(part: Friend['part']): Person {
     return this.people.find((p) => p.member.part === part) ?? this.people[0]!;
@@ -404,6 +461,7 @@ export class GroupPhotoWorld {
     const player = physicsRef.current?.player;
     const camera = useCameraStore.getState();
     if (!player) return;
+    this.bring();
     const { place } = this;
     if (way === 'camera') {
       player.teleport(place.camera);
@@ -719,9 +777,11 @@ export class GroupPhotoWorld {
         this.laughAll();
         return;
       case 'look':
+        this.sendOff();
         this.comeAndLook();
         return;
       case 'bye':
+        this.sendOff();
         this.plan(false);
         this.putAway();
         this.turnToThem();
@@ -733,6 +793,7 @@ export class GroupPhotoWorld {
         this.restUntil = this.clock + REST;
         return;
       case 'waiting':
+        this.sendOff();
         this.dark = undefined;
         this.later.length = 0;
         this.planning = false;
@@ -1064,6 +1125,7 @@ export class GroupPhotoWorld {
     eyes.open = false;
     this.flow.leave();
     this.flow.take();
+    this.sendOff();
     this.putAway();
     if (camera) this.finishFrame(camera, this.body);
     if (

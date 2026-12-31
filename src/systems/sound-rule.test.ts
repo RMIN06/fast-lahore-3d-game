@@ -157,7 +157,7 @@ describe('nothing in the game plays or offers music', () => {
     for (const f of filesIn('public', /\.bin$/i).filter((f) =>
       f.includes('/audio/'),
     ))
-      expect(f).toMatch(/^public\/audio\/(commentary|sfx)-/);
+      expect(f).toMatch(/^public\/audio\/(commentary-|sfx-|intro-voices)/);
     const titles = readFileSync('scripts/sfx-credits.json', 'utf8');
     expect(WORDS.test(titles.toLowerCase())).toBe(false);
   });

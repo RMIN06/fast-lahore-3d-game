@@ -47,7 +47,7 @@ Tick each item before a public release. Items marked **owner** need the project 
 ## Product checks
 
 - [ ] No progression anywhere: no XP, levels, unlocks, achievements or persistent scores (unit and e2e tests check the save)
-- [ ] No accounts and no player data on a server. The only network calls are the static files, `/api/weather` and `/api/quran`; both ask their service for the same things for everybody and pass on nothing about the player
+- [ ] Player data on a server only as `docs/ACCOUNTS.md` says, and no way into the game without the login. Otherwise the only network calls are the static files, `/api/weather` and `/api/quran`; both ask their service for the same things for everybody and pass on nothing about the player
 - [ ] Real Lahore time is the setting at the start; a fast day can be chosen on the registration page, in Settings and in the time panel (T)
 - [ ] The five weathers of the fast day (fine, cloudy, fog, rain, thunderstorm) look and sound right, outdoors and indoors
 - [ ] People keep to the paths, and leave open places when it rains

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Photo } from '../systems/photos';
 import type { Choice, Phase, Way } from './flow';
 import type { Pose } from '../systems/photo-choices';
+import type { Avatar } from '../systems/save';
 import type { Member } from './formation';
 
 // Between the friends in the garden (world.ts) and what lies over the picture.
@@ -39,4 +40,16 @@ export const deeds: {
   finish?: (() => void) | undefined;
   choose?: ((choice: Choice) => void) | undefined;
   plan?: ((on: boolean) => void) | undefined;
+} = {};
+
+/** Somebody of your room who stands near (src/multiplayer). */
+export interface Guest {
+  id: string;
+  name: string;
+  look: Avatar;
+}
+/** Set by a room: who may come into the row, and whose own body is not drawn meanwhile. */
+export const company: {
+  near?: ((at: readonly number[]) => Guest[]) | undefined;
+  hide?: ((ids: readonly string[]) => void) | undefined;
 } = {};

@@ -14,10 +14,13 @@ import { rememberArch, useFarewell } from './title/travel';
 import { Evening } from './title/Evening';
 import { Word } from './title/Word';
 import { wishForFriends } from './title/with-friends';
+import { accountItems } from '../account/items';
+import { GuestRules } from '../account/GuestRules';
+import { accountsOpen, guestOf, useAccountStore } from '../account/store';
 
-type Panel = 'settings' | 'controls' | 'credits';
+type Panel = 'settings' | 'controls' | 'credits' | 'rules';
 
-interface Item {
+export interface Item {
   id: string;
   label: string;
   scene: SceneId;
@@ -26,6 +29,9 @@ interface Item {
   text: string;
   go: () => void;
 }
+
+/** More small lines than this would reach into the text below them. */
+const ONE_ROW = 5;
 
 /** Title (PRD §5): Continue restores the local save; New game goes to registration. */
 export function TitleScreen() {
@@ -37,6 +43,8 @@ export function TitleScreen() {
   const [panel, setPanel] = useState<Panel>();
   const [chosen, setChosen] = useState<string>();
   const [sure, setSure] = useState(false);
+  const account = useAccountStore();
+  const guest = guestOf(account.roll);
   const [, refresh] = useState(0);
   const page = useSheet<HTMLDivElement>();
   const close = () => setPanel(undefined);
@@ -79,8 +87,10 @@ export function TitleScreen() {
       id: 'friends',
       label: 'Play with friends',
       scene: 'meet',
-      head: 'Open a room',
-      text: 'Send your friends the code. You walk the same campus and play every match together.',
+      head: guest ? 'Join a room' : 'Open a room',
+      text: guest
+        ? 'Join the room of a friend with the code. You walk the same campus and play every match together.'
+        : 'Send your friends the code. You walk the same campus and play every match together.',
       go: () => {
         wishForFriends(true);
         leave(() => (saved ? continueGame() : setScreen('register')));
@@ -148,24 +158,43 @@ export function TitleScreen() {
         });
       },
     });
-    items.push({
-      id: 'delete',
-      label: sure ? 'Yes, delete it' : 'Delete save',
-      scene: 'guard',
-      small: true,
-      head: sure ? 'Are you sure?' : `Delete ${who}?`,
-      text: sure
-        ? 'Press it once more. This cannot be undone.'
-        : 'Your saved game will be gone. You are asked once more.',
-      go: () => {
-        if (!sure) return setSure(true);
-        clearSave();
-        setSure(false);
-        setChosen('new');
-        refresh((n) => n + 1);
-      },
-    });
+    // With an account it would only come back from there.
+    if (!account.roll)
+      items.push({
+        id: 'delete',
+        label: sure ? 'Yes, delete it' : 'Delete save',
+        scene: 'guard',
+        small: true,
+        head: sure ? 'Are you sure?' : `Delete ${who}?`,
+        text: sure
+          ? 'Press it once more. This cannot be undone.'
+          : 'Your saved game will be gone. You are asked once more.',
+        go: () => {
+          if (!sure) return setSure(true);
+          clearSave();
+          setSure(false);
+          setChosen('new');
+          refresh((n) => n + 1);
+        },
+      });
   }
+  const { only, more, locked } = accountItems(
+    account,
+    sure,
+    setSure,
+    !!saved,
+    () => setPanel('rules'),
+  );
+  if (only) items.splice(0, items.length, ...only);
+  // Every way into the game waits for the login.
+  else if (locked)
+    items.splice(
+      0,
+      items.length,
+      ...more,
+      ...items.filter((i) => i.small && i.id !== 'intro'),
+    );
+  else items.push(...more);
   const at = Math.max(
     0,
     items.findIndex((item) => item.id === chosen),
@@ -190,7 +219,10 @@ export function TitleScreen() {
         <h1 className="logo" aria-label="FAST Lahore Campus">
           <Word text="Fast Lahore" align="xMinYMid" />
         </h1>
-        <nav className="title-list" aria-label="Main menu">
+        <nav
+          className={`title-list ${items.filter((i) => i.small).length > ONE_ROW ? 'title-list--two' : ''}`}
+          aria-label="Main menu"
+        >
           {/* Always there, so that a page without a saved game can say so. */}
           {!saved && (
             <button hidden disabled data-testid="continue">
@@ -221,14 +253,26 @@ export function TitleScreen() {
             </p>
           )}
           {message && <p role="status">{message}</p>}
+          {account.note && <p role="status">{account.note}</p>}
           <p className="start__touch">
             You need a keyboard and a mouse: please open it on a computer.
           </p>
         </div>
         <p className="title-legal">
-          Fan-made, not an official FAST NUCES product. Your details stay in
-          this browser. Map data © OpenStreetMap contributors; outlines traced
-          from Esri World Imagery.
+          Fan-made, not an official FAST NUCES product.{' '}
+          {accountsOpen
+            ? `Your progress is saved under your ${guest ? 'ID' : 'roll number'}.`
+            : 'Your details stay in this browser.'}{' '}
+          {accountsOpen && (
+            <>
+              <a href="/privacy.html" target="_blank" rel="noreferrer">
+                Privacy
+              </a>
+              .{' '}
+            </>
+          )}
+          Map data © OpenStreetMap contributors; outlines traced from Esri World
+          Imagery.
         </p>
         <p className="start__keys" aria-hidden>
           <kbd>↑</kbd>
@@ -238,6 +282,7 @@ export function TitleScreen() {
       {panel === 'settings' && <SettingsPanel onClose={close} />}
       {panel === 'controls' && <ControlsPanel onClose={close} />}
       {panel === 'credits' && <CreditsPanel onClose={close} />}
+      {panel === 'rules' && <GuestRules onClose={close} />}
     </div>
   );
 }

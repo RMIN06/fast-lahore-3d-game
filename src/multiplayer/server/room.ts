@@ -32,6 +32,8 @@ export interface Seat {
   id: string;
   name: string;
   look: PeerLook;
+  /** Without an account: leads only when nobody else is there. */
+  guest?: boolean;
   /** Secret of this player: brings him back to his place. */
   token: string;
   /** Since when the connection is lost. */
@@ -103,7 +105,12 @@ export class Room {
   }
 
   /** A place for a new player, or the old one for a token. Then call `greet`. */
-  enter(name: string, look: PeerLook, token?: string): Seat | Refusal {
+  enter(
+    name: string,
+    look: PeerLook,
+    token?: string,
+    guest = false,
+  ): Seat | Refusal {
     const { data } = this;
     // This stops the page that was taken out. It cannot stop a person who comes
     // back with a new page and a new token: rooms know no accounts. The leader
@@ -111,7 +118,7 @@ export class Room {
     if (token && data.removed.includes(token)) return 'removed';
     this.changed = true;
     const old = token && data.seats.find((s) => s.token === token);
-    if (old) return Object.assign(old, { name, look });
+    if (old) return Object.assign(old, { name, look, guest });
     if (data.seats.length >= data.size) return 'full';
     // The voice names its speaker with one byte, so that has to be unique too.
     let id: string;
@@ -119,7 +126,13 @@ export class Room {
       data.players = (data.players % 999_999) + 1;
       id = `p${data.players}`;
     } while (data.seats.some((s) => speakerByte(s.id) === speakerByte(id)));
-    const seat: Seat = { id, name, look, token: crypto.randomUUID() };
+    const seat: Seat = {
+      id,
+      name,
+      look,
+      token: crypto.randomUUID(),
+      ...(guest && { guest }),
+    };
     data.seats.push(seat);
     if (data.seats.length === 1) data.leader = id;
     return seat;
@@ -168,8 +181,8 @@ export class Room {
     data.seats = data.seats.filter((s) => s.id !== id);
     this.checkEmpty(now);
     if (data.leader === id) {
-      const next =
-        data.seats.find((s) => s.away === undefined) ?? data.seats[0];
+      const here = data.seats.filter((s) => s.away === undefined);
+      const next = here.find((s) => !s.guest) ?? here[0] ?? data.seats[0];
       if (next) this.lead(next.id);
     }
     if (data.offer) {

@@ -30,7 +30,7 @@ Open points are listed in [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
 - An up-to-date Chrome, Edge or Firefox with WebGL 2 and hardware acceleration turned on. If 3D graphics cannot start, the game says so.
 - An internet connection for the first download (under 40 MB) and for the real weather. Without weather news the campus shows a usual day of the season.
 
-You need no account. Your student, your place on campus and your settings stay in your own browser.
+You sign in with your university Google account, or as a guest with any other one, and go on with the same progress on any computer. Photos and your own picture stay in your own browser.
 
 ## Run it on your computer
 

@@ -14,6 +14,7 @@ import type {
   Refusal,
   Sample,
   ServerMessage,
+  Who,
 } from '../protocol';
 import { Room } from './room';
 import type { RoomData } from './room';
@@ -30,6 +31,7 @@ export interface Note {
   code?: string;
   id?: string;
   last?: Sample | undefined;
+  who?: Who;
 }
 export interface Line {
   send: (data: string | Uint8Array) => void;
@@ -104,6 +106,8 @@ export class Hub {
   constructor(
     private readonly save: SaveRoom,
     private readonly now: () => number = Date.now,
+    private readonly reported: (guest: string, by: string) => void = () =>
+      undefined,
   ) {}
 
   /** After a sleep: rooms from the store, lines that are still open. */
@@ -128,8 +132,12 @@ export class Hub {
     this.store();
   }
 
-  open(line: Line, letter: string) {
-    const guest = new Guest({ letter, active: this.now() });
+  open(line: Line, letter: string, who?: Who) {
+    const guest = new Guest({
+      letter,
+      active: this.now(),
+      ...(who && { who }),
+    });
     this.guests.set(line, guest);
     line.keep(guest.note);
   }
@@ -221,8 +229,13 @@ export class Hub {
 
   private hello(line: Line, guest: Guest, m: ClientMessage, now: number) {
     if (m.t !== 'create' && m.t !== 'join') return this.refuse(line, 'invalid');
+    const { who } = guest.note;
+    if (who === 'banned' || who === 'login') return this.refuse(line, who);
+    // A guest plays under the ID of the game, whatever the page says.
+    const visitor = who?.startsWith('Guest-') ? who : undefined;
     let open: Open | undefined;
     if (m.t === 'create') {
+      if (visitor) return this.refuse(line, 'guest');
       if (this.rooms.size >= MAX_ROOMS) return this.refuse(line, 'busy');
       let code: string;
       do code = newCode(guest.note.letter);
@@ -231,9 +244,10 @@ export class Hub {
     } else open = this.rooms.get(m.code);
     if (!open) return this.refuse(line, 'no-room');
     const seat = open.room.enter(
-      m.name,
+      visitor ?? m.name,
       m.look,
       m.t === 'join' ? m.token : undefined,
+      Boolean(visitor),
     );
     if (typeof seat === 'string') return this.refuse(line, seat);
     // The same player again while his old line only seems to be open.
@@ -260,6 +274,24 @@ export class Hub {
     this.alive(line, guest, now, m.t === 'move');
     open.room.hear(guest.note.id!, m, now);
     if (m.t === 'leave') this.end(line, 'left');
+    if (m.t === 'report') this.report(open, guest.note, m.id);
+  }
+
+  /** Only students report, and only a guest who is here with them. */
+  private report({ room }: Open, { who }: Note, id: string) {
+    const seat = room.seat(id);
+    const by = who?.startsWith('student:') && who.slice('student:'.length);
+    if (by && seat?.guest) this.reported(seat.name, by);
+  }
+  /** Out of every room here, for good. */
+  ban(guest: string) {
+    for (const [line, { note }] of [...this.guests]) {
+      if (note.who !== guest) continue;
+      if (note.id)
+        this.rooms.get(note.code!)?.room.leave(note.id, 'removed', this.now());
+      this.refuse(line, 'banned');
+    }
+    this.store();
   }
 
   private voice(line: Line, guest: Guest, sound: Uint8Array, now: number) {

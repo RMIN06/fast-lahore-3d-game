@@ -923,6 +923,20 @@
 .title-line:not(.title-line--small) + .title-line--small {
   margin-top: 20px;
 }
+/* Many small lines stand in two rows side by side; the big ones go over both. */
+.title-list--two {
+  grid-template-columns: auto auto;
+  column-gap: 72px;
+}
+.title-list--two .title-line:not(.title-line--small) {
+  grid-column: 1 / -1;
+}
+.title-list--two
+  .title-line:not(.title-line--small)
+  + .title-line--small
+  + .title-line--small {
+  margin-top: 20px;
+}
 /* Chosen: light, size and a short bar at its left. Two signs, not only the colour. */
 .title-list .title-line.is-on {
   color: var(--marigold);
@@ -976,6 +990,9 @@
   font-size: 13px;
   line-height: 1.4;
   opacity: 0.82;
+}
+.title-legal a {
+  color: inherit;
 }
 .title-screen--reads .title-words {
   opacity: 0;
