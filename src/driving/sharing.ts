@@ -110,7 +110,10 @@ export class Sharing {
   }
   private standing(id: string): Stand | undefined {
     const v = this.fleet.real.find((r) => r.home === id);
-    if (v) return v === this.d.car ? undefined : standOf(id, v.motion);
+    if (v)
+      return v === this.d.car
+        ? undefined
+        : standOf(id, v.motion, v.motion.down);
     const p = this.fleet.parked.find((q) => q.id === id && !q.gone);
     return p && standOf(id, p, p.lean ?? 0);
   }

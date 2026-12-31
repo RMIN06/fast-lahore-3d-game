@@ -128,7 +128,7 @@ test('a motorbike he runs over lies there for both, and his car is bent for both
         const was = bikes.map((q) => [q.x, q.z] as const);
         const v = drive.place('sedan', [x, y, z], yaw, 0x9c1a1c);
         v.enter(true);
-        await frame();
+        for (let i = 0; i < 120 && !drive.vehicle; i += 1) await frame();
         const car = drive.vehicle!;
         car.motion.vx = Math.cos(yaw) * 9;
         car.motion.vz = -Math.sin(yaw) * 9;
@@ -145,16 +145,23 @@ test('a motorbike he runs over lies there for both, and his car is bent for both
   expect(hit).toBeDefined();
   const bike = (page: Page) =>
     page.evaluate((id) => {
-      const p = (window as Handle).__drive!.fleet.parked.find(
-        (q) => q.id === id,
-      )!;
-      return [p.x, p.z, p.lean ?? 0].map((v) => Math.round(v * 10) / 10);
+      const { fleet } = (window as Handle).__drive!;
+      // Much bent it is a real one here, and no parked one any more.
+      const real = fleet.real.find((v) => v.home === id);
+      if (real) return [real.motion.x, real.motion.z, real.motion.down];
+      const p = fleet.parked.find((q) => q.id === id)!;
+      return [p.x, p.z, p.lean ?? 0];
     }, hit);
+  // Over the line go whole centimetres.
   await expect
-    .poll(async () => (await bike(a)).join() === (await bike(b)).join(), {
-      timeout: 40_000,
-    })
-    .toBe(true);
+    .poll(
+      async () => {
+        const [one, other] = [await bike(a), await bike(b)];
+        return Math.max(...one.map((v, i) => Math.abs(v - other[i]!)));
+      },
+      { timeout: 40_000 },
+    )
+    .toBeLessThan(0.05);
 
   // Against a wall, as the driving itself tells it.
   await a.evaluate(async () => {
@@ -178,7 +185,11 @@ test('a motorbike he runs over lies there for both, and his car is bent for both
     page.evaluate((other) => {
       const { parts, fleet, vehicle } = (window as Handle).__drive!;
       const v = other ? fleet.friends[0] : vehicle;
-      const c = v && (parts[3] as Wearing).ledger.get(v.home ?? v.id);
+      const c =
+        v &&
+        (
+          parts.find((p) => (p as Partial<Wearing>).ledger) as Wearing
+        ).ledger.get(v.home ?? v.id);
       return c && [Math.round(c.damage), c.dents.length];
     }, friend);
   const own = await harm(a, false);

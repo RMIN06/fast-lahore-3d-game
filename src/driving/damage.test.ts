@@ -461,6 +461,15 @@ describe('friends in a room', () => {
     b.part.dispose();
   });
 
+  test('a fallen motorbike with a model of its own is told as lying', () => {
+    const { a, b, tells } = two();
+    const bike = a.parked.find((p) => p.kind === 'bike')!;
+    a.fleet.take(bike).motion.down = -0.4;
+    expect(tells.moved()).toMatchObject([{ id: bike.id, lean: -0.4 }]);
+    a.part.dispose();
+    b.part.dispose();
+  });
+
   test('the car a friend drives keeps its dents when he gets out', () => {
     const { a, b, hears } = two();
     const w: Wreck = {
