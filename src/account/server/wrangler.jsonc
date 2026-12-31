@@ -1,0 +1,22 @@
+{
+  // Accounts of players and their saved progress (docs/ACCOUNTS.md). A program of
+  // its own; the rooms (src/multiplayer/server) do not know of it.
+  "name": "fast-lahore-players",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "fast-lahore-players",
+      // Comes with `wrangler d1 create`.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+    },
+  ],
+  // Nothing about players is written down.
+  "observability": { "enabled": false },
+  "vars": {
+    "ALLOWED_ORIGINS": "https://fast-lahore-3d-game.vercel.app,https://fast-lahore-test.fast-lahore-3d-game.workers.dev,https://fast-lahore-test.fast-lahore-3d-game.workers.dev:8443",
+    // Of the game at Google; it is no secret.
+    "GOOGLE_CLIENT_ID": "840177964529-vf4mp6ejknr5rmi8cqf9m9b5os16ihfj.apps.googleusercontent.com",
+  },
+}
