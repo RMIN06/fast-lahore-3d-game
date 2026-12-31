@@ -4,7 +4,7 @@ import { hexColour, OUTFIT_COLORS, wearSchema } from './wardrobe';
 
 export { OUTFIT_COLORS };
 
-// Local save (ARCHITECTURE §6): nothing leaves the browser. Versioned schema
+// Local save (ARCHITECTURE §6): nothing leaves the browser without a login (src/account). Versioned schema
 // with step-by-step migrations; bad or unknown data never crashes the game.
 
 export const SAVE_VERSION = 2;

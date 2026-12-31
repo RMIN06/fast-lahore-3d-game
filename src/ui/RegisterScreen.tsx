@@ -19,6 +19,7 @@ import { readLook, takeAfter } from '../systems/look-from-picture';
 import type { Reading } from '../systems/look-from-picture';
 import { GateScene } from './title/GateScene';
 import { useSheet } from './title/stage';
+import { useAccountStore } from '../account/store';
 import { useArrival, useFarewell } from './title/travel';
 import './title/register.css';
 
@@ -27,12 +28,14 @@ const ARRIVAL_MS = 560;
 /** A new face is shown from close by so long (ms). */
 const SHOWN = 6000;
 
-/** Registration (GAMEPLAY_SPEC §1): the student card for the guard. Fictional, local only. */
+/** Registration (GAMEPLAY_SPEC §1): the student card for the guard. */
 export function RegisterScreen() {
   const startNewGame = useAppStore((s) => s.startNewGame);
   const setScreen = useAppStore((s) => s.setScreen);
   const departments = loadedCampus.campus.departments;
-  const [rollNumber, setRollNumber] = useState('');
+  // Who has signed in has the number of the account.
+  const signedIn = useAccountStore((s) => s.roll);
+  const [rollNumber, setRollNumber] = useState(signedIn ?? '');
   const [displayName, setDisplayName] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [avatar, setAvatar] = useState<Avatar>(DEFAULT_AVATAR);
@@ -173,6 +176,7 @@ export function RegisterScreen() {
                 onChange={(e) => setRollNumber(e.target.value)}
                 placeholder={SAMPLE_ROLL_NUMBER}
                 required
+                readOnly={signedIn !== undefined}
                 aria-describedby="roll-warning"
                 autoComplete="off"
                 spellCheck={false}
@@ -212,8 +216,11 @@ export function RegisterScreen() {
           </button>
         </div>
         <p className="card__note">
-          These are the departments on the campus map. Everything stays in this
-          browser. Your own picture is never sent anywhere, not even to friends.
+          These are the departments on the campus map.{' '}
+          {signedIn
+            ? 'Your progress is saved under your roll number.'
+            : 'Everything stays in this browser.'}{' '}
+          Your own picture is never sent anywhere, not even to friends.
         </p>
         <div className="register__figure">
           {arrived && (

@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Signed in</title>
+  <p>Signed in. You can close this window and go back to the game.</p>
+  <script>
+    // Google sends the player here; the game waits in the other window (src/account/google.ts).
+    new BroadcastChannel('fast-lahore.signed-in').postMessage(location.hash);
+    history.replaceState(null, '', location.pathname);
+    setTimeout(() => window.close(), 300);
+  </script>
+</html>

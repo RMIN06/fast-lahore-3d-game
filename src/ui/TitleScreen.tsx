@@ -14,10 +14,12 @@ import { rememberArch, useFarewell } from './title/travel';
 import { Evening } from './title/Evening';
 import { Word } from './title/Word';
 import { wishForFriends } from './title/with-friends';
+import { accountItems } from '../account/items';
+import { accountsOpen, useAccountStore } from '../account/store';
 
 type Panel = 'settings' | 'controls' | 'credits';
 
-interface Item {
+export interface Item {
   id: string;
   label: string;
   scene: SceneId;
@@ -26,6 +28,9 @@ interface Item {
   text: string;
   go: () => void;
 }
+
+/** More small lines than this would reach into the text below them. */
+const ONE_ROW = 5;
 
 /** Title (PRD §5): Continue restores the local save; New game goes to registration. */
 export function TitleScreen() {
@@ -37,6 +42,7 @@ export function TitleScreen() {
   const [panel, setPanel] = useState<Panel>();
   const [chosen, setChosen] = useState<string>();
   const [sure, setSure] = useState(false);
+  const account = useAccountStore();
   const [, refresh] = useState(0);
   const page = useSheet<HTMLDivElement>();
   const close = () => setPanel(undefined);
@@ -148,24 +154,29 @@ export function TitleScreen() {
         });
       },
     });
-    items.push({
-      id: 'delete',
-      label: sure ? 'Yes, delete it' : 'Delete save',
-      scene: 'guard',
-      small: true,
-      head: sure ? 'Are you sure?' : `Delete ${who}?`,
-      text: sure
-        ? 'Press it once more. This cannot be undone.'
-        : 'Your saved game will be gone. You are asked once more.',
-      go: () => {
-        if (!sure) return setSure(true);
-        clearSave();
-        setSure(false);
-        setChosen('new');
-        refresh((n) => n + 1);
-      },
-    });
+    // With an account it would only come back from there.
+    if (!account.roll)
+      items.push({
+        id: 'delete',
+        label: sure ? 'Yes, delete it' : 'Delete save',
+        scene: 'guard',
+        small: true,
+        head: sure ? 'Are you sure?' : `Delete ${who}?`,
+        text: sure
+          ? 'Press it once more. This cannot be undone.'
+          : 'Your saved game will be gone. You are asked once more.',
+        go: () => {
+          if (!sure) return setSure(true);
+          clearSave();
+          setSure(false);
+          setChosen('new');
+          refresh((n) => n + 1);
+        },
+      });
   }
+  const { only, more } = accountItems(account, sure, setSure);
+  if (only) items.splice(0, items.length, ...only);
+  else items.push(...more);
   const at = Math.max(
     0,
     items.findIndex((item) => item.id === chosen),
@@ -190,7 +201,10 @@ export function TitleScreen() {
         <h1 className="logo" aria-label="FAST Lahore Campus">
           <Word text="Fast Lahore" align="xMinYMid" />
         </h1>
-        <nav className="title-list" aria-label="Main menu">
+        <nav
+          className={`title-list ${items.filter((i) => i.small).length > ONE_ROW ? 'title-list--two' : ''}`}
+          aria-label="Main menu"
+        >
           {/* Always there, so that a page without a saved game can say so. */}
           {!saved && (
             <button hidden disabled data-testid="continue">
@@ -221,14 +235,26 @@ export function TitleScreen() {
             </p>
           )}
           {message && <p role="status">{message}</p>}
+          {account.note && <p role="status">{account.note}</p>}
           <p className="start__touch">
             You need a keyboard and a mouse: please open it on a computer.
           </p>
         </div>
         <p className="title-legal">
-          Fan-made, not an official FAST NUCES product. Your details stay in
-          this browser. Map data © OpenStreetMap contributors; outlines traced
-          from Esri World Imagery.
+          Fan-made, not an official FAST NUCES product.{' '}
+          {account.roll
+            ? 'Your progress is saved under your roll number.'
+            : 'Your details stay in this browser.'}{' '}
+          {accountsOpen && (
+            <>
+              <a href="/privacy.html" target="_blank" rel="noreferrer">
+                Privacy
+              </a>
+              .{' '}
+            </>
+          )}
+          Map data © OpenStreetMap contributors; outlines traced from Esri World
+          Imagery.
         </p>
         <p className="start__keys" aria-hidden>
           <kbd>↑</kbd>
