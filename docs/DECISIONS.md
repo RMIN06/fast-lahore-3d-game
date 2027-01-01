@@ -1276,3 +1276,12 @@ The owner chose from three concepts: the first picture and the loading of A, the
 - **Nobody plays without the login** (decided by the owner after the first test: with New game one could go around it). This changes the rule that playing alone needs no server: the first login in a browser needs it. Without the two settings of `docs/ACCOUNTS.md` the game has no login.
 - **Not saved:** the e-mail address, photos, the own face, anything about prayer and Quran.
 - **No library and no script of Google:** a small window of its own and one page (`public/signed-in.html`). The checks are written with what the browser and Cloudflare have.
+
+## Interiors after photos and video (1 January 2027)
+
+- **Owner's rule:** where a photo or the walk through the campus on video clearly shows a place, the game follows it, also against an older answer. What they do not settle stays as it was and is listed in `docs/OPEN_QUESTIONS.md` (#97 to #100).
+- **One room can have its own look:** `buildings.<block>` in `data/details/interiors.json` takes a kind (`corridor`), a kind on one floor (`corridor@G`) or the id of a room. The most exact one wins.
+- **New kinds of furnished rooms** (`seating` in `data/campus.json`): `machines` and `round_tables`. All models are own work (`art/furniture.py`).
+- **The library is entered through the rounded end,** under the LIBRARY letters. The entry `main` of E has no `hallAt` any more: the passage runs straight into the hall.
+- **A passage between two blocks can start behind an outside door** (`porch` in `src/systems/links.ts`). Its arches are real openings (`open` in the window style `arcade`), so the campus is drawn while somebody looks through them; that view costs about 600,000 triangles.
+- **Left for later, because they move many other things:** the car ramp north of F, Gate-3, the porch of the block signed A, the water coolers under the green canopy.

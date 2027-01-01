@@ -83,7 +83,7 @@ interface Space {
   half?: "low" | "high";     // only the part of the building before or after the hall
   depth?: number;            // rooms at the end of an open hall: how deep they are
   openFront?: true;          // open bay on the corridor, without wall and door
-  seating?: "benches" | "wooden_chairs";  // halls: instead of theatre seats, at most `capacity`
+  seating?: "benches" | "wooden_chairs" | "long_desks" | "machines" | "round_tables";  // what stands in it instead of the usual seats or desks; in halls at most `capacity`
   plate?: string;            // words on the door plate instead of the code
   notes?: string;
   confidence: Confidence;
