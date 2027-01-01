@@ -203,6 +203,8 @@ export interface LinkLeg {
   rect: Rect;
   /** Height of its floor above the floor of the block (m), one low step at a time. */
   rise: number;
+  /** The way behind an outside door: built with the door, the passage only starts from it. */
+  door?: true;
   /** A row of windows in one of its walls, where that looks into the open. */
   windows?: {
     side: 'u0' | 'u1' | 'v0' | 'v1';
@@ -1000,11 +1002,12 @@ export function generateInterior(
       links.push({ ...cut, position: [x, slab.base, z] });
       walls.push(...legWalls(cut, interior, y0, y1));
       for (const leg of cut.legs ?? [])
-        slabs.push({
-          rect: leg.rect,
-          top: slab.base + leg.rise,
-          thickness: SLAB + leg.rise,
-        });
+        if (!leg.door)
+          slabs.push({
+            rect: leg.rect,
+            top: slab.base + leg.rise,
+            thickness: SLAB + leg.rise,
+          });
     }
     if (slab.level === 0)
       for (const e of entrances) {
@@ -1031,7 +1034,32 @@ export function generateInterior(
                 [v.u1, v.v1],
               ],
             ];
-        walls.push(...sides.map(([a, b]) => wallSeg(a, b, ground, y1)));
+        // A passage to the next block may leave through one of them.
+        const ways = here.flatMap((c) =>
+          c.legs?.[0]?.door ? c.legs.slice(1, 2).map((g) => g.rect) : [],
+        );
+        walls.push(
+          ...sides.flatMap(([a, b]) =>
+            e.alongU
+              ? wallAlongU(
+                  a[1],
+                  a[0],
+                  b[0],
+                  ground,
+                  y1,
+                  ways
+                    .filter(
+                      (r) =>
+                        Math.min(Math.abs(r.v0 - a[1]), Math.abs(r.v1 - a[1])) <
+                          0.01 &&
+                        r.u0 < b[0] &&
+                        r.u1 > a[0],
+                    )
+                    .map((r) => [r.u0, r.u1]),
+                )
+              : [wallSeg(a, b, ground, y1)],
+          ),
+        );
         slabs.push({
           rect: v,
           top: ground + ENTRY_HEIGHT + SLAB,
@@ -1684,30 +1712,35 @@ const opensFreely = (
 /** Walls round the legs of a passage, open where two legs meet and at both ends. */
 function legWalls(cut: LinkCut, interior: Rect, y0: number, y1: number) {
   const legs = cut.legs ?? [];
-  return legs.flatMap(({ rect }) =>
-    (['u0', 'u1', 'v0', 'v1'] as const).flatMap((side) => {
-      const at = rect[side],
-        long = side.startsWith('v'),
-        [from, to] = long ? [rect.u0, rect.u1] : [rect.v0, rect.v1];
-      const open: [number, number][] = legs.flatMap(({ rect: r }) =>
-        r !== rect && Math.abs(r[OPPOSITE[side]] - at) < 0.01
-          ? [long ? [r.u0, r.u1] : [r.v0, r.v1]]
-          : [],
-      );
-      if (cut.mouth?.side === side && Math.abs(cut.mouth.at - at) < 0.01)
-        open.push([cut.mouth.from, cut.mouth.to]);
-      if (
-        side === OPPOSITE[cut.side] &&
-        Math.abs(interior[cut.side] - at) < 0.01
-      )
-        open.push([cut.from, cut.to]);
-      const inside = open
-        .map(([a, b]): [number, number] => [Math.max(a, from), Math.min(b, to)])
-        .filter(([a, b]) => b - a > 0.05);
-      return long
-        ? wallAlongU(at, from, to, y0, y1, inside)
-        : wallAlongV(at, from, to, y0, y1, inside);
-    }),
+  return legs.flatMap(({ rect, door }) =>
+    door
+      ? []
+      : (['u0', 'u1', 'v0', 'v1'] as const).flatMap((side) => {
+          const at = rect[side],
+            long = side.startsWith('v'),
+            [from, to] = long ? [rect.u0, rect.u1] : [rect.v0, rect.v1];
+          const open: [number, number][] = legs.flatMap(({ rect: r }) =>
+            r !== rect && Math.abs(r[OPPOSITE[side]] - at) < 0.01
+              ? [long ? [r.u0, r.u1] : [r.v0, r.v1]]
+              : [],
+          );
+          if (cut.mouth?.side === side && Math.abs(cut.mouth.at - at) < 0.01)
+            open.push([cut.mouth.from, cut.mouth.to]);
+          if (
+            side === OPPOSITE[cut.side] &&
+            Math.abs(interior[cut.side] - at) < 0.01
+          )
+            open.push([cut.from, cut.to]);
+          const inside = open
+            .map(([a, b]): [number, number] => [
+              Math.max(a, from),
+              Math.min(b, to),
+            ])
+            .filter(([a, b]) => b - a > 0.05);
+          return long
+            ? wallAlongU(at, from, to, y0, y1, inside)
+            : wallAlongV(at, from, to, y0, y1, inside);
+        }),
   );
 }
 const OPPOSITE = { u0: 'u1', u1: 'u0', v0: 'v1', v1: 'v0' } as const;
@@ -2024,7 +2057,8 @@ function passageOpenings(campus: Campus, layouts: readonly InteriorLayout[]) {
   const out = new Map<string, Hole[]>();
   for (const l of layouts)
     for (const link of l.links)
-      for (const { rect } of link.legs ?? []) {
+      for (const { rect, door, rise } of link.legs ?? []) {
+        if (door) continue;
         const floor = l.floors.find((f) => f.floorId === link.floorId)!;
         // Nothing of the outline reaches below the ground.
         if (floor.top <= l.ground + 0.01) continue;
@@ -2043,8 +2077,9 @@ function passageOpenings(campus: Campus, layouts: readonly InteriorLayout[]) {
               edge,
               center: [a[0] + (b[0] - a[0]) * at, a[1] + (b[1] - a[1]) * at],
               width,
-              bottom: floor.base,
-              height: floor.top - SLAB - floor.base,
+              // The other block may lie lower: no kerb in its wall.
+              bottom: floor.base + Math.min(0, 2 * rise),
+              height: floor.top - SLAB - floor.base - Math.min(0, 2 * rise),
             });
           });
       }

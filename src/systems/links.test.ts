@@ -124,6 +124,7 @@ describe('passages between blocks', () => {
         l.floors.find((f) => f.floorId === near.floorId)!,
       );
       near.legs!.forEach((leg, i) => {
+        if (leg.door) return; // the way behind an outside door, drawn with the door
         const cell = cells.find((c) => c.id === `${near.id}:leg${i}`)!;
         expect(cell.y0).toBeCloseTo(baseOf(l, near.floorId) + leg.rise, 5);
       });

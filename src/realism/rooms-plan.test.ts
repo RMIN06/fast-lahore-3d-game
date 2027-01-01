@@ -65,10 +65,10 @@ describe('cells', () => {
     expect(past).toEqual([]);
   });
 
-  test('all 150 rooms with walls, one hall per floor and one entrance per door or terrace', () => {
+  test('all 151 rooms with walls, one hall per floor and one entrance per door or terrace', () => {
     const all = floors.flatMap((f) => f.cells);
     // The 151st is only a corner of a hall behind boards.
-    expect(all.filter((c) => c.room)).toHaveLength(150);
+    expect(all.filter((c) => c.room)).toHaveLength(151);
     expect(all.filter((c) => c.kind === 'hall')).toHaveLength(
       floors.length - 1, // the hall of the block signed B reaches through both floors
     );

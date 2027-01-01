@@ -463,9 +463,19 @@
           "to": "C",
           "toFloor": "1",
           "signs": ["To Blocks C and D", "To Block B"],
-          "bend": { "width": 2.4, "gap": 1.5, "windows": "slim_pointed" },
+          "bend": { "width": 2.4, "gap": 2.14, "windows": "slim_pointed" },
           "confidence": "estimated",
           "notes": "Owner, 24 December 2026: a white passage with pointed windows joins the offices of the block signed B to the upper floor of Block C. Its course beside the courtyard is a guess, and the real one has about eleven steps (OPEN_QUESTIONS #84)."
+        },
+        {
+          "id": "a-c-g",
+          "floor": "G",
+          "to": "C",
+          "toFloor": "G",
+          "signs": ["To Blocks C and D", "To Block B"],
+          "bend": { "width": 2.4, "gap": 2.14, "windows": "arcade" },
+          "confidence": "estimated",
+          "notes": "Open arched walkway beside the courtyard, after the owner's video of 1 January 2027; its width and the number of arches are judged by eye."
         }
       ],
       "floorsConfidence": "placeholder",
@@ -1225,6 +1235,18 @@
               "source": "student_map",
               "half": "low",
               "order": 0
+            },
+            {
+              "id": "D-B1-OBE",
+              "name": "OBE Office",
+              "kind": "office",
+              "side": "right",
+              "half": "low",
+              "order": 1,
+              "share": 0.4,
+              "confidence": "estimated",
+              "source": "owner video 2027-01-01",
+              "notes": "Sign seen in the lower corridor; the size is a guess."
             },
             {
               "id": "D-B1-CSLAB5",

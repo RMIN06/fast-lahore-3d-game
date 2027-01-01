@@ -974,6 +974,7 @@ function windowOf(
       [0.3, 0.8],
     );
 
+  if (w.open) return;
   // Frame, sliding panes and glass.
   const t = 0.05,
     f0 = -depth + 0.012,
@@ -2037,6 +2038,15 @@ function linksOf(b: Builder): void {
       );
     };
     step(0, FACING[side], from, to, -legs[0]!.rise);
+    // From the way behind an outside door the passage goes off to the side.
+    if (legs[0]!.door)
+      step(
+        1,
+        FACING[mouth.side],
+        legs[1]!.rect.u0,
+        legs[1]!.rect.u1,
+        -legs[1]!.rise,
+      );
     step(legs.length - 1, mouth.side, mouth.from, mouth.to, l.up ?? 0);
   }
 }

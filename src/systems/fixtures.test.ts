@@ -827,7 +827,7 @@ describe('wall pictures', () => {
             }
           }
       const single = (pictures[id] ?? []).reduce((n, p) => n + p.at.length, 0);
-      if (prints[id]) expect(hung, id).toBeGreaterThan(single + 100);
+      if (prints[id]) expect(hung, id).toBeGreaterThan(single + 60);
       else expect(hung, id).toBe(single);
     }
   });

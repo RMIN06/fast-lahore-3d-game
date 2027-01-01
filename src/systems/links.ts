@@ -197,17 +197,26 @@ function bentCut(
   if (Math.abs(slope * width) > SKEW || on * (at - corridor.v0) < width * 2)
     return refuse(`does not meet a straight wall of block ${link.to}`);
   const turned = Math.abs(from - long) > 0.02,
-    edge = on < 0 ? corridor.v0 : corridor.v1,
+    // A door at the end of the corridor: the passage leaves through the side of the way behind it.
+    porch =
+      floor.level === 0
+        ? own.doors.find(
+            ({ vestibule: v }) =>
+              Math.abs(v[side === 'u1' ? 'u0' : 'u1'] - interior[side]) < 0.01,
+          )?.vestibule
+        : undefined,
+    edge = on < 0 ? (porch ?? corridor).v0 : (porch ?? corridor).v1,
     stop = turned ? at - on * width : at;
   const span = (a: number, b: number) =>
     [Math.min(a, b), Math.max(a, b)] as const;
   const rectOf = (u: readonly [number, number], v: readonly [number, number]) =>
     ({ u0: u[0], u1: u[1], v0: v[0], v1: v[1] }) satisfies Rect;
   const rects = [
-    rectOf(span(interior[side], out > 0 ? long + width : long), [
-      corridor.v0,
-      corridor.v1,
-    ]),
+    porch ??
+      rectOf(span(interior[side], out > 0 ? long + width : long), [
+        corridor.v0,
+        corridor.v1,
+      ]),
     rectOf([long, long + width], span(edge, stop)),
     ...(turned
       ? [
@@ -220,6 +229,7 @@ function bentCut(
   ];
   const back = out > 0 ? 'u0' : 'u1';
   const legs = rects.map((rect, i): LinkLeg => {
+    if (porch && !i) return { rect, rise: 0, door: true };
     const leg: LinkLeg = { rect, rise: rise / 2 };
     if (!windows || !i) return leg;
     // Only the part that looks into the open, not at the wall of a block.

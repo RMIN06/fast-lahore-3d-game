@@ -549,11 +549,13 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
   for (const l of layout.links) {
     if (l.floorId !== floor.floorId) continue;
     if (l.way) add(`${l.id}:way`, 'corridor', l.way, 'link', {});
-    l.legs?.forEach(({ rect, rise, windows }, i) =>
-      add(`${l.id}:leg${i}`, 'corridor', rect, 'link', {
-        rise,
-        ...(windows ? { windows } : {}),
-      }),
+    l.legs?.forEach(
+      ({ rect, rise, windows, door }, i) =>
+        door ||
+        add(`${l.id}:leg${i}`, 'corridor', rect, 'link', {
+          rise,
+          ...(windows ? { windows } : {}),
+        }),
     );
   }
   if (floor.level === 0)
@@ -761,6 +763,8 @@ export function picturesOn(
         : PRINT_GAP.way;
     return [o.a - gap, o.b + gap];
   });
+  if (row.until !== undefined && alongU(name))
+    blocked.push([row.until, Math.max(row.until, to)]);
   // Nothing hangs behind the steps that rise at the end of a corridor.
   if (alongU(name))
     for (const h of cell.ceilingHoles) blocked.push([h.u0 - 0.1, to]);

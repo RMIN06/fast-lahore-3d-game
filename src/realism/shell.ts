@@ -59,12 +59,14 @@ export const passagesOf = (
       .filter((l) => [owner, l.leads.buildingId].includes(buildingId))
       .flatMap((l) => {
         const { base, top } = floors.find((f) => f.floorId === l.floorId)!;
-        return (l.legs ?? []).map(({ rect }) => ({
-          frame,
-          rect,
-          y0: base - 0.2,
-          y1: top,
-        }));
+        return (l.legs ?? [])
+          .filter((g) => !g.door)
+          .map(({ rect }) => ({
+            frame,
+            rect,
+            y0: base - 0.2,
+            y1: top,
+          }));
       }),
   );
 

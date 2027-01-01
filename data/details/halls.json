@@ -429,6 +429,44 @@
           "face": "u+"
         }
       ]
+    },
+    {
+      "building": "D",
+      "floor": "1",
+      "ways": [
+        [
+          [-31, -12.52],
+          [-10, -12.52]
+        ]
+      ],
+      "pieces": [
+        {
+          "model": "bench_steel",
+          "at": [-19.6, -11.76],
+          "face": "v-",
+          "n": 2,
+          "step": [2, 0],
+          "sit": "Bench"
+        }
+      ]
+    },
+    {
+      "building": "D",
+      "floor": "B1",
+      "ways": [
+        [
+          [-31, -12.52],
+          [-10, -12.52]
+        ]
+      ],
+      "pieces": [
+        {
+          "model": "bench_steel",
+          "at": [-11.2, -11.76],
+          "face": "v-",
+          "sit": "Bench"
+        }
+      ]
     }
   ]
 }

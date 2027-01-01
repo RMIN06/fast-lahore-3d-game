@@ -218,7 +218,7 @@ uniform int uType; uniform vec2 uSize; uniform float uGloss, uStar;
 uniform vec3 uColor, uJoint, uLineColor, uStripColor; uniform vec4 uLines; uniform vec2 uStrip;
 uniform vec4 uFeet[${FEET}];
 // Marble: share of darker tiles, distance of the stepped border, spacing of the diamonds.
-uniform vec3 uMarble, uDark;
+uniform vec3 uMarble, uDark, uTicks;
 float outside(vec2 c, vec2 h) { vec2 q = abs(c) - h; return max(q.x, q.y); }
 ${HEAD}
 ${PATTERN_GLSL}
@@ -300,6 +300,11 @@ void main() {
     float t = abs(mod(c.x, uMarble.z) - 0.5 * uMarble.z), o = (t + abs(c.y)) * 0.7071;
     line = max(line, falling(0.035, 0.035 + fine, abs(o - 0.4)));
     line = max(line, falling(0.02, 0.02 + fine, abs(c.y)) * step(0.4, o));
+  }
+  if (uTicks.x > 0.0) {
+    bool turn = size.y > size.x; vec2 c = turn ? p.yx : p; float across = turn ? size.x : size.y;
+    float w = min(c.y, across - c.y), t = abs(mod(c.x, uTicks.x) - 0.5 * uTicks.x);
+    line = max(line, falling(0.025, 0.025 + fine, t) * step(uTicks.y, w) * step(w, uTicks.y + uTicks.z));
   }
   col = mix(col, uLineColor, min(line, 1.0) * 0.94);
 
@@ -690,6 +695,7 @@ export function roomMaterials(aniso: number): RoomMaterials {
         uGloss: { value: s.gloss },
         uStar: { value: s.star },
         uMarble: { value: new THREE.Vector3(s.dark, s.steps, s.diamonds) },
+        uTicks: { value: new THREE.Vector3(...s.ticks) },
         uDark: colour(s.darkColor),
         uColor: colour(s.color),
         uJoint: colour(s.joint),

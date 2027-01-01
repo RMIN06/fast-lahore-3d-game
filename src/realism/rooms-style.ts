@@ -48,6 +48,8 @@ const floorStyle = z.strictObject({
   steps: z.number().min(0).default(0),
   /** Row of inlaid diamonds down the middle of a corridor: spacing, 0 = none. */
   diamonds: z.number().min(0).default(0),
+  /** Short strips at right angles to both long walls of a corridor: spacing (0 = none), distance from the wall, length. */
+  ticks: z.tuple([z.number(), z.number(), z.number()]).default([0, 0, 0]),
 });
 const wallStyle = z.strictObject({
   /** `flowers` = white tiles over blue-striped ones, with a blue flower border. */
@@ -79,6 +81,8 @@ const windowStyle = z.strictObject({
   frame: hex.default('#222222'),
   /** Height of a pointed top, 0 = square. */
   arch: z.number().default(0),
+  /** An opening of an arcade: no frame and no glass. */
+  open: z.boolean().default(false),
   /** Round instead of pointed top, with bars like a fan. */
   round: z.boolean().default(false),
   frosted: z.boolean().default(false),
@@ -256,6 +260,8 @@ const prints = z.strictObject({
   sides: z.array(z.enum(['u0', 'u1', 'v0', 'v1'])).min(1),
   /** Also on the walls of labs left and right of their door. */
   labs: z.boolean().default(false),
+  /** Along u nothing hangs beyond this place. */
+  until: z.number().optional(),
   /** They take turns along the wall. */
   shows: z.array(z.enum(PICTURE_IDS)).min(1),
   /** From middle to middle, and the middle above the floor (m). */
