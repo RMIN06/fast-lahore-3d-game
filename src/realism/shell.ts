@@ -33,7 +33,9 @@ const OUT = 0.35,
   /** … and no further into them than this. */
   INTO = 0.7,
   /** The walls around the rooms are nearer to them than this; a wing reaches further. */
-  WING = 3;
+  WING = 3,
+  /** So far the facade stands out in front of the windows of a passage at most. */
+  FRONT = 2.6;
 
 /** What the rooms of a block take up, and its outline on the ground. */
 export interface Shape {
@@ -49,6 +51,19 @@ export interface Passage {
   y1: number;
 }
 
+/** What lies between the windows of a passage and the outside of the facade. */
+function frontOf(
+  { side, from, to }: { side: keyof Rect; from: number; to: number },
+  rect: Rect,
+): Rect {
+  const at = rect[side],
+    end = at + (side.endsWith('0') ? -FRONT : FRONT),
+    [a, b] = [Math.min(at, end), Math.max(at, end)];
+  return side.startsWith('u')
+    ? { u0: a, u1: b, v0: from, v1: to }
+    : { u0: from, u1: to, v0: a, v1: b };
+}
+
 /** The pieces of all passages that touch a block. */
 export const passagesOf = (
   layouts: readonly InteriorLayout[],
@@ -61,12 +76,15 @@ export const passagesOf = (
         const { base, top } = floors.find((f) => f.floorId === l.floorId)!;
         return (l.legs ?? [])
           .filter((g) => !g.door)
-          .map(({ rect }) => ({
-            frame,
-            rect,
-            y0: base - 0.2,
-            y1: top,
-          }));
+          .flatMap(({ rect, windows: w }) =>
+            // The facade in front of its windows, too: one looks out there.
+            (w ? [rect, frontOf(w, rect)] : [rect]).map((rect) => ({
+              frame,
+              rect,
+              y0: base - 0.2,
+              y1: top,
+            })),
+          );
       }),
   );
 

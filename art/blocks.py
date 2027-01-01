@@ -1658,7 +1658,23 @@ def niche_wall(w, st):
     return a0, a1, zh
 
 
-FEATURES = {"archglass": archglass, "screen": screen, "niche": niche_wall}
+def walkway(w, st):
+    """Open arches of a covered walkway on the ground floor, the usual windows above."""
+    split, sill, r, spring, rise, deep = 4.3, 1.4, 0.95, 2.45, 0.8, OUTER + 1.9
+    reg = st["registers"][0]
+    upper = {**st, "plinth": split, "registers": [{**reg, "z": [split, reg["z"][1]], "rows": reg["rows"][1:]}]}
+    out = wing(w, upper, 0, w.L, True, True)
+    n = max(1, int((w.L - 1.0) / 2.6))
+    first = w.L / 2 - (n - 1) * 1.3
+    w.front(B, out[0], out[1], st["plinth"], sill, OUTER)
+    arcade(w, w.L, 0, [(first + i * 2.6, r, spring, rise) for i in range(n)], sill, split, OUTER, OUTER + 0.4, st["bands"][:1])
+    w.flat("marble", 0, w.L, OUTER, OUTER + 0.4, sill, 1, 0.9)
+    w.front("paint", 0, w.L, st["plinth"], split, deep, tint("cream", 0.9))
+    w.flat("paint", 0, w.L, OUTER + 0.4, deep, 3.6, -1, tint("cream", 0.7))
+    return out
+
+
+FEATURES = {"walkway": walkway, "archglass": archglass, "screen": screen, "niche": niche_wall}
 PORTALS = {"gate": hall_portal, "court": hall_portal, "cream": cream_portal, "court3": court_portal, "library": library_portal, "modern": modern_portal, "porch": porch_door}
 
 

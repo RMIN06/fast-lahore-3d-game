@@ -293,6 +293,15 @@
       ],
       "features": [
         {
+          "kind": "walkway",
+          "edge": [
+            [-1.58, 96.05],
+            [-5.69, 84.37]
+          ],
+          "confidence": "estimated",
+          "note": "Open arched walkway to Block C, owner's video of 1 January 2027; the number of arches is judged by eye."
+        },
+        {
           "kind": "archglass",
           "edge": [
             [45.63, 54.36],

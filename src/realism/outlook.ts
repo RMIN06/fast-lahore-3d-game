@@ -148,6 +148,10 @@ function connect(
         add(-1, strip(street.a, street.b), c.y0, c.y1);
         continue;
       }
+      // Through the arches of an open walkway one sees the campus.
+      for (const o of side.openings)
+        if (o.kind === 'window' && (o.style ?? c.window).open)
+          add(-1, strip(o.a, o.b), c.y0 + o.y0, c.y0 + o.y1);
       const gaps = side.open
         ? [{ a: side.from, b: side.to, y0: c.y0, y1: c.y1 }]
         : side.openings
