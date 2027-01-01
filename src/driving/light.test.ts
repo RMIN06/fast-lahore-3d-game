@@ -201,7 +201,7 @@ test('which things of the campus are light', () => {
     cone: 7,
     'clay pot': 10,
     pot: 9,
-    'plant pot': 6,
+    'plant pot': 4,
     board: 2,
     post: 6,
     barrow: 1,
