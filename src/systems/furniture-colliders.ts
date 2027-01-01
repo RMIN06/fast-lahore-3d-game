@@ -61,6 +61,7 @@ export const SOLID: Partial<
   table_library: [1.8, -0.47, 0.47, 0.76],
   table_coffee: [1, -0.28, 0.28, 0.46],
   table_lab: [1.5, -0.36, 0.36, 0.78],
+  table_reading: [1.1, -0.55, 0.55, 0.75],
   table_round: [1.1, -0.55, 0.55, 0.75],
   bench_lab: [3, 0, 0.62, 0.9],
   press_lab: [3.4, -1.2, 1.2, 2.3],

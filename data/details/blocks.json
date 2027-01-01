@@ -755,14 +755,14 @@
         "depth": 4.5,
         "floor": 0.45,
         "stairs": 1,
-        "sign": "LIBRARY",
+        "sign": null,
         "confidence": "placeholder",
-        "note": "Brick porch with one white curved stair before the library door, after photos spiral-stair-portico and set3-16. The stair is only to look at. Place and size are guesses; the depth ends where the rounded west end stands, so the two meet."
+        "note": "Brick porch with one white curved stair beside the library door, after photos spiral-stair-portico and set3-16. The video of 1 January 2027 shows that it belongs to another block; it stays here until its place is measured. The stair is only to look at. Place and size are guesses; the depth ends where the rounded west end stands, so the two meet."
       },
       "portals": [
         {
           "id": "library",
-          "window": true,
+          "entry": "main",
           "kind": "library",
           "edge": [
             [76.79, 72.67],
@@ -776,22 +776,7 @@
           "letters": "LIBRARY",
           "door": 1.9,
           "confidence": "estimated",
-          "note": "Flat front standing on the rounded west bulge of the traced outline. A wide window under the letters, no door (owner, 24 December; photo library-front-and-pines)."
-        },
-        {
-          "id": "main",
-          "entry": "main",
-          "kind": "porch",
-          "edge": [
-            [78.49, 59.19],
-            [81.65, 68.3]
-          ],
-          "half": 1.5,
-          "shoulder": 0,
-          "steps": false,
-          "landing": false,
-          "confidence": "placeholder",
-          "note": "Library entrance below the curved stair (owner, 24 December). The wall is a guess."
+          "note": "Flat front standing on the rounded west bulge of the traced outline. Black-framed glass double door under the letters with a fixed pane on each side (owner's photo and video of 1 January 2027)."
         }
       ],
       "plain": [

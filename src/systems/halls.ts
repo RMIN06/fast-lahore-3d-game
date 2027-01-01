@@ -18,6 +18,8 @@ const piece = z
     step: point.optional(),
     /** Three chairs on both long sides of a table, with this name. */
     chairs: z.string().min(1).optional(),
+    /** Four red chairs around a round table, with this name. */
+    around: z.string().min(1).optional(),
     /** A seat with this name. */
     sit: z.string().min(1).optional(),
   })
@@ -53,11 +55,13 @@ export interface HallPiece {
   sit?: string | undefined;
   /** How much a loose chair is moved and turned. */
   loose?: true;
+  tint?: string;
 }
 
 /** Chairs along a table for three, and how far from its middle (m). */
 const CHAIRS = [-0.58, 0, 0.58],
-  CHAIR_OUT = 0.8;
+  CHAIR_OUT = 0.8,
+  ROUND_OUT = 0.95;
 
 /** Every piece of the hall on this floor, chairs of the tables included. */
 export function hallPieces(
@@ -90,9 +94,21 @@ export function hallPieces(
             loose: true,
           })),
         );
+        const round = Object.values(FACES).map(([a, b]): HallPiece => ({
+          model: 'chair_bent',
+          u: u + a! * ROUND_OUT,
+          v: v + b! * ROUND_OUT,
+          du: -a!,
+          dv: -b!,
+          room,
+          sit: p.around,
+          loose: true,
+          tint: '#b01020',
+        }));
         return [
           { model: known(p.model), u, v, du, dv, room, sit: p.sit },
           ...(p.chairs ? chairs : []),
+          ...(p.around ? round : []),
         ];
       }).flat(),
     ),

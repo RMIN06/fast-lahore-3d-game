@@ -7,11 +7,11 @@
       "floor": "G",
       "ways": [
         [
-          [33.7, -18.5],
+          [24.55, -18.5],
           [19.2, -9.5]
         ],
         [
-          [33.7, -18.5],
+          [24.55, -18.5],
           [24.5, -4.1]
         ]
       ],
@@ -62,13 +62,15 @@
         },
         {
           "model": "counter_library",
-          "at": [39.6, -16.6],
-          "face": "v+"
+          "at": [24.5, -2.4],
+          "face": "v-",
+          "n": 2,
+          "step": [-3.06, 0]
         },
         {
           "model": "chair_office",
-          "at": [39.1, -17.55],
-          "face": "v+"
+          "at": [25.0, -1.45],
+          "face": "v-"
         },
         {
           "model": "notice_board",
@@ -121,6 +123,36 @@
           "model": "water_cooler",
           "at": [32.4, -0.96],
           "face": "v-"
+        },
+        {
+          "model": "table_reading",
+          "at": [27.3, -15.6],
+          "face": "v+",
+          "n": 3,
+          "step": [0, 3],
+          "around": "Study desk"
+        },
+        {
+          "model": "table_reading",
+          "at": [30.6, -15.6],
+          "face": "v+",
+          "n": 3,
+          "step": [0, 3],
+          "around": "Study desk"
+        },
+        {
+          "model": "carrel",
+          "at": [28.2, -1.5],
+          "face": "v+",
+          "n": 2,
+          "step": [1.03, 0]
+        },
+        {
+          "model": "chair_swivel",
+          "at": [28.2, -1.64],
+          "face": "v+",
+          "n": 2,
+          "step": [1.03, 0]
         }
       ]
     },

@@ -86,11 +86,10 @@
       "title": "Library",
       "stand": {
         "ref": "entry:E/main",
-        "aside": [-15.97, 16.25]
+        "aside": [-13, 5.5]
       },
       "look": {
-        "ref": "entry:E/main",
-        "aside": [-2.97, 10.75]
+        "ref": "entry:E/main"
       },
       "height": 4,
       "zoom": 1

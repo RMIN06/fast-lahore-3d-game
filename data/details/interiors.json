@@ -151,6 +151,18 @@
     ]
   },
   "signs": {
+    "E": [
+      {
+        "floor": "G",
+        "at": [24.5, -3.0],
+        "side": "v1",
+        "text": "Circulation Desk",
+        "width": 1.4,
+        "height": 2.6,
+        "hang": true,
+        "color": "#1f3d3a"
+      }
+    ],
     "F": [
       {
         "floor": "2",

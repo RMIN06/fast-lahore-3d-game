@@ -1837,6 +1837,16 @@ def table_round():
 
 
 @model
+def table_reading():
+    """Round reading table of the library, 1.3 m: red top with an oak edge on cream legs (owner's photo of 1 January)."""
+    lathe("oak", [(0, .70), (.64, .70), (.65, .71), (.65, .74), (0, .74)], 32)
+    lathe("laminate", [(.63, .74), (.63, .752), (0, .752)], 32, c=col("#a01626"))
+    for k in range(4):
+        a = tau * (k + .5) / 4
+        rbox("painted", (.05, .05, .70), (.5 * cos(a), .5 * sin(a), .35), .006)
+
+
+@model
 def wall_clock():
     lathe("black", [(.15, 0), (.15, .03), (.138, .036), (.135, .024)], 20, up(0, 0, 2.5))
     lathe("board", [(.136, .022), (0, .0225)], 20, up(0, 0, 2.5))

@@ -636,10 +636,11 @@ describe('halls', () => {
       items.filter((i) => i.model === model).length;
     expect(count('table_library')).toBe(8);
     expect(count('bookshelf')).toBe(8);
-    expect(count('counter_library')).toBe(1);
+    expect(count('counter_library')).toBe(2);
+    expect(count('table_reading')).toBe(6);
     expect(count('notice_board')).toBeGreaterThan(0);
     const seats = fixtures.filter((f) => f.id.startsWith('seat:hall-E-G:'));
-    expect(seats).toHaveLength(48);
+    expect(seats).toHaveLength(72);
   });
 });
 

@@ -498,13 +498,17 @@ def library_portal(w, p, st, edge, block):
     w.front(B, -r, r, top, zs, yc, [0.88, 0.7])
     if not p.get("window"):
         for s in (-1, 1):
-            w.front(B, *sorted((s * (OPEN + 0.1), s * r)), 0, top, yc, 0.88)
+            a, b = sorted((s * (OPEN + 0.12), s * r))
+            w.front(B, a, b, 0, F, yc, 0.88)
+            pane(w, [(a, F), (b, F), (b, top), (a, top)], yc + 0.03, 0.0)
+            for z in (F + 0.04, F + 1.1, top - 0.04):
+                w.box("paint", a, b, yc - 0.05, yc + 0.03, z - 0.04, z + 0.04, tint("frame"), skip="KLR")
     put(B, w.m, [(x, yc, z) for x, z in pts], (0, -1, 0), 0.6)
     head = arc(0, 5.85, 0.8, 0.75, 6, 0.3)
     arch_window(w.at(0, yc - 0.04), head, 4.35, 0.0, 0.0)
     strip(w, B, grow(head, 0.0), grow(head, HEADER), yc - 0.03)
     w.box(B, -1.0, 1.0, yc - 0.3, yc, 4.1, 4.3, 1.0, skip="K", header=4.1); w.box(B, -0.8, 0.8, yc - 0.18, yc, 3.95, 4.1, 0.8, skip="KT")
-    letters(w, p["letters"], 0, yc - 0.03, 3.42, 0.34, tint("frame"))
+    letters(w, p["letters"], 0, yc - 0.03, 3.42, 0.34, tint("steel"))
     if p.get("window"):
         wide_window(w, F, yc, r, top)
         w.front("paint", -OPEN - 0.2, OPEN + 0.2, 0, top, 0.12, tint("dark"))

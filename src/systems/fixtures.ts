@@ -12,7 +12,7 @@ import { centroid } from './geometry-utils';
 import type { FloorLayout, InteriorLayout, Rect, RoomLayout } from './interior';
 import { BOARD, hasDoorLeaf, inRect, toLocal, toWorld } from './interior';
 import { curveAt } from './curved-stair';
-import { hallPieces } from './halls';
+import { HALLS, hallPieces } from './halls';
 import { hash, rng } from './npc';
 
 // M10 fixtures: the things the player can use (seats, PCs, shelves, counters,
@@ -115,6 +115,7 @@ export const FURNITURE = [
   'shaker_lab',
   'flume_lab',
   'table_round',
+  'table_reading',
   'table_stage',
   'bench_steel',
   'notice_board',
@@ -1973,7 +1974,11 @@ function passages(
   // under an atrium the floor stays clear for the star in it.
   const above = layout.floors[layout.floors.indexOf(floor) + 1];
   const atrium = layout.voids.some((o) => o.floorId === above?.floorId);
-  if (floor.level === 0 && !atrium) {
+  // Halls with furniture of their own (halls.json) have people walking there instead.
+  const furnished = HALLS.some(
+    (h) => h.building === layout.buildingId && h.floor === floor.floorId,
+  );
+  if (floor.level === 0 && !atrium && !furnished) {
     const low = shaft.v0 > (hall.v0 + hall.v1) / 2;
     const band = floor.corridors?.[0] ?? {
       v0: (hall.v0 + hall.v1) / 2 - 1.2,
@@ -2015,7 +2020,7 @@ function halls(
   hallPieces(buildingId, floorId, FURNITURE).forEach((p, i) => {
     const [x, z] = toWorld(layout.frame, p.u, p.v);
     const yaw = worldYaw(layout, p.du, p.dv),
-      tint = pickTint(p.model, random);
+      tint = p.tint ?? pickTint(p.model, random);
     const where = {
       buildingId,
       floorId,
