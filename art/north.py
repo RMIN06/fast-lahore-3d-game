@@ -419,34 +419,55 @@ for side, z, out in WW["bins"]:  # round grey-blue bin with a dome lid
     with colour("#3a4a5c"):
         lathe("paint", [(0, .02), (.2, .02), (.25, .74), (.27, .76), (.27, .8), (.25, .82), (.22, .96), (.12, 1.04), (0, 1.06)], 14, q)
     solids.append(solid(p.x, p.y, 0.55, 0.55, 1.0))
-C = WW["canopy"]
-p, n = beside(C["side"], C["z"], sum(C["out"]) / 2)
-q = at(p.x, p.y, WY, math.atan2(n.x, n.y))  # local x along the road, y across it
-half_w, half_l = (C["out"][1] - C["out"][0]) / 2, C["length"] / 2
-curve = [(-half_w * math.cos(math.pi * i / 10), C["eave"] + C["rise"] * math.sin(math.pi * i / 10)) for i in range(11)]
-with colour(C["colour"]):
-    for (y0, h0), (y1, h1) in zip(curve, curve[1:]):
-        v = [(-half_l, y0, h0), (half_l, y0, h0), (half_l, y1, h1), (-half_l, y1, h1)]
-        add("paint", v, [(0, 1, 2, 3)], q)
-        add("paint", [(a, b, c - 0.012) for a, b, c in v], [(3, 2, 1, 0)], q)
-    for s in (-1, 1):  # scalloped edge all round
-        count = round(C["length"] / 0.3)
-        for i in range(count):
-            x0, x1 = -half_l + C["length"] * i / count, -half_l + C["length"] * (i + 1) / count
-            tip = [(x1 + (x0 - x1) * k / 4, s * half_w, C["eave"] - 0.1 - 0.12 * math.sin(math.pi * k / 4)) for k in range(5)]
-            v = [(x0, s * half_w, C["eave"] + 0.02), (x1, s * half_w, C["eave"] + 0.02), *tip]
-            add("paint", v, [tuple(range(7))], q)
-            add("paint", v, [tuple(range(7))[::-1]], q)
-        end = [(s * half_l, y, h) for y, h in curve]
-        for (a, b) in zip(end, end[1:]):
-            m_ = ((a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - 0.26)
-            v = [a, b, (s * half_l, b[1], b[2] - 0.16), (s * half_l, *m_), (s * half_l, a[1], a[2] - 0.16)]
-            add("paint", v, [tuple(range(5))], q)
-            add("paint", v, [tuple(range(5))[::-1]], q)
+def canopy(C):
+    """Scalloped round roof on four poles beside the road."""
+    p, n = beside(C["side"], C["z"], sum(C["out"]) / 2)
+    q = at(p.x, p.y, WY, math.atan2(n.x, n.y))  # local x along the road, y across it
+    half_w, half_l = (C["out"][1] - C["out"][0]) / 2, C["length"] / 2
+    curve = [(-half_w * math.cos(math.pi * i / 10), C["eave"] + C["rise"] * math.sin(math.pi * i / 10)) for i in range(11)]
+    with colour(C["colour"]):
+        for (y0, h0), (y1, h1) in zip(curve, curve[1:]):
+            v = [(-half_l, y0, h0), (half_l, y0, h0), (half_l, y1, h1), (-half_l, y1, h1)]
+            add("paint", v, [(0, 1, 2, 3)], q)
+            add("paint", [(a, b, c - 0.012) for a, b, c in v], [(3, 2, 1, 0)], q)
+        for s in (-1, 1):  # scalloped edge all round
+            count = round(C["length"] / 0.3)
+            for i in range(count):
+                x0, x1 = -half_l + C["length"] * i / count, -half_l + C["length"] * (i + 1) / count
+                tip = [(x1 + (x0 - x1) * k / 4, s * half_w, C["eave"] - 0.1 - 0.12 * math.sin(math.pi * k / 4)) for k in range(5)]
+                v = [(x0, s * half_w, C["eave"] + 0.02), (x1, s * half_w, C["eave"] + 0.02), *tip]
+                add("paint", v, [tuple(range(7))], q)
+                add("paint", v, [tuple(range(7))[::-1]], q)
+            end = [(s * half_l, y, h) for y, h in curve]
+            for (a, b) in zip(end, end[1:]):
+                m_ = ((a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - 0.26)
+                v = [a, b, (s * half_l, b[1], b[2] - 0.16), (s * half_l, *m_), (s * half_l, a[1], a[2] - 0.16)]
+                add("paint", v, [tuple(range(5))], q)
+                add("paint", v, [tuple(range(5))[::-1]], q)
+            for t in (-1, 1):
+                tube("paint", q @ Vector((s * (half_l - 0.12), t * (half_w - 0.06), 0)), q @ Vector((s * (half_l - 0.12), t * (half_w - 0.06), C["eave"] + 0.1)), 0.035, 8)
+                foot = q @ Vector((s * (half_l - 0.12), t * (half_w - 0.06), 0))
+                solids.append(solid(foot.x, -foot.y, 0.14, 0.14, 2.4))
+
+
+canopy(WW["canopy"])
+K = WW["coolers"]
+canopy(K["canopy"])
+for i in range(K["n"]):  # steel water coolers in a row, backs to the wall: dark tap niche, drain tray, short legs
+    p, n = beside(K["side"], K["z"] + (i - (K["n"] - 1) / 2) * K["step"], K["out"])
+    q = at(p.x, p.y, WY, math.atan2(n.x, n.y))
+    w, d, h = K["size"]
+    with colour(K["colour"]):
+        box("paint", (w, d, h - 0.58), (0, 0, 0.08 + (h - 0.58) / 2), q)
+        box("paint", (w, d, 0.14), (0, 0, h - 0.07), q)
+        box("paint", (w, d * 0.6, 0.38), (0, -d * 0.2, h - 0.32), q)
+        for s in (-1, 1):
+            box("paint", (0.04, d * 0.4, 0.38), (s * (w / 2 - 0.02), d * 0.3, h - 0.32), q)
+    for s in (-1, 1):
+        box("iron", (0.05, 0.08, 0.05), (s * w * 0.18, d * 0.14, h - 0.26), q)
         for t in (-1, 1):
-            tube("paint", q @ Vector((s * (half_l - 0.12), t * (half_w - 0.06), 0)), q @ Vector((s * (half_l - 0.12), t * (half_w - 0.06), C["eave"] + 0.1)), 0.035, 8)
-            foot = q @ Vector((s * (half_l - 0.12), t * (half_w - 0.06), 0))
-            solids.append(solid(foot.x, -foot.y, 0.14, 0.14, 2.4))
+            box("iron", (0.05, 0.05, 0.1), (s * (w / 2 - 0.06), t * (d / 2 - 0.06), 0.04), q)
+    solids.append(solid(p.x, p.y, w, d, h, math.atan2(n.x, n.y)))
 
 # ---------------------------------------------------------------- 4. lawns
 for lawn in D["lawns"]["list"]:

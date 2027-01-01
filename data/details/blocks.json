@@ -557,6 +557,21 @@
           "shoulder": 0,
           "confidence": "placeholder",
           "note": "Plain glass door to the Highway near the library. Student map; the exact place is a guess."
+        },
+        {
+          "id": "porch-glass",
+          "kind": "porch",
+          "edge": [
+            [68.09, 45.0],
+            [74.52, 42.97]
+          ],
+          "half": 1.5,
+          "shoulder": 0,
+          "steps": false,
+          "landing": false,
+          "shut": true,
+          "confidence": "estimated",
+          "note": "Glass door seen under the porch. It stays shut: in the present plan a lab lies behind it. The way in is the Highway door round the corner."
         }
       ],
       "plain": [
@@ -589,7 +604,19 @@
       "huts": [
         { "at": [66, -8], "size": [5, 4, 2.6] },
         { "at": [82, 30], "size": [6, 4, 2.6] }
-      ]
+      ],
+      "portico": {
+        "back": [
+          [68.09, 45.0],
+          [74.52, 42.97]
+        ],
+        "depth": 4.9,
+        "floor": 0.3,
+        "stairs": 1,
+        "sign": null,
+        "confidence": "estimated",
+        "note": "Brick porch with two pointed arches and one white curved stair at the corner towards the library, photo and video of 1 January 2027 (the BLOCK A board hangs beside it). Place measured to a few metres. The stair is only to look at."
+      }
     },
     "C": {
       "style": "teaching",
@@ -756,18 +783,6 @@
     "E": {
       "style": "hall",
       "sign": "BLOCK E",
-      "portico": {
-        "back": [
-          [78.49, 59.19],
-          [81.65, 68.3]
-        ],
-        "depth": 4.5,
-        "floor": 0.45,
-        "stairs": 1,
-        "sign": null,
-        "confidence": "placeholder",
-        "note": "Brick porch with one white curved stair beside the library door, after photos spiral-stair-portico and set3-16. The video of 1 January 2027 shows that it belongs to another block; it stays here until its place is measured. The stair is only to look at. Place and size are guesses; the depth ends where the rounded west end stands, so the two meet."
-      },
       "portals": [
         {
           "id": "library",

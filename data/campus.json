@@ -109,11 +109,11 @@
     {
       "id": "G3",
       "label": "Gate-3",
-      "position": [118, 236.3058],
+      "position": [97, 243.27],
       "heading": 341.7,
       "confidence": "estimated",
       "source": "owner",
-      "notes": "Gate for motorbikes and people on foot, in the south wall behind F Block (owner, 24 December: straight on along the road beside F Block, past its second entrance). The place along the wall is an estimate: where that road meets the wall (OPEN_QUESTIONS #32). Heading = compass bearing (degrees clockwise from north) faced when walking into campus through the gate."
+      "notes": "Gate for motorbikes and people on foot, in the south wall west of F Block. Place from the owner's photos of 1 January 2027, to about 6 metres (OPEN_QUESTIONS #32). Heading = compass bearing (degrees clockwise from north) faced when walking into campus through the gate."
     }
   ],
   "buildings": [
@@ -2489,16 +2489,17 @@
       "polygon": [
         [121.4, 233.55],
         [121.2, 235.1],
-        [114.9, 237.2],
-        [110.7, 233.75],
-        [109.3, 231.1],
+        [85.5, 246.85],
+        [84.8, 246.0],
+        [82.2, 235.2],
+        [82.2, 232.7],
         [110.4, 227.2],
         [116.4, 229.4]
       ],
       "surface": "paving",
       "confidence": "estimated",
       "source": "owner",
-      "notes": "From Gate-3 past the motorbikes to the lane beside F Block; outline estimated."
+      "notes": "Paved yard behind Gate-3 with the motorbikes; outline estimated."
     },
     {
       "id": "cricket-ground",

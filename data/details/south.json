@@ -120,17 +120,14 @@
       },
       {
         "id": "gate-3-way",
-        "note": "From Gate-3 to the car park and the lane beside F Block, with room for motorbikes along the wall on the left (owner, 24 December). Outline is a guess.",
+        "note": "Paved yard from Gate-3 to the car park and the lane beside F Block (photos of 1 January 2027). Outline is judged by eye.",
         "campus": [
           [116.4, 229.4],
           [110.4, 227.2],
-          [103.0, 228.62],
-          [103.4, 231.0],
-          [107.3, 230.3],
-          [109.3, 231.1],
-          [110.68, 233.72],
-          [95.6, 238.7],
-          [97.05, 243.05],
+          [82.0, 232.64],
+          [82.0, 235.2],
+          [84.6, 246.0],
+          [85.3, 246.9],
           [121.45, 234.95],
           [121.4, 233.53],
           [118.0, 234.6]
@@ -280,11 +277,8 @@
         "id": "south-east-field",
         "campus": [
           [70.4, 237.4],
-          [107.3, 230.45],
-          [109.2, 231.2],
-          [110.55, 233.65],
-          [95.5, 238.63],
-          [96.65, 242.0],
+          [81.8, 235.25],
+          [84.4, 246.0],
           [70.8, 250.4]
         ],
         "confidence": "placeholder"
@@ -520,11 +514,8 @@
     "campus": [
       [
         [70.3, 237.2],
-        [107.32, 230.25],
-        [109.35, 231.05],
-        [110.8, 233.72],
-        [95.62, 238.76],
-        [96.8, 242.2]
+        [81.95, 235.0],
+        [84.6, 246.0]
       ],
       [
         [162.5, 214.3],
@@ -723,9 +714,17 @@
       },
       {
         "id": "gate-3",
-        "note": "Left of the way in from Gate-3, noses to the wall (owner, 24 December).",
-        "from": [58.2, 84.55],
-        "to": [43.2, 86.75],
+        "note": "Along the wall on both sides of Gate-3, noses to the wall (owner, 24 December; photos of 1 January 2027).",
+        "from": [64.99, 83.56],
+        "to": [51.96, 85.47],
+        "nose": "s",
+        "fill": 0.95
+      },
+      {
+        "id": "gate-3-west",
+        "note": "Along the wall on both sides of Gate-3, noses to the wall (owner, 24 December; photos of 1 January 2027).",
+        "from": [36.95, 87.64],
+        "to": [31.74, 88.39],
         "nose": "s",
         "fill": 0.95
       }
@@ -921,7 +920,6 @@
         "campus": [
           [74.5, 246.4],
           [83.8, 243.0],
-          [92.4, 240.6],
           [101.0, 234.4],
           [79.0, 238.6],
           [107.0, 232.7]
@@ -961,7 +959,7 @@
         "campus": [
           [-17.0, 185.6],
           [122.0, 117.0],
-          [95.2, 236.2]
+          [78.5, 243.2]
         ]
       },
       {
