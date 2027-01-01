@@ -372,6 +372,22 @@
       "joint": "#2b3f63",
       "gloss": 0
     },
+    "terrazzo_grey": {
+      "type": "terrazzo",
+      "size": 0.6,
+      "color": "#ffffff",
+      "joint": "#6a6966",
+      "gloss": 0.45
+    },
+    "pale_line": {
+      "type": "tile",
+      "size": 0.6,
+      "color": "#e2ded4",
+      "joint": "#c6c0b4",
+      "gloss": 1,
+      "lines": [0.3, 0.14, 0, 0],
+      "lineColor": "#1b1d24"
+    },
     "concrete_pale": {
       "type": "concrete",
       "size": 4,
@@ -951,7 +967,24 @@
     "B": {
       "window": "sliding",
       "wood": "#54291a",
-      "door": "#9a6430",
+      "door": "#b87a2a",
+      "B-B1-CIVILLABS": {
+        "floor": "terrazzo_grey",
+        "wall": "cream_plain"
+      },
+      "B-G-ENGLAB2": {
+        "floor": "pale_line",
+        "wall": "cream_plain"
+      },
+      "corridor@G": {
+        "floor": "pale_line"
+      },
+      "hall@G": {
+        "floor": "pale_line"
+      },
+      "vestibule@G": {
+        "floor": "pale_line"
+      },
       "hall": {
         "floor": "terrazzo_black",
         "wall": "cream_mauve",

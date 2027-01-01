@@ -60,7 +60,15 @@ export const spaceSchema = z.strictObject({
    * What people sit on in a hall, if not on theatre seats. `long_desks` is for classrooms:
    * rows of padded seats behind closed desks, and the boards on the wall with the door.
    */
-  seating: z.enum(['benches', 'wooden_chairs', 'long_desks']).optional(),
+  seating: z
+    .enum([
+      'benches',
+      'wooden_chairs',
+      'long_desks',
+      'machines',
+      'round_tables',
+    ])
+    .optional(),
   /** What the real sign at the door says, where that is not the code. */
   plate: text.optional(),
   /**

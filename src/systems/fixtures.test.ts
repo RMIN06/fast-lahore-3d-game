@@ -69,9 +69,11 @@ describe('generated fixtures', () => {
   test('classrooms, labs and halls have seats or PCs and a lectern', () => {
     for (const room of rooms) {
       const want: FixtureKind | undefined =
-        room.kind === 'lab'
+        room.kind === 'lab' && room.seating !== 'machines'
           ? 'pc'
-          : ['classroom', 'auditorium', 'seminar_hall'].includes(room.kind)
+          : ['classroom', 'lab', 'auditorium', 'seminar_hall'].includes(
+                room.kind,
+              )
             ? 'seat'
             : undefined;
       if (!want) continue;
@@ -393,6 +395,7 @@ describe('room for everything', () => {
     chair_bent: [0.27, -0.29, 0.34],
     chair_cafe: [0.25, -0.26, 0.3],
     stool_low: [0.17, -0.17, 0.17],
+    stool_lab: [0.2, -0.2, 0.2],
     bin_blue: [0.255, -0.29, 0.3],
     bin_small: [0.15, -0.15, 0.15],
     // Pots only: leaves may touch things.

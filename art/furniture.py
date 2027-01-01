@@ -1721,6 +1721,121 @@ def stool_low():
         tube("chrome", [(.145 * cos(tau * i / 12), .145 * sin(tau * i / 12), .16) for i in range(13)], .007, n=5)
 
 
+# ---- the civil engineering labs in the basement of Block A (owner's photos of 1 January)
+@model
+def stool_lab():
+    """Black round stool at the lab tables."""
+    lathe("black", [(0, .47), (.16, .47), (.17, .485), (.165, .50), (0, .503)], 14)
+    for k in range(4):
+        a = tau * (k + .5) / 4
+        tube("black", [(.11 * cos(a), .11 * sin(a), .47), (.19 * cos(a), .19 * sin(a), .01)], .012)
+    if not FAR:
+        tube("black", [(.155 * cos(tau * i / 12), .155 * sin(tau * i / 12), .2) for i in range(13)], .008, n=5)
+
+
+@model
+def table_lab():
+    """Lab table for two, 1.5 m: brown top with two drawers on a black frame, a tool and papers on it."""
+    rbox("wood", (1.5, .72, .035), (0, 0, .765), .005, c=(.7, .55, .5))
+    box("wood", (1.42, .62, .11), (0, 0, .69), c=(.6, .42, .36), drop="t")
+    for x in (-.71, .71):
+        for y in (-.31, .31):
+            box("black", (.04, .04, .75), (x, y, .375), drop="td")
+        box("black", (.03, .6, .03), (x, 0, .14))
+    box("black", (1.4, .03, .03), (0, .31, .14))
+    rbox("paper", (.42, .30, .05), (.38, .12, .81), .006, T(rz=0))
+    lathe("black", [(.09, .782), (.09, .81), (.02, .82), (.02, 1.08), (0, 1.085)], 10, T(-.45, .12, 0))
+    rbox("steel", (.22, .03, .03), (-.38, .12, 1.0), .004)
+
+
+@model
+def bench_lab():
+    """3 m of the work bench along a wall: white top on piers, blue tiles over it, drums under it; the wall at +Y."""
+    rbox("painted", (3.0, .62, .06), (0, -.31, .85), .006)
+    for x in (-1.45, 0, 1.45):
+        box("painted", (.1, .56, .82), (x, -.3, .41), drop="td", c=(.9, .9, .86))
+    box("ceramic", (3.0, .012, .62), (0, -.006, 1.19), c=col("#7f9fd0"), drop="b")
+    for i, x in enumerate((-1.1, -.72, .4, .78, 1.15)):
+        lathe("blue_plastic", [(.15, 0), (.165, .2), (.15, .42), (.155, .46), (0, .47)], 10, T(x, -.3, 0))
+    rbox("steel", (.34, .3, .28), (-.9, -.3, 1.02), .01)
+    lathe("red_paint", [(.1, .88), (.1, 1.0), (.05, 1.04), (.05, 1.2), (0, 1.21)], 10, T(-.1, -.3, 0))
+    rbox("grey_paint", (.5, .34, .18), (.85, -.3, .97), .01)
+    if not FAR:
+        lathe("glass_top", [(.05, .88), (.05, 1.15), (0, 1.15)], 10, T(.35, -.25, 0))
+        for x in (-.5, 1.3):
+            rbox("paper", (.3, .008, .21), (x, -.016, 1.2), .001)
+
+
+@model
+def press_lab():
+    """Testing machines in their low walled pit, 3.4 x 2.4 m: a round dial on a cabinet and a press with four columns."""
+    w, d = 3.4, 2.4
+    for s in (-1, 1):
+        box("painted", (w, .16, .24), (0, s * (d / 2 - .08), .12), c=col("#d8cfae"), drop="d")
+        box("painted", (.16, d - .32, .24), (s * (w / 2 - .08), 0, .12), c=col("#d8cfae"), drop="dfb")
+    box("concrete", (w - .32, d - .32, .03), (0, 0, .015), drop="dlrfb", c=(.45, .45, .45))
+    pale = col("#b9c4dc")
+    rbox("painted", (.85, .6, 1.0), (-.95, .1, .52), .015, c=pale)
+    for s in (-1, 1):
+        box("steel", (.08, .3, 1.2), (-.95 + s * .38, .1, 1.5))
+    lathe("steel", [(0, 0), (.44, 0), (.46, .03), (.46, .2), (.42, .22), (0, .22)], 24, T(-.95, .0, 1.72, 90))
+    lathe("paper", [(0, 0), (.37, 0), (.37, .01), (0, .01)][::-1], 24, T(-.95, -.235, 1.72, 90))
+    box("black", (.02, .006, .3), (-.95, -.25, 1.83), T(0, 0, 0))
+    rbox("painted", (.95, .8, .5), (.55, .1, .28), .015, c=pale)
+    for x in (.22, .88):
+        for y in (-.15, .35):
+            tube("steel", [(x, y, .5), (x, y, 2.5)], .045, n=10)
+    rbox("painted", (.9, .75, .32), (.55, .1, 2.15), .02, c=pale)
+    lathe("steel", [(.17, 1.45), (.17, 2.0), (0, 2.0)], 14, T(.55, .1, 0))
+    lathe("steel", [(.2, .5), (.2, .8), (0, .8)], 14, T(.55, .1, 0))
+    rbox("painted", (.34, .34, .3), (1.3, -.6, .2), .01, c=col("#3c6a86"))
+    if not FAR:
+        for i in range(3):
+            tube("rubber", rnd([(1.3, -.6, .34), (1.35, -.3, .9 + i * .1), (1.0, .0, 2.1)], .2), .014)
+
+
+@model
+def shaker_lab():
+    """Blue vibrating table, 1.7 x 0.95 m, on four springs."""
+    blue = col("#1f4fa8")
+    for s in (-1, 1):
+        box("blue_paint", (1.5, .09, .12), (0, s * .36, .16), c=(1, 1, 1))
+        box("blue_paint", (.09, .8, .1), (s * .66, 0, .28))
+        box("blue_paint", (1.7, .05, .12), (0, s * .45, .60))
+        box("blue_paint", (.05, .86, .12), (s * .825, 0, .60))
+        for t in (-1, 1):
+            box("blue_paint", (.12, .12, .1), (s * .62, t * .34, .05))
+            lathe("black", [(.05, .33), (.06, .36), (.05, .39), (.06, .42), (.05, .45), (.06, .48), (.05, .54)], 10, T(s * .66, t * .34, 0))
+    box("steel", (1.62, .86, .03), (0, 0, .57))
+
+
+@model
+def flume_lab():
+    """Water bench of the hydraulics lab, 3.2 m: a white board with pipes behind a yellow and grey tank; the wall at +Y."""
+    rbox("painted", (2.3, .05, 1.5), (-.3, -.03, 1.15), .01)
+    for i in range(4):
+        z = .65 + i * .24
+        tube("grey_paint", rnd([(-1.2, -.09, z), (.2 + i * .12, -.09, z), (.2 + i * .12, -.09, 1.75)], .08), .018, n=8)
+    lathe("steel", [(0, 0), (.11, 0), (.11, .05), (0, .05)], 16, T(-1.2, -.055, 1.72, 90))
+    yellow = col("#e6b41c")
+    rbox("painted", (1.1, .6, .55), (-.9, -1.0, .83), .02, c=(.5, .52, .54))
+    rbox("painted", (.5, .5, .55), (-.9, -1.0, .28), .02, c=yellow)
+    box("painted", (2.0, .36, .12), (.6, -1.0, .72), c=yellow)
+    for s in (-1, 1):
+        box("glass_top", (2.0, .012, .26), (.6, -1.0 + s * .16, .91))
+    for x in (-.1, 1.4):
+        box("painted", (.1, .36, .66), (x, -1.0, .33), c=col("#3c7f9a"))
+
+
+@model
+def table_round():
+    """Round table, 1.3 m, pale top on four steel legs (computer lab of Block A)."""
+    lathe("laminate", [(0, .715), (.64, .715), (.65, .725), (.65, .742), (.64, .75), (0, .75)], 32, c=col("#e3d3b0"))
+    for k in range(4):
+        a = tau * (k + .5) / 4
+        tube("steel", [(.5 * cos(a), .5 * sin(a), .715), (.5 * cos(a), .5 * sin(a), .005)], .022, n=8)
+
+
 @model
 def wall_clock():
     lathe("black", [(.15, 0), (.15, .03), (.138, .036), (.135, .024)], 20, up(0, 0, 2.5))

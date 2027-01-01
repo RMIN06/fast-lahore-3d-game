@@ -31,6 +31,7 @@ export const SEATS: Partial<
   bench_wood: [0.46, 0.65],
   bench_park: [0.456, 0.6],
   stool_low: [0.466, 0.05],
+  stool_lab: [0.5, 0.05],
 };
 /** Cushions give way (m). */
 const SOFT = 0.02;

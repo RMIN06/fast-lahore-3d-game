@@ -61,7 +61,7 @@ export interface RoomLayout {
   /** A corner of an upstairs hall that `boards` close off; also open and without a door. */
   corner?: true;
   /** From the data: what one sits on in a hall, and the words on its real sign. */
-  seating?: 'benches' | 'wooden_chairs' | 'long_desks';
+  seating?: NonNullable<Space['seating']>;
   plate?: string;
 }
 /** Wall segment in local coordinates, from y0 to y1. */

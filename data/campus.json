@@ -590,6 +590,7 @@
               "id": "B-B1-CIVILLABS",
               "name": "Civil Labs",
               "kind": "lab",
+              "seating": "machines",
               "confidence": "estimated",
               "source": "student_map"
             }
@@ -630,6 +631,7 @@
               "code": "ENG LAB-2",
               "name": "Eng Lab 2",
               "kind": "lab",
+              "seating": "round_tables",
               "confidence": "estimated",
               "source": "student_map",
               "notes": "near Girls Washroom"

@@ -410,7 +410,9 @@ export function parseRoomStyles(input: unknown): RoomStyles {
     known(s.windows, b.window, `buildings.${id}.window`);
     for (const [k, c] of Object.entries(b))
       if (typeof c === 'object') {
-        known(s.kinds, k, `buildings.${id}`);
+        // A kind, "kind@floor", or the id of one room of this block.
+        if (!k.startsWith(`${id}-`))
+          known(s.kinds, k.split('@')[0], `buildings.${id}`);
         cell(c, `buildings.${id}.${k}`);
       }
   }
@@ -429,21 +431,26 @@ export function blockStyle(buildingId: string): BlockStyle {
 }
 
 /**
- * The finish of one space: the block's own version of the kind over the general one.
+ * The finish of one space: the block's own version of the kind over the general one, then
+ * what `buildings` says for "kind@floor" and for the room itself (both optional).
  * @example cellStyle('F', 'classroom').floor // 'cream_plain'
  */
-export function cellStyleOf(buildingId: string, kind: string): CellStyle {
+export function cellStyleOf(
+  buildingId: string,
+  kind: string,
+  floorId?: string,
+  spaceId?: string,
+): CellStyle {
   const block = ROOM_STYLES.buildings[buildingId];
   const base = ROOM_STYLES.kinds[kind];
   if (!block || !base)
     throw new Error(
       `data/details/interiors.json: no style for ${buildingId} ${kind}`,
     );
-  const own = block[kind];
-  const merged = {
-    ...CELL_DEFAULTS,
-    ...base,
-    ...(typeof own === 'object' ? own : {}),
-  };
+  const merged = { ...CELL_DEFAULTS, ...base };
+  for (const key of [kind, `${kind}@${floorId}`, spaceId ?? '']) {
+    const own = block[key];
+    if (typeof own === 'object') Object.assign(merged, own);
+  }
   return { ...merged, window: merged.window ?? block.window };
 }

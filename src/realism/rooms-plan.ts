@@ -252,7 +252,12 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
         : kind === 'hall'
           ? (structure.hallLight ?? structure.light)
           : structure.light;
-    const own = cellStyleOf(layout.buildingId, kind),
+    const own = cellStyleOf(
+        layout.buildingId,
+        kind,
+        floor.floorId,
+        extra.room?.spaceId,
+      ),
       style = hallLights ? { ...own, light: hallLights } : own;
     const below = floor.level < 0;
     const row = extra.windows;
