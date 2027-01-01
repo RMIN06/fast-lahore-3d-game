@@ -984,8 +984,8 @@ def flight(w, x0, y0, y1, F, foot, n, tread, d=1, sides=(True, True)):
 
 
 def terrace(w, v, block, st):
-    """Raised terraces before the two arches (photo set3-24): the long ramp comes up behind a low curved wall, wide
-    steps stand at both ends and the middle stays open down to the yard. x along the wall w."""
+    """Raised terraces before the two arches (photo set3-24), with wide steps at both ends; the middle stays open down to
+    the yard. Before it lies the car ramp (art/south.py), which goes in under the second terrace. x along the wall w."""
     d, F = block["terrace"], block["floor"]
     yard, depth, kerb, wt = d["yard"], d["depth"], 0.12, 0.2
     x0, (n0, n1), s1 = d["from"], d["gap"], d["to"]
@@ -993,43 +993,29 @@ def terrace(w, v, block, st):
     loc = lambda x, y: tuple((into @ Vector((x, y, 0))).to_2d())      # a point of the west wall seen from w
     yo = (v.m.inverted() @ w.m @ Vector((loc(s1, 0)[0], -depth, 0))).y
     end_in, end_out = loc(s1, OUTER), loc(s1, yo)
-    top_x, foot_x, out = d["rampTop"], d["rampFoot"], depth + d["lane"]
-    floors = [[(x0, -depth), (n0, -depth), (n0, OUTER), (x0, OUTER)], [(n1, -depth), end_out, end_in, loc(0, OUTER), (n1, OUTER)],
-              [(x0, -out), (top_x, -out), (top_x, -depth), (x0, -depth)]]
+    floors = [[(x0, -depth), (n0, -depth), (n0, OUTER), (x0, OUTER)], [(n1, -depth), end_out, end_in, loc(0, OUTER), (n1, OUTER)]]
     for t in floors:
         surface(w, "marble", [(x, y, F + 0.003) for x, y in t]); walkable(w, t, F)
     # Front walls with a kerb and small basement windows, and a rail along every edge.
-    for line in ([(top_x, -depth), (n0, -depth), (n0, OUTER)], [(n1, OUTER), (n1, -depth), end_out]):
+    for line in ([(x0, -depth), (n0, -depth), (n0, OUTER)], [(n1, OUTER), (n1, -depth), end_out]):
         for a, b in zip(line, line[1:]):
             q, S = w.at(*a, 0, math.atan2(b[1] - a[1], b[0] - a[0])), math.dist(a, b)
             holes = [(S * k - 0.7, S * k + 0.7, 0.42, 0.85) for k in ((0.25, 0.5, 0.75) if S > 9 else (0.3, 0.7) if S > 4 else ())]
+            way = [(x - a[0], x1 - a[0], 0, h) for x, x1, h in [d["carWay"]]] if a[0] == n1 and b[0] != n1 else []
+            holes = way or holes
             holed(q, "paint", 0, S, 0, F, 0, holes, CREAM)
-            for h in holes:
+            for h in holes if not way else []:
                 hollow(q, *h, 0, 0.4); q.front("paint", *h, 0.4, tint("dark", 0.5))
             q.box("paint", 0, S, -0.03, 0.14, F, F + kerb, CREAM, skip="B"); q.flat("paint", 0, S, -0.03, 0, F, -1, SOFFIT)
         side = [(0, 0.055) if a[0] != b[0] else (-0.055 if a[0] == n0 else 0.055, 0) for a, b in zip(line, line[1:])]
         off = [side[0], (side[0][0] + side[1][0], side[0][1] + side[1][1]), side[1]]
         rail(w, [(x + o[0], y + o[1], F + kerb) for (x, y), o in zip(line, off)], 0.8, 1.35, 4, (0, 1), F)
-    # Long ramp, its rail, and the floor of the lane and of the open middle.
-    ramp_floor(w, ((top_x, -out), (foot_x, -out)), ((top_x, -depth), (foot_x, -depth)), F, yard)
-    level = lambda x: F + (yard - F) * min(1.0, max(0.0, (x - top_x) / (foot_x - top_x)))
-    put("paint", w.m, [(n0, -depth, 0), (foot_x, -depth, 0), (foot_x, -depth, yard), (n0, -depth, level(n0))], (0, 1, 0), CREAM)
-    rail(w, [(top_x + 0.1, -depth - 0.09, level(top_x)), (foot_x, -depth - 0.09, yard)], 0.85, 1.35, 4, (0, 1), 0.0)
-    end = loc(d["laneEnd"], yo)
-    surface(w, "marble", [(foot_x, -out, yard + 0.012), (end[0], -out, yard + 0.012), (end[0], -depth, yard + 0.012), (foot_x, -depth, yard + 0.012)])
     surface(w, "marble", [(n0, -depth, yard + 0.008), (n1, -depth, yard + 0.008), (n1, OUTER, yard + 0.008), (n0, OUTER, yard + 0.008)])
-    # Outer wall: level along the lane, higher beside the landing, curved towards the steps at its end.
-    low, r, oy, bend = d["wallTop"], d["curve"], -out - wt, end[0]
-    meet = top_x + (F + kerb - low) / (F - yard) * (foot_x - top_x)
-    wall = [(x0, oy, F + kerb), (top_x, oy, F + kerb), (meet, oy, low),
-            *[(bend + r * math.sin(t), oy + r - r * math.cos(t), low) for t in (math.radians(d["curveTurn"]) * i / 7 for i in range(8))]]
-    low_wall(w, wall, wt)
-    rail(w, [(x + (0.06 if i == 0 else 0), y + 0.1, z) for i, (x, y, z) in enumerate(wall)], 0.85, 1.35, 4, (0, 1), 0.0)
     # Steps at both ends and the short ramp down along the wall.
     n, tread, ramp = d["steps"], d["tread"], d["sideRamp"]
     ye = OUTER - 0.3
     yi = ye - ramp["width"]
-    flight(w, x0, -out, OUTER, F, yard, n, tread, -1, (True, False))
+    flight(w, x0, -depth, OUTER, F, yard, n, tread, -1, (True, False))
     rail(w, [(x0 - tread * (n - 1), OUTER - 0.12, yard + 0.15), (x0 - 0.05, OUTER - 0.12, F)], 0.85, 1.05, 3, (0, 1))
     foot = flight(v, s1, yo, yi - 0.12, F, yard, n, tread, 1, (True, False))
     rail(v, [(s1 + 0.05, yo + 0.07, F), (foot, yo + 0.07, yard + 0.15)], 0.85, 1.05, 3, (0, 1), 0.0)
@@ -1261,7 +1247,6 @@ def far_modern(block, st):
             t = block["terrace"]
             w.box("paint", t["from"], t["gap"][0], -t["depth"], -0.3, 0, F, CREAM, skip="KB")
             w.box("paint", t["gap"][1], L + t["to"], -t["depth"], 1.4, 0, F, CREAM, skip="KB")
-            w.box("paint", t["from"], L + t["laneEnd"], -t["depth"] - t["lane"] - 0.2, -t["depth"] - t["lane"], 0, t["wallTop"], CREAM, skip="B")
         elif e == bay:
             arch(w, d["arch"] / 2 + 0.1, d["arch"] / 2 - 1.1, F)
             for z in st["bands"]:

@@ -237,28 +237,30 @@ def court_shelters(quad, spec):
         shelter(q, yaw_of(d) if place((0, 0), yaw_of(d)).to_3x3() @ Vector((0, -1, 0)) @ Vector((n.x, -n.y, 0)) > 0 else yaw_of(-d))
 
 
-# ---------------------------------------------------------------- 0. where the curved car ramp opens the ground (built in 12)
+# ---------------------------------------------------------------- 0. where the car ramp opens the ground (built in 12)
 CR = D["car_ramp"]
-RC, RR, RL = W(CR["uv"]), CR["radius"], CR["levels"]
+RC, RR, RL = Vector(CR["centre"]), CR["radius"], CR["levels"]
+RV = Vector(CR["along"]).normalized()  # down the ramp, before the turn
+RX = Vector((RV.y, -RV.x))  # to the left of it, where it turns
 
 
 def ramp_at(r, s):
-    """Campus point r metres from the middle of the light well. The place along the ramp, s, counts metres before the
-    turn while it is negative, then degrees round the well, starting in the west and going over south."""
+    """Campus point r metres from the middle of the turn. The place along the ramp, s, counts metres before the
+    turn while it is negative, then degrees of the turn to the left."""
     a = math.radians(max(s, 0))
-    return RC + (VX * math.sin(a) - UX * math.cos(a)) * r + VX * min(s, 0)
+    return RC + (RV * math.sin(a) - RX * math.cos(a)) * r + RV * min(s, 0)
 
 
-EDGE = RR["outer"] + 0.2, RR["inner"] - 0.4  # the ground stops under the copings
-MOUTH = 360 - math.degrees(math.acos(EDGE[1] / EDGE[0]))  # where the circle meets the inner side of the way in
-ramp_hole = [ramp_at(EDGE[0], s) for s in (-CR["approach"], *range(0, int(MOUTH), 5), MOUTH)] + [ramp_at(EDGE[1], -CR["approach"])]
+EDGE = RR["outer"] + 0.2, RR["inner"] - 0.15  # the ground stops under the copings
+bends = [*range(0, CR["turn"], 8), CR["turn"]]
+ramp_hole = [ramp_at(EDGE[0], s) for s in (-CR["approach"], *bends)] + [ramp_at(EDGE[1], s) for s in (*bends[::-1], -CR["approach"])]
 assert all(inside(p, CR["soil_hole"]) for p in ramp_hole), "car_ramp.soil_hole (used by art/north.py) is smaller than the ramp"
 
 # ---------------------------------------------------------------- 1. open ground, pavers, lawns
 indoors = [Vector(p) for p in D["base"]["indoors"]["F"]]  # the stairs of F Block go down through the ground
 flat("grass_dry", D["base"]["campus"], D["base"]["y"], hole=[ramp_hole, indoors, [Vector(p) for p in details("extras")["gym"]["soil_hole"]]])  # and the steps down to the gym
 for e in D["pavers"]["areas"]:
-    flat("carpark", pts_of(e), e.get("y", D["pavers"]["y"]), (1, 1), ramp_hole if e["id"] == "car-park" else None)
+    flat("carpark", pts_of(e), e.get("y", D["pavers"]["y"]), (1, 1))
 for u0, v0, u1, v1 in D["pavers"]["bands"]["uv"]:  # reddish rows that divide the yard
     flat("zigzag_red", [W(p) for p in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))], D["pavers"]["y"] + 0.012, (1, 1))
 for e in D["concrete"]["areas"]:
@@ -1015,14 +1017,14 @@ for t0, t1 in LD["bikes"]:  # noses to the wall of block D, leaning the same way
             park("bike", lr.choices(list(D["bikes"]["colours"]), list(D["bikes"]["colours"].values()))[0], lane(t0 + (t1 - t0) * i / n, 1.12 + lr.uniform(-0.1, 0.1)), yaw_of(-LN) + 0.3 + lr.gauss(0, 0.06), LD["y"])
     wall_solid(lane(t0 - 0.3, 1.12), lane(t1 + 0.3, 1.12), 1.85, 1.1)
 
-# ---------------------------------------------------------------- 12. curved car ramp to the basements of block F
-# Walls, decks and copings carry baked light in their vertices: sky light that finds its way down, plus the warm lamps of
-# the lower turn. The materials are the ones block F uses (src/realism/facade-materials.ts).
+# ---------------------------------------------------------------- 12. car ramp to the basement of block F
+# Walls, decks and copings carry baked light in their vertices: sky light that finds its way down, plus the lamp
+# under the terrace. The materials are the ones block F uses (src/realism/facade-materials.ts).
 SPEC["wall_f"] = (None, 1, (0.7, 0.6, 0.46), 0.86, 0.0)
 SPEC["steel_f"] = (None, 1, (0.6, 0.6, 0.6), 0.3, 1.0)
 SMOOTH.add("steel_f")
 STAGE = {}  # material -> [verts, faces, uv per vert, own colour per vert]
-R_IN, R_OUT, SLAB, BEAM, LEDGE = RR["inner"], RR["outer"], 0.42, 1.3, 0.42
+R_IN, R_OUT, TURN = RR["inner"], RR["outer"], CR["turn"]
 
 
 def lin(code):
@@ -1072,20 +1074,19 @@ def sheet(mat, rows, colour, uv, flip=False):
             f.append(q[::-1] if flip else q)
 
 
-GRADE = (RL["b1"] - RL["b2"]) / (math.tau * (R_IN + R_OUT) / 2)  # one turn = one basement storey
-BEND = 2 * (-CR["barrier"] - (RL["start"] - RL["turn"]) / GRADE)  # metres from level ground to the full slope
+BEND = 5.0  # metres from level ground to the full slope
+LONG = -CR["barrier"] + math.radians(TURN) * (R_IN + R_OUT) / 2
+GRADE = (RL["start"] - RL["end"]) / (LONG - BEND / 2)
+
+
+run = lambda s: s if s < 0 else math.radians(s) * (R_IN + R_OUT) / 2  # metres along the middle of the lanes
 
 
 def ramp_y(s):
-    if s < 0:
-        t = max(0, s - CR["barrier"])
-        return RL["start"] - GRADE * (t * t / 2 / BEND if t < BEND else t - BEND / 2)
-    return max(RL["b2"], RL["turn"] - (RL["b1"] - RL["b2"]) * s / 360)
+    t = max(0, run(s) - CR["barrier"])
+    return RL["start"] - GRADE * (t * t / 2 / BEND if t < BEND else t - BEND / 2)
 
 
-ramp_in = lambda s: R_IN - CR["taper"] * min(1, max(0, s - 180) / 180)
-ledge_at = lambda s: 0.75 - 0.25 * min(1, max(0, s - 180) / 180)
-run = lambda s: s if s < 0 else math.radians(s) * (R_IN + R_OUT) / 2  # metres along the middle of the lanes
 at3 = lambda r, s, y: Vector((ramp_at(r, s).x, -ramp_at(r, s).y, y))
 
 
@@ -1120,29 +1121,16 @@ def sweep(s0, s1, profile, looks):
 
 
 W_ = "wall_f"
-TOP = CR["wall"]
-
-
-def edge_beam(s):
-    """Inner edge of a deck: beam, ledge and coping, drawn from below up to the lane."""
-    r, y, d = ramp_in(s), ramp_y(s), ledge_at(s)
-    return [(r - 0.5 - LEDGE, y - d), (r - 0.5, y - d), (r - 0.5, y + 0.05), (r - 0.54, y + 0.05), (r - 0.54, y + 0.12), (r, y + 0.12), (r, y)]
-
-
-EDGE_LOOK = [(W_, LEDGE_), (W_, CREAM_), (W_, COPING_), (W_, COPING_), (W_, COPING_), (W_, COPING_)]
-under = lambda s: [(R_OUT, ramp_y(s) - SLAB), (ramp_in(s) - 0.4, ramp_y(s) - SLAB), (ramp_in(s) - 0.4, ramp_y(s) - BEAM), (ramp_in(s) - 0.5 - LEDGE, ramp_y(s) - BEAM)]
-G0, WELL = CR["gallery"], RL["well"]
-sweep(CR["barrier"], G0, lambda s: under(s) + edge_beam(s), [(W_, SOFFIT_), (W_, SOFFIT_), (W_, SOFFIT_), (W_, CREAM_), *EDGE_LOOK])
-sweep(-CR["approach"], CR["barrier"], edge_beam, EDGE_LOOK)
-down = lambda s: [(ramp_in(s) - 0.5 - LEDGE, WELL)] + edge_beam(s)
-sweep(G0, 360, down, [(W_, CREAM_), *EDGE_LOOK])
+TOP, LOW, ROOF = CR["wall"], CR["inner_wall"], CR["roof"]
+# Where the two sides of the lanes go in under the terrace (degrees of the turn).
+UNDER = [math.degrees(math.acos(min(1, CR["front"] / r))) for r in (R_IN - 0.3, R_OUT)]
 
 
 def lanes(s0, s1, fine):
     """The two lanes with a casting joint across them every 4.5 m."""
     places, mid = stops(s0, s1, fine), (R_IN + R_OUT) / 2
     n = 9 * fine
-    r_at = lambda s, j: ramp_in(s) + (R_OUT - ramp_in(s)) * j / n
+    r_at = lambda s, j: R_IN + (R_OUT - R_IN) * j / n
     rows = [[at3(r_at(s, j), s, ramp_y(s)) for j in range(n + 1)] for s in places]
     sheet(W_, rows, lambda i, j: lane_colour(rows[i][j], r_at(places[i], j) - mid), lambda i, j: rows[i][j].xy)
     for k in range(int(run(s0) // 4.5) + 1, int(run(s1) // 4.5) + 1):
@@ -1153,86 +1141,29 @@ def lanes(s0, s1, fine):
 
 lanes(-CR["approach"], 360, 2)
 
-# Outer wall with a painted kerb at its foot; above ground it ends in a low parapet. Open where the ramp passes B1.
-half = math.degrees(math.asin(CR["door"]["w"] / 2 / R_OUT))
+# Inner wall: low, it goes down with the lanes; behind it the ground or the floor of the terrace is held.
+def inner(s):
+    top = ramp_y(s) + LOW
+    return [(R_IN - 0.3, max(top, ROOF if s > UNDER[0] else 0.05)), (R_IN - 0.3, top), (R_IN, top), (R_IN, ramp_y(s))]
+
+
+for a, b in ((-CR["approach"], UNDER[0]), (UNDER[0] + 0.01, TURN)):
+    sweep(a, b, inner, [(W_, CREAM_), (W_, COPING_), (W_, CREAM_)])
+# Outer wall with a painted kerb at its foot; above ground it ends in a parapet with a dark base, under the terrace it holds the floor.
 kerb_ = lambda s: [(R_OUT - 0.18, ramp_y(s)), (R_OUT - 0.18, ramp_y(s) + 0.07), (R_OUT, ramp_y(s) + 0.07)]
 KERB_LOOK = [(W_, KERB_), (W_, KERB_)]
-parapet = [(R_OUT, TOP - 0.08), (R_OUT - 0.03, TOP - 0.08), (R_OUT - 0.03, TOP), (R_OUT + 0.38, TOP), (R_OUT + 0.38, TOP - 0.08), (R_OUT + 0.34, TOP - 0.08), (R_OUT + 0.34, 0)]
-PARAPET_LOOK = [(W_, COPING_)] * 5 + [(W_, CREAM_)]
-for a, b in ((-CR["approach"], 180 - half), (180 + half, MOUTH)):
-    sweep(a, b, lambda s: kerb_(s) + parapet, [*KERB_LOOK, (W_, CREAM_), *PARAPET_LOOK])
-head = CR["door"]["head"]
-sweep(180 - half, 180 + half, lambda s: [(R_OUT + 0.3, head), (R_OUT, head)] + parapet, [(W_, SOFFIT_), (W_, CREAM_), *PARAPET_LOOK])
-bridge = lambda s: ramp_y(min(0, max(-CR["approach"], R_OUT * math.sin(math.radians(s))))) - SLAB
-sweep(MOUTH, 360, lambda s: kerb_(s) + [(R_OUT, bridge(s))], [*KERB_LOOK, (W_, CREAM_)])
+parapet = [(R_OUT, TOP - 0.08), (R_OUT - 0.03, TOP - 0.08), (R_OUT - 0.03, TOP), (R_OUT + 0.38, TOP), (R_OUT + 0.38, TOP - 0.08), (R_OUT + 0.34, TOP - 0.08), (R_OUT + 0.34, 0.14), (R_OUT + 0.34, 0)]
+sweep(-CR["approach"], UNDER[1], lambda s: kerb_(s) + parapet, [*KERB_LOOK, (W_, CREAM_), *[(W_, COPING_)] * 5, (W_, CREAM_), (W_, lin("2b2a2c"))])
+sweep(UNDER[1], TURN, lambda s: kerb_(s) + [(R_OUT, ROOF)], [*KERB_LOOK, (W_, CREAM_)])
+# Under the terrace: its floor seen from below, and the dark way into the basement.
+wide = [R_IN - 0.3 + (R_OUT - R_IN + 0.3) * i / 8 for i in range(9)]
+under = [[ramp_at(r, a + (TURN - a) * k / 6) for k in range(7)] for r in wide for a in (math.degrees(math.acos(min(1, CR["front"] / r))),)]
+sheet(W_, [[Vector((p.x, -p.y, ROOF)) for p in row] for row in under], SOFFIT_, lambda i, j: (wide[i], j * 0.8))
+zs = [ramp_y(TURN) + (ROOF - ramp_y(TURN)) * j / 3 for j in range(4)]
+sheet(W_, [[at3(r, TURN, z) for z in zs] for r in wide[1:]], lin("3a3834"), lambda i, j: (wide[i], zs[j] * 0.42), True)
 
-# Lower turn: under the first one down to B2, then level behind the well.
-END = 360 + G0
-sweep(360, END, lambda s: down(s) + [(R_OUT, ramp_y(s)), (R_OUT, ramp_y(s - 360) - SLAB)], [(W_, CREAM_), *EDGE_LOOK, None, (W_, SOFFIT_)])
-lanes(360, END, 1)
-zs = [RL["b2"] + (ramp_y(G0) - SLAB - RL["b2"]) * j / 3 for j in range(4)]
-rs = [ramp_in(END) - 0.5 + (R_OUT - ramp_in(END) + 0.5) * i / 8 for i in range(9)]
-sheet(W_, [[at3(r, G0, z) for z in zs] for r in rs], SOFFIT_, lambda i, j: (rs[i], zs[j] * 0.42), True)
-
-# Way into B1: a short tunnel under the paving with a roller shutter at its end.
-DR = CR["door"]
-qs = [-DR["w"] / 2 + DR["w"] * i / 6 for i in range(7)]
-
-
-def tunnel(q, d, y=None):
-    """d metres behind the outer wall, q metres to the side. Without y: a point of the floor."""
-    a = 180 - math.degrees(math.asin(q / R_OUT))
-    out = -R_OUT * math.cos(math.radians(a))
-    p = RC + UX * (out + d * (R_OUT + DR["deep"] - out) / DR["deep"]) + VX * q
-    return Vector((p.x, -p.y, y if y is not None else ramp_y(a) + (RL["b1"] - ramp_y(a)) * min(1, d / 2)))
-
-
-ds = [DR["deep"] * i / 5 for i in range(6)]
-sheet(W_, [[tunnel(q, d) for d in ds] for q in qs], FLOOR_, lambda i, j: (qs[i], ds[j]), True)
-sheet(W_, [[tunnel(q, d, head) for d in ds] for q in qs], SOFFIT_, lambda i, j: (qs[i], ds[j]))
-for q, side in ((qs[0], False), (qs[-1], True)):
-    sheet(W_, [[tunnel(q, d).lerp(tunnel(q, d, head), k / 3) for k in range(4)] for d in ds], CREAM_, lambda i, j: (ds[i], j * 0.29), side)
-rib = [(RL["b1"] + (head - RL["b1"]) * k / 26, 0.03 * (k % 2)) for k in range(27)]
-sheet(W_, [[tunnel(q, DR["deep"] - 0.15 - o, z) for z, o in rib] for q in (qs[0], 0, qs[-1])], lin("8b9094"), lambda i, j: (i, j), True)
-
-# Concrete fins that lean into the well, from the coping of the first turn down to its floor.
-FN = CR["fins"]
-foot = RR["well"] - 0.35
-fin_places = [FN["first"] + FN["every"] * i for i in range(int(360 / FN["every"]))]
-for s in fin_places:
-    y1, r1 = ramp_y(s) + 0.115, ramp_in(s) - 0.54
-    a = math.radians(s)
-    out, side = VX * math.sin(a) - UX * math.cos(a), VX * math.cos(a) + UX * math.sin(a)
-    P3 = lambda r, w, y: Vector(((RC + out * r + side * w).x, -(RC + out * r + side * w).y, y))
-    n = 8
-    front = lambda t: foot + (r1 - FN["d"] - foot) * t
-    back = lambda t: RR["well"] + 0.12 + (r1 + 0.02 - RR["well"] - 0.12) * t
-    high = [WELL + (y1 - WELL) * k / n for k in range(n + 1)]
-    w = FN["w"] / 2
-    sheet(W_, [[P3(front(k / n), q, high[k]) for q in (-w, 0, w)] for k in range(n + 1)], CREAM_, lambda i, j: (s + j * 0.45, high[i] * 0.42), True)
-    sheet(W_, [[P3(back(k / n), q, high[k]) for q in (-w, w)] for k in range(n + 1)], SOFFIT_, lambda i, j: (s + j * 0.9, high[i] * 0.42))
-    for q, turned in ((-w, False), (w, True)):
-        sheet(W_, [[P3(f(k / n), q, high[k]) for f in (front, back)] for k in range(n + 1)], CREAM_, lambda i, j: (s + j * 0.55, high[i] * 0.42), turned)
-    sheet(W_, [[P3(f(1), q, y1) for f in (front, back)] for q in (-w, w)], LEDGE_, lambda i, j: (i, j))
-
-# Floor of the light well: old damp concrete with pale scum, and a white line round its edge.
-cells = [RR["well"] * 1.05 * (i / 20 - 1) for i in range(41)]
-
-
-def well_colour(i, j):
-    x, y = cells[i], cells[j]
-    k = stains(x * 2.1 + 9, y * 2.1, 3) * 0.75 + 0.25 * grain(x * 5, y * 5, 4)
-    pale = min(1, max(0, (k - 0.4) * 4.5))
-    rim = min(1, max(0, math.hypot(x, y) / RR["well"] - 0.78) * 4.5)  # dirt gathers along the wall
-    return lin("7a756a").lerp(lin("b4ae9f"), pale) * (1 - 0.35 * rim * (0.4 + 0.6 * grain(x * 2, y * 2, 6)))
-
-
-sheet(W_, [[Vector((RC.x + x, -RC.y + y, WELL)) for y in cells] for x in cells], well_colour, lambda i, j: (cells[i], cells[j]), True)
-sheet(W_, [[at3(r, j * 5, WELL + 0.012) for j in range(73)] for r in (RR["well"] - 0.07, RR["well"] + 0.05)], lin("e4e2da"), lambda i, j: (i, j), True)
-
-# Light: rays towards the sky and to the warm lamps under the first turn.
-BELOW = [(at3(8.4, s, ramp_y(s) - SLAB - 0.12), 1.0) for s in range(8, G0, 24)]
-BELOW += [(tunnel(0, DR["deep"] - 1.2, head - 0.1), 0.5)]
+# Light: rays towards the sky and to the lamp under the terrace.
+BELOW = [(at3((R_IN + R_OUT) / 2, TURN - 14, ROOF - 0.12), 0.5)]
 tree_v, tree_f = [], []
 for v, f, _, _ in STAGE.values():
     tree_f += [[i + len(tree_v) for i in q] for q in f]
@@ -1310,8 +1241,8 @@ def rail(s0, s1, radius, base):
         s = (s + RA["post"] if s < 0 and not left else max(s, 0) + math.degrees(left / radius(s)))
 
 
-rail(-CR["approach"] + 0.35, END - 3, lambda s: ramp_in(s) - 0.25, lambda s: ramp_y(s) + 0.12)
-rail(-CR["approach"] + 0.35, MOUTH - 1, lambda s: R_OUT + 0.17, lambda s: TOP)
+rail(-CR["approach"] + 0.35, UNDER[0] + 12, lambda s: R_IN - 0.15, lambda s: ramp_y(s) + LOW)
+rail(-CR["approach"] + 0.35, UNDER[1] - 2, lambda s: R_OUT + 0.17, lambda s: TOP)
 
 
 # Paint and studs on the lanes.
@@ -1323,10 +1254,10 @@ def on_lane(mat, shape, s, r, y=0.012):
 
 MID = (R_IN + R_OUT) / 2
 s = CR["barrier"] + 0.9
-while s < 330:
+while s < TURN - 4:
     f = CR["studs"] if s < 0 else math.degrees(CR["studs"] / MID)
     a = math.radians(max(0, s))
-    p, m = at3(MID, s, ramp_y(s)), Matrix.Rotation(-math.atan2((VX * math.cos(a) + UX * math.sin(a)).y, (VX * math.cos(a) + UX * math.sin(a)).x), 4, "Z")
+    p, m = at3(MID, s, ramp_y(s)), Matrix.Rotation(-math.atan2((RV * math.cos(a) + RX * math.sin(a)).y, (RV * math.cos(a) + RX * math.sin(a)).x), 4, "Z")
     v = [(x * k, y * k, z) for z, k in ((0, 1), (0.026, 0.6)) for x, y in ((-0.055, -0.06), (0.055, -0.06), (0.055, 0.06), (-0.055, 0.06))]
     add("yellow", v, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], Matrix.Translation(p) @ m)
     s += f
@@ -1337,13 +1268,13 @@ for s in CR["arrows"]:
 on_lane("line", [(-0.12, -2.5), (-0.12, 2.5), (0.12, 2.5), (0.12, -2.5)], CR["barrier"] - 0.6, MID)
 
 
-# Way in: striped piers, a lowered barrier, a sign and a height bar over the door to B1.
+# Way in: striped piers, a lowered barrier and a sign.
 def on_ramp(r, s, y, turn=0.0):
     p = at3(r, s, y)
-    return Matrix.Translation(p) @ Matrix.Rotation(yaw_of(UX) + turn, 4, "Z")
+    return Matrix.Translation(p) @ Matrix.Rotation(yaw_of(RX) + turn, 4, "Z")
 
 
-for r in (R_IN - 0.25, R_OUT + 0.17):
+for r in (R_IN - 0.15, R_OUT + 0.17):
     m = on_ramp(r, -CR["approach"], 0)
     for k in range(5):
         box("yellow" if k % 2 else "frame", (0.44, 0.44, 0.16), (0, 0, 0.08 + 0.16 * k), m)
@@ -1372,34 +1303,30 @@ box("frame", (1.3, 0.24, 0.05), (0, 0.12, 2.62), m)  # light over the sign: with
 box("lamp", (1.1, 0.1, 0.05), (0, 0.17, 2.575), m)
 q = m @ Vector((0, 0.9, 2.75))
 lamps.append([round(q.x, 2), round(q.z, 2), round(-q.y, 2)])
-for k in range(10):
-    p, q = (at3(R_OUT - 0.1, 180 + half * (0.2 * (k + d) - 1) * 0.96, head - 0.12) for d in (0, 1))
-    tube("yellow" if k % 2 else "frame", p, q, 0.05, 7)
-
-# Lamps: battens under the first turn, small wall lights along the upper lane.
+m = Matrix.Translation(at3(R_OUT - 0.1, 40, 0.1)) @ Matrix.Rotation(yaw_of(RX) + math.radians(40), 4, "Z")  # round mirror for the bend
+for mat, r, d in (("maroon", 0.36, 0.0), ("steel_f", 0.3, 0.03)):
+    tube(mat, m @ Vector((0.05, 0, 0)), m @ Vector((-0.05 + d, 0, 0)), r, 16)
+    tube(mat, m @ Vector((-0.05, 0, 0)), m @ Vector((0.05 + d, 0, 0)), r, 16)
 for q, power in BELOW:
-    a = yaw_of(VX) if power < 1 else math.atan2(-(RC - Vector((q.x, -q.y))).y, (RC - Vector((q.x, -q.y))).x) + math.pi / 2
-    box("lamp", (1.2, 0.11, 0.06), (0, 0, 0.05), Matrix.Translation(q) @ Matrix.Rotation(a, 4, "Z"))
-for s in (20, 62, 104, 146, 214, 256):
-    a = math.radians(s)
-    m = Matrix.Translation(at3(R_OUT - 0.05, s, -0.12)) @ Matrix.Rotation(yaw_of(VX * math.sin(a) - UX * math.cos(a)), 4, "Z")
-    box("frame", (0.1, 0.3, 0.16), (0, 0, 0), m)
-    box("lamp", (0.03, 0.24, 0.1), (-0.06, 0, 0), m)
-lamps += [[round(p.x, 2), round(p.z, 2), round(-p.y, 2)] for p in
-          [at3(8, s + 360, ramp_y(s) - SLAB - 0.5) for s in CR["lamps"]["below"]] + [at3(R_OUT - 0.6, s, -0.15) for s in CR["lamps"]["above"]]]
+    box("lamp", (1.2, 0.11, 0.06), (0, 0, 0.05), Matrix.Translation(q) @ Matrix.Rotation(yaw_of(RV), 4, "Z"))
+    lamps.append([round(q.x, 2), round(q.z - 0.3, 2), round(-q.y, 2)])
 
-# Nobody walks in or falls in: boxes fill the whole opening (ten strips through the middle make a round shape).
-far = R_OUT + 0.42
-for k in range(10):
-    solids.append(solid(RC.x, RC.y, 2 * far, 2 * far * math.tan(math.pi / 20), 2.3, yaw_of(UX) + math.pi * k / 10))
-wide = R_IN - 0.55
-c = ramp_at((far + wide) / 2, gate / 2)
-solids.append(solid(c.x, c.y, far - wide, -gate, 2.3, yaw_of(UX)))
-for r in (R_IN - 0.25, R_OUT + 0.17):
-    wall_solid(ramp_at(r, -CR["approach"] - 0.25), ramp_at(r, gate), 0.54, 1.35)
+# Nobody walks in or falls in: boxes fill the opening, also the yard between the terraces, which has no way out.
+gate = CR["barrier"]
+c = ramp_at((R_IN + R_OUT) / 2, gate / 2)
+solids.append(solid(c.x, c.y, R_OUT - R_IN + 0.68, -gate, 1.75, yaw_of(RX)))
+n = 8
+for k in range(n):
+    x = (k + 0.5) * (R_OUT + 0.34) / n
+    far = math.sqrt((R_OUT + 0.34) ** 2 - x * x)
+    if far - CR["front"] > 0.1:
+        c = RC + RV * x - RX * ((far + CR["front"]) / 2)
+        solids.append(solid(c.x, c.y, far - CR["front"], (R_OUT + 0.34) / n, 1.75, yaw_of(RX)))
+for r in (R_IN - 0.15, R_OUT + 0.17):
+    wall_solid(ramp_at(r, -CR["approach"] - 0.25), ramp_at(r, gate), 0.44, 1.35)
 c = ramp_at(R_OUT + 0.9, -CR["approach"] - 0.1)
-solids.append(solid(c.x, c.y, 1.3, 0.2, 2.5, yaw_of(UX)))
-print("RESULT ramp", sum(len(f) * 2 for _, f, _, _ in STAGE.values()), "triangles in walls and decks; middle", round(RC.x, 2), round(RC.y, 2), "opening", [[round(p.x, 1), round(p.y, 1)] for p in ramp_hole[::6]])
+solids.append(solid(c.x, c.y, 1.3, 0.2, 2.5, yaw_of(RX)))
+print("RESULT ramp", sum(len(f) * 2 for _, f, _, _ in STAGE.values()), "triangles in walls and decks; under the terrace from", [round(u, 1) for u in UNDER])
 
 bikes = sum(v["kind"] == "bike" for v in vehicles)
 print("RESULT vehicles", len(vehicles) - bikes, "cars", bikes, "bikes", len(plants), "plants", len(solids), "solids", len(walk), "walk")

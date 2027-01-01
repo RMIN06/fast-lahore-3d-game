@@ -1,4 +1,4 @@
-import { car_ramp, frame } from '../../data/details/south.json';
+import { car_ramp } from '../../data/details/south.json';
 import type { InteriorLayout } from '../systems/interior';
 import type { Vec2 } from '../types/campus';
 import type { Around } from './around';
@@ -7,7 +7,7 @@ import type { Contact } from './motion';
 import { Motion } from './motion';
 import { SPECS } from './specs';
 
-// The curved car ramp beside block F is only a picture behind a barrier. For a
+// The car ramp along the north side of block F is only a picture behind a barrier. For a
 // vehicle it works all the same: one stops before the barrier, the screen goes
 // dark for a moment, and one stands in the basement, or the other way round.
 // The place comes from data/details/south.json, the basements from the layouts.
@@ -29,21 +29,18 @@ const BEFORE = 3.4;
 
 /** The place before the barrier, nose away from the ramp. */
 export function rampMouth(): RampEnd {
-  const [ux, uz] = frame.u as Vec2;
-  const [ox, oz] = frame.origin as Vec2;
-  const [a, b] = car_ramp.uv as Vec2;
+  const [cx, cz] = car_ramp.centre as Vec2;
+  // art/south.py, ramp_at: v runs down the ramp, the turn lies to its left.
+  const [vx, vz] = car_ramp.along as Vec2;
   const { inner, outer } = car_ramp.radius;
   const r = (inner + outer) / 2,
     s = car_ramp.barrier - BEFORE;
-  // art/south.py, ramp_at: v runs across u; before the turn the ramp goes along v.
-  const vx = -uz,
-    vz = ux;
   return {
     floor: undefined,
-    label: 'Car park',
-    x: ox + ux * a + vx * b - ux * r + vx * s,
+    label: 'Gate 2 side',
+    x: cx - vz * r + vx * s,
     y: car_ramp.levels.start,
-    z: oz + uz * a + vz * b - uz * r + vz * s,
+    z: cz + vx * r + vz * s,
     yaw: Math.atan2(vz, -vx),
   };
 }
