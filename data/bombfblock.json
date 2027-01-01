@@ -68,7 +68,7 @@
     },
     {
       "id": "e-door",
-      "where": "by the curved stair next to E Block",
+      "where": "near the door of the library",
       "at": { "ref": "entry:E/main", "aside": [-2.03, -7.75] },
       "cover": "buckets"
     },
