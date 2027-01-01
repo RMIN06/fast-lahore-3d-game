@@ -105,8 +105,8 @@ describe('the game', () => {
         const { arc } = game as unknown as {
           arc: { on: boolean; angle: number };
         };
-        // A light that stays leads round a hedge: a few steps, and look again.
-        const led = game['guide'] && gone > 1;
+        // A light that stays leads round a hedge: two metres, and look again.
+        const led = game['guide'] && gone > 2;
         if (arc.on && (!shown || led)) {
           // On by thirty metres to that side, around what stands there.
           // Whoever stands before a hedge goes round it, one side and then the other.
