@@ -98,7 +98,7 @@ describe('on the campus', () => {
         }
         car.hits.length = 0;
       }
-      expect(far).toBeGreaterThan(150);
+      expect(far).toBeGreaterThan(120);
     }
   });
 

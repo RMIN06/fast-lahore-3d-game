@@ -488,7 +488,7 @@ B = D["basketball"]
 _, _, _, quad = area_frame(B["area"])
 quad = [Vector(p) for p in quad]
 quad = tuple(grown(quad, -B["inset"]))
-flat("concrete_pale", quad, 0.075)
+flat("carpark", quad, 0.075, (1, 1))
 nw, ne, se, sw = quad
 top, bottom = (nw + ne) / 2, (sw + se) / 2
 c = (top + bottom) / 2

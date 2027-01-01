@@ -46,7 +46,7 @@ test('who waits for the player stands at the place, and goes on to class from th
       n.day.archetype === 'student' &&
       n.status === 'travel' &&
       n.agent &&
-      gap(n.position, observer) < 40,
+      gap(n.position, observer) < 90,
   );
   const [one, two] = walks;
   const place = sim.present.find((n) => n !== one && n !== two && n.agent)!;
