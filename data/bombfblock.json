@@ -68,8 +68,8 @@
     },
     {
       "id": "e-door",
-      "where": "next to the door of E Block",
-      "at": { "ref": "entry:E/main", "aside": [-5, 3] },
+      "where": "by the curved stair next to E Block",
+      "at": { "ref": "entry:E/main", "aside": [-2.03, -7.75] },
       "cover": "buckets"
     },
     {
