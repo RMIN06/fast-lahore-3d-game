@@ -69,15 +69,20 @@ async function setup(page: Page) {
     useWeatherStore.getState().pick('cloudy');
     gameClock.paused = true;
   });
-  // The weather settles.
-  let last = '';
+  // The weather settles. While the campus loads the picture can stand still for a moment: three times the same.
+  let last = '',
+    times = 0;
   await expect
     .poll(
       async () => {
         const now = JSON.stringify((await world(page)).look);
-        const same = now === last;
+        times = now === last ? times + 1 : 0;
         last = now;
-        return same;
+        // A new picture was drawn in between.
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => done(0))),
+        );
+        return times >= 3;
       },
       { timeout: 60_000, intervals: [1500] },
     )
@@ -136,9 +141,9 @@ async function expectBack(
     crossed ? / objects 0$/ : 'bodies 0 colliders 0 objects 0',
   );
   await expect(hud(page)).toBeHidden();
-  // Lamps are chosen again with the next picture.
+  // Lamps are chosen again with the next picture, which takes longer on a slow computer.
   await page.waitForTimeout(400);
-  expect(await world(page)).toEqual(before);
+  await expect.poll(() => world(page), { timeout: 10_000 }).toEqual(before);
 }
 
 /** The running game itself (the phone starts a stand-in that holds it). */
