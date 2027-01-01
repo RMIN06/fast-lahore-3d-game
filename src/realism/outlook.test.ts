@@ -119,10 +119,17 @@ describe('what shows from inside a block', () => {
   test('every opening leads to a room, a hall or an entrance', () => {
     for (const { layout, spaces } of outlooks) {
       const out = spaces.filter((s) => s.ways.some((w) => w.to < 0));
+      // The open walkway looks out through its arches.
+      const open = layout.links.flatMap((l) =>
+        (l.legs ?? []).flatMap((g, i) =>
+          g.windows?.style === 'arcade' ? [`${l.id}:leg${i}`] : [],
+        ),
+      );
+      for (const id of open) expect(out.map((s) => s.id)).toContain(id);
       // A gap that leads nowhere known would switch the hiding off for its neighbours.
       expect(
         out.filter((s) => s.kind !== 'vestibule').map((s) => s.id),
-      ).toEqual([]);
+      ).toEqual(open);
       for (const d of layout.doors)
         expect(out.map((s) => s.id)).toContain(`entrance:${d.id}`);
       for (const t of layout.terraces)
