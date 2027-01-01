@@ -150,6 +150,18 @@
       }
     ]
   },
+  "signs": {
+    "F": [
+      {
+        "floor": "2",
+        "at": [66.7, -18.4],
+        "side": "u1",
+        "text": "INCUBATION CENTER",
+        "width": 1.5,
+        "height": 2.2
+      }
+    ]
+  },
   "prints": {
     "F": {
       "note": "Framed prints close together on both corridor walls, after the owner's video of the prayer places (38 to 44 s). What the prints show is invented; how many there are is judged by eye.",

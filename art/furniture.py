@@ -1088,6 +1088,39 @@ def platform_class():
 
 
 @model
+def floor_well():
+    """Opening in the floor of Block F, 8 x 3.6 m: steel grid over the dark, rails all round, light well above."""
+    w, d = 8.0, 3.6
+    box("rubber", (w, d, .006), (0, 0, .006), drop="d")
+    for i in range(1, 27):
+        box("steel", (.03, d, .02), (-w / 2 + i * w / 27, 0, .02), drop="dfb")
+    for i in range(1, 12):
+        box("steel", (w, .03, .02), (0, -d / 2 + i * d / 12, .021), drop="dlr")
+    for s in (-1, 1):
+        box("laminate", (w + .1, .16, .03), (0, s * d / 2, .015), drop="d")
+        box("laminate", (.16, d - .16, .03), (s * w / 2, 0, .015), drop="d")
+    n = 5 if FAR else 8
+    for z, r in ((1.0, .024), (.84, .011), (.68, .011), (.52, .011), (.36, .011), (.20, .011)):
+        for s in (-1, 1):
+            tube("steel", [(-w / 2, s * d / 2, z), (w / 2, s * d / 2, z)], r, n=n if r > .02 else 4)
+            tube("steel", [(s * w / 2, -d / 2, z), (s * w / 2, d / 2, z)], r, n=n if r > .02 else 4)
+    posts = [(-w / 2 + i * w / 6, s * d / 2) for i in range(7) for s in (-1, 1)]
+    posts += [(s * w / 2, y) for y in (-d / 6, d / 6) for s in (-1, 1)]
+    for x, y in posts:
+        end = abs(x) == w / 2 and abs(y) == d / 2
+        tube("steel", [(x, y, 0), (x, y, 1.06 if end else 1.0)], .032 if end else .022, n=n)
+        if end:
+            lathe("steel", [(0, 1.16), (.035, 1.145), (.05, 1.11), (.035, 1.075), (0, 1.06)], n, T(x, y))
+    # Skylight over it, set into the tiled ceiling.
+    for s in (-1, 1):
+        box("painted", (w, .12, .10), (0, s * 1.75, 2.90), drop="t")
+        box("painted", (.12, 3.4, .10), (s * 3.94, 0, 2.90), drop="t")
+    box("glow", (w - .2, 3.4, .01), (0, 0, 2.94), drop="tlrfb")
+    for i in range(1, 6):
+        box("painted", (.06, 3.4, .04), (-w / 2 + i * w / 6, 0, 2.92), drop="t")
+
+
+@model
 def table_stage():
     """Head table under a white cloth that falls in soft folds; audience at +Y."""
     w, d, h = 1.84, .80, .765

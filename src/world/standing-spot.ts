@@ -72,10 +72,10 @@ export function standingSpot(campus: Campus, saved: Spot): Spot | undefined {
     home ? Math.max(y0, floorAt(home, y0).base) : outdoorGroundAt(x, z),
     z,
   ];
-  // A room was here once, but its place is closed today: out into the corridor beside it.
+  // A room was here once; today it is a railed opening: out into the corridor beside it.
   const floor = home && floorAt(home, y0),
-    shut = floor?.shut?.find((r) => inRect(r, u, v)),
-    way = shut && floor?.corridors?.find((c) => Math.abs(c.v0 - shut.v1) < 0.1);
+    well = floor?.wells?.find((r) => inRect(r, u, v)),
+    way = well && floor?.corridors?.find((c) => Math.abs(c.v0 - well.v1) < 0.1);
   if (home && way) return on(...toWorld(home.frame, u, (way.v0 + way.v1) / 2));
   const first = on(x0, z0);
   const near = campusPhysics(campus).colliders.filter(

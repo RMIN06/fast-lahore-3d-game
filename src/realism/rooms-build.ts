@@ -34,10 +34,11 @@ import {
   windowCentres,
   windowWidth,
   PICTURE_FRAME,
+  cellAt,
   picturesOn,
 } from './rooms-plan';
 import type { Cell, Opening, Side, SideName } from './rooms-plan';
-import { SIGN_SIZE } from './rooms-signs';
+import { SIGN_SIZE, WORDS } from './rooms-signs';
 import type { SignSheet } from './rooms-signs';
 import {
   balustrade,
@@ -364,6 +365,7 @@ export function* buildFloor(
   railingsOf(b);
   yield;
   cornerSign(b);
+  wordSigns(b);
   linksOf(b);
   return yield* b.finish();
 }
@@ -1890,6 +1892,60 @@ function cornerSign(b: Builder): void {
       BLACK,
       light,
     );
+  }
+}
+
+/** The signs of `signs` in data/details/interiors.json, each in the room or hall it is in. */
+function wordSigns(b: Builder): void {
+  for (const s of ROOM_STYLES.signs[b.layout.buildingId] ?? []) {
+    if (s.floor !== b.floor.floorId) continue;
+    const [u, v] = s.at,
+      cell = cellAt(b.cells, u, v),
+      place = b.sheet.places.get(`words:${s.text}`);
+    if (!cell || !place)
+      throw new Error(`${b.layout.buildingId}: no room for the sign ${s.text}`);
+    const board = new Board(cell, cell.sides[s.side]),
+      light = b.lights.get(cell)!,
+      trim = b.mesh(partOf(cell), 'trim'),
+      along = board.u ? v : u,
+      d = s.hang ? Math.abs((board.u ? u : v) - board.side.at) : 0.03,
+      w = s.width,
+      t = (w * WORDS[1]) / WORDS[0],
+      h = s.height;
+    board.box(
+      trim,
+      along - w / 2 - 0.015,
+      along + w / 2 + 0.015,
+      h - t / 2 - 0.015,
+      h + t / 2 + 0.015,
+      d - 0.03,
+      d,
+      BLACK,
+      light,
+    );
+    board.sign2(
+      b.mesh(partOf(cell), 'sign'),
+      along,
+      h,
+      [w, t],
+      place,
+      light,
+      0,
+      d + 0.003,
+    );
+    if (s.hang)
+      for (const k of [-0.4, 0.4])
+        board.box(
+          trim,
+          along + k * w - 0.008,
+          along + k * w + 0.008,
+          h + t / 2,
+          cell.y1 - cell.y0,
+          d - 0.024,
+          d - 0.008,
+          BLACK,
+          light,
+        );
   }
 }
 

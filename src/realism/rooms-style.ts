@@ -231,6 +231,23 @@ const picture = z.strictObject({
   at: z.array(z.number()).min(1),
   height: z.number().positive(),
 });
+/**
+ * A sign with the words of the real one. It hangs at `at` (the block's own u and v) and faces
+ * away from `side`; `hang` lets it down from the ceiling on two rods, without it it is flat on
+ * that side's wall. A line break starts a second, smaller line.
+ */
+const wordSign = z.strictObject({
+  floor: z.string(),
+  at: z.tuple([z.number(), z.number()]),
+  side: z.enum(['u0', 'u1', 'v0', 'v1']),
+  text: z.string().min(1),
+  /** Width, and middle above the floor (m). */
+  width: z.number().positive(),
+  height: z.number().positive(),
+  hang: z.boolean().default(false),
+  color: z.string().default('#1c4f8c'),
+  ink: z.string().default('#f4f6f8'),
+});
 /** A row of framed prints on every free stretch of the named walls. */
 const prints = z.strictObject({
   note: z.string().optional(),
@@ -323,6 +340,7 @@ const schema = z.strictObject({
   carvedDoors: z.record(z.string(), carvedDoor).default({}),
   pictures: z.record(z.string(), z.array(picture)).default({}),
   prints: z.record(z.string(), prints).default({}),
+  signs: z.record(z.string(), z.array(wordSign)).default({}),
   stairs: z.record(z.string(), stair).default({}),
   terraces: z.record(z.string(), terrace).default({}),
   curves: z.record(z.string(), curve).default({}),

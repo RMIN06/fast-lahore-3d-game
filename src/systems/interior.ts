@@ -93,10 +93,13 @@ export interface FloorLayout {
   base: number;
   top: number;
   rooms: RoomLayout[];
-  /** Missing on open floors. Three (left, right and the one that joins them) on a `corridor_ring` floor. */
+  /** Missing on open floors. Left, right, the one that joins them and the `wells` on a `corridor_ring` floor. */
   corridors?: Rect[];
-  /** Places between rooms that nothing is known about: walled, without a door. */
-  shut?: Rect[];
+  /**
+   * Open floor between two middle rooms of a `corridor_ring`, round a railed opening with a
+   * grid; also the last of `corridors`.
+   */
+  wells?: Rect[];
   /** Open floor between two back rooms of an open hall, up to the end wall. */
   ways?: Rect[];
 }
@@ -1175,7 +1178,7 @@ export function generateInterior(
           ...middle.map((s) => s.order),
         ]),
       ].map((order) => middle.filter((s) => s.order === order));
-      const shut: Rect[] = [];
+      const wells: Rect[] = [];
       const doors: Record<'v0' | 'v1', [number, number][]> = { v0: [], v1: [] };
       const half = (block.v0 + block.v1) / 2;
       slots(
@@ -1188,7 +1191,10 @@ export function generateInterior(
         const mid = (a + b) / 2;
         if (i > 0) walls.push(...wallAlongV(a, block.v0, block.v1, y0, y1));
         if (!first) {
-          shut.push({ ...block, u0: a, u1: b });
+          // The walls of the rooms beside it stay, both corridors open into it.
+          wells.push({ ...block, u0: a, u1: b });
+          for (const side of ['v0', 'v1'] as const)
+            doors[side].push([a + BAY_PIER, b - BAY_PIER]);
           return;
         }
         if (second) walls.push(...wallAlongU(half, a, b, y0, y1));
@@ -1287,8 +1293,9 @@ export function generateInterior(
             v0: block.v0,
             v1: block.v1,
           },
+          ...wells,
         ],
-        ...(shut.length ? { shut } : {}),
+        ...(wells.length ? { wells } : {}),
       });
       return;
     }

@@ -49,8 +49,10 @@ export const SOLID: Partial<
   >
 > = {
   desk_two: [1.24, -0.22, 0.22, 0.76],
-  desk_closed: [1.2, -0.2, 0.2, 0.76],
+  // Only its closed front: the rows are close and it is open behind, so people can walk along.
+  desk_closed: [1.2, -0.2, -0.05, 0.76],
   desk_teacher: [1.5, -0.38, 0.38, 0.79],
+  floor_well: [8.1, -1.8, 1.8, 1.2],
   desk_office: [1.4, -0.36, 0.36, 1.22],
   rostrum: [0.64, -0.22, 0.26, 1.45],
   lab_bench: [1.2, -0.95, -0.29, 1.22],

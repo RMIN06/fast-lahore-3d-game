@@ -117,15 +117,15 @@ test('a save from anywhere in the older Block B loads on a free spot of the same
   expect(lost).toEqual([]);
 }, 60_000);
 
-test('a save from a room whose place is closed today loads in the corridor beside it', () => {
+test('a save from a room whose place is a railed opening today loads in the corridor beside it', () => {
   // The girls' prayer area of F was a room of its own until 24 December.
   const l = layout('F'),
-    floor = l.floors.find((f) => f.shut)!,
-    [shut] = floor.shut!;
+    floor = l.floors.find((f) => f.wells)!,
+    [well] = floor.wells!;
   for (const fu of [0.05, 0.5, 0.95])
     for (const fv of [0.05, 0.5, 0.95]) {
-      const u = shut!.u0 + (shut!.u1 - shut!.u0) * fu,
-        v = shut!.v0 + (shut!.v1 - shut!.v0) * fv;
+      const u = well!.u0 + (well!.u1 - well!.u0) * fu,
+        v = well!.v0 + (well!.v1 - well!.v0) * fv;
       const [x, z] = toWorld(l.frame, u, v);
       const spot = standingSpot(campus, [x, floor.base + 0.02, z])!;
       const now = toLocal(l.frame, [spot[0], spot[2]]);

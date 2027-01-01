@@ -4,6 +4,7 @@ import table from '../../data/details/interiors.json';
 import { loadCampus } from '../world/campus-loader';
 import { interiorLayouts } from '../world/interiors';
 import {
+  cellAt,
   lightCentres,
   picturesOn,
   planFloor,
@@ -227,4 +228,17 @@ test('window and light rows are symmetric and keep clear of the board', () => {
     expect(c + lights[lights.length - 1 - i]!).toBeCloseTo(9, 6),
   );
   expect(Math.min(...lights)).toBeGreaterThan(0.6);
+});
+
+test('every sign with words hangs inside its block, under the ceiling', () => {
+  for (const [id, signs] of Object.entries(ROOM_STYLES.signs))
+    for (const s of signs) {
+      const found = floors.find(
+          (x) => x.layout.buildingId === id && x.floor.floorId === s.floor,
+        ),
+        cell = found && cellAt(found.cells, ...s.at);
+      expect(cell, `${id} ${s.text}`).toBeDefined();
+      expect(s.height + 0.2, s.text).toBeLessThan(cell!.y1 - cell!.y0);
+      expect(cell!.sides[s.side].open && !s.hang, s.text).toBe(false);
+    }
 });

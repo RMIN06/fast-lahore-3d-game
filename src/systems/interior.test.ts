@@ -480,7 +480,7 @@ describe('generated interiors (all blocks)', () => {
     const f = layouts.F!;
     for (const floor of f.floors.filter((x) => x.level > 0)) {
       const [low, high, cross] = floor.corridors!;
-      expect(floor.corridors).toHaveLength(3);
+      expect(floor.corridors).toHaveLength(3 + (floor.wells?.length ?? 0));
       for (const room of floor.rooms.filter((r) => !r.corner)) {
         const at: [number, number] = [
           room.door.u,
@@ -553,13 +553,13 @@ describe('generated interiors (all blocks)', () => {
     }
     const solid = interiorColliders(f).length;
     expect(interiorColliders({ ...f, boards: [] })).toHaveLength(solid - 2);
-    // Its old place between F208 and the washrooms stays closed, so those did not move.
+    // Its old place between F208 and the washrooms is open floor round a railed opening, so those did not move.
     const at = (id: string) => floor.rooms.find((r) => r.spaceId === id)!.rect;
-    expect(floor.shut).toHaveLength(1);
-    expect(floor.shut![0]!.u0).toBeCloseTo(at('F-2-NB208').u1, 6);
-    expect(floor.shut![0]!.u1).toBeCloseTo(at('F-2-BOYSWASH').u0, 6);
+    expect(floor.wells).toHaveLength(1);
+    expect(floor.wells![0]!.u0).toBeCloseTo(at('F-2-NB208').u1, 6);
+    expect(floor.wells![0]!.u1).toBeCloseTo(at('F-2-BOYSWASH').u0, 6);
     for (const x of f.floors.filter((x) => x !== floor))
-      expect(x.shut).toBeUndefined();
+      expect(x.wells).toBeUndefined();
   });
 
   test('the facade opening of a raised door starts at its threshold', () => {

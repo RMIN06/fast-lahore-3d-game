@@ -105,6 +105,7 @@ export const FURNITURE = [
   'seat_class',
   'desk_closed',
   'platform_class',
+  'floor_well',
   'table_stage',
   'bench_steel',
   'notice_board',
@@ -1719,6 +1720,8 @@ function passages(
       floorId: floor.floorId,
     });
   };
+  for (const w of floor.wells ?? [])
+    add('floor_well', (w.u0 + w.u1) / 2, (w.v0 + w.v1) / 2, 0, 1);
   const mats = landingMats(layout, floor)?.rect,
     corner = floor.rooms.find((r) => r.corner)?.rect;
   const blocked = (u: number, v: number, pad: number) =>

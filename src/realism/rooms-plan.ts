@@ -592,6 +592,14 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
   return cells;
 }
 
+/** The room, hall or corridor at a place of the block's own frame. */
+export const cellAt = (
+  cells: readonly Cell[],
+  u: number,
+  v: number,
+): Cell | undefined =>
+  cells.find(({ box: r }) => u >= r.u0 && u <= r.u1 && v >= r.v0 && v <= r.v1);
+
 /** Ways from the gallery of a two-storey hall into the corridor of the floor beside it. */
 function galleryWays(
   layout: InteriorLayout,

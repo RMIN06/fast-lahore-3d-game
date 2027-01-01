@@ -35,6 +35,9 @@ export const SIGN_SIZE = {
   link: [1.1, 0.22],
 } as const;
 
+/** A sign with words: pixels on the sheet; it is as wide to high in the building. */
+export const WORDS: [number, number] = [480, 130];
+
 /** Invented, generic notices. */
 const POSTERS: [
   title: string,
@@ -102,6 +105,14 @@ export function signSheet(layout: InteriorLayout): SignSheet {
     rowEnd = Math.max(rowEnd, height + h + 2);
   }
   height = rowEnd;
+  // Signs with the words of the real ones, two in a row.
+  const words = [
+      ...new Map(
+        (ROOM_STYLES.signs[layout.buildingId] ?? []).map((s) => [s.text, s]),
+      ).values(),
+    ],
+    wordsTop = height;
+  height += Math.ceil(words.length / 2) * (WORDS[1] + 2);
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
   canvas.height = height;
@@ -281,6 +292,25 @@ export function signSheet(layout: InteriorLayout): SignSheet {
       write(cafe.name.toUpperCase(), 290, 51, 540, 58, 800);
     });
   }
+
+  words.forEach(({ text, color, ink }, i) => {
+    const [w, h] = WORDS,
+      [first, second] = text.split('\n') as [string, string?];
+    place(
+      `words:${text}`,
+      (i % 2) * (w + 2),
+      wordsTop + Math.floor(i / 2) * (h + 2),
+      w,
+      h,
+      () => {
+        g.fillStyle = color;
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = ink;
+        write(first, w / 2, second ? 46 : 68, w - 40, second ? 52 : 64);
+        if (second) write(second, w / 2, 96, w - 40, 34, 500);
+      },
+    );
+  });
 
   for (const [show, [x, top, w, h]] of pictures)
     place(`picture:${show}`, x, top, w, h, () => {
