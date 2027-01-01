@@ -271,6 +271,15 @@
       "lines": [0.32, 0.07, 0, 0],
       "lineColor": "#131417"
     },
+    "cream_room": {
+      "type": "tile",
+      "size": 0.6,
+      "color": "#d9d5c9",
+      "joint": "#b0aa9d",
+      "gloss": 0.95,
+      "lines": [0.3, 0.12, 0, 0],
+      "lineColor": "#131417"
+    },
     "cream_plain": {
       "type": "tile",
       "size": 0.6,
@@ -1012,8 +1021,8 @@
         "wall": "cream_brown"
       },
       "classroom": {
-        "floor": "cream_plain",
-        "wall": "cream_brown"
+        "floor": "cream_room",
+        "wall": "cream_plain"
       },
       "lab": {
         "floor": "cream_plain",

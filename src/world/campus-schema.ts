@@ -56,12 +56,15 @@ export const spaceSchema = z.strictObject({
   depth: positive.optional(),
   /** A bay without a front wall and without a door, open to its corridor. */
   openFront: z.literal(true).optional(),
-  /** What people sit on in a hall, if not on theatre seats. */
-  seating: z.enum(['benches', 'wooden_chairs']).optional(),
+  /**
+   * What people sit on in a hall, if not on theatre seats. `long_desks` is for classrooms:
+   * rows of padded seats behind closed desks, and the boards on the wall with the door.
+   */
+  seating: z.enum(['benches', 'wooden_chairs', 'long_desks']).optional(),
   /** What the real sign at the door says, where that is not the code. */
   plate: text.optional(),
   /**
-   * Middle of the door along a `back` room's front, 0 to 1 (default 0.5). A room with a
+   * Middle of the door along the front of a room, 0 to 1 (default 0.5). A `back` room with a
    * `depth` has its door on the way beside it unless this is given.
    */
   doorAt: number.min(0.1).max(0.9).optional(),

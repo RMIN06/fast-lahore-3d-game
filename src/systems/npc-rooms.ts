@@ -54,6 +54,9 @@ export function studyRooms({
   const tablets = new Set(
     furniture.filter((f) => f.model === 'chair_tablet').map((f) => f.spaceId),
   );
+  // There only the teacher's chair has an arm.
+  for (const f of furniture)
+    if (f.model === 'desk_closed') tablets.delete(f.spaceId);
   const rooms = new Map<string, StudyRoom>();
   const roomOf = (spaceId: string | undefined) => {
     const kind = spaceId && kinds.get(spaceId);

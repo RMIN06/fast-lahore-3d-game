@@ -2024,6 +2024,8 @@
               "kind": "classroom",
               "side": "right",
               "order": 0,
+              "doorAt": 0.88,
+              "seating": "long_desks",
               "confidence": "estimated",
               "source": "student_map, numbers from the owner 2026-12-23"
             },
@@ -2034,6 +2036,8 @@
               "kind": "classroom",
               "side": "right",
               "order": 1,
+              "doorAt": 0.88,
+              "seating": "long_desks",
               "confidence": "estimated",
               "source": "student_map, numbers from the owner 2026-12-23"
             },
@@ -2044,6 +2048,8 @@
               "kind": "classroom",
               "side": "right",
               "order": 2,
+              "doorAt": 0.88,
+              "seating": "long_desks",
               "confidence": "estimated",
               "source": "student_map, numbers from the owner 2026-12-23"
             },
@@ -2054,6 +2060,8 @@
               "kind": "classroom",
               "side": "right",
               "order": 3,
+              "doorAt": 0.88,
+              "seating": "long_desks",
               "confidence": "estimated",
               "source": "student_map, numbers from the owner 2026-12-23"
             },
@@ -2064,6 +2072,8 @@
               "kind": "classroom",
               "side": "right",
               "order": 4,
+              "doorAt": 0.88,
+              "seating": "long_desks",
               "confidence": "estimated",
               "source": "student_map, numbers from the owner 2026-12-23"
             },
@@ -2074,6 +2084,8 @@
               "kind": "classroom",
               "side": "right",
               "order": 5,
+              "doorAt": 0.88,
+              "seating": "long_desks",
               "confidence": "estimated",
               "source": "student_map, numbers from the owner 2026-12-23"
             },
@@ -2186,6 +2198,8 @@
               "kind": "classroom",
               "side": "right",
               "order": 0,
+              "doorAt": 0.88,
+              "seating": "long_desks",
               "confidence": "estimated",
               "source": "student_map, numbers from the owner 2026-12-23"
             },
@@ -2196,6 +2210,8 @@
               "kind": "classroom",
               "side": "right",
               "order": 1,
+              "doorAt": 0.88,
+              "seating": "long_desks",
               "confidence": "estimated",
               "source": "student_map, numbers from the owner 2026-12-23"
             },
@@ -2206,6 +2222,8 @@
               "kind": "classroom",
               "side": "right",
               "order": 2,
+              "doorAt": 0.88,
+              "seating": "long_desks",
               "confidence": "estimated",
               "source": "student_map, numbers from the owner 2026-12-23"
             },
@@ -2216,6 +2234,8 @@
               "kind": "classroom",
               "side": "right",
               "order": 3,
+              "doorAt": 0.88,
+              "seating": "long_desks",
               "confidence": "estimated",
               "source": "student_map, numbers from the owner 2026-12-23"
             },
@@ -2226,6 +2246,8 @@
               "kind": "classroom",
               "side": "right",
               "order": 4,
+              "doorAt": 0.88,
+              "seating": "long_desks",
               "confidence": "estimated",
               "source": "student_map, numbers from the owner 2026-12-23"
             },
@@ -2236,6 +2258,8 @@
               "kind": "classroom",
               "side": "right",
               "order": 5,
+              "doorAt": 0.88,
+              "seating": "long_desks",
               "confidence": "estimated",
               "source": "student_map, numbers from the owner 2026-12-23"
             },

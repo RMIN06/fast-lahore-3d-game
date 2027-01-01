@@ -73,17 +73,20 @@ const SHAPES: Record<
   readonly [half: number, front: number, back: number, y0: number, y1: number]
 > = {
   desk_two: [0.62, -0.22, 0.22, 0.72, 0.76],
+  desk_closed: [0.6, -0.2, 0.2, 0.1, 0.76],
   desk_teacher: [0.75, -0.375, 0.375, 0, 0.77],
   rostrum: [0.32, -0.24, 0.24, 0, 1.15],
   chair_shell: [0.22, -0.22, 0.22, 0.42, 0.46],
   chair_tablet: [0.22, -0.22, 0.22, 0.42, 0.46],
   chair_office: [0.25, -0.25, 0.25, 0.42, 0.5],
+  seat_class: [0.27, -0.2, 0.2, 0.36, 0.46],
 };
 /** Backs of the chairs: thin boxes behind the seat. */
 const BACKS: Record<string, readonly [number, number, number, number, number]> =
   {
     chair_shell: [0.21, 0.2, 0.26, 0.56, 0.85],
     chair_tablet: [0.21, 0.2, 0.26, 0.56, 0.85],
+    seat_class: [0.27, 0.17, 0.27, 0.46, 0.88],
   };
 
 const near = (list: number[], v: number, gap: number) =>
@@ -206,7 +209,10 @@ export function classroomOf(
   }
   const lectern = spotOf('rostrum') ?? { x: 2, z: 1.45, yaw: Math.PI };
   const top = pulled ? pulled.position[1] - whiteboard.position[1] : ceiling;
-  const tablet = mine.some((i) => i.model === 'chair_tablet');
+  // The teacher's own chair may have an arm too.
+  const tablet =
+    mine.some((i) => i.model === 'chair_tablet') &&
+    !mine.some((i) => i.model === 'desk_closed');
   return {
     spaceId,
     label: venue.label,

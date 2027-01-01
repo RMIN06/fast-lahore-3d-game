@@ -165,6 +165,8 @@
     "chair_office": ["#22252b", "#2a2f3a"],
     "chair_bent": ["#0f4038", "#11463d"],
     "aud_seat": ["#b9a48c", "#2c5f86"],
+    "seat_class": ["#5c0f22"],
+    "platform_class": ["#27304f"],
     "chair_cafe": ["#c0202c", "#e9e7df", "#223f78", "#8fb04a", "#e9e7df"],
     "sofa_two": ["#0e3f3a", "#0d3b36"],
     "sofa_one": ["#0e3f3a"],

@@ -23,6 +23,7 @@ export const SEATS: Partial<
   chair_bent: [0.49, 0.1],
   chair_cafe: [0.438, 0.1],
   aud_seat: [0.494, 0.1],
+  seat_class: [0.46, 0.1],
   sofa_two: [0.428, 0.55],
   sofa_one: [0.428, 0.15],
   sofa_cream: [0.428, 0.8],

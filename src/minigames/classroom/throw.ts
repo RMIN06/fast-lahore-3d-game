@@ -312,7 +312,8 @@ export const EYES = 1.44;
 
 /** The bin stands at the front beside the teacher, clear of the screen. */
 export function binPlace(room: Classroom): Bin {
-  const x = room.board.x0 - 1.15;
+  // Beside the board, but never in the wall where the board nearly reaches the corner.
+  const x = Math.max(room.board.x0 - 1.15, 0.4 - room.width / 2);
   return { x, z: 0.62, r: 0.205, h: 0.42 };
 }
 

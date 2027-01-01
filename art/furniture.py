@@ -1056,6 +1056,38 @@ def aud_seat():
 
 
 @model
+def seat_class():
+    """Padded seat of a classroom row (F-203): cloth on both sides of the back, black frame."""
+    rbox("cloth", (.56, .085, .50), (0, -.215, .63), .03)
+    rbox("cloth", (.54, .42, .10), (0, .02, .41), .025)
+    for s in (-1, 1):
+        rbox("black", (.03, .05, .40), (s * .25, -.20, .20), .004)
+        rbox("black", (.03, .40, .035), (s * .25, 0, .018), .004)
+        if not FAR:
+            rbox("black", (.03, .05, .34), (s * .25, .14, .19), .004)
+
+
+@model
+def desk_closed():
+    """Desk for two before such seats: closed wooden front to the floor, open black frame behind."""
+    rbox("wood", (1.198, .40, .03), (0, 0, .745), .005)
+    box("wood", (1.198, .02, .70), (0, .185, .38))
+    for s in (-1, 1):
+        rbox("black", (.035, .035, .73), (s * .575, -.165, .365), .003)
+        rbox("black", (.035, .36, .035), (s * .575, 0, .018), .003)
+        if not FAR:
+            rbox("black", (.035, .34, .03), (s * .575, 0, .715), .003)
+    if not FAR:
+        rbox("wood", (1.12, .26, .016), (0, .03, .60), .003)
+
+
+@model
+def platform_class():
+    """Low platform under blue carpet before the boards; flat enough to walk over."""
+    box("carpet", (5.9, 2.05, .04), (0, 0, .02), drop="d")
+
+
+@model
 def table_stage():
     """Head table under a white cloth that falls in soft folds; audience at +Y."""
     w, d, h = 1.84, .80, .765

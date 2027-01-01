@@ -61,7 +61,7 @@ export interface RoomLayout {
   /** A corner of an upstairs hall that `boards` close off; also open and without a door. */
   corner?: true;
   /** From the data: what one sits on in a hall, and the words on its real sign. */
-  seating?: 'benches' | 'wooden_chairs';
+  seating?: 'benches' | 'wooden_chairs' | 'long_desks';
   plate?: string;
 }
 /** Wall segment in local coordinates, from y0 to y1. */
@@ -1115,7 +1115,7 @@ export function generateInterior(
         const space = list[i];
         if (i > 0) walls.push(...wallAlongV(a, rect.v0, rect.v1, y0, y1));
         if (!space) return;
-        const mid = (a + b) / 2;
+        const mid = a + (b - a) * (space.doorAt ?? 0.5);
         doors.push(
           space.openFront
             ? [a + BAY_PIER, b - BAY_PIER]

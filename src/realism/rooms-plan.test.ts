@@ -33,7 +33,7 @@ describe('room styles', () => {
         expect(cellStyleOf(b.id, kind).height).toBeLessThan(3.4);
   });
   test("a block's own finish replaces the general one field by field", () => {
-    expect(cellStyleOf('F', 'classroom').floor).toBe('cream_plain');
+    expect(cellStyleOf('F', 'classroom').floor).toBe('cream_room');
     expect(cellStyleOf('F', 'classroom').board).toBe(
       ROOM_STYLES.kinds.classroom!.board,
     );

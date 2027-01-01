@@ -102,6 +102,9 @@ export const FURNITURE = [
   'table_cafe',
   'chair_cafe',
   'aud_seat',
+  'seat_class',
+  'desk_closed',
+  'platform_class',
   'table_stage',
   'bench_steel',
   'notice_board',
@@ -192,6 +195,8 @@ interface Ctx {
   random: () => number;
   /** Ceiling height above the floor. */
   ceiling: number;
+  /** The whole plan turned by 180 degrees: its front wall is the one with the door. */
+  turned?: true;
 }
 
 /** Inner face of a wall, from the room rectangle (walls are 0.2 m thick). */
@@ -223,6 +228,10 @@ function worldYaw(layout: InteriorLayout, u: number, v: number) {
 function spot(ctx: Ctx, d: number, w: number, face: Face) {
   const { layout, room, footprint } = ctx;
   const a = roomAxes(room);
+  if (ctx.turned) {
+    d = a.depth - d;
+    w = -w;
+  }
   const [x, z] = toWorld(
     layout.frame,
     a.wallU + a.into.u * d + a.across.u * w,
@@ -231,7 +240,7 @@ function spot(ctx: Ctx, d: number, w: number, face: Face) {
   // Generated room rectangles can run past an irregular footprint.
   if (footprint && !pointInPolygon([x, z], footprint)) return undefined;
   const along = face === 'front' || face === 'back' ? a.into : a.across;
-  const sign = face === 'front' || face === 'right' ? 1 : -1;
+  const sign = (face === 'front' || face === 'right') === !ctx.turned ? 1 : -1;
   return { x, z, yaw: worldYaw(layout, along.u * sign, along.v * sign) };
 }
 
@@ -408,7 +417,44 @@ function backWall(ctx: Ctx, fans: boolean) {
       );
 }
 
+/**
+ * A classroom like F-203 on the owner's photos: a middle block of six seats and two at
+ * each side, closed desks before every row, and at the door's wall two boards over a
+ * platform with blue carpet. Distances are judged by eye.
+ */
+function deskHall(room: Ctx) {
+  const ctx: Ctx = { ...room, turned: true };
+  const { depth, width } = roomAxes(ctx.room);
+  const pitch = 0.6,
+    side = 3 * pitch + 0.95,
+    wall = depth - WALL_FACE;
+  // Middle of each desk for two.
+  const desks = [-side - pitch, -2 * pitch, 0, 2 * pitch, side + pitch];
+  let n = 0;
+  for (const d of seatRows(depth, 1, 0.65, 3.75, 7))
+    for (const w of desks) {
+      for (const s of [-pitch / 2, pitch / 2])
+        place(ctx, 'seat', d, w + s, 'front', n++, [['seat_class']]);
+      put(ctx, 'desk_closed', d + 0.5, w, 'front');
+    }
+  put(ctx, 'platform_class', depth - 1.15, -0.85, 'back');
+  // The projector's screen hangs before the board beside the door; the games write on the other.
+  put(ctx, 'whiteboard', wall, -2.25, 'back');
+  put(ctx, 'whiteboard', wall, 0.82, 'back');
+  put(ctx, 'screen_pull', wall, 0.82, 'back', { y: ctx.ceiling });
+  put(ctx, 'projector', depth - 3.3, 0.82, 'front', { y: ctx.ceiling });
+  place(ctx, 'lectern', depth - 1.6, -2.95, 'back', 0, [['rostrum']]);
+  put(ctx, 'desk_teacher', depth - 1.55, -0.3, 'back');
+  put(ctx, 'chair_tablet', depth - 0.95, -1.5, 'back', {
+    turn: 0.3,
+    tint: '#3b2f7d',
+  });
+  put(ctx, 'wall_clock', wall, -(width / 2 - 0.45), 'back');
+  put(ctx, 'bin_small', 0.35, -(width / 2 - 0.4), 'front', { turn: 3 });
+}
+
 function classroom(ctx: Ctx) {
+  if (ctx.room.seating === 'long_desks') return deskHall(ctx);
   const { depth, width } = roomAxes(ctx.room);
   const tablet = STYLES[ctx.layout.buildingId]?.class === 'tablet';
   const chair: FurnitureKind = tablet ? 'chair_tablet' : 'chair_shell';

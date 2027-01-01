@@ -398,7 +398,11 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
           );
         }
       } else {
-        const clear = s.front ? boardClear(L, style.board) : 0;
+        // With the boards on the door's wall, the wall across from it is all windows.
+        const clear =
+          s.front && extra.room?.seating !== 'long_desks'
+            ? boardClear(L, style.board)
+            : 0;
         s.openings.push(
           ...spread(
             s.from,

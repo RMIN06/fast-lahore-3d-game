@@ -297,6 +297,17 @@ describe('drawn furniture', () => {
             ? r.rect.v1 - r.rect.v0
             : r.rect.u1 - r.rect.u0;
         if (width < 7.6) continue; // one block with side aisles instead
+        if (r.seating === 'long_desks') {
+          // The door is beside the boards: the whole strip before them stays free.
+          for (const s of seats)
+            expect(
+              Math.abs(
+                toLocal(l.frame, [s.position[0], s.position[2]])[1] - r.door.v,
+              ),
+              s.id,
+            ).toBeGreaterThan(3.5);
+          continue;
+        }
         const [x, z] = toWorld(l.frame, r.door.u, r.door.v);
         const f = l.frame,
           d = r.doorFacing;
@@ -391,6 +402,7 @@ describe('room for everything', () => {
     plant_pothos_pot: [0.24, -0.24, 0.24],
     plant_pothos_drum: [0.22, -0.24, 0.24],
     aud_seat: [0.29, -0.27, 0.34],
+    seat_class: [0.28, -0.24, 0.27],
     whiteboard: [1.52, -0.1, 0],
     notice_board: [0.77, -0.035, 0],
     mirror: [0.42, -0.025, 0],

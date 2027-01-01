@@ -86,7 +86,7 @@ export function clutterFor(
     };
     const desk = room.boxes.find(
       (b) =>
-        b.model === 'desk_two' &&
+        (b.model === 'desk_two' || b.model === 'desk_closed') &&
         Math.abs(b.x - seat.x) < b.hx &&
         seat.z - b.z > 0 &&
         seat.z - b.z < 0.8,
