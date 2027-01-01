@@ -106,6 +106,8 @@ export const FURNITURE = [
   'desk_closed',
   'platform_class',
   'floor_well',
+  'column_park',
+  'beam_park',
   'table_stage',
   'bench_steel',
   'notice_board',
@@ -532,10 +534,18 @@ function fullLab(ctx: Ctx, places: number) {
     for (const i of range(inRow * 2)) {
       const side = i < inRow ? -1 : 1,
         w = side * (HALF_WALK + ((i % inRow) + 0.5) * PLACE);
-      place(ctx, 'pc', first + row * LAB_ROW, w, 'front', n++, [
-        ['lab_desk'],
-        ['chair_swivel', -0.06, 0, 0.4, 0.04],
-      ]);
+      place(
+        ctx,
+        'pc',
+        first + row * LAB_ROW,
+        w,
+        'front',
+        n++,
+        [['lab_desk'], ['chair_swivel', -0.06, 0, 0.25, 0.02]],
+        {},
+        // Dark red, as on the owner's photos of lab 13.
+        '#7a1426',
+      );
     }
     // The cupboard stands beside a short row.
     if (!row && inRow < fit)
@@ -1579,6 +1589,17 @@ function parking(ctx: Ctx) {
       if (at > 5 && at < depth - 8) {
         row(at, 'front', k === 0);
         row(at + 4.9, 'back', false);
+        // Columns where four bays meet, after the owner's photos; how many there are is a guess.
+        for (let i = 2; i < each; i += 3) {
+          const w = (i - each / 2) * 2.6,
+            line = at + 2.45;
+          put(ctx, 'column_park', line, w, 'front');
+          if (i + 3 < each) put(ctx, 'beam_park', line, w + 3.9, 'front');
+          // On to the next pair of rows.
+          if (at + 16 < depth - 8)
+            for (const on of [4.1, 11.9])
+              put(ctx, 'beam_park', line + on, w, 'left');
+        }
       }
     }
   const edge = width / 2 - WALL_FACE;

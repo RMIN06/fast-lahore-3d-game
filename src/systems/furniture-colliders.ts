@@ -98,6 +98,7 @@ export const SOLID: Partial<
   car_van: [1.6, -1.72, 1.71, 1.78],
   car_suv: [1.9, -2.2, 2.2, 1.67],
   bike: [0.5, -0.9, 0.9, 1.1],
+  column_park: [0.5, -0.25, 0.25, 3],
 };
 
 /**

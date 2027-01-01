@@ -740,9 +740,10 @@ export function picturesOn(
   if (
     !row ||
     open ||
-    row.room !== cell.kind ||
     !row.floors.includes(floorId) ||
-    !row.sides.includes(name)
+    !(cell.kind === 'lab'
+      ? row.labs && !alongU(name)
+      : row.room === cell.kind && row.sides.includes(name))
   )
     return single;
   const wide = Math.max(

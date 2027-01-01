@@ -254,6 +254,8 @@ const prints = z.strictObject({
   floors: z.array(z.string()).min(1),
   room: z.enum(['hall', 'corridor']),
   sides: z.array(z.enum(['u0', 'u1', 'v0', 'v1'])).min(1),
+  /** Also on the walls of labs left and right of their door. */
+  labs: z.boolean().default(false),
   /** They take turns along the wall. */
   shows: z.array(z.enum(PICTURE_IDS)).min(1),
   /** From middle to middle, and the middle above the floor (m). */

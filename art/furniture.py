@@ -510,15 +510,16 @@ def fan_ceiling():
             rbox("steel", (.035, .14, .008), (0, .15, .0), .003, m)
 
 
-def monitor(m, s=1.0):
+def monitor(m, s=1.0, back="black", c=None):
     """Computer screen looking -Y (at a sitter who looks +Y)."""
-    rbox("black", (.54 * s, .028, .325 * s), (0, 0, .30), .006, m)
+    rbox("black", (.54 * s, .020, .325 * s), (0, -.004, .30), .006, m)
+    box(back, (.536 * s, .014, .32 * s), (0, .012, .30), m, c=c, drop="f" if back == "black" else "")
     card("screen", .515 * s, .295 * s, m @ T(0, -.0147, .303, 90), uv01=True)
     if FAR:
         return
-    rbox("black", (.30 * s, .03, .2 * s), (0, .02, .30), .01, m)
-    strip("black", [(0, .035, .30), (0, .045, .012)], .055, .018, m)
-    rbox("black", (.24, .18, .014), (0, .03, .007), .006, m)
+    rbox(back, (.30 * s, .03, .2 * s), (0, .02, .30), .01, m, c)
+    strip(back, [(0, .035, .30), (0, .045, .012)], .055, .018, m, c=c)
+    rbox(back, (.24, .18, .014), (0, .03, .007), .006, m, c)
 
 
 def keyboard(m):
@@ -1118,6 +1119,23 @@ def floor_well():
     box("glow", (w - .2, 3.4, .01), (0, 0, 2.94), drop="tlrfb")
     for i in range(1, 6):
         box("painted", (.06, 3.4, .04), (-w / 2 + i * w / 6, 0, 2.92), drop="t")
+
+
+@model
+def column_park():
+    """Column of the basement parking in F 3.15 m high: cream, black and yellow corners."""
+    box("painted", (.5, .5, 3.15), (0, 0, 1.575), c=col("#e8dfc4"), drop="td")
+    for x in (-1, 1):
+        for y in (-1, 1):
+            for i in range(6):
+                c = (1, 1, 1) if i % 2 else col("#e3b51d")
+                box("rubber" if i % 2 else "painted", (.07, .07, .15), (x * .225, y * .225, .275 + i * .15), c=c, drop="td")
+
+
+@model
+def beam_park():
+    """7.8 m of a beam between two such columns; its top is the ceiling."""
+    box("painted", (7.8, .3, .36), (0, 0, 2.97), c=col("#e8dfc4"), drop="t")
 
 
 @model
@@ -1804,16 +1822,21 @@ for _i in range(56):
     DIRS.append(Vector((_r * cos(_i * 2.399963), _r * sin(_i * 2.399963), _z)))
 @model
 def lab_desk():
-    """One computer place of the full labs in F, 0.78 m wide; the sitter is at the origin."""
-    y = .60
-    rbox("laminate", (.778, .60, .028), (0, y, .746), .006)
+    """One computer place of the full labs in F, 0.78 m wide, after the owner's photos of lab 13: dark
+    red-brown wood on a black frame, screens with a silver back; the sitter is at the origin."""
+    y, wood = .60, (.62, .40, .34)
+    rbox("wood", (.778, .60, .035), (0, y, .743), .006, c=wood)
+    box("black", (.776, .012, .03), (0, y + .295, .70), drop="lr")
+    box("wood", (.776, .018, .17), (0, y + .285, .60), drop="lr", c=wood)
     for s in (-1, 1):
-        rbox("grey_paint", (.026, .50, .72), (s * .374, y, .366), .004)
-    rbox("laminate", (.72, .018, .36), (0, y + .22, .55), .003)
-    monitor(T(-.02, y + .11, .76), .92)
+        for z in (.018, .715):
+            rbox("black", (.035, .56, .035), (s * .37, y, z), .003)
+        for a in (-.26, .26):
+            rbox("black", (.035, .035, .70), (s * .37, y + a, .366), .003)
+    box("wood", (.30, .40, .50), (.20, y + .06, .28), drop="td", c=wood)
+    monitor(T(-.02, y + .11, .76), .92, "grey_paint", (1.4, 1.4, 1.38))
     keyboard(T(-.05, y - .16, .76))
     mouse(T(.26, y - .15, .76))
-    tower(T(.255, y + .03, .0))
 
 
 @model

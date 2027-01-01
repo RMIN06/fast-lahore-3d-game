@@ -159,6 +159,16 @@
         "text": "INCUBATION CENTER",
         "width": 1.5,
         "height": 2.2
+      },
+      {
+        "floor": "1",
+        "at": [54.6, -11.43],
+        "side": "u0",
+        "text": "Academic Office\nFAST School of Computing",
+        "width": 1.2,
+        "height": 2.5,
+        "hang": true,
+        "color": "#1b2f9c"
       }
     ]
   },
@@ -168,6 +178,7 @@
       "floors": ["1", "2", "3"],
       "room": "corridor",
       "sides": ["v0", "v1"],
+      "labs": true,
       "shows": ["star", "waves", "leaves", "arches"],
       "every": 1.4,
       "height": 1.72
@@ -251,7 +262,7 @@
   },
   "curves": {
     "F": {
-      "note": "Curved dark wooden stair with a green carpet from the entrance hall to the gallery, after the owner's video of 24 December (stairs upwards): it starts free in the hall, turns by about a quarter and runs up along the outer wall. That it exists and how it looks is sure; its corner, the way it turns, the number of steps and all sizes are judged by eye (OPEN_QUESTIONS #68).",
+      "note": "Curved stair from the entrance hall to the gallery, black steps between dark red-brown turned rails, after the owner's video of 24 December (stairs upwards) and photos of 1 January 2027: it starts free in the hall, turns by about a quarter and runs up along the outer wall. That it exists and how it looks is sure; its corner, the way it turns, the number of steps and all sizes are judged by eye (OPEN_QUESTIONS #68).",
       "confidence": "estimated",
       "floor": "G",
       "width": 1.5,
@@ -360,6 +371,13 @@
       "color": "#2b3f63",
       "joint": "#2b3f63",
       "gloss": 0
+    },
+    "concrete_pale": {
+      "type": "concrete",
+      "size": 4,
+      "color": "#a9a9a6",
+      "joint": "#7d7c79",
+      "gloss": 0.15
     },
     "concrete": {
       "type": "concrete",
@@ -608,6 +626,13 @@
       "half": [0.06, 0.62],
       "offset": [2.4, 0],
       "level": 0.5,
+      "tint": "#eef6ff"
+    },
+    "tubes_bright": {
+      "pitch": [4.8, 3],
+      "half": [0.06, 0.62],
+      "offset": [2.4, 0],
+      "level": 0.85,
       "tint": "#eef6ff"
     },
     "cafe_rows": {
@@ -1007,7 +1032,7 @@
     },
     "F": {
       "window": "wide",
-      "wood": "#3d1f14",
+      "wood": "#4f2114",
       "door": "#4b2c1d",
       "frieze": true,
       "stairRail": "steel",
@@ -1036,9 +1061,15 @@
         "floor": "cream_room",
         "wall": "cream_plain"
       },
+      "parking": {
+        "floor": "concrete_pale",
+        "wall": "cream_plain",
+        "light": "tubes_bright",
+        "ceilingColor": "#e9e6da"
+      },
       "lab": {
-        "floor": "cream_plain",
-        "wall": "cream_brown"
+        "floor": "cream_room",
+        "wall": "cream_plain"
       },
       "washroom": {
         "wall": "flower_tiles",

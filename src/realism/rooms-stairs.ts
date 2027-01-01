@@ -206,11 +206,10 @@ export function steelWallRail(
   }
 }
 
-const CARPET = finish('#1f3d2e', 0.05),
-  /** Bare wood left and right of the carpet. */
-  EDGE = 0.2;
+/** Polished black treads and risers (owner's photos of 1 January). */
+const BLACK_STONE = finish('#17181a', 0.75);
 
-/** Curved wooden stair with a green carpet, turned posts on both sides (`layout.curve`). */
+/** Curved stair with black steps, turned wooden posts on both sides (`layout.curve`). */
 export function curvedStairOf(b: Builder, light: RoomLight): void {
   const c = b.layout.curve!,
     m = b.mesh('core', 'trim'),
@@ -259,8 +258,7 @@ export function curvedStairOf(b: Builder, light: RoomLight): void {
         light,
       );
     };
-    strip(-half, half, b.wood, 0);
-    strip(-half + EDGE, half - EDGE, CARPET, 0.008);
+    strip(-half, half, BLACK_STONE, 0);
   }
   // Side boards, the walls under the low part and the plaster under the rest.
   const n = Math.round(c.length / (tread / 2)),
