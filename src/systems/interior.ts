@@ -171,6 +171,8 @@ export interface Entrance {
   vestibule: Rect;
   /** The passage runs on between the rooms to the corridor instead of opening into the hall. */
   through?: true;
+  /** Round the corner from a passage that runs `through`: this door opens into the side of it. */
+  aside?: true;
   /** Space id of the big open room it leads into, on an open ground floor. */
   room?: string;
 }
@@ -793,6 +795,19 @@ export function generateInterior(
       entrances.push({ ...other, through: true });
       continue;
     }
+    const aside =
+      other.alongU &&
+      entrances.some(
+        ({ through, vestibule: t }) =>
+          through &&
+          (Math.abs(t.u0 - v.u1) < 0.01 || Math.abs(t.u1 - v.u0) < 0.01) &&
+          v.v0 > t.v0 &&
+          v.v1 < t.v1,
+      );
+    if (!clear && aside) {
+      entrances.push({ ...other, aside });
+      continue;
+    }
     if (big && !other.alongU && v.u0 >= big.u0 + 0.2 && v.u1 <= big.u1 - 0.2) {
       entrances.push({ ...other, room: big.spaceId });
       continue;
@@ -944,33 +959,36 @@ export function generateInterior(
         ? way && side === 'u1'
           ? [[way.v0, way.v1] as [number, number]]
           : []
-        : entrances.flatMap(({ vestibule: v, through }): [number, number][] => {
-            if (through)
-              return (side === 'v0' && v.v0 < interior.v0) ||
-                (side === 'v1' && v.v1 > interior.v1)
-                ? [[v.u0, v.u1]]
-                : [];
-            const at = {
-              u0: v.u1 - interior.u0,
-              u1: v.u0 - interior.u1,
-              v0: v.v1 - interior.v0,
-              v1: v.v0 - interior.v1,
-            }[side];
-            if (Math.abs(at) >= 0.01) return [];
-            if (side === 'v0' || side === 'v1') return [[v.u0, v.u1]];
-            // At the end of a corridor no wider than the corridor: rooms lie beside it.
-            const end =
-              side === 'u0' ? hall.u0 - interior.u0 : interior.u1 - hall.u1;
-            if (!doubleLoaded || floor.layout !== 'corridor_spine' || end < 3)
-              return [[v.v0, v.v1]];
-            const mid = (interior.v0 + interior.v1) / 2;
-            return [
-              [
-                Math.max(v.v0, mid - corridorWidth / 2),
-                Math.min(v.v1, mid + corridorWidth / 2),
-              ],
-            ];
-          })),
+        : entrances.flatMap(
+            ({ vestibule: v, through, aside }): [number, number][] => {
+              if (through)
+                return (side === 'v0' && v.v0 < interior.v0) ||
+                  (side === 'v1' && v.v1 > interior.v1)
+                  ? [[v.u0, v.u1]]
+                  : [];
+              const at = {
+                u0: v.u1 - interior.u0,
+                u1: v.u0 - interior.u1,
+                v0: v.v1 - interior.v0,
+                v1: v.v0 - interior.v1,
+              }[side];
+              if (Math.abs(at) >= 0.01) return [];
+              if (side === 'v0' || side === 'v1') return [[v.u0, v.u1]];
+              if (aside) return [[v.v0, v.v1]];
+              // At the end of a corridor no wider than the corridor: rooms lie beside it.
+              const end =
+                side === 'u0' ? hall.u0 - interior.u0 : interior.u1 - hall.u1;
+              if (!doubleLoaded || floor.layout !== 'corridor_spine' || end < 3)
+                return [[v.v0, v.v1]];
+              const mid = (interior.v0 + interior.v1) / 2;
+              return [
+                [
+                  Math.max(v.v0, mid - corridorWidth / 2),
+                  Math.min(v.v1, mid + corridorWidth / 2),
+                ],
+              ];
+            },
+          )),
     ];
     for (const side of ['v0', 'v1'] as const)
       walls.push(
@@ -1057,7 +1075,21 @@ export function generateInterior(
                     )
                     .map((r) => [r.u0, r.u1]),
                 )
-              : [wallSeg(a, b, ground, y1)],
+              : wallAlongV(
+                  a[0],
+                  a[1],
+                  b[1],
+                  ground,
+                  y1,
+                  entrances
+                    .filter(
+                      ({ aside, vestibule: d }) =>
+                        aside &&
+                        Math.min(Math.abs(d.u0 - a[0]), Math.abs(d.u1 - a[0])) <
+                          0.01,
+                    )
+                    .map(({ vestibule: d }) => [d.v0, d.v1]),
+                ),
           ),
         );
         slabs.push({
@@ -1653,7 +1685,17 @@ export function generateInterior(
       height: main.height,
     },
     doors: entrances.map(
-      ({ id, position, edge, width, height, vestibule, through, room }) => ({
+      ({
+        id,
+        position,
+        edge,
+        width,
+        height,
+        vestibule,
+        through,
+        aside,
+        room,
+      }) => ({
         id,
         position,
         edge,
@@ -1661,6 +1703,7 @@ export function generateInterior(
         height,
         vestibule,
         ...(through ? { through } : {}),
+        ...(aside ? { aside } : {}),
         ...(room ? { room } : {}),
       }),
     ),

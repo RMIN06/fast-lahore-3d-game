@@ -1297,14 +1297,7 @@ def porch_door(w, p, st, edge, block):
     if st["parapet"] == "scallop":
         scallops(w, -half, half, st["top"], st["scallop"])
     w.flat("paint", -x1, x1, OUTER, y, z, -1, tint("trim", 0.7))
-    if p.get("shut"):  # a glass door nobody can open, with bars across and down
-        w.front("glass", -OPEN - 0.12, OPEN + 0.12, F, z, y)
-        for q in (F, F + 0.42 * OPEN_H, z - 0.5, z - 0.06):
-            w.front("window", -OPEN - 0.12, OPEN + 0.12, q, q + 0.06, y - 0.02)
-        for q in (-OPEN - 0.12, -0.05, OPEN + 0.06):
-            w.front("window", q, q + 0.1, F, z, y - 0.024)
-    else:
-        open_doorway(w, F, y)
+    open_doorway(w, F, y)
     lx, lz = w.world(0, OUTER - 0.5)
     MAN["lamps"].append([round(lx, 2), round(F + 3.0, 2), round(lz, 2)])
     if not p.get("landing", True):  # the floor of a porch lies level with this door

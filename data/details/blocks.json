@@ -559,7 +559,7 @@
           "note": "Plain glass door to the Highway near the library. Student map; the exact place is a guess."
         },
         {
-          "id": "porch-glass",
+          "id": "porch-side",
           "kind": "porch",
           "edge": [
             [68.09, 45.0],
@@ -569,9 +569,9 @@
           "shoulder": 0,
           "steps": false,
           "landing": false,
-          "shut": true,
           "confidence": "estimated",
-          "note": "Glass door seen under the porch. It stays shut: in the present plan a lab lies behind it. The way in is the Highway door round the corner."
+          "note": "Glass door under the curved stair (video of 1 January 2027). It opens into the passage behind the Highway door, next to the lab with the round tables.",
+          "entry": "porch-side"
         }
       ],
       "plain": [
@@ -611,7 +611,7 @@
           [74.52, 42.97]
         ],
         "depth": 4.9,
-        "floor": 0.3,
+        "floor": 0.15,
         "stairs": 1,
         "sign": null,
         "confidence": "estimated",

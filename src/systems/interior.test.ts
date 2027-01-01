@@ -240,7 +240,7 @@ describe('generated interiors (all blocks)', () => {
     ]);
   });
 
-  test('the block signed A opens on four sides, block D also to the Highway', () => {
+  test('the block signed A has five doors, block D also one to the Highway', () => {
     const b = layouts.B!,
       d = layouts.D!;
     expect(b.doors.map((x) => x.id)).toEqual([
@@ -248,7 +248,23 @@ describe('generated interiors (all blocks)', () => {
       'gate-side',
       'library-side',
       'highway-side',
+      'porch-side',
     ]);
+    // The door under the curved stair opens into the passage behind the Highway door: nothing stands between them.
+    const [passage, porch] = b.doors.slice(3).map((x) => x.vestibule);
+    const gap = (porch!.v0 + porch!.v1) / 2;
+    expect(porch!.u1).toBeCloseTo(passage!.u0);
+    expect(
+      b.walls.filter(
+        (w) =>
+          Math.abs(w.a[0] - passage!.u0) < 0.01 &&
+          Math.abs(w.b[0] - passage!.u0) < 0.01 &&
+          w.y0 < b.ground + 1 &&
+          w.y1 > b.ground + 0.1 &&
+          Math.min(w.a[1], w.b[1]) < gap &&
+          Math.max(w.a[1], w.b[1]) > gap,
+      ),
+    ).toEqual([]);
     expect(d.doors.map((x) => x.id)).toEqual(['main', 'highway']);
     const { v0, v1 } = b.floors.find((f) => f.level === 0)!.corridors![0]!;
     // A door at the end of a corridor is no wider than the corridor: no gap into the rooms beside it.
@@ -262,7 +278,9 @@ describe('generated interiors (all blocks)', () => {
             Math.abs(w.b[0] - u) < 0.01,
         )
         .flatMap((w) => [w.a[1], w.b[1]])
-        .filter((v) => v > b.interior.v0 + 0.1 && v < b.interior.v1 - 0.1);
+        .filter((v) => v > b.interior.v0 + 0.1 && v < b.interior.v1 - 0.1)
+        // The door under the curved stair has a gap of its own beside that passage.
+        .filter((v) => v < porch!.v0 - 0.01 || v > porch!.v1 + 0.01);
       expect(Math.min(...wall)).toBeGreaterThanOrEqual(v0 - 0.01);
       expect(Math.max(...wall)).toBeLessThanOrEqual(v1 + 0.01);
       expect(Math.max(...wall) - Math.min(...wall)).toBeGreaterThan(2);

@@ -542,6 +542,15 @@
           "label": "Highway side exit",
           "confidence": "placeholder",
           "notes": "Door to the Highway near the library, beside the last lab; the student map marks one near this corner (OPEN_QUESTIONS #82)."
+        },
+        {
+          "id": "porch-side",
+          "position": [71.3, 43.99],
+          "floor": "G",
+          "kind": "side",
+          "label": "Door under the curved stair",
+          "confidence": "estimated",
+          "notes": "Owner's video of 1 January 2027: glass door under the white curved stair, next to the lab with round tables. Place to a few metres."
         }
       ],
       "floors": [

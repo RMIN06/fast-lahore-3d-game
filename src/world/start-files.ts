@@ -20,8 +20,8 @@ export const BLOCK_BOX: Readonly<
   'block-B': [49, -34, 95, 50],
   'block-C': [-28, 96, 14, 157],
   'block-D': [6, 100, 77, 147],
-  'block-E': [73, 44, 111, 95],
-  'block-F': [91, 144, 155, 229],
+  'block-E': [75, 44, 111, 95],
+  'block-F': [91, 147, 155, 229],
 };
 
 /** Closer than this a block must stand in full before play; farther ones may follow. */

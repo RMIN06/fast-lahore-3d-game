@@ -1118,6 +1118,7 @@
       "end": -2.3
     },
     "front": 4.2,
+    "facade": 28,
     "roof": 0.85,
     "wall": 0.8,
     "inner_wall": 0.75,

@@ -1311,19 +1311,22 @@ for q, power in BELOW:
     box("lamp", (1.2, 0.11, 0.06), (0, 0, 0.05), Matrix.Translation(q) @ Matrix.Rotation(yaw_of(RV), 4, "Z"))
     lamps.append([round(q.x, 2), round(q.z - 0.3, 2), round(-q.y, 2)])
 
-# Nobody walks in or falls in: boxes fill the opening, also the yard between the terraces, which has no way out.
+# Nobody walks in or falls in: boxes fill the opening, so that the walking map has no floor in them or on them (a box is hollow there), also the yard between the terraces, which has no way out.
 gate = CR["barrier"]
 c = ramp_at((R_IN + R_OUT) / 2, gate / 2)
-solids.append(solid(c.x, c.y, R_OUT - R_IN + 0.68, -gate, 1.75, yaw_of(RX)))
+solids.append(solid(c.x, c.y, R_OUT - R_IN + 0.68, -gate, 2.2, yaw_of(RX), 0.5))
 n = 8
 for k in range(n):
     x = (k + 0.5) * (R_OUT + 0.34) / n
     far = math.sqrt((R_OUT + 0.34) ** 2 - x * x)
     if far - CR["front"] > 0.1:
         c = RC + RV * x - RX * ((far + CR["front"]) / 2)
-        solids.append(solid(c.x, c.y, far - CR["front"], (R_OUT + 0.34) / n, 1.75, yaw_of(RX)))
+        solids.append(solid(c.x, c.y, far - CR["front"], (R_OUT + 0.34) / n, 2.2, yaw_of(RX), 0.5))
 for r in (R_IN - 0.15, R_OUT + 0.17):
     wall_solid(ramp_at(r, -CR["approach"] - 0.25), ramp_at(r, gate), 0.44, 1.35)
+(x0, x1), deep = details("blocks")["blocks"]["F"]["terrace"]["gap"], details("blocks")["blocks"]["F"]["terrace"]["depth"]
+c = RC + RV * ((x0 + x1) / 2 - CR["facade"]) - RX * (CR["front"] - deep / 2)
+solids.append(solid(c.x, c.y, deep, x1 - x0, 2.2, yaw_of(RX), 0.5))
 c = ramp_at(R_OUT + 0.9, -CR["approach"] - 0.1)
 solids.append(solid(c.x, c.y, 1.3, 0.2, 2.5, yaw_of(RX)))
 print("RESULT ramp", sum(len(f) * 2 for _, f, _, _ in STAGE.values()), "triangles in walls and decks; under the terrace from", [round(u, 1) for u in UNDER])
