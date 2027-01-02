@@ -13,7 +13,14 @@ import {
   Texture,
   WebGLRenderTarget,
 } from 'three';
-import type { Camera, Object3D, Scene, WebGLRenderer } from 'three';
+import type {
+  Camera,
+  Fog,
+  FogExp2,
+  Object3D,
+  Scene,
+  WebGLRenderer,
+} from 'three';
 import { breathe } from '../systems/slices';
 
 // three.js sends a picture to the graphics chip, and finishes a shader, the
@@ -117,6 +124,8 @@ export async function askShaders(
   film: boolean,
   /** How many the driver may have in hand; asked each time. */
   atMost: () => number = () => Infinity,
+  /** The haze they are for, when it is not the one of the scene yet. */
+  haze?: Fog | FogExp2,
 ): Promise<void> {
   const image = film
     ? new WebGLRenderTarget(1, 1, { type: HalfFloatType })
@@ -127,7 +136,10 @@ export async function askShaders(
     batch.children = samples.slice(i, i + BATCH); // on loan: they keep their parents
     const before = gl.getRenderTarget();
     if (image) gl.setRenderTarget(image);
+    const { fog } = scene;
+    if (haze) scene.fog = haze;
     gl.compile(batch, camera, scene);
+    scene.fog = fog;
     gl.setRenderTarget(before);
     await breathe();
     const from = performance.now();
@@ -151,6 +163,7 @@ export function shaderQueue(
   /** Is there a film pass? Asked each time: the player may choose one meanwhile. */
   film: () => boolean,
   atMost?: () => number,
+  haze?: Fog | FogExp2,
 ): (root: Object3D) => Promise<void> {
   const sky = async () => {
     // Reflections of the sky are part of nearly every shader: Environment makes
@@ -161,7 +174,7 @@ export function shaderQueue(
   return (root) =>
     (asked = asked
       .catch(() => undefined)
-      .then(() => askShaders(gl, scene, camera, root, film(), atMost)));
+      .then(() => askShaders(gl, scene, camera, root, film(), atMost, haze)));
 }
 
 /** Resolves when the driver has built every shader asked for so far. */

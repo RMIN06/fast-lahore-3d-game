@@ -6,6 +6,7 @@ import { rainNow, splash, stepRain, waterAt } from '../fx/water';
 import { driver } from '../driving/hook';
 import { Lightning } from '../realism/lightning';
 import { GroundMirror, levelAhead, mirrorSize } from '../realism/mirror';
+import { PlainPools } from '../realism/plain-pools';
 import { Rain } from '../realism/rain';
 import { RainSound } from '../realism/rain-sound';
 import { curtainOpen } from '../state/curtain';
@@ -13,6 +14,7 @@ import { film } from '../state/film';
 import { useAppStore } from '../state/app-store';
 import { npcFeet } from '../state/npc-store';
 import { usePlayerStore } from '../state/player-store';
+import { rainLook } from '../state/rain-look';
 import { flash, followWeather, weatherLook } from '../state/weather-store';
 import { useWorldStore } from '../state/world-store';
 import { presetOf } from '../systems/presets';
@@ -45,6 +47,7 @@ export function Weather() {
       rain,
       bolt,
       mirror: new GroundMirror(),
+      pools: new PlainPools(),
       sound: new RainSound(),
       feet: new WetFeet(),
       level: 0,
@@ -58,6 +61,7 @@ export function Weather() {
       own.rain.dispose();
       own.bolt.dispose();
       own.mirror.dispose();
+      own.pools.dispose();
       own.sound.stop();
     },
     [own],
@@ -70,6 +74,7 @@ export function Weather() {
       quality = presetOf(useAppStore.getState().settings),
       inside = Boolean(useWorldStore.getState().location.buildingId);
     stepRain(dt);
+    own.pools.update(!rainLook.ready);
     const now = rainNow();
     own.rain.update(
       gl,
@@ -129,6 +134,7 @@ export function Weather() {
       <primitive object={own.rain.group} />
       <primitive object={own.rain.splashes.group} />
       <primitive object={own.bolt.mesh} />
+      <primitive object={own.pools.group} />
     </>
   );
 }

@@ -24,15 +24,17 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { rollCallOn } from '../opening/store';
 import { curtainOpen } from '../state/curtain';
 import { useAppStore } from '../state/app-store';
+import { rainLook, wetHaze } from '../state/rain-look';
 import { useSceneStore } from '../state/scene-store';
 import { useWorldStore } from '../state/world-store';
 import { presetOf } from '../systems/presets';
 import { skyAt } from '../systems/sky';
+import { beside } from '../systems/soon';
 import { useClockStore } from '../state/clock-store';
 import { film as filmPass } from '../state/film';
 import { powerAt, pretend, skyMinutes } from '../state/pretend';
 import { air } from '../realism/atmosphere';
-import { CampusCull, piecesOf } from '../realism/cull/campus-cull';
+import { CampusCull, piecing } from '../realism/cull/campus-cull';
 import { StillShadows } from '../realism/cull/still-shadows';
 import { findWalls } from '../realism/cull/walls';
 import type { Wall } from '../realism/cull/skyline';
@@ -127,7 +129,7 @@ async function prepareCull(
   for (const mesh of meshes) {
     if (!live()) return;
     const outside = mesh.geometry.userData.outside as number | undefined;
-    piecesOf(mesh, outside ? [outside] : []);
+    await beside(piecing(mesh, outside ? [outside] : []), curtainOpen());
     await rest();
   }
   cull.add(model, [block, model], id);
@@ -178,7 +180,8 @@ async function ready(
   filmOn: () => boolean,
   { rooms, person }: Samples,
 ): Promise<void> {
-  const film = filmOn();
+  const film = filmOn(),
+    rain = rainLook.ready;
   const shaders = async () => {
     await ask(world.group);
     await ask(rooms);
@@ -205,8 +208,8 @@ async function ready(
     })
     .catch(() => undefined); // drawn in the first frame then, if at all
   await shadersReady(gl);
-  if (filmOn() === film) return;
-  // A better picture was chosen on the title page meanwhile.
+  if (filmOn() === film && rainLook.ready === rain) return;
+  // A better picture was chosen on the title page meanwhile, or rain was in the news.
   for (const root of [world.group, rooms, scene]) await ask(root);
   await shadersReady(gl);
 }
@@ -350,6 +353,44 @@ export function RealWorld({ visible }: { visible: boolean }) {
     };
   }, [gl, scene, camera]);
   useEffect(() => () => world?.dispose(), [world]);
+
+  // The first rain of a dry visit: its shaders are built beside the game, two at a time.
+  useEffect(() => {
+    if (!world || rainLook.ready) return;
+    let live = true;
+    const ask = shaderQueue(
+      gl,
+      scene,
+      camera,
+      () => filmed.current,
+      () => 2,
+      wetHaze,
+    );
+    void (async () => {
+      while (live && !rainLook.wanted) await wait(500);
+      if (!live) return;
+      const before = new Set(gl.info.programs);
+      await ask(scene).catch(() => undefined);
+      // It gives up after 20 s; a slow driver gets longer here, nobody waits for it.
+      for (let i = 0; i < 6; i += 1) await shadersReady(gl);
+      // What three.js reads from a shader at its first use, one in each picture: all of them
+      // in the picture of the change were a stop of more than a second.
+      for (const program of [...(gl.info.programs ?? [])]) {
+        if (before.has(program)) continue;
+        const p = program as unknown as Record<
+          'getUniforms' | 'getAttributes',
+          () => unknown
+        >;
+        p.getUniforms();
+        p.getAttributes();
+        await wait(16);
+      }
+      if (live) rainLook.ready = true;
+    })();
+    return () => {
+      live = false;
+    };
+  }, [gl, scene, camera, world]);
 
   // Shadows of what stands still are kept from picture to picture.
   const still = useRef<StillShadows>(undefined);

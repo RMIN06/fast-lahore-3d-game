@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { density } from '../state/rain-look';
 import { LATTICE, LATTICE_DATA } from '../fx/water-shape';
 import { gradeColours } from './grade';
 import { grainPicture } from './grain';
@@ -82,6 +83,7 @@ export const air = {
   /** Grains and pits for what is near the eye (grain.ts). */
   uGrain: { value: grainPicture() },
   /** Unit vector from the ground towards the sun (or moon). */
+  fogDensity: density,
   uSunDir: { value: new THREE.Vector3(-0.62, 0.52, 0.6).normalize() },
   uSunColor: { value: new THREE.Color(1.0, 0.87, 0.7) },
   uHorizon: { value: new THREE.Color(0.86, 0.8, 0.74) },
@@ -241,7 +243,7 @@ let installed = false;
 /**
  * Volumetric-style haze: denser near the ground, glowing towards the sun.
  * Solved analytically along the view ray, so it costs almost nothing.
- * Needs a THREE.FogExp2 on the scene and must run before materials compile.
+ * Needs a THREE.FogExp2 (or the haze of state/rain-look.ts) on the scene and must run before materials compile.
  */
 export function installHaze(): void {
   if (installed) return;

@@ -42,6 +42,7 @@ export function makeLampGlow(
     fog: true,
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+      fogDensity: air.fogDensity,
       uLampLight: lampLight,
       uPower: air.uPower,
     },

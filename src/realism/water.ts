@@ -192,6 +192,7 @@ export function makePools(pools: Pool[], mirror: number): Pools {
           fog: true,
         });
         const mat = it.water.material as THREE.ShaderMaterial;
+        mat.uniforms.fogDensity = air.fogDensity;
         mat.fragmentShader = mat.fragmentShader
           .replace('float rf0 = 0.3;', 'float rf0 = 0.06;')
           .replace(

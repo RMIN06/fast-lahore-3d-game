@@ -55,8 +55,9 @@ export const WET_PARS_GLSL = /* glsl */ `
   }`;
 
 /** Before three.js reads colour and roughness. Leaves `wetShine`, `wetPool` and `wetRipple` for the mirror. */
+/** Only with `wetHaze` on the scene, see state/rain-look.ts. */
 export const WET_GLSL = /* glsl */ `
-#if defined(USE_FOG) && !defined(STAYS_DRY)
+#if defined(USE_FOG) && !defined(STAYS_DRY) && defined(FOG_EXP2)
   float wetShine = 0.0, wetPool = 0.0, wetSkin = 0.0;
   vec2 wetRipple = vec2(0.0);
   // How much ground one pixel holds (m): waves smaller than that would only sparkle, so they turn into blur.
@@ -122,7 +123,7 @@ export const WET_GLSL = /* glsl */ `
 
 /** After three.js looked at the sky: water on the ground shows the campus instead. */
 export const MIRROR_GLSL = /* glsl */ `
-#if defined(USE_FOG) && !defined(STAYS_DRY) && defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
+#if defined(USE_FOG) && !defined(STAYS_DRY) && defined(FOG_EXP2) && defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
   if (wetShine > 0.01 && uMirrorInfo.x > 0.0) {
     vec4 wetClip = uMirrorAt * vec4(vFogWorld.x, uMirrorInfo.z, vFogWorld.z, 1.0);
     vec2 wetUv = wetClip.xy / wetClip.w + wetRipple * vec2(0.5, 0.9);

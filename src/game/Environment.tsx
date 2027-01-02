@@ -1,18 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import {
-  Color,
-  FogExp2,
-  Object3D,
-  PMREMGenerator,
-  Scene,
-  Vector3,
-} from 'three';
+import { Color, Object3D, PMREMGenerator, Scene, Vector3 } from 'three';
 import type {
   DirectionalLight,
   HemisphereLight,
   WebGLRenderTarget,
 } from 'three';
+import { pools } from '../fx/water';
 import { loadedCampus } from '../world/campus';
 import { campusBounds } from '../systems/campus-geometry';
 import { presetOf } from '../systems/presets';
@@ -23,6 +17,7 @@ import type { WeatherLook } from '../systems/weather';
 import { curtainOpen } from '../state/curtain';
 import { gameClock, useClockStore } from '../state/clock-store';
 import { pretend, skyMinutes } from '../state/pretend';
+import { dryHaze, rainLook, wetHaze } from '../state/rain-look';
 import { usePlayerStore } from '../state/player-store';
 import { useAppStore } from '../state/app-store';
 import { useSceneStore } from '../state/scene-store';
@@ -31,6 +26,7 @@ import {
   flash,
   weatherAtOnce,
   weatherLook,
+  weatherNow,
 } from '../state/weather-store';
 import { useWorldStore } from '../state/world-store';
 import { air, installHaze, makeSky } from '../realism/atmosphere';
@@ -82,11 +78,10 @@ export function Environment() {
     ahead: new Vector3(),
   });
   const target = useMemo(() => new Object3D(), []);
-  const fog = useMemo(() => new FogExp2('#ccc4b8', 0.004), []);
   const sky = useMemo(() => makeSky(), []);
 
   useEffect(() => {
-    scene.fog = fog;
+    scene.fog = rainLook.ready ? wetHaze : dryHaze;
     scene.add(target);
     // The sky is drawn last and leaves keep the alpha they find: start from an opaque picture.
     gl.setClearAlpha(1);
@@ -94,7 +89,7 @@ export function Environment() {
       scene.fog = null;
       scene.remove(target);
     };
-  }, [gl, scene, fog, target]);
+  }, [gl, scene, target]);
 
   // Reflections and soft sky light come from the same sky shader.
   const reflect = useMemo(() => {
@@ -158,6 +153,14 @@ export function Environment() {
     if (first) weatherAtOnce();
     advanceWeather(Math.min(delta, 0.25));
     const w = weatherLook;
+    if (!rainLook.wanted)
+      rainLook.wanted =
+        weatherNow().rain > 0.01 ||
+        w.wet > 0.01 ||
+        pools.list.length > 0;
+    // Behind the loading screen everything is still to be built: then with rain at once.
+    if (rainLook.wanted && !open) rainLook.ready = true;
+    if (rainLook.ready && scene.fog === dryHaze) scene.fog = wetHaze;
     air.uCloud.value.x -= w.wind[0] * DRIFT * Math.min(delta, 0.25);
     air.uCloud.value.y -= w.wind[1] * DRIFT * Math.min(delta, 0.25);
     // What stirs the clothes: less near the ground, nothing while one is indoors.
@@ -204,8 +207,8 @@ export function Environment() {
       air.uStars.value = l.stars;
       sky.children[0]!.visible = l.stars > 0.01;
       air.uGlow.value.set(...l.sun, l.glow);
-      fog.color.setRGB(...l.horizon);
-      fog.density = Math.max(l.haze, 1.9 / quality.viewDistance);
+      dryHaze.color.setRGB(...l.horizon);
+      dryHaze.density = Math.max(l.haze, 1.9 / quality.viewDistance);
       gl.toneMappingExposure = l.exposure;
       // A blue sky gives less light than a white one; walls and ground throw the rest into the shade.
       scene.environmentIntensity = 0.75 + (0.75 + 0.25 * l.soft) * l.day;
