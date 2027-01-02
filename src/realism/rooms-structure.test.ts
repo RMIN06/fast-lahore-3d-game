@@ -129,7 +129,9 @@ test('doors in the glass fronts of the cafe and the book shop are clear, at the 
     [...doors].filter(([, l]) => l === look).map(([id]) => id);
   expect(like('clear')).toEqual(['door:F-G-CAFE', 'door:F-G-BOOKSHOP']);
   expect(like('frosted').length).toBeGreaterThan(8);
-  expect(like('frosted').every((id) => /^door:(F-1|C-2)-/.test(id))).toBe(true);
+  expect(like('frosted').every((id) => /^door:(F-1|C-2|C-G)-/.test(id))).toBe(
+    true,
+  );
 });
 
 /** Middles of the ceiling lights of a space, along u and along v. */

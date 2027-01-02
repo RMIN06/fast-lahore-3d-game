@@ -1321,9 +1321,10 @@ def palm(z, count, height, size=.34):
         fan_leaf((.03 * cos(a), .03 * sin(a), z), a, out, height * (1.0 - .55 * t), size * (1.1 if FAR else 1), 4 if FAR else 9, tuple(v * (1 - .18 * t) for v in tone))
 
 
-def heart(at, yaw, tilt, s, tone):
+def heart(at, yaw, tilt, s, tone, wide=1.0):
     m = T(*at) @ T(rz=math.degrees(yaw)) @ T(ry=tilt)
     V = [(0, 0, 0), (s * .28, s * .42, -.012), (s * .30, 0, .018), (s * .28, -s * .42, -.012), (s * .72, s * .26, -.02), (s * .72, -s * .26, -.02), (s * 1.12, 0, -.06)]
+    V = [(x, y * wide, z) for x, y, z in V]
     F = [(0, 2, 1), (0, 3, 2), (1, 2, 4), (2, 3, 5), (2, 6, 4), (2, 5, 6)] if not FAR else [(0, 3, 1), (1, 3, 6)]
     F = [tuple(reversed(f)) for f in F]
     smooth("leaf", V, F, [(v[1], v[0]) for v in V], m, tone)
@@ -1400,6 +1401,54 @@ def plant_palm_box():
             box("wood_dark", (.018, s + .07, .036), (sy * (s / 2 + .025), 0, z), c=(.35, .4, .5))
     pot_maroon(1.0)
     palm(.28, 14, .92, .38)
+
+
+def planter(w, d, h):
+    """Brick-red box with a white rim and dark soil."""
+    rbox("painted", (w, d, h - .07), (0, 0, (h - .07) / 2), .008, c=col("#6e2026"))
+    for s in (-1, 1):
+        box("painted", (w + .02, .05, .07), (0, s * (d / 2 - .015), h - .035))
+        box("painted", (.05, d - .06, .07), (s * (w / 2 - .015), 0, h - .035))
+    box("soil", (w - .06, d - .06, .02), (0, 0, h - .03), drop="dlrfb")
+
+
+@model
+def plant_bamboo_box():
+    """Tall thin canes in a red box with a white rim, along the corridors of the block signed B (walking tour of 1 January)."""
+    planter(.62, .32, .36)
+    for i in range(3 if FAR else 6):
+        x, y = (i / (2 if FAR else 5) - .5) * .42, .07 * (-1) ** i
+        h = 1.15 + .45 * ((i * 37) % 10) / 10
+        lean = .05 * (-1) ** (i // 2)
+        tube("painted", [(x, y, .3), (x + lean, y, .3 + h * .6), (x + lean * 2, y, .3 + h)], .009, n=4, c=col("#7d9148"))
+        for k in range(7 if FAR else 17):
+            t = .25 + .75 * k / (7 if FAR else 17)
+            g = RND.uniform(.75, 1.15)
+            heart((x + lean * 2 * t, y, .3 + h * t), k * 2.4 + i, RND.uniform(-25, 45), .27 if FAR else .2, (.85 * g, 1.1 * g, .7 * g), .42)
+
+
+@model
+def plant_monstera_box():
+    """Big-leaved climber on two trunks in a long red box, beside the openings of the block signed A (walking tour of 1 January)."""
+    planter(.95, .38, .38)
+    for s in (-1, 1):
+        lathe("coir", [(.04, .33), (.035, 1.5), (0, 1.52)], 7, T(s * .22, 0, 0))
+        for i in range(9 if FAR else 22):
+            t = i / (9 if FAR else 22)
+            a = i * 2.399 + s
+            g = RND.uniform(.7, 1.1)
+            heart((s * .22 + .06 * cos(a), .06 * sin(a), .55 + 1.1 * t), a, RND.uniform(5, 50), (.38 if FAR else .32) * RND.uniform(.8, 1.15), (.75 * g, 1.0 * g, .65 * g))
+
+
+@model
+def cupboard_red():
+    """Red steel cupboard on white boards, 0.8 m wide, in the lab with the long tables (photo of 1 January); the wall at +Y."""
+    rbox("painted", (1.3, .03, 1.5), (0, -.015, 1.25), .006)
+    rbox("red_paint", (.72, .3, 1.1), (0, -.18, 1.2), .01)
+    if not FAR:
+        box("black", (.006, .004, 1.04), (0, -.332, 1.2))
+        for s in (-1, 1):
+            rbox("steel", (.02, .02, .1), (s * .04, -.34, 1.2), .004)
 
 
 # ---- washroom

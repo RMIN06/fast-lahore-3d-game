@@ -35,7 +35,12 @@
       "light": "cafe_rows",
       "hallLight": "hall_dots",
       "zones": [],
-      "menu": { "out": 0.85, "height": 2.35, "lamps": 0.3, "length": 10.8 },
+      "menu": {
+        "out": 0.85,
+        "height": 2.35,
+        "lamps": 0.3,
+        "length": 10.8
+      },
       "balcony": true
     }
   },
@@ -190,6 +195,18 @@
         "color": "#c9c8c2",
         "ink": "#2a2a2a"
       }
+    ],
+    "C": [
+      {
+        "floor": "G",
+        "at": [36.5, -12.8],
+        "side": "u0",
+        "text": "Technical Office\nFAST School of Computing",
+        "width": 1.2,
+        "height": 2.5,
+        "hang": true,
+        "color": "#1b2350"
+      }
     ]
   },
   "prints": {
@@ -255,7 +272,10 @@
       "bridge": [3.9, 5.3],
       "front": 1.25,
       "corner": 1.2,
-      "windows": { "landing": "stair_band", "gallery": "stair_fan" }
+      "windows": {
+        "landing": "stair_band",
+        "gallery": "stair_fan"
+      }
     }
   },
   "terraces": {
@@ -603,6 +623,13 @@
       "darkColor": "#d3c4a6",
       "lines": [0.5, 0.08, 0, 0],
       "star": 1.7
+    },
+    "carpet_navy": {
+      "type": "carpet",
+      "size": 1,
+      "color": "#262b3a",
+      "joint": "#262b3a",
+      "gloss": 0
     }
   },
   "walls": {
@@ -643,8 +670,8 @@
     },
     "white_plain": {
       "type": "paint",
-      "upper": "#e8e6df",
-      "lower": "#e8e6df",
+      "upper": "#f1efe9",
+      "lower": "#f1efe9",
       "dado": 0,
       "skirting": "#b9b3a6"
     },
@@ -720,8 +747,8 @@
     },
     "white_dark": {
       "type": "paint",
-      "upper": "#f0eee8",
-      "lower": "#f0eee8",
+      "upper": "#f6f4ee",
+      "lower": "#f6f4ee",
       "dado": 0,
       "skirting": "#41372f"
     }
@@ -823,7 +850,12 @@
     }
   },
   "windows": {
-    "none": { "pitch": 3, "width": 0, "sill": 1, "head": 2 },
+    "none": {
+      "pitch": 3,
+      "width": 0,
+      "sill": 1,
+      "head": 2
+    },
     "sliding": {
       "pitch": 2.6,
       "width": 1.7,
@@ -1116,18 +1148,39 @@
         "gallery": 3.5,
         "feature": "none"
       },
-      "corridor": { "wall": "white_dark", "floor": "marble_knots" },
-      "vestibule": { "wall": "cream_hall", "floor": "marble_plain" }
+      "corridor": {
+        "wall": "white_dark",
+        "floor": "marble_knots",
+        "light": "corridor_bright"
+      },
+      "vestibule": {
+        "wall": "cream_hall",
+        "floor": "marble_plain"
+      }
     },
     "B": {
       "window": "sliding",
       "wood": "#5d3119",
       "door": "#8f611c",
-      "B-B1-CIVILLABS": { "floor": "terrazzo_grey", "wall": "cream_plain" },
-      "B-G-ENGLAB2": { "floor": "pale_line", "wall": "cream_plain" },
-      "corridor@G": { "floor": "white_band" },
-      "hall@G": { "floor": "terrazzo_band" },
-      "vestibule@G": { "floor": "white_band" },
+      "B-B1-CIVILLABS": {
+        "floor": "terrazzo_grey",
+        "wall": "white_plain",
+        "light": "corridor_bright"
+      },
+      "B-G-ENGLAB2": {
+        "floor": "pale_line",
+        "wall": "cream_plain",
+        "light": "panels"
+      },
+      "corridor@G": {
+        "floor": "white_band"
+      },
+      "hall@G": {
+        "floor": "terrazzo_band"
+      },
+      "vestibule@G": {
+        "floor": "white_band"
+      },
       "hall": {
         "floor": "terrazzo_band",
         "wall": "cream_mauve",
@@ -1139,12 +1192,33 @@
         "wall": "cream_mauve",
         "light": "corridor_bright"
       },
-      "vestibule": { "floor": "terrazzo_band", "wall": "cream_mauve" },
-      "common_room": { "wall": "cream_mauve" },
+      "vestibule": {
+        "floor": "terrazzo_band",
+        "wall": "cream_mauve"
+      },
+      "common_room": {
+        "wall": "cream_mauve"
+      },
       "portals": "none",
-      "corridor@1": { "floor": "white_band" },
-      "corridor@2": { "floor": "white_band" },
-      "leaf": "arched"
+      "corridor@1": {
+        "floor": "white_band"
+      },
+      "corridor@2": {
+        "floor": "white_band"
+      },
+      "leaf": "arched",
+      "B-B1-FLUIDLAB": {
+        "floor": "terrazzo_grey",
+        "wall": "white_plain",
+        "light": "tubes_bright",
+        "ceiling": "slab"
+      },
+      "B-B1-ENGLAB": {
+        "floor": "terrazzo_plain",
+        "wall": "white_plain",
+        "light": "tubes_bright",
+        "ceiling": "slab"
+      }
     },
     "C": {
       "window": "round_blind",
@@ -1163,11 +1237,25 @@
         "ceiling": "groove",
         "light": "corridor_row"
       },
-      "vestibule": { "floor": "terrazzo_plain", "wall": "cream_brown_pale" },
+      "vestibule": {
+        "floor": "terrazzo_plain",
+        "wall": "cream_brown_pale"
+      },
       "portals": "glass",
-      "corridor@B1": { "floor": "terrazzo_knots" },
-      "office": { "front": "frosted" },
-      "leaf": "arched"
+      "corridor@B1": {
+        "floor": "terrazzo_knots"
+      },
+      "office": {
+        "front": "frosted"
+      },
+      "leaf": "arched",
+      "C-2-SEMINARHALL": {
+        "floor": "carpet_navy",
+        "wall": "cream_plain",
+        "ceiling": "beams",
+        "light": "tubes_bright",
+        "window": "round_blind"
+      }
     },
     "D": {
       "window": "sliding",
@@ -1185,14 +1273,39 @@
         "ceiling": "beams",
         "light": "tubes_bright"
       },
-      "corridor": { "floor": "terrazzo_ticks", "wall": "cream_brown_pale" },
-      "vestibule": { "floor": "terrazzo_plain", "wall": "cream_brown_pale" },
-      "auditorium": { "floor": "terrazzo_plain", "wall": "cream_brown_pale" },
-      "hall@G": { "floor": "marble_entrance", "wall": "cream_plain" },
-      "vestibule@G": { "floor": "marble_plain", "wall": "cream_plain" },
-      "open_seating": { "floor": "marble_plain", "wall": "cream_plain" },
-      "hall@B1": { "wall": "white_plain" },
-      "corridor@B1": { "floor": "terrazzo_knots", "wall": "white_plain" },
+      "corridor": {
+        "floor": "terrazzo_ticks",
+        "wall": "cream_brown_pale",
+        "light": "corridor_bright"
+      },
+      "vestibule": {
+        "floor": "terrazzo_plain",
+        "wall": "cream_brown_pale"
+      },
+      "auditorium": {
+        "floor": "terrazzo_plain",
+        "wall": "cream_brown_pale"
+      },
+      "hall@G": {
+        "floor": "marble_entrance",
+        "wall": "cream_plain"
+      },
+      "vestibule@G": {
+        "floor": "marble_plain",
+        "wall": "cream_plain"
+      },
+      "open_seating": {
+        "floor": "marble_plain",
+        "wall": "cream_plain"
+      },
+      "hall@B1": {
+        "wall": "white_plain"
+      },
+      "corridor@B1": {
+        "floor": "terrazzo_knots",
+        "wall": "white_plain",
+        "light": "corridor_bright"
+      },
       "portals": "glass"
     },
     "E": {
@@ -1206,7 +1319,10 @@
         "height": 3.05,
         "feature": "none"
       },
-      "vestibule": { "floor": "pale_diagonal", "wall": "white_plain" }
+      "vestibule": {
+        "floor": "pale_diagonal",
+        "wall": "white_plain"
+      }
     },
     "F": {
       "window": "wide",
@@ -1223,21 +1339,32 @@
         "feature": "none",
         "window": "hall_glass"
       },
-      "office": { "front": "frosted" },
+      "office": {
+        "front": "frosted"
+      },
       "corridor": {
         "floor": "cream_corridor",
         "wall": "cream_brown_pale",
         "light": "corridor_row"
       },
-      "vestibule": { "floor": "cream_inlay", "wall": "cream_brown" },
-      "classroom": { "floor": "cream_room", "wall": "cream_plain" },
+      "vestibule": {
+        "floor": "cream_inlay",
+        "wall": "cream_brown"
+      },
+      "classroom": {
+        "floor": "cream_room",
+        "wall": "cream_plain"
+      },
       "parking": {
         "floor": "concrete_pale",
         "wall": "cream_plain",
         "light": "tubes_bright",
         "ceilingColor": "#e9e6da"
       },
-      "lab": { "floor": "cream_room", "wall": "cream_plain" },
+      "lab": {
+        "floor": "cream_room",
+        "wall": "cream_plain"
+      },
       "washroom": {
         "wall": "flower_tiles",
         "floor": "washroom_pale",
@@ -1251,14 +1378,26 @@
     }
   },
   "lockers": {
-    "D": {
-      "note": "Brown wooden lockers at the start of the upper corridor, after the owner's video of 24 December; length and exact place are guesses.",
-      "floor": "1",
-      "side": "v1",
-      "at": [-31.9, 3.2],
-      "depth": 0.42,
-      "height": 1.95
-    }
+    "D": [
+      {
+        "note": "Brown wooden lockers at the start of the upper corridor, after the owner's video of 24 December; length and exact place are guesses.",
+        "floor": "1",
+        "side": "v1",
+        "at": [-31.9, 3.2],
+        "depth": 0.42,
+        "height": 1.95
+      }
+    ],
+    "C": [
+      {
+        "note": "Brown wooden lockers along the lower corridor, walking tour of 1 January; the exact place is a guess.",
+        "floor": "G",
+        "side": "v1",
+        "at": [19, 9],
+        "depth": 0.42,
+        "height": 1.95
+      }
+    ]
   },
   "carvedDoors": {
     "C": {
@@ -1269,20 +1408,60 @@
     }
   },
   "wells": {
-    "B": {
-      "note": "Long railed openings in the middle of the wide ground-floor corridor of the block signed Block A, with a white grid in them and a straight marble flight down to the basement near each end door, after the owner's video of 1 January 2027 (108 to 184 s and 264 to 292 s). Their number, lengths and exact places are judged by eye, never measured.",
-      "confidence": "estimated",
-      "floor": "G",
-      "width": 2.4,
-      "openings": [
-        [20, 31.5],
-        [36.4, 42.2],
-        [46.5, 54]
-      ],
-      "stairs": [
-        { "top": 9.6, "down": 1, "run": 6, "risers": 20, "end": 17.6 },
-        { "top": 64.4, "down": -1, "run": 6, "risers": 20, "end": 56.4 }
-      ]
-    }
+    "B": [
+      {
+        "note": "Long railed openings in the middle of the wide ground-floor corridor of the block signed Block A, with a white grid in them and a straight marble flight down to the basement near each end door, after the owner's video of 1 January 2027 (108 to 184 s and 264 to 292 s). Their number, lengths and exact places are judged by eye, never measured.",
+        "confidence": "estimated",
+        "floor": "G",
+        "width": 2.4,
+        "openings": [
+          [20, 31.5],
+          [36.4, 42.2],
+          [46.5, 54]
+        ],
+        "stairs": [
+          {
+            "top": 9.6,
+            "down": 1,
+            "run": 6,
+            "risers": 20,
+            "end": 17.6
+          },
+          {
+            "top": 64.4,
+            "down": -1,
+            "run": 6,
+            "risers": 20,
+            "end": 56.4
+          }
+        ]
+      },
+      {
+        "note": "AR, 2 January 2027: the upper floors are roughly like the ground floor, so the same openings without the flights.",
+        "confidence": "estimated",
+        "floor": "1",
+        "width": 2.4,
+        "openings": [
+          [12, 18.5],
+          [21, 31.5],
+          [46.5, 54],
+          [56.5, 62.5]
+        ],
+        "stairs": []
+      },
+      {
+        "note": "AR, 2 January 2027: the upper floors are roughly like the ground floor, so the same openings without the flights.",
+        "confidence": "estimated",
+        "floor": "2",
+        "width": 2.4,
+        "openings": [
+          [12, 18.5],
+          [21, 31.5],
+          [46.5, 54],
+          [56.5, 62.5]
+        ],
+        "stairs": []
+      }
+    ]
   }
 }

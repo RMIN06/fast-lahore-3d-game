@@ -67,6 +67,9 @@ export const SOLID: Partial<
   press_lab: [3.4, -1.2, 1.2, 2.3],
   shaker_lab: [1.75, -0.48, 0.48, 0.66],
   flume_lab: [2.9, 0, 1.3, 1.3],
+  cupboard_red: [0.72, 0, 0.33, 1.75],
+  plant_bamboo_box: [0.62, -0.16, 0.16, 0.36],
+  plant_monstera_box: [0.95, -0.19, 0.19, 0.38],
   table_cafe: [0.86, -0.43, 0.43, 0.92],
   table_stage: [2.08, -0.5, 0.5, 1.07],
   table_tennis: [1.82, -1.37, 1.37, 0.92],
@@ -145,29 +148,30 @@ export function furnitureColliders(
 export function lockerColliders(
   layouts: readonly InteriorLayout[],
 ): BoxCollider[] {
-  return layouts.flatMap((l) => {
-    const look = ROOM_STYLES.lockers[l.buildingId],
-      floor = l.floors.find((f) => f.floorId === look?.floor),
-      corridor = floor?.corridors?.[0];
-    if (!look || !floor || !corridor) return [];
-    const into = look.side === 'v0' ? 1 : -1,
-      { u } = l.frame;
-    const [x, z] = toWorld(
-      l.frame,
-      look.at[0] + look.at[1] / 2,
-      corridor[look.side] + into * (0.1 + look.depth / 2),
-    );
-    return [
-      {
-        kind: 'box',
-        id: `${FURNITURE_PREFIX}${l.buildingId}:${floor.floorId}:hall:lockers:0`,
-        center: [x, floor.base + look.height / 2, z],
-        halfExtents: [look.at[1] / 2, look.height / 2, look.depth / 2],
-        // Local x runs along the wall.
-        rotationY: Math.atan2(-u[1], u[0]),
-      } satisfies BoxCollider,
-    ];
-  });
+  return layouts.flatMap((l) =>
+    (ROOM_STYLES.lockers[l.buildingId] ?? []).flatMap((look, i) => {
+      const floor = l.floors.find((f) => f.floorId === look.floor),
+        corridor = floor?.corridors?.[0];
+      if (!floor || !corridor) return [];
+      const into = look.side === 'v0' ? 1 : -1,
+        { u } = l.frame;
+      const [x, z] = toWorld(
+        l.frame,
+        look.at[0] + look.at[1] / 2,
+        corridor[look.side] + into * (0.1 + look.depth / 2),
+      );
+      return [
+        {
+          kind: 'box',
+          id: `${FURNITURE_PREFIX}${l.buildingId}:${floor.floorId}:hall:lockers:${i}`,
+          center: [x, floor.base + look.height / 2, z],
+          halfExtents: [look.at[1] / 2, look.height / 2, look.depth / 2],
+          // Local x runs along the wall.
+          rotationY: Math.atan2(-u[1], u[0]),
+        } satisfies BoxCollider,
+      ];
+    }),
+  );
 }
 
 /**

@@ -64,6 +64,7 @@ import {
   cellStyleOf,
   PICTURE_SIZE,
   ROOM_STYLES,
+  type Lockers,
 } from './rooms-style';
 
 /**
@@ -3189,8 +3190,11 @@ function receptionOf(b: Builder, c: Cell): void {
 
 /** Row of wooden lockers, five doors high, on a corridor wall. */
 function lockersOf(b: Builder, c: Cell): void {
-  const look = ROOM_STYLES.lockers[b.layout.buildingId];
-  if (!look || look.floor !== b.floor.floorId || c.kind !== 'corridor') return;
+  for (const look of ROOM_STYLES.lockers[b.layout.buildingId] ?? [])
+    if (look.floor === b.floor.floorId && c.kind === 'corridor')
+      lockerRow(b, c, look);
+}
+function lockerRow(b: Builder, c: Cell, look: Lockers): void {
   const side = c.sides[look.side],
     [from, length] = look.at,
     to = from + length;
@@ -3202,8 +3206,8 @@ function lockersOf(b: Builder, c: Cell): void {
   const board = new Board(c, side),
     m = b.mesh('core', 'trim'),
     light = b.lights.get(c)!,
-    body = finish('#4a2415', 0.4, PATTERN.wood),
-    leaf = finish('#7c4224', 0.5, PATTERN.wood);
+    body = finish('#5f3319', 0.4, PATTERN.wood),
+    leaf = finish('#96592f', 0.5, PATTERN.wood);
   const { depth, height } = look,
     n = Math.max(1, Math.round(length / 0.36)),
     w = length / n,

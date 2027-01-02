@@ -162,64 +162,64 @@
       "room": "C-G-MEDICAL",
       "ways": [
         [
-          [33.6, -15.55],
-          [17.6, -17]
+          [31.43, -15.55],
+          [24.4, -17]
         ],
         [
-          [33.6, -15.55],
-          [33.6, -19.5]
+          [31.43, -15.55],
+          [31.43, -19.5]
         ],
         [
-          [33.6, -15.55],
-          [49, -19.4]
+          [31.43, -15.55],
+          [40.5, -19.0]
         ]
       ],
       "pieces": [
         {
           "model": "bed_medical",
-          "at": [20.5, -23.6],
+          "at": [22.03, -23.6],
           "face": "v-",
-          "n": 3,
+          "n": 2,
           "step": [2.6, 0]
         },
         {
           "model": "stool_low",
-          "at": [21.25, -22.9],
+          "at": [22.78, -22.9],
           "face": "v-",
-          "n": 3,
+          "n": 2,
           "step": [2.6, 0]
         },
         {
           "model": "screen_wood",
-          "at": [21.8, -23.8],
+          "at": [23.33, -23.8],
           "face": "u+",
-          "n": 3,
+          "n": 2,
           "step": [2.6, 0]
         },
         {
           "model": "bed_medical",
-          "at": [41.5, -23.6],
+          "at": [36.88, -23.6],
           "face": "v-",
-          "n": 3,
+          "n": 2,
           "step": [2.6, 0]
         },
         {
           "model": "stool_low",
-          "at": [42.25, -22.9],
+          "at": [37.63, -22.9],
           "face": "v-",
-          "n": 3,
+          "n": 2,
           "step": [2.6, 0]
         },
         {
           "model": "screen_wood",
-          "at": [40.2, -23.8],
+          "at": [35.58, -23.8],
           "face": "u+",
-          "n": 3,
+          "n": 2,
           "step": [2.6, 0]
         },
         {
           "model": "bench_steel",
-          "at": [22.5, -18.7],
+          "at": [24.03, -18.7],
           "face": "u-",
           "n": 2,
           "step": [0, -2.0],
@@ -227,7 +227,7 @@
         },
         {
           "model": "bench_steel",
-          "at": [24.3, -18.7],
+          "at": [25.83, -18.7],
           "face": "u-",
           "n": 2,
           "step": [0, -2.0],
@@ -235,7 +235,7 @@
         },
         {
           "model": "sofa_two",
-          "at": [41.2, -15.22],
+          "at": [35.83, -15.22],
           "face": "v-",
           "n": 2,
           "step": [2.2, 0],
@@ -243,44 +243,44 @@
         },
         {
           "model": "table_coffee",
-          "at": [42.3, -16.55],
+          "at": [36.93, -16.55],
           "face": "v-"
         },
         {
           "model": "plant_palm_pot",
-          "at": [39.5, -15.35],
+          "at": [34.13, -15.35],
           "face": "v-"
         },
         {
           "model": "cabinet_medical",
-          "at": [46.4, -14.94],
+          "at": [39.73, -14.94],
           "face": "v-",
-          "n": 3,
+          "n": 2,
           "step": [1.0, 0]
         },
         {
           "model": "water_cooler",
-          "at": [29.2, -15.05],
+          "at": [27.03, -15.05],
           "face": "v-"
         },
         {
           "model": "bin_small",
-          "at": [28.4, -15],
+          "at": [26.23, -15],
           "face": "v-"
         },
         {
           "model": "desk_office",
-          "at": [46.5, -20.9],
+          "at": [38.03, -20.9],
           "face": "u-"
         },
         {
           "model": "chair_office",
-          "at": [47.22, -20.9],
+          "at": [38.75, -20.9],
           "face": "u-"
         },
         {
           "model": "chair_shell",
-          "at": [45.5, -20.9],
+          "at": [37.03, -20.9],
           "face": "u+"
         }
       ]
@@ -465,6 +465,211 @@
           "at": [-11.2, -11.76],
           "face": "v-",
           "sit": "Bench"
+        },
+        {
+          "model": "bench_steel",
+          "at": [13, -13.75],
+          "face": "v+"
+        }
+      ]
+    },
+    {
+      "building": "A",
+      "floor": "G",
+      "ways": [
+        [
+          [-32, -7],
+          [25, -7]
+        ]
+      ],
+      "pieces": [
+        {
+          "model": "plant_bamboo_box",
+          "at": [-22.2, -7.84],
+          "face": "v+"
+        },
+        {
+          "model": "plant_bamboo_box",
+          "at": [-17.3, -7.84],
+          "face": "v+"
+        },
+        {
+          "model": "plant_bamboo_box",
+          "at": [-10.2, -7.84],
+          "face": "v+"
+        },
+        {
+          "model": "plant_bamboo_box",
+          "at": [2.2, -7.84],
+          "face": "v+"
+        },
+        {
+          "model": "plant_bamboo_box",
+          "at": [14.5, -7.84],
+          "face": "v+"
+        },
+        {
+          "model": "plant_bamboo_box",
+          "at": [24.2, -7.84],
+          "face": "v+"
+        },
+        {
+          "model": "plant_bamboo_box",
+          "at": [-31.5, -6.16],
+          "face": "v-"
+        },
+        {
+          "model": "plant_bamboo_box",
+          "at": [-21, -6.16],
+          "face": "v-"
+        },
+        {
+          "model": "plant_bamboo_box",
+          "at": [-10.2, -6.16],
+          "face": "v-"
+        },
+        {
+          "model": "plant_bamboo_box",
+          "at": [2.2, -6.16],
+          "face": "v-"
+        },
+        {
+          "model": "plant_bamboo_box",
+          "at": [11.6, -6.16],
+          "face": "v-"
+        }
+      ]
+    },
+    {
+      "building": "A",
+      "floor": "1",
+      "ways": [
+        [
+          [-32, -7],
+          [-9.6, -7]
+        ],
+        [
+          [1.4, -7],
+          [25, -7]
+        ]
+      ],
+      "pieces": [
+        {
+          "model": "plant_bamboo_box",
+          "at": [-22.4, -7.84],
+          "face": "v+"
+        },
+        {
+          "model": "plant_bamboo_box",
+          "at": [-10.2, -7.84],
+          "face": "v+"
+        },
+        {
+          "model": "plant_bamboo_box",
+          "at": [9.1, -7.84],
+          "face": "v+"
+        },
+        {
+          "model": "plant_bamboo_box",
+          "at": [17, -7.84],
+          "face": "v+"
+        },
+        {
+          "model": "plant_bamboo_box",
+          "at": [-19.4, -6.16],
+          "face": "v-"
+        },
+        {
+          "model": "plant_bamboo_box",
+          "at": [-10.2, -6.16],
+          "face": "v-"
+        },
+        {
+          "model": "plant_bamboo_box",
+          "at": [10.1, -6.16],
+          "face": "v-"
+        }
+      ]
+    },
+    {
+      "building": "B",
+      "floor": "G",
+      "ways": [
+        [
+          [8, -15],
+          [66, -15]
+        ],
+        [
+          [8, -10.2],
+          [66, -10.2]
+        ]
+      ],
+      "pieces": [
+        {
+          "model": "plant_monstera_box",
+          "at": [32.8, -12.6],
+          "face": "u+"
+        },
+        {
+          "model": "plant_monstera_box",
+          "at": [45.3, -12.6],
+          "face": "u-"
+        },
+        {
+          "model": "plant_monstera_box",
+          "at": [8.2, -12.6],
+          "face": "u-"
+        }
+      ]
+    },
+    {
+      "building": "B",
+      "floor": "B1",
+      "ways": [
+        [
+          [8, -12.6],
+          [66, -12.6]
+        ]
+      ],
+      "pieces": [
+        {
+          "model": "bench_steel",
+          "at": [57.2, -9.65],
+          "face": "v-",
+          "n": 2,
+          "step": [1.75, 0]
+        },
+        {
+          "model": "bench_steel",
+          "at": [23.5, -15.55],
+          "face": "v+"
+        }
+      ]
+    },
+    {
+      "building": "C",
+      "floor": "G",
+      "ways": [
+        [
+          [15, -13.4],
+          [52, -13.4]
+        ]
+      ],
+      "pieces": [
+        {
+          "model": "desk_office",
+          "at": [48.5, -11.9],
+          "face": "u-"
+        },
+        {
+          "model": "chair_shell",
+          "at": [49.5, -11.9],
+          "face": "u-"
+        },
+        {
+          "model": "bench_steel",
+          "at": [40.8, -11.55],
+          "face": "v-"
         }
       ]
     }

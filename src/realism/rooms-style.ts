@@ -374,7 +374,7 @@ const schema = z.strictObject({
   structures: z.record(z.string(), structure).default({}),
   skylights: z.record(z.string(), skylight).default({}),
   receptions: z.record(z.string(), reception).default({}),
-  lockers: z.record(z.string(), lockers).default({}),
+  lockers: z.record(z.string(), z.array(lockers)).default({}),
   carvedDoors: z.record(z.string(), carvedDoor).default({}),
   pictures: z.record(z.string(), z.array(picture)).default({}),
   prints: z.record(z.string(), prints).default({}),
@@ -383,7 +383,7 @@ const schema = z.strictObject({
   terraces: z.record(z.string(), terrace).default({}),
   curves: z.record(z.string(), curve).default({}),
   exitStairs: z.record(z.string(), exitStairs).default({}),
-  wells: z.record(z.string(), wells).default({}),
+  wells: z.record(z.string(), z.array(wells)).default({}),
   floors: z.record(z.string(), floorStyle),
   walls: z.record(z.string(), wallStyle),
   lights: z.record(z.string(), lightStyle),
@@ -407,6 +407,7 @@ export interface BlockStyle {
   portals: 'wood' | 'glass' | 'none';
   leaf: 'wood' | 'arched';
 }
+export type Lockers = z.infer<typeof lockers>;
 export type HallLook = z.infer<typeof structure>;
 export type RoomStyles = z.infer<typeof schema>;
 

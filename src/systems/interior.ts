@@ -725,7 +725,7 @@ export function generateInterior(
   curve?: CurvedStairSpec,
   cuts: readonly LinkCut[] = [],
   exit?: ExitStairs,
-  wells?: CorridorWellsSpec,
+  wells: readonly CorridorWellsSpec[] = [],
 ): InteriorLayout {
   const footprint = building.footprint;
   if (!footprint) throw new Error(`${building.id} has no footprint`);
@@ -1002,19 +1002,20 @@ export function generateInterior(
     }
 
     // A wide corridor is open along its middle to the one below.
-    if (wells?.floor === slab.floorId) {
+    for (const spec of wells) {
+      if (spec.floor !== slab.floorId) continue;
       const below = stack[index - 1];
-      if (!below || !doubleLoaded || corridorWidth < wells.width + 2.4)
+      if (!below || !doubleLoaded || corridorWidth < spec.width + 2.4)
         throw new Error(
           `${building.id}: the openings of floor ${slab.floorId} need a wide corridor with a floor below it`,
         );
       const made = corridorWells(
-        wells,
+        spec,
         (interior.v0 + interior.v1) / 2,
         below.base,
         y0,
       );
-      middle = made.flights;
+      if (made.flights.length) middle = [...(middle ?? []), ...made.flights];
       for (const o of made.openings) {
         voids.push({ floorId: slab.floorId, rect: o.rect });
         slabs.push(...cornerFloor(o.rect, slab.base));

@@ -62,11 +62,13 @@ export const spaceSchema = z.strictObject({
    */
   seating: z
     .enum([
-      'benches',
+      'seminar_desks',
       'wooden_chairs',
       'long_desks',
       'machines',
       'round_tables',
+      'water_benches',
+      'long_tables',
     ])
     .optional(),
   /** What the real sign at the door says, where that is not the code. */

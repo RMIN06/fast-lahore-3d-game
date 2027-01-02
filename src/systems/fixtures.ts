@@ -128,6 +128,9 @@ export const FURNITURE = [
   'plant_palm_drum',
   'plant_pothos_drum',
   'plant_palm_box',
+  'plant_bamboo_box',
+  'plant_monstera_box',
+  'cupboard_red',
   'basin',
   'mirror',
   'cubicle',
@@ -569,14 +572,7 @@ function machineLab(ctx: Ctx) {
   const wall = depth - WALL_FACE,
     side = width / 4 + 2;
   let n = 0;
-  for (const d of [3.2, 5.6])
-    for (const w of [-3.35, -1.65, 1.65, 3.35]) {
-      for (const s of [-0.37, 0.37])
-        place(ctx, 'seat', d, w + s, 'front', n++, [
-          ['stool_lab', 0, 0, 0.5, 0.03],
-        ]);
-      put(ctx, 'table_lab', d + 0.62, w, 'front');
-    }
+  for (const w of [-3.35, -1.65, 1.65, 3.35]) n = labTable(ctx, 3.6, w, n);
   put(ctx, 'whiteboard', wall, 0, 'back');
   place(ctx, 'lectern', depth - 1.5, 2.4, 'back', 0, [['rostrum']]);
   for (const s of [-1, 1])
@@ -584,7 +580,50 @@ function machineLab(ctx: Ctx) {
       if (w + 1.5 < width / 2) put(ctx, 'bench_lab', wall, s * w, 'front');
   put(ctx, 'press_lab', depth / 2 - 0.4, side, 'front');
   put(ctx, 'shaker_lab', depth / 2 + 0.6, -side + 0.6, 'front');
-  put(ctx, 'flume_lab', depth / 2 - 1, -width / 2 + WALL_FACE, 'left');
+  put(ctx, 'bench_lab', depth / 2 - 1, -width / 2 + WALL_FACE, 'left');
+  backWall(ctx, false);
+}
+
+/** A lab table with two stools before it; returns the number of the next seat. */
+function labTable(ctx: Ctx, d: number, w: number, n: number): number {
+  for (const s of [-0.37, 0.37])
+    place(ctx, 'seat', d, w + s, 'front', n++, [
+      ['stool_lab', 0, 0, 0.5, 0.03],
+    ]);
+  put(ctx, 'table_lab', d + 0.62, w, 'front');
+  return n;
+}
+
+/** Fluid mechanics lab: the water bench and a work bench along the far wall, the desks of the staff near the door. */
+function waterLab(ctx: Ctx) {
+  const { depth, width } = roomAxes(ctx.room);
+  const wall = depth - WALL_FACE,
+    edge = width / 2;
+  put(ctx, 'flume_lab', wall, -edge + 1.9, 'front');
+  put(ctx, 'bench_lab', wall, edge - 1.75, 'front');
+  let n = labTable(ctx, depth - 4.2, -edge + 1.5, 0);
+  n = labTable(ctx, depth - 3.3, edge - 1.5, n);
+  for (const [i, d] of [1.5, 3].entries()) {
+    put(ctx, 'desk_office', d, edge - 1.3, 'back');
+    place(ctx, 'seat', d + 0.75, edge - 1.3, 'back', n + i, [['chair_office']]);
+  }
+  put(ctx, 'whiteboard', depth / 2, -edge + WALL_FACE, 'right');
+  place(ctx, 'lectern', 1.9, -edge + 0.9, 'right', 0, [['rostrum']]);
+  backWall(ctx, false);
+}
+
+/** Lab with three long tables in a row, stools before them and a red cupboard behind. */
+function longTableLab(ctx: Ctx) {
+  const { depth, width } = roomAxes(ctx.room);
+  const edge = width / 2;
+  let n = 0;
+  for (const w of [-1.53, 0, 1.53]) n = labTable(ctx, depth - 3, w, n);
+  put(ctx, 'table_lab', depth - 0.9, -edge + 1, 'front');
+  put(ctx, 'cupboard_red', depth - WALL_FACE, -0.6, 'front');
+  put(ctx, 'whiteboard', depth / 2, -edge + WALL_FACE, 'right');
+  put(ctx, 'cabinet_file', depth / 2 - 0.6, edge - 0.45, 'right');
+  put(ctx, 'cabinet_file', depth / 2 - 0.1, edge - 0.45, 'right');
+  place(ctx, 'lectern', 2.2, -edge + 0.9, 'right', 0, [['rostrum']]);
   backWall(ctx, false);
 }
 
@@ -625,6 +664,8 @@ function roundTableLab(ctx: Ctx) {
 
 function lab(ctx: Ctx) {
   if (ctx.room.seating === 'machines') return machineLab(ctx);
+  if (ctx.room.seating === 'water_benches') return waterLab(ctx);
+  if (ctx.room.seating === 'long_tables') return longTableLab(ctx);
   if (ctx.room.seating === 'round_tables') return roundTableLab(ctx);
   if (ctx.room.capacity) return fullLab(ctx, ctx.room.capacity);
   const { depth, width } = roomAxes(ctx.room);
@@ -668,32 +709,30 @@ function lab(ctx: Ctx) {
   if (!shallow) put(ctx, 'cabinet_file', 0.42, width / 2 - 0.45, 'front');
 }
 
-/** Rows of long wooden benches with a middle aisle, three people to a bench. */
-function benchRows(ctx: Ctx) {
+/** Rows of padded folding seats behind long closed desks, with a middle aisle; two people to a desk. */
+function deskRows(ctx: Ctx) {
   const { depth, width } = roomAxes(ctx.room);
-  const benches = seatColumns(width, 1.62, 99, { aisle: 1.3, side: 0.3 });
+  const desks = seatColumns(width, 1.2, 99, { aisle: 1.3, side: 0.3 });
   let left = ctx.room.capacity ?? Infinity,
     n = 0;
   // Filled from the front, but counted from the back row on like the theatre seats.
   const rows: { d: number; seats: number[] }[] = [];
-  for (const d of seatRows(depth, 0.98, 1.65, 3.1, 14).reverse()) {
+  for (const d of seatRows(depth, 1.04, 0.75, 2.85, 14).reverse()) {
     if (left <= 0) break;
     // The last row fills up from the aisle.
-    const seats = benches
-      .flatMap((w) => [-0.53, 0, 0.53].map((s) => w + s))
+    const seats = [...desks]
       .sort((a, b) => Math.abs(a) - Math.abs(b) || a - b)
+      .flatMap((w) => [w - 0.3, w + 0.3])
       .slice(0, left);
     left -= seats.length;
     rows.unshift({ d, seats: seats.sort((a, b) => a - b) });
   }
   for (const { d, seats } of rows) {
-    for (const w of seats) place(ctx, 'seat', d, w, 'front', n++, []);
-    for (const w of benches) {
-      if (!seats.some((s) => Math.abs(s - w) < 0.6)) continue;
-      put(ctx, 'bench_wood', d, w, 'front');
-      const item = ctx.items.at(-1);
-      if (item) item.row = true;
-    }
+    for (const w of seats)
+      place(ctx, 'seat', d, w, 'front', n++, [['aud_seat']], {}, '#27304a');
+    for (const w of desks)
+      if (seats.some((s) => Math.abs(s - w) < 0.4))
+        put(ctx, 'desk_closed', d + 0.55, w, 'front');
   }
 }
 
@@ -745,15 +784,18 @@ function theatreSeats(ctx: Ctx) {
 
 function hallSeats(ctx: Ctx) {
   const { depth, width } = roomAxes(ctx.room);
-  if (ctx.room.seating === 'benches') benchRows(ctx);
+  if (ctx.room.seating === 'seminar_desks') deskRows(ctx);
   else if (ctx.room.seating === 'wooden_chairs') chairRows(ctx);
   else theatreSeats(ctx);
-  const tables = Math.max(1, Math.floor((width - 3.6) / 2.1));
+  // The long desks leave less room: two tables, closer to the board.
+  const close = ctx.room.seating === 'seminar_desks',
+    at = close ? 1.58 : 1.75,
+    tables = close ? 2 : Math.max(1, Math.floor((width - 3.6) / 2.1));
   for (const i of range(tables)) {
     const w = (i - (tables - 1) / 2) * 2.1 - 0.3;
-    put(ctx, 'table_stage', depth - 1.75, w, 'back');
+    put(ctx, 'table_stage', depth - at, w, 'back');
     for (const s of [-0.46, 0.46])
-      put(ctx, 'chair_swivel', depth - 0.84, w + s, 'back', {
+      put(ctx, 'chair_swivel', depth - at + 0.91, w + s, 'back', {
         turn: 0.35,
         slide: 0.03,
       });
@@ -1943,13 +1985,15 @@ function passages(
     const corridor =
       alongU &&
       floor.corridors?.find((r) => near(line, r.v0) || near(line, r.v1));
-    const row = ROOM_STYLES.lockers[layout.buildingId];
     const behind =
-      row?.floor === floor.floorId &&
       corridor &&
-      near(line, corridor[row.side]) &&
-      row.at[0] < hi &&
-      row.at[0] + row.at[1] > lo;
+      ROOM_STYLES.lockers[layout.buildingId]?.some(
+        (row) =>
+          row.floor === floor.floorId &&
+          near(line, corridor[row.side]) &&
+          row.at[0] < hi &&
+          row.at[0] + row.at[1] > lo,
+      );
     if (corridor && !behind && hi - lo > 2.6) {
       const n = near(line, corridor.v0) ? 1 : -1;
       const c = (lo + hi) / 2;
@@ -2059,7 +2103,7 @@ function halls(
         yaw +
         (p.loose
           ? loose(0.08)
-          : p.model.startsWith('plant')
+          : p.model.startsWith('plant') && !p.model.endsWith('_box')
             ? random() * 6
             : 0),
       ...(tint ? { tint } : {}),
