@@ -394,7 +394,9 @@ export class PlayerController {
     // Upward speed from a jump must survive the first airborne step, during
     // which Rapier may still report the capsule as grounded.
     this.sinceJump = input.jump ? 0 : this.sinceJump + dt;
-    this.sinceGround = this.grounded ? 0 : this.sinceGround + dt;
+    // A rail brushed on the way up is no ground to jump from.
+    this.sinceGround =
+      this.grounded && this.verticalSpeed <= 0 ? 0 : this.sinceGround + dt;
     if (
       this.sinceJump < JUMP_EARLY &&
       this.sinceGround < JUMP_LATE &&

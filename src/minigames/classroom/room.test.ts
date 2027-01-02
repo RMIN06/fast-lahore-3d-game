@@ -40,8 +40,9 @@ describe.each(rooms)('%s', (id) => {
     const { left, right } = neighbours(room, seat);
     expect(left ?? right).toBeDefined();
     const others = fillSeats(room, seat, 14, id);
-    expect(others.length).toBe(14);
-    expect(new Set(others.map((s) => s.id)).size).toBe(14);
+    // In the smallest rooms (16 seats) five places would hide the board.
+    expect(others.length).toBe(Math.min(14, room.seats.length - 5));
+    expect(new Set(others.map((s) => s.id)).size).toBe(others.length);
     expect(others).not.toContain(seat);
     // Nobody sits in the line from the eyes to the middle of the board.
     const x = (room.board.x0 + room.board.x1) / 2;

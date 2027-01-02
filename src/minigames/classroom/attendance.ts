@@ -728,7 +728,10 @@ export class AttendanceRush implements Session {
       -(this.goalAt.x - this.feet.x),
       -(this.goalAt.z - this.feet.z),
     );
-    const by = clamp(wrap(want - yaw) * 7, -3.6, 3.6) * dt;
+    // Faster where the way turns right back, as at the foot of a curved stair: else one runs in circles.
+    const off = wrap(want - yaw),
+      most = 3.6 + Math.max(0, Math.abs(off) - 1) * 4;
+    const by = clamp(off * 7, -most, most) * dt;
     if (Math.abs(by) < 1e-5) return;
     player.setYaw(yaw + by);
     this.yawSeen = player.yaw();

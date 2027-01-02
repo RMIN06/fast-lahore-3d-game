@@ -457,12 +457,12 @@
       "area": "Seminar Hall",
       "at": {
         "item": "C-2-SEMINARHALL",
-        "model": "bench_wood",
+        "model": "aud_seat",
         "n": 0,
         "up": 0.5
       },
       "cover": "books",
-      "easy": "The Seminar Hall is on the second floor of Block {C}. Look on the last bench of the last row."
+      "easy": "The Seminar Hall is on the second floor of Block {C}. Look on a seat of the last row."
     },
     {
       "id": "open-seating",
@@ -746,7 +746,7 @@
         "item": "B/B1",
         "model": "plant_palm_drum",
         "n": 0,
-        "out": 0.75,
+        "out": -0.75,
         "up": 0.0
       },
       "cover": "dust",
