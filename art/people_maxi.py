@@ -181,7 +181,11 @@ for level, ob in enumerate(lods):
     print("RESULT level", level, "seam", n, "triangles", counts[-1], "lowest", round(min(v.co.z for v in me.vertices), 3))
 
 rig.name = rig.data.name = ID
-bpy.ops.export_scene.gltf(filepath=str(OUT / f"{ID}.glb"), export_format="GLB", export_animations=False, export_image_format="WEBP", export_image_quality=88, export_skins=True,
+# The folds need half as many pixels as the colours: both outfits together stay within the size of the game.
+for im in bpy.data.images:
+    if im.name.startswith("normal_map") and im.size[0]:
+        im.scale(im.size[0] // 2, im.size[1] // 2)
+bpy.ops.export_scene.gltf(filepath=str(OUT / f"{ID}.glb"), export_format="GLB", export_animations=False, export_image_format="WEBP", export_image_quality=84, export_skins=True,
                           export_extras=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7,
                           export_draco_generic_quantization=10, export_draco_color_quantization=8, export_def_bones=False)
 size = (OUT / f"{ID}.glb").stat().st_size
