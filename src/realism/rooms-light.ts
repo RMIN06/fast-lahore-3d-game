@@ -86,7 +86,7 @@ export function roomLight(cells: readonly Cell[]): RoomLight {
       lampSum(light, box.u0 + W * fu, first.y0, box.v0 + D * fv, 0, 1, 0) / 5;
   if (mean > 0) {
     light.power = (s.level * 0.72) / mean;
-    light.lampBounce = s.level * 0.36;
+    light.lampBounce = s.level * 0.42;
   } else light.lampBounce = s.level * 0.8; // no lamp fits: light from next door
 
   const windows: number[] = [];
@@ -187,7 +187,7 @@ export function roomLevels(
   look: SkyLook = skyAt(minutes),
 ): Levels {
   const steady = 0.95 / look.exposure;
-  const lamps = 0.72 + 0.28 * (1 - look.day);
+  const lamps = 0.94 + 0.06 * (1 - look.day);
   const sky = look.middle.map((c, i) => c * 0.55 + look.light[i]! * 0.45);
   const lift =
     (Math.min(1.15, 0.92 / Math.max(...sky)) * look.day + 0.02) * steady;

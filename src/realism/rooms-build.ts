@@ -2069,7 +2069,7 @@ function linksOf(b: Builder): void {
         h - t / 2 - 0.02,
         PORTAL_TOP,
         -0.06,
-        -0.02,
+        0.1,
         BLACK,
         light,
       );
@@ -2081,7 +2081,7 @@ function linksOf(b: Builder): void {
         place,
         light,
         0,
-        -0.015,
+        0.105,
       );
     }
     // A low step at both ends: stone, with a dark edge.

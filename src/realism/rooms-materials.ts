@@ -368,7 +368,7 @@ void main() {
       seen = mix(uWallLow[wall].rgb, uWallUp[wall].rgb, smoothstep(uWallLow[wall].w - b, uWallLow[wall].w + b, y)) * dim * 1.25;
       if (hasSide(mask, side)) seen = mix(seen, (uHorizon * 0.7 + 0.3) * uDay * 1.5, windowMask(s, L, y, win, side + 1 == front ? clear : 0.0, b, 1.0));
     }
-    float fres = 0.035 + 0.75 * grazing(clamp(-v.y, 0.0, 1.0));
+    float fres = 0.1 + 0.9 * grazing(clamp(-v.y, 0.0, 1.0));
     outc = mix(outc, seen, fres * gloss * (uType == 0 ? 1.0 : 0.8) * mix(1.0, shade, 0.5));
   }
   gl_FragColor = vec4(outc, 1.0);
