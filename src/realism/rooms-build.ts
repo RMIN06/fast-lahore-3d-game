@@ -2503,7 +2503,10 @@ const AROUND = [
   [0, 0, -1],
 ] as const;
 function railingsOf(b: Builder): void {
-  const hall = b.cells.find((c) => c.kind === 'hall');
+  // A floor above a two-storey hall has none of its own, but may have a bay with an opening.
+  const hall =
+    b.cells.find((c) => c.kind === 'hall') ??
+    b.cells.find((c) => c.floorHoles.length);
   if (!hall) return;
   const light = b.lights.get(hall)!;
   const { shaft } = b.layout,
@@ -2536,7 +2539,9 @@ function railingsOf(b: Builder): void {
 /** Frosted skylights over the openings in this floor, as bright as the day; false where a block has none. */
 function skylightsOf(b: Builder): boolean {
   const look = ROOM_STYLES.skylights[b.layout.buildingId],
-    hall = b.cells.find((c) => c.kind === 'hall');
+    hall =
+      b.cells.find((c) => c.kind === 'hall') ??
+      b.cells.find((c) => c.floorHoles.length);
   if (!look || !hall || look.floor !== b.floor.floorId) return false;
   const m = b.mesh('core', 'trim'),
     pane = b.mesh('core', 'pane'),

@@ -56,6 +56,8 @@ export const spaceSchema = z.strictObject({
   depth: positive.optional(),
   /** A bay without a front wall and without a door, open to its corridor. */
   openFront: z.literal(true).optional(),
+  /** Only an open bay: width of a railed eight-sided opening in its middle, down to the floor below (m). */
+  well: positive.optional(),
   /**
    * What people sit on in a hall, if not on theatre seats. `long_desks` is for classrooms:
    * rows of padded seats behind closed desks, and the boards on the wall with the door.

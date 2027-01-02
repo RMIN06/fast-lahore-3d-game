@@ -1285,6 +1285,49 @@ export function generateInterior(
           const room = rooms.at(-1)!;
           room.open = room.doorless = true;
         }
+        if (space.well) {
+          const cu = (a + b) / 2,
+            cv = (rect.v0 + rect.v1) / 2,
+            half = space.well / 2,
+            opening: Opening = {
+              u0: cu - half,
+              u1: cu + half,
+              v0: cv - half,
+              v1: cv + half,
+              corner: space.well * (1 - Math.SQRT1_2),
+            };
+          if (isLowest || !space.openFront || half + 0.8 > (b - a) / 2)
+            throw new Error(
+              `${building.id}: ${space.id} has no room for its opening`,
+            );
+          voids.push({ floorId: slab.floorId, rect: opening });
+          // Who is sent here stands at the rail, not in the opening.
+          const [x, z] = toWorld(frame, cu, corridorEdge - facing * 0.45);
+          rooms.at(-1)!.anchor = [x, slab.base, z];
+          const line = outlineOf(opening);
+          line.forEach((p, k) =>
+            walls.push(
+              wallSeg(
+                p,
+                line[(k + 1) % line.length]!,
+                y0,
+                y0 + RAIL_HEIGHT,
+                0.12,
+              ),
+            ),
+          );
+          slabs.push(
+            ...slabs.splice(0).flatMap((s) =>
+              s.top === slab.base
+                ? subtractAll(s.rect, [opening]).map((r) => ({
+                    ...s,
+                    rect: r,
+                  }))
+                : [s],
+            ),
+            ...cornerFloor(opening, slab.base),
+          );
+        }
       });
       walls.push(...wallAlongU(corridorEdge, rect.u0, rect.u1, y0, y1, doors));
       // Close the ends against the hall and the outside wall.

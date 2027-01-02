@@ -156,13 +156,13 @@ prof = [(0.36, PO["floor"]), (0.36, -0.3), (0.3, -0.27), (0.2, -0.22), (0.15, -0
 prof += bowl(0.33, 0.47, 0.13, 0.17) + [(0.09, 0.3), (0.12, 0.36), (0.075, 0.44)]
 prof += bowl(0.67, 0.335, 0.09, 0.13) + [(0.065, 0.66), (0.085, 0.71), (0.055, 0.78)]
 prof += bowl(0.98, 0.2, 0.065, 0.1) + [(0.045, 0.98), (0.07, 1.04), (0.085, 1.1), (0.06, 1.16), (0.03, 1.2), (0.045, 1.24), (0.02, 1.29), (0, 1.32)]
-lathe("stone_dark", prof, 22, centre)
+lathe("dome", prof, 22, centre)
 for z, r in ((0.315, 0.43), (0.655, 0.3), (0.965, 0.175)):  # water standing in the bowls
     S.shape("glass", [(r * math.cos(math.tau * i / 16), r * math.sin(math.tau * i / 16)) for i in range(16)], z)
 for z, r, n in ((0.24, 0.43, 14), (0.6, 0.31, 12)):  # gadroons under the rims
     for i in range(n):
         t = math.tau * i / n
-        pipe("stone_dark", [((r * k) * math.cos(t), (r * k) * math.sin(t), z + dz) for k, dz in ((0.62, -0.055), (0.88, -0.005), (1.03, 0.05))], [0.03, 0.038, 0.02], 4, centre)
+        pipe("dome", [((r * k) * math.cos(t), (r * k) * math.sin(t), z + dz) for k, dz in ((0.62, -0.055), (0.88, -0.005), (1.03, 0.05))], [0.03, 0.038, 0.02], 4, centre)
 
 # ---------------------------------------------------------------- furniture
 for a, b in D["lamps"]:

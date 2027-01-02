@@ -1,5 +1,5 @@
 import type { Flight, GrandStair } from '../systems/grand-stair';
-import { hasDoorLeaf } from '../systems/interior';
+import { hasDoorLeaf, inRect } from '../systems/interior';
 import type {
   FloorLayout,
   InteriorLayout,
@@ -522,9 +522,9 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
         {},
       );
   }
-  // Openings in the middle of a wide corridor.
+  // Openings in the middle of a wide corridor or of an open bay.
   for (const c of cells)
-    if (c.kind === 'corridor') {
+    if (c.kind === 'corridor' || (c.room?.open && floor.corridors)) {
       c.floorHoles.push(...openingsIn(layout, floor, c.rect));
       if (above) c.ceilingHoles.push(...openingsIn(layout, above, c.rect));
     }
@@ -689,10 +689,17 @@ export function freeSpans(
 
 /** Low rails (balustrades) of one floor, from the collision walls. */
 export const railsOf = (layout: InteriorLayout, floor: FloorLayout) =>
-  // The rails of a hall stair and its gallery are drawn with the hall.
-  layout.grand && floor !== layout.floors[0]
-    ? []
-    : layout.walls.filter((w) => near(w.y0, floor.base) && w.y1 - w.y0 < 1.5);
+  layout.walls.filter(
+    (w) =>
+      near(w.y0, floor.base) &&
+      w.y1 - w.y0 < 1.5 &&
+      // The rails of a hall stair and its gallery are drawn with the hall.
+      !(
+        layout.grand &&
+        floor !== layout.floors[0] &&
+        inRect(layout.hall, (w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2, 0.1)
+      ),
+  );
 
 export const clipTo = (r: Rect, to: Rect): Rect => ({
   u0: Math.max(r.u0, to.u0),

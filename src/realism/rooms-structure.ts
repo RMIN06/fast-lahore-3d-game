@@ -526,8 +526,9 @@ function inlayOf(b: Builder, r: Rect, light: RoomLight): void {
 
 /** Round an eight-sided opening: black lines straight away from its rail, one line round them, and a chequered field at each corner. */
 export function raysOf(b: Builder): void {
+  const hall = b.cells.find((c) => c.kind === 'hall');
+  if (!hall) return;
   const m = b.mesh('core', 'inlay'),
-    hall = b.cells.find((c) => c.kind === 'hall')!,
     light = b.lights.get(hall)!,
     y = b.floor.base + 0.0015,
     wide = 1.25,

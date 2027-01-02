@@ -56,6 +56,12 @@
       "floor": "2",
       "inset": 0.5,
       "bars": 0.9
+    },
+    "A": {
+      "note": "Bright round of glass over the small lobby of the block signed Block B, after the walking tour of 1 January 2027.",
+      "floor": "1",
+      "inset": 0.3,
+      "bars": 0.9
     }
   },
   "receptions": {
@@ -1156,6 +1162,20 @@
       "vestibule": {
         "wall": "cream_hall",
         "floor": "marble_plain"
+      },
+      "A-1-LOBBY": {
+        "floor": "marble_plain",
+        "wall": "white_dark",
+        "ceiling": "gypsum",
+        "light": "corridor_bright",
+        "window": "none"
+      },
+      "A-G-LOBBY": {
+        "floor": "marble_plain",
+        "wall": "white_dark",
+        "ceiling": "gypsum",
+        "light": "corridor_bright",
+        "window": "none"
       }
     },
     "B": {

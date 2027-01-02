@@ -517,7 +517,7 @@ export function facadeMaterial(
       const m = new THREE.MeshStandardMaterial({
         name,
         roughness: 0.86,
-        color: 0xf9eedd, // warm cream, as in the photos
+        color: 0xf9f4ea,
         vertexColors: true,
       });
       patch(m, 'wall-f', (s) => {
@@ -542,6 +542,8 @@ export function facadeMaterial(
             `#include <color_fragment>
             if (vColor.g > vColor.r * 2.0 && vColor.b < vColor.g * 1.2) diffuseColor.rgb = keyBand(diffuseColor.rgb, vMetre);
             else {
+              // The pale walls are nearly white, as on the walking tour; darker paint keeps its colour.
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.985, 0.955) * max(diffuseColor.r, diffuseColor.g), 0.75 * smoothstep(0.35, 0.6, vColor.r));
               // Sponged plaster, rain streaks below the ledges and dust near the ground.
               float wAlong = vW.x + vW.z, wFar = smoothstep(9.0, 28.0, length(vW - cameraPosition));
               float wGrain = mix(nValue(vMetre * 31.0) * 0.6 + nValue(vMetre * 73.0) * 0.4, 0.5, wFar);

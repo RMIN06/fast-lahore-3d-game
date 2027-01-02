@@ -197,7 +197,8 @@ describe('generated interiors (all blocks)', () => {
     const door = doors.find((d) => d.id === 'right-side')!.vestibule;
     const first = (facing: number) =>
       rooms
-        .filter((r) => r.doorFacing.v === facing)
+        // The open lobby at the end has no door.
+        .filter((r) => r.doorFacing.v === facing && !r.doorless)
         .sort((a, b) => door.u0 - a.door.u - (door.u0 - b.door.u))[0]!;
     // Walking in along -u, the side with the higher v is on the left.
     expect(first(-1).code).toBe('LAB-05');

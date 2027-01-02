@@ -1477,6 +1477,8 @@ function prayerCorner(ctx: Ctx, depth: number, edge: number) {
 
 function openSeating(ctx: Ctx) {
   const { depth, width } = roomAxes(ctx.room);
+  // A small lobby is only walked through.
+  if (width < 7) return;
   const label = { label: `Bench (${ctx.room.name})` };
   let n = 0;
   // Facing pairs of benches with a planter at each end, both sides of the way through.

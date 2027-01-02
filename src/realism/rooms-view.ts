@@ -103,7 +103,17 @@ export function shownFloors(
   out.set(floor.floorId, { core: true, rooms: true, upper: true, link: true });
   const [u, v] = toLocal(layout.frame, [eye.x, eye.z]);
   const room = floor.rooms.find(
-    (r) => (floor.corridors || r.closed) && !r.corner && inRect(r.rect, u, v),
+    (r) =>
+      (floor.corridors || r.closed) &&
+      !r.corner &&
+      inRect(r.rect, u, v) &&
+      // An open bay with an opening in it looks up or down like the corridor.
+      !(
+        r.open &&
+        layout.voids.some(({ rect: o }) =>
+          inRect(r.rect, (o.u0 + o.u1) / 2, (o.v0 + o.v1) / 2),
+        )
+      ),
   );
   // Deep in a passage the stairs are out of sight.
   const passing = layout.links.some(
