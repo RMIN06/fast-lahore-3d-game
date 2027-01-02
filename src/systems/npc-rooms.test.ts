@@ -33,7 +33,10 @@ test('every classroom and lab has chairs, a lectern, and a board one can write o
     )) {
       if (kind !== 'classroom' && kind !== 'lab') continue;
       const room = rooms.get(spaceId)!;
-      expect(room.seats.length, spaceId).toBeGreaterThanOrEqual(8);
+      // The labs with long tables and with the flume have six, as on the photos.
+      expect(room.seats.length, spaceId).toBeGreaterThanOrEqual(
+        /^B-B1-(ENG|FLUID)LAB$/.test(spaceId) ? 6 : 8,
+      );
       expect(room.board.length, spaceId).toBe(2);
       // People stand inside, the writer close to the board and with the back to the class.
       for (const { position: p } of [room.lectern!, room.front!, ...room.board])

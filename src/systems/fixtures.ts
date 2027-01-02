@@ -1418,7 +1418,8 @@ function lounge(ctx: Ctx) {
     gamesTable(ctx, 1.5, 3.4, 2);
     gamesTable(ctx, 1.5, -3.4, 4);
   } else {
-    // Two facing pairs of sofas, game tables at the far end.
+    // Two facing pairs of sofas, game tables at the far end with room to stand behind a stool.
+    const near = depth < 9 ? 2.6 : 3;
     const games = Math.max(depth - 2.2, Math.min(7.15, depth - 1.3));
     range(4).forEach((c) => {
       const w = (c < 2 ? -1 : 1) * Math.min(3.9, width / 4 + 0.5),
@@ -1426,14 +1427,15 @@ function lounge(ctx: Ctx) {
       place(
         ctx,
         'bench',
-        far ? 5.6 : 3,
+        far ? near + 2.6 : near,
         w,
         far ? 'back' : 'front',
         c,
         [['sofa_cream']],
         label,
       );
-      if (!far) put(ctx, 'table_coffee', 4.3, w, 'front', { turn: 0.05 });
+      if (!far)
+        put(ctx, 'table_coffee', near + 1.3, w, 'front', { turn: 0.05 });
     });
     gamesTable(ctx, games, -(edge - 2), 4);
     gamesTable(ctx, games, 0, 2);

@@ -231,3 +231,10 @@ Items 1, 2 and 28–30 are now answered by imagery: orientation is a 180° rotat
 98. **Labs of the block signed A.** All civil engineering machines stand in the one room "Civil Labs"; the lab with round tables is Eng Lab 2, found by following the walk in the video. Which machine is in which lab?
 99. **OBE Office and signs in D.** The sign is in the lower corridor; the size of the room is a guess. The sign "Electrical Engineering Department" points towards C: where is the department?
 100. **Photos without a sure place,** so nothing was built after them: Classroom 04, Entrance Lobby 03 and 04, the first and second floor of the block signed A, the library upstairs, the classrooms and the 2nd floor of D, the classrooms of C, the corridors on the 3rd floor of F, the lower part of the parking, the Medical Centre and the Student Centre.
+
+## Second round of the interiors — 2027-01-02
+
+101. **Seminar hall in C.** Dark blue carpet, rows and windows follow the photo. The number of desks in a row, the exact size of the room and the form of the windows (narrow pointed arches in the photo, round ones in the game) are guesses (placeholder).
+102. **Small lobby with the eight-sided opening** in the block signed B. That it exists is seen in the video; its exact place along the corridor is a guess (placeholder).
+103. **Technical Office and the names of some labs.** The signs are in the video, which door belongs to which sign is not always clear (placeholder).
+104. **Landings of the stairs in F.** The video shows grey and beige chequered tiles; the game has the tiles of the corridor there.

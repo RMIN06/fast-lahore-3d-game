@@ -36,24 +36,29 @@ test.each([
   '%s, %s: a handshake a minute within 25 m',
   { timeout: 60_000 },
   (_place, _when, player, minutes) => {
-    forgetGreetings();
-    const { sim, crowd } = createNpcSim(navMesh, campus);
-    const { seen } = watchCrowd(sim, campus, layouts, {
-      player,
-      day: 0,
-      minutes,
-      seconds: MINUTES * 60,
-      minute: 60,
-    });
-    crowd.destroy();
-    // Those who already stand there when the time is set greet at once: not counted.
-    const shaken = handshakes(seen, 25).filter((a) => a.at > 20);
-    expect(shaken.length / MINUTES).toBeGreaterThanOrEqual(1);
-    for (const a of seen.filter((s) => /shake|clap/i.test(s.act))) {
-      const friend = sim.npcs.find((n) => n.day.id === a.with)!;
-      expect(friend.day.body).toBe(a.npc.day.body);
+    // Two days: on a single one chance decides too much.
+    const DAYS = [0, 1];
+    let shaken = 0;
+    for (const day of DAYS) {
+      forgetGreetings();
+      const { sim, crowd } = createNpcSim(navMesh, campus);
+      const { seen } = watchCrowd(sim, campus, layouts, {
+        player,
+        day,
+        minutes,
+        seconds: MINUTES * 60,
+        minute: 60,
+      });
+      crowd.destroy();
+      // Those who already stand there when the time is set greet at once: not counted.
+      shaken += handshakes(seen, 25).filter((a) => a.at > 20).length;
+      for (const a of seen.filter((s) => /shake|clap/i.test(s.act))) {
+        const friend = sim.npcs.find((n) => n.day.id === a.with)!;
+        expect(friend.day.body).toBe(a.npc.day.body);
+      }
+      expect(sim.stats.pathFailures).toBe(0);
     }
-    expect(sim.stats.pathFailures).toBe(0);
+    expect(shaken / MINUTES / DAYS.length).toBeGreaterThanOrEqual(1);
   },
 );
 

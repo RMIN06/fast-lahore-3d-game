@@ -155,6 +155,16 @@ function explore(
       if (gap(c, x, z) < BODY) open[i] = 0;
     });
   }
+  // Stairs in the middle of a wide corridor go up from this floor: nobody walks through them or their posts.
+  for (const f of layout.middle ?? [])
+    if (Math.abs(f.y0 - floor.base) < 0.05)
+      cells(
+        Math.min(f.from[0], f.to[0]) - 0.25 - BODY,
+        Math.max(f.from[0], f.to[0]) + 0.25 + BODY,
+        f.from[1] - f.width / 2 - 0.12 - BODY,
+        f.from[1] + f.width / 2 + 0.12 + BODY,
+        (i) => (open[i] = 0),
+      );
   const from = new Int32Array(columns * rows).fill(-1);
   const at = (i: number) =>
     toWorld(
@@ -310,7 +320,10 @@ describe('furniture boxes', () => {
   });
 
   test('chairs, stools, bins and plants stay without a box', () => {
-    for (const model of Object.keys(SOLID))
+    // The long wooden boxes with plants are walls one walks round.
+    for (const model of Object.keys(SOLID).filter(
+      (m) => !/^plant_.*_box$/.test(m),
+    ))
       expect(model).not.toMatch(/chair|stool|bin_|plant/);
   });
 });

@@ -842,7 +842,7 @@
     "cafe_rows": {
       "pitch": [2.4, 3.6],
       "half": [0.3, 0.3],
-      "offset": [0.3, 0],
+      "offset": [0.3, 0.3],
       "level": 0.84,
       "tint": "#fdfcf8"
     },
