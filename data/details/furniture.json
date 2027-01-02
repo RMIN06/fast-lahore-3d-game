@@ -167,7 +167,7 @@
     "aud_seat": ["#b9a48c", "#2c5f86"],
     "seat_class": ["#5c0f22"],
     "platform_class": ["#27304f"],
-    "chair_cafe": ["#c0202c", "#e9e7df", "#223f78", "#8fb04a", "#e9e7df"],
+    "chair_cafe": ["#c0202c", "#e9e7df", "#223f78", "#b4c49c", "#b4c49c"],
     "sofa_two": ["#0e3f3a", "#0d3b36"],
     "sofa_one": ["#0e3f3a"],
     "sofa_cream": ["#8a3f35", "#8d6f52"],

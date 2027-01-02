@@ -166,9 +166,16 @@ const structure = z.strictObject({
   hallLight: z.string().optional(),
   /** Beams under the ceiling of the hall along the column lines: width and drop. */
   beam: pair,
-  /** Floor areas with a finish of their own, mirrored to all four corners: along u, along v. */
+  /** Floor areas with a finish of their own, along u and along v; mirrored to all four corners unless `once`. */
   zones: z
-    .array(z.strictObject({ u: pair, v: pair, floor: z.string() }))
+    .array(
+      z.strictObject({
+        u: pair,
+        v: pair,
+        floor: z.string(),
+        once: z.literal(true).optional(),
+      }),
+    )
     .default([]),
   /**
    * Thin menu board hanging over the counter and a row of round ceiling lamps: distance of

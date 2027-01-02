@@ -34,7 +34,14 @@
       "beam": [0.5, 0.34],
       "light": "cafe_rows",
       "hallLight": "hall_dots",
-      "zones": [],
+      "zones": [
+        {
+          "u": [1.4, 1.65],
+          "v": [-19.9, 19.9],
+          "floor": "band_black",
+          "once": true
+        }
+      ],
       "menu": {
         "out": 0.85,
         "height": 2.35,
@@ -519,8 +526,8 @@
     "cafe_pale": {
       "type": "tile",
       "size": 0.8,
-      "color": "#d9d2c2",
-      "joint": "#aaa294",
+      "color": "#e7e3da",
+      "joint": "#bcb6a9",
       "gloss": 1
     },
     "washroom_pale": {
@@ -636,6 +643,13 @@
       "color": "#262b3a",
       "joint": "#262b3a",
       "gloss": 0
+    },
+    "band_black": {
+      "type": "tile",
+      "size": 0.6,
+      "color": "#1d1c1b",
+      "joint": "#2b2a29",
+      "gloss": 1
     }
   },
   "walls": {
@@ -725,8 +739,8 @@
     },
     "cream_even": {
       "type": "paint",
-      "upper": "#e6dfcd",
-      "lower": "#e6dfcd",
+      "upper": "#f0e7cf",
+      "lower": "#f0e7cf",
       "dado": 1.05,
       "skirting": "#cfc6b2"
     },
@@ -827,9 +841,9 @@
     },
     "cafe_rows": {
       "pitch": [2.4, 3.6],
-      "half": [0.3, 0.6],
+      "half": [0.3, 0.3],
       "offset": [0.3, 0],
-      "level": 0.72,
+      "level": 0.84,
       "tint": "#fdfcf8"
     },
     "hall_dots": {

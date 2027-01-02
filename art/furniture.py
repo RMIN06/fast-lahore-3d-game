@@ -877,7 +877,13 @@ def counter_food():
     """3.6 m of the long food counter in the cafe of block F, after the owner's photo: steel body, pans of
     food behind slanted glass, a wide glass shelf where plates wait, three tray rails; customers at +Y."""
     w = 3.6
-    rbox("steel", (w, .05, .80), (0, .36, .47), .006)
+    # White tiles in front, three rows with dark joints, as in the photo of January.
+    box("ceramic", (w, .05, .80), (0, .36, .47), c=col("#f1f2f2"), drop="t")
+    if not FAR:
+        for z in (.33, .60):
+            box("ceramic", (w, .004, .006), (0, .387, z), c=col("#a9acad"), drop="tbd")
+        for k in range(1, 6):
+            box("ceramic", (.006, .004, .80), (-w / 2 + k * .6, .387, .47), c=col("#a9acad"), drop="tbd")
     for s in (-1, 1):
         rbox("steel", (.05, .76, .80), (s * (w / 2 - .025), 0, .47), .006)
     rbox("steel", (w, .84, .03), (0, 0, .885), .006)

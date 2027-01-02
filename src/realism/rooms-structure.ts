@@ -44,8 +44,8 @@ export function zoneRects(
   const cu = (room.u0 + room.u1) / 2 + look.shift,
     cv = (room.v0 + room.v1) / 2;
   return look.zones.flatMap((z) =>
-    [-1, 1].flatMap((a) =>
-      [-1, 1].map((c) => {
+    (z.once ? [1] : [-1, 1]).flatMap((a) =>
+      (z.once ? [1] : [-1, 1]).map((c) => {
         const u = [cu + a * z.u[0], cu + a * z.u[1]].sort((p, q) => p - q),
           v = [cv + c * z.v[0], cv + c * z.v[1]].sort((p, q) => p - q);
         return {
@@ -67,7 +67,9 @@ export function structureOf(b: Builder, look: HallLook): void {
   // The open room keeps a flat tiled ceiling.
   beamsOf(b, hall, look);
   frontOf(b, hall, open, light);
-  for (const z of zoneRects(look, room)) inlayOf(b, z.rect, light);
+  // A plain band has no frame.
+  for (const z of zoneRects(look, room))
+    if (z.rect.u1 - z.rect.u0 > 1) inlayOf(b, z.rect, light);
   if (look.menu && open)
     menuOf(
       b,
