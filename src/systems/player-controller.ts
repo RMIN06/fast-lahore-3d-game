@@ -105,6 +105,14 @@ export const WALK_FEEL = {
   still: 0.05,
 } as const;
 
+/** A jump pressed so long before the feet are down again is still made, and so long after a ledge (s). */
+const JUMP_EARLY = 0.12,
+  JUMP_LATE = 0.1;
+/** Whoever walks down a slope or a step stays on the ground if it is at most so far below (m). */
+const STAYS_DOWN = 0.3;
+/** Distance that Rapier's controller keeps from everything (m). */
+const SKIN = 0.02;
+
 /** Of the speed against a wall so much is left after a step of the physics. */
 const WALL_KEEPS = 0.88;
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -256,6 +264,8 @@ export class Facing {
   }
 }
 
+const DOWN = { x: 0, y: -1, z: 0 };
+
 export class PlayerController {
   readonly config: PlayerConfig;
   readonly collider: RAPIER.Collider;
@@ -263,6 +273,9 @@ export class PlayerController {
   private readonly controller: RAPIER.KinematicCharacterController;
   private verticalSpeed = 0;
   grounded = false;
+  /** Since the last press of jump, and since the feet were on the ground (s). */
+  private sinceJump = 9;
+  private sinceGround = 9;
   /** Speed over the ground of the free walk. */
   readonly walk: FreeWalk;
   /** Way the last step wanted to go (m), and how much of it was made that way. */
@@ -294,7 +307,7 @@ export class PlayerController {
       R.ColliderDesc.capsule(half - config.radius, config.radius),
       this.body,
     );
-    this.controller = world.createCharacterController(0.02);
+    this.controller = world.createCharacterController(SKIN);
     this.controller.enableAutostep(
       config.stepHeight,
       config.stepMinWidth,
@@ -322,6 +335,7 @@ export class PlayerController {
     this.body.setNextKinematicTranslation(p);
     this.verticalSpeed = 0;
     this.grounded = false;
+    this.sinceJump = this.sinceGround = 9;
     this.walk.set(0, 0);
     this.before[0] = feet[0];
     this.before[1] = feet[1];
@@ -379,8 +393,17 @@ export class PlayerController {
 
     // Upward speed from a jump must survive the first airborne step, during
     // which Rapier may still report the capsule as grounded.
-    if (this.grounded && input.jump && this.verticalSpeed <= 0)
+    this.sinceJump = input.jump ? 0 : this.sinceJump + dt;
+    this.sinceGround = this.grounded ? 0 : this.sinceGround + dt;
+    if (
+      this.sinceJump < JUMP_EARLY &&
+      this.sinceGround < JUMP_LATE &&
+      this.verticalSpeed <= 0
+    ) {
       this.verticalSpeed = c.jumpSpeed;
+      this.sinceJump = this.sinceGround = 9;
+    }
+    const stays = this.grounded && this.verticalSpeed <= 0;
     this.verticalSpeed -= c.gravity * dt;
 
     this.controller.computeColliderMovement(this.collider, {
@@ -390,6 +413,28 @@ export class PlayerController {
     });
     const move = this.controller.computedMovement();
     this.grounded = this.controller.computedGrounded();
+    // Down a stair or a kerb the feet follow the ground instead of hopping from
+    // step to step (Rapier's own snap sinks in, see `snapDistance`).
+    if (stays && !this.grounded) {
+      const at = this.body.translation();
+      const hit = this.world.castShape(
+        { x: at.x + move.x, y: at.y + move.y, z: at.z + move.z },
+        this.body.rotation(),
+        DOWN,
+        this.collider.shape,
+        0,
+        STAYS_DOWN + SKIN,
+        false,
+        undefined,
+        undefined,
+        this.collider,
+      );
+      // Ground, and not the wall one walks along.
+      if (hit && Math.abs(hit.normal1.y) > 0.5) {
+        move.y -= Math.max(0, hit.time_of_impact - SKIN);
+        this.grounded = true;
+      }
+    }
     if (this.grounded && this.verticalSpeed < 0) this.verticalSpeed = 0;
     const asked = Math.hypot(dx, dz);
     this.asked = asked;

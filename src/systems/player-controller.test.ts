@@ -117,6 +117,89 @@ describe('kinematic capsule (synthetic world)', () => {
     expect(player.feet()[1]).toBeCloseTo(0, 1);
   });
 
+  /** Steps of 1/6 m down towards -Z from a landing 3 m high, along a wall. */
+  const stairs = () =>
+    testWorld([
+      box('landing', [0, 1.5, 5], [3, 1.5, 5]),
+      box('wall', [3.1, 3, 0], [0.1, 3, 12]),
+      ...Array.from({ length: 17 }, (_, i) => {
+        const half = (3 - (i + 1) / 6) / 2;
+        return box(`step-${i}`, [0, half, -0.15 - i * 0.3], [3, half, 0.15]);
+      }),
+    ]);
+
+  test.each([false, true])(
+    'down the stairs the feet stay on them (at a run: %s)',
+    (sprint) => {
+      const player = new PlayerController(R, stairs(), [2.68, 3, 2]);
+      run(player, 0.3, {});
+      let hops = 0;
+      for (let i = 0; i < 400 && player.feet()[2] > -6; i += 1) {
+        player.step(DT, {
+          forward: 1,
+          right: 0.2,
+          sprint,
+          jump: false,
+          yaw: 0,
+        });
+        if (!player.grounded) hops += 1;
+      }
+      expect(player.feet()[2]).toBeLessThan(-5.9);
+      expect(player.feet()[1]).toBeLessThan(0.05);
+      expect(hops).toBe(0);
+    },
+  );
+
+  test('off a high ledge one falls, also along a wall', () => {
+    const world = testWorld([
+      box('landing', [0, 1.5, 5], [3, 1.5, 5]),
+      box('wall', [3.1, 3, 0], [0.1, 3, 12]),
+    ]);
+    const player = new PlayerController(R, world, [2.68, 3, 0.5]);
+    run(player, 0.9, { forward: 1, right: 0.2, sprint: true });
+    expect(player.grounded).toBe(false);
+    run(player, 0.6, {});
+    expect(player.feet()[1]).toBeLessThan(0.05);
+  });
+
+  test('a jump pressed a moment too early or too late is still made, and only once', () => {
+    const jumps = (at: (i: number, p: PlayerController) => boolean) => {
+      const player = new PlayerController(R, testWorld([]), [0, 0.35, 0]);
+      let up = 0,
+        was = false;
+      for (let i = 0; i < 150; i += 1) {
+        const before = player.feet()[1];
+        player.step(DT, {
+          forward: 0,
+          right: 0,
+          sprint: false,
+          jump: at(i, player),
+          yaw: 0,
+        });
+        const rises = player.feet()[1] > before + 0.02;
+        if (rises && !was) up += 1;
+        was = rises;
+      }
+      return up;
+    };
+    // It lands after about 0.26 s, in step 15 or 16.
+    expect(jumps((i) => i === 11)).toBe(1);
+    expect(jumps((i) => i === 2)).toBe(0);
+    // Just after a ledge.
+    const ledge = testWorld([box('landing', [0, 1.5, 5], [3, 1.5, 5])]);
+    const player = new PlayerController(R, ledge, [0, 3, 0.5]);
+    const go = { right: 0, sprint: true, yaw: 0, forward: 1 };
+    let off = 0;
+    for (let i = 0; i < 120 && off < 3; i += 1) {
+      player.step(DT, { ...go, jump: false });
+      if (i > 10 && !player.grounded) off += 1;
+    }
+    const from = player.feet()[1];
+    player.step(DT, { ...go, jump: true });
+    for (let i = 0; i < 10; i += 1) player.step(DT, { ...go, jump: true });
+    expect(player.feet()[1]).toBeGreaterThan(from + 0.3);
+  });
+
   test('a game may set its own speeds', () => {
     expect(speedOf(DEFAULT_PLAYER, false)).toBe(DEFAULT_PLAYER.walkSpeed);
     expect(speedOf(DEFAULT_PLAYER, true)).toBe(DEFAULT_PLAYER.sprintSpeed);
