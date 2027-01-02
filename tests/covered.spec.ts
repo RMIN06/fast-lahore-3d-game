@@ -159,7 +159,9 @@ async function leave(page: Page) {
   });
 }
 
-test('the avatar page: four scarves, no hair to choose', async ({ page }) => {
+test('the avatar page: four scarves and a maxi, no hair to choose', async ({
+  page,
+}) => {
   test.setTimeout(150_000);
   // The figure stands beside the form only on a page that is high and wide enough.
   await page.setViewportSize({ width: 1000, height: 640 });
@@ -185,11 +187,20 @@ test('the avatar page: four scarves, no hair to choose', async ({ page }) => {
       .toBeGreaterThan(3);
     await page.screenshot({ path: `test-results/covered-avatar-${id}.png` });
   }
-  await check(page, 'avatar page', 4);
-  // The man has four cuts to choose, and no scarf.
+  // The long maxi always goes with its own scarf.
+  await page.getByRole('tab', { name: 'Dress' }).click();
+  await page.getByRole('radio', { name: 'Long maxi', exact: true }).check();
+  await expect
+    .poll(() => page.evaluate(() => window.__women.seen.student_f5 ?? 0), {
+      timeout: 45_000,
+    })
+    .toBeGreaterThan(3);
+  await page.screenshot({ path: 'test-results/covered-avatar-student_f5.png' });
+  await check(page, 'avatar page', 5);
+  // The man has five cuts to choose, and no scarf.
   await page.getByRole('radio', { name: 'Male', exact: true }).check();
   const cut = page.getByRole('radiogroup', { name: 'Cut' });
-  await expect(cut.getByRole('radio')).toHaveCount(4);
+  await expect(cut.getByRole('radio')).toHaveCount(5);
   await expect(page.getByRole('tab', { name: 'Scarf' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
