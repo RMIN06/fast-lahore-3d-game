@@ -11,7 +11,7 @@ import { razed } from '../../state/razed';
 import { outsideBy } from '../shell';
 import {
   choose,
-  cutUp,
+  cutting,
   PieceMesh,
   planesOf,
   shows,
@@ -53,18 +53,18 @@ const boxOf = (mesh: Mesh, box: Box3): Float32Array => {
   return Float32Array.from([...box.min.toArray(), ...box.max.toArray()]);
 };
 
-/** Pieces for a mesh that is worth it; kept with its shape. */
-export function piecesOf(
+/** Pieces for a mesh that is worth it, made a little at a time and kept with its shape. */
+export function* piecing(
   mesh: Mesh,
   parts: readonly number[] = [],
-): Pieces | undefined {
+): Generator<undefined, Pieces | undefined> {
   const g = mesh.geometry as BufferGeometry,
     { transparent } = mesh.material as Material;
   if ('pieces' in g.userData) return g.userData.pieces as Pieces | undefined;
   // The order counts where one looks through things.
   const pieces =
     !transparent && g.index && g.index.count / 3 > WORTH
-      ? cutUp(g, mesh.matrixWorld, parts)
+      ? yield* cutting(g, mesh.matrixWorld, parts)
       : undefined;
   g.userData.pieces = pieces;
   return pieces;

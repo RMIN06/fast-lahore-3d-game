@@ -6,6 +6,7 @@ import type {
   Mesh,
   WebGLRenderer,
 } from 'three';
+import { atOnce } from '../../systems/slices';
 import type { Hides } from './skyline';
 
 /**
@@ -45,11 +46,21 @@ export const WORTH = 900;
  * Puts the triangles in order and says where each piece lies. `parts`: borders in the list that
  * no triangle may cross (groups with a material of their own), as corners.
  */
-export function cutUp(
+export const cutUp = (
   geometry: BufferGeometry,
   place: Matrix4,
   parts: readonly number[] = [],
-): Pieces | undefined {
+): Pieces | undefined => atOnce(cutting(geometry, place, parts));
+
+/** So many corners or triangles between two chances to pause. */
+const STRETCH = 0xfff;
+
+/** The same a little at a time: the list of the mesh changes only at the very end, all at once. */
+export function* cutting(
+  geometry: BufferGeometry,
+  place: Matrix4,
+  parts: readonly number[] = [],
+): Generator<undefined, Pieces | undefined> {
   const { index } = geometry;
   if (!index) return undefined;
   const position = geometry.getAttribute('position'),
@@ -61,6 +72,7 @@ export function cutUp(
     low = [Infinity, Infinity, Infinity],
     high = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < position.count; i += 1) {
+    if (!(i & STRETCH)) yield;
     const x = position.getX(i),
       y = position.getY(i),
       z = position.getZ(i);
@@ -76,6 +88,7 @@ export function cutUp(
     // Place on a curve that keeps neighbours together, and the old number of the triangle.
     keys = new Float64Array(n);
   for (let t = 0; t < n; t += 1) {
+    if (!(t & STRETCH)) yield;
     let key = 0;
     const a = list[t * 3]! * 3,
       b = list[t * 3 + 1]! * 3,
@@ -113,7 +126,12 @@ export function cutUp(
     );
   };
   /** Eighths of eighths, until a piece is small enough; `level`: the one that is cut next. */
-  const cut = (from: number, to: number, level: number) => {
+  const cut = function* (
+    from: number,
+    to: number,
+    level: number,
+  ): Generator<undefined, void> {
+    yield;
     if (to - from <= FEW || level < 0 || measure(from, to) <= SMALL) {
       const last = starts.length - 1;
       // Neighbours with little in them become one piece, if that stays small.
@@ -137,7 +155,7 @@ export function cutUp(
         i === to ||
         Math.floor(keys[i]! / step) !== Math.floor(keys[i - 1]! / step)
       ) {
-        cut(begin, i, level - 1);
+        yield* cut(begin, i, level - 1);
         begin = i;
       }
   };
@@ -148,11 +166,13 @@ export function cutUp(
     const from = borders[i - 1]!,
       to = borders[i]!;
     if (to <= from) continue;
+    yield;
     keys.subarray(from, to).sort();
     first = starts.length;
-    cut(from, to, BITS - 1);
+    yield* cut(from, to, BITS - 1);
   }
   if (starts.length < 2) return undefined;
+  yield;
   // Within a piece the old order: it goes easy on the chip, and what lies on something stays on it.
   const ids = Uint32Array.from(keys, (key) => key % MANY);
   starts.forEach((from, i) =>

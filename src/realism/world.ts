@@ -21,7 +21,7 @@ import { loadFile } from '../world/downloads';
 import { growModels, makeGrass, makePlants, type PlantField } from './plants';
 import { leafSheets } from './plants-material';
 import { makeVehicles, type VehicleField } from './vehicles';
-import { piecesOf } from './cull/campus-cull';
+import { piecing } from './cull/campus-cull';
 import { joinParts } from './cull/join-parts';
 import { makePools, type Pools } from './water';
 
@@ -414,7 +414,7 @@ export async function loadWorld(
     });
   }
   for (const mesh of whole) {
-    piecesOf(mesh);
+    await inSlices(piecing(mesh));
     await breathe();
   }
   const birds = makeBirds();
