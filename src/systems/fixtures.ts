@@ -603,7 +603,7 @@ function roundTableLab(ctx: Ctx) {
     pc(at.d, -width / 2 + 0.75 + i * 1.2, 'front');
   for (const i of range(Math.floor((depth - 4.2) / 1.2)))
     pc(2 + i * 1.2, at.w, 'right');
-  for (const d of [3.1, 6.2])
+  for (const d of [Math.min(3.1, depth - 6), Math.min(6.2, depth - 3.35)])
     for (const w of [-2.9, 1.3]) {
       put(ctx, 'table_round', d, w, 'front');
       for (const [dd, dw, face] of [
@@ -676,7 +676,7 @@ function benchRows(ctx: Ctx) {
     n = 0;
   // Filled from the front, but counted from the back row on like the theatre seats.
   const rows: { d: number; seats: number[] }[] = [];
-  for (const d of seatRows(depth, 0.98, 1.65, 3.7, 14).reverse()) {
+  for (const d of seatRows(depth, 0.98, 1.65, 3.1, 14).reverse()) {
     if (left <= 0) break;
     // The last row fills up from the aisle.
     const seats = benches
@@ -1377,6 +1377,7 @@ function lounge(ctx: Ctx) {
     gamesTable(ctx, 1.5, -3.4, 4);
   } else {
     // Two facing pairs of sofas, game tables at the far end.
+    const games = Math.max(depth - 2.2, Math.min(7.15, depth - 1.3));
     range(4).forEach((c) => {
       const w = (c < 2 ? -1 : 1) * Math.min(3.9, width / 4 + 0.5),
         far = c % 2 === 1;
@@ -1392,10 +1393,10 @@ function lounge(ctx: Ctx) {
       );
       if (!far) put(ctx, 'table_coffee', 4.3, w, 'front', { turn: 0.05 });
     });
-    gamesTable(ctx, depth - 2.2, -(edge - 2), 4);
-    gamesTable(ctx, depth - 2.2, 0, 2);
+    gamesTable(ctx, games, -(edge - 2), 4);
+    gamesTable(ctx, games, 0, 2);
     if (/girls/i.test(ctx.room.name)) prayerCorner(ctx, depth, edge);
-    else gamesTable(ctx, depth - 2.2, edge - 2, 2);
+    else gamesTable(ctx, games, edge - 2, 2);
     put(ctx, 'mirror', depth / 2, -edge, 'right');
     for (const d of [2.4, 4.3, 6.2])
       put(ctx, 'sofa_one', d, edge - 0.5, 'left', { turn: 0.06 });
@@ -1962,8 +1963,11 @@ function passages(
       )
         continue;
       if (kind < 0.55) add('notice_board', u, v, 0, n);
-      else if (kind < 0.8) add('extinguisher', u, v, 0, n);
-      else if (!binned.has(corridor)) {
+      else if (kind < 0.8) {
+        if (crowded(u, v, 0.15)) continue;
+        placed.push([u, v, 0.15]);
+        add('extinguisher', u, v, 0, n);
+      } else if (!binned.has(corridor)) {
         binned.add(corridor);
         const [bu, bv] = point(c, WALL_FACE + 0.3, n);
         add('bin_blue', bu, bv, 0, n);
@@ -2251,6 +2255,9 @@ function clearWalls(
 ): FurnitureItem[] {
   const cells = planFloor(layout, floor);
   const taken = new Map<object, [number, number][]>();
+  const coolers = items
+    .filter((i) => i.model === 'water_cooler')
+    .map((i) => toLocal(layout.frame, [i.position[0], i.position[2]]));
   return items.filter((item) => {
     const size = HUNG[item.model];
     if (!size) return true;
@@ -2304,6 +2311,13 @@ function clearWalls(
       ...pictures,
       ...drops,
       ...own,
+      // Not behind a water cooler.
+      ...coolers
+        .filter(([a, b]) => Math.abs((alongU ? b : a) - at) < 0.6)
+        .map(([a, b]): [number, number] => {
+          const c = alongU ? a : b;
+          return [c - 0.35, c + 0.35];
+        }),
     ])
       .filter(([a, b]) => b - a > half * 2)
       .map(([a, b]) => Math.min(b - half, Math.max(a + half, t)))

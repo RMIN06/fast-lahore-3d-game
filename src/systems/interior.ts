@@ -11,6 +11,8 @@ import {
 import type { GrandStair, GrandStairSpec } from './grand-stair';
 import { curvedStair, curveSlopes, onCurve } from './curved-stair';
 import type { CurvedStair, CurvedStairSpec } from './curved-stair';
+import { corridorWells, middleSlopes, onMiddleFlight } from './corridor-wells';
+import type { CorridorWellsSpec, MiddleFlight } from './corridor-wells';
 import { terraceColliders, terraceOf } from './terrace';
 import type { Terrace, TerraceSpec } from './terrace';
 
@@ -106,10 +108,38 @@ export interface FloorLayout {
 /** An opening in a floor. With `corner` it has eight sides: that much is cut off along both edges of each corner (m). */
 export interface Opening extends Rect {
   corner?: number;
+  /** The cut corners are quarter circles, so a long opening has round ends. */
+  round?: true;
+  /** A white grid lies in it just below the floor. */
+  grid?: true;
 }
+/** A quarter circle from `from` degrees on, as points. */
+const ARC_STEPS = 5;
+const arc = (u: number, v: number, r: number, from: number) =>
+  Array.from({ length: ARC_STEPS + 1 }, (_, i): [number, number] => {
+    const a = ((from + (90 * i) / ARC_STEPS) * Math.PI) / 180;
+    return [u + Math.cos(a) * r, v + Math.sin(a) * r];
+  });
 /** The outline of an opening, once round: four corners, or eight. */
 export function outlineOf(o: Opening): [number, number][] {
   const { u0, u1, v0, v1, corner: c = 0 } = o;
+  if (o.round)
+    return (
+      (
+        [
+          [u1 - c, v0 + c, -90],
+          [u1 - c, v1 - c, 0],
+          [u0 + c, v1 - c, 90],
+          [u0 + c, v0 + c, 180],
+        ] as const
+      )
+        .flatMap(([u, v, from]) => arc(u, v, c, from))
+        // The two quarters of a half circle share a point.
+        .filter(
+          ([u, v], i, all) =>
+            !i || Math.hypot(u - all[i - 1]![0], v - all[i - 1]![1]) > 0.001,
+        )
+    );
   return c
     ? [
         [u0 + c, v0],
@@ -132,6 +162,20 @@ export function outlineOf(o: Opening): [number, number][] {
 export function cornersOf(o: Opening): [number, number][][] {
   const { u0, u1, v0, v1, corner: c } = o;
   if (!c) return [];
+  if (o.round)
+    return (
+      [
+        [u1, v0, u1 - c, v0 + c, -90],
+        [u1, v1, u1 - c, v1 - c, 0],
+        [u0, v1, u0 + c, v1 - c, 90],
+        [u0, v0, u0 + c, v0 + c, 180],
+      ] as const
+    ).flatMap(([pu, pv, u, v, from]) => {
+      const line = arc(u, v, c, from);
+      return line
+        .slice(1)
+        .map((q, i) => [[pu, pv], line[i]!, q] as [number, number][]);
+    });
   return (
     [
       [u0, v0, c, c],
@@ -147,6 +191,29 @@ export function cornersOf(o: Opening): [number, number][][] {
 }
 /** Strips of floor for one such corner. */
 const CORNER_STRIPS = 6;
+/** The floor in the cut corners of an opening, as strips that end on its edge. */
+function cornerFloor(o: Opening, top: number): Slab[] {
+  const { u0, u1, v0, v1, corner: c = 0 } = o,
+    w = c / CORNER_STRIPS;
+  return [-1, 1].flatMap((su) =>
+    [-1, 1].flatMap((sv) =>
+      Array.from({ length: CORNER_STRIPS }, (_, i): Slab => {
+        const d = (i + 0.5) * w,
+          deep = o.round ? c - Math.sqrt(c * c - (c - d) ** 2) : c - d;
+        return {
+          rect: {
+            u0: su < 0 ? u0 + i * w : u1 - (i + 1) * w,
+            u1: su < 0 ? u0 + (i + 1) * w : u1 - i * w,
+            v0: sv < 0 ? v0 : v1 - deep,
+            v1: sv < 0 ? v0 + deep : v1,
+          },
+          top,
+          thickness: SLAB,
+        };
+      }),
+    ),
+  );
+}
 /**
  * A second staircase: the corridor of floor `from` ends in steps as wide as itself that
  * come out on the floor above, before the door at the high end of the block.
@@ -280,6 +347,8 @@ export interface InteriorLayout {
   grand?: GrandStair;
   /** Curved stair in an opening of the hall, if the block has one. */
   curve?: CurvedStair;
+  /** Straight flights in the middle of a wide corridor, each down through an opening of its own. */
+  middle?: MiddleFlight[];
   /** Open terraces of the upper floors, each with the passage that leads out to it. */
   terraces: (Terrace & { passage: Rect })[];
   /** Passages to other blocks that begin or end here. */
@@ -632,12 +701,14 @@ const slots = (a: number, b: number, n: number, shares: number[] = []) => {
  * ground-floor entry (`main` or `side`) with a position becomes a door; the one
  * with id `main` decides where the hall lies, unless `hallAt` names another place. `atriums` names floors whose hall opens to the floor below (rails all round);
  * `1/stairs` opens floor 1 only on the side of the stairs, `1/octagon` gives its openings
- * eight sides and a gallery all round.
+ * eight sides and a gallery all round; with `1/front` the one over the entrance stays
+ * rectangular and reaches the front wall.
  * `stair` gives a block a two-storey hall with a stair up to a gallery; a first floor
  * level with that gallery opens onto it with its corridor. `terrace` lets the hall of
  * some upper floors open onto a terrace in the facade. `curve` puts a curved stair into
  * the first opening of the floor above it. `cuts` are passages to other blocks; rooms in
- * their way move together. `exit` adds a second staircase at the high end.
+ * their way move together. `exit` adds a second staircase at the high end, `wells` opens
+ * the middle of a wide corridor to the floor below.
  *
  * @example
  * const layout = generateInterior(building, campus.meta.defaults, 0.45);
@@ -654,6 +725,7 @@ export function generateInterior(
   curve?: CurvedStairSpec,
   cuts: readonly LinkCut[] = [],
   exit?: ExitStairs,
+  wells?: CorridorWellsSpec,
 ): InteriorLayout {
   const footprint = building.footprint;
   if (!footprint) throw new Error(`${building.id} has no footprint`);
@@ -661,7 +733,7 @@ export function generateInterior(
   if (!entry) throw new Error(`${building.id} has no main entrance position`);
   const frame = buildingFrame(footprint);
   const interior = largestInnerRect(footprint, frame);
-  const corridorWidth = defaults.corridorWidth;
+  const corridorWidth = building.corridorWidth ?? defaults.corridorWidth;
 
   const main = entranceAt('main', entry, footprint, frame, interior);
   const { vestibule, alongU, inwardLocal } = building.hallAt
@@ -716,6 +788,7 @@ export function generateInterior(
   const voids: InteriorLayout['voids'] = [];
   const boards: InteriorLayout['boards'] = [];
   let curved: CurvedStair | undefined;
+  let middle: MiddleFlight[] = [];
   const links: LinkEnd[] = [];
   const grand = stair && grandStair(stair, hall, lowest.base);
   const upstairs = stack[1];
@@ -850,7 +923,14 @@ export function generateInterior(
     // A gallery stays along the rooms, the corridor (a bridge) and the stairs.
     const openings: Rect[] = [];
     const bySide = atriums.includes(`${slab.floorId}/stairs`),
-      eight = atriums.includes(`${slab.floorId}/octagon`);
+      eight = atriums.includes(`${slab.floorId}/octagon`),
+      // Index of the opening over the entrance that keeps its corners.
+      square =
+        eight && atriums.includes(`${slab.floorId}/front`)
+          ? shaftOnHighV
+            ? 0
+            : 1
+          : -1;
     if (
       !isLowest &&
       (bySide || eight || atriums.includes(slab.floorId)) &&
@@ -866,25 +946,27 @@ export function generateInterior(
       };
       const stairs = shaftOnHighV ? lane - GALLERY : lane + GALLERY;
       // Eight sides stand free of the outside wall as well.
-      const free = eight ? GALLERY : 0;
+      const free = eight ? GALLERY : 0,
+        // The one over the entrance may reach the front wall all the same.
+        front = square < 0 ? free : 0;
       const near = mid - corridorWidth / 2 - GALLERY,
         far = mid + corridorWidth / 2 + GALLERY;
       openings.push(
-        { ...span, v0: shaftOnHighV ? interior.v0 + free : stairs, v1: near },
-        { ...span, v0: far, v1: shaftOnHighV ? stairs : interior.v1 - free },
+        { ...span, v0: shaftOnHighV ? interior.v0 + front : stairs, v1: near },
+        { ...span, v0: far, v1: shaftOnHighV ? stairs : interior.v1 - front },
       );
       if (bySide) openings.splice(shaftOnHighV ? 0 : 1, 1);
     }
-    for (const o of openings.filter(
-      (o) => o.u1 - o.u0 >= MIN_VOID && o.v1 - o.v0 >= MIN_VOID,
-    )) {
+    for (const [n, o] of openings.entries()) {
+      if (o.u1 - o.u0 < MIN_VOID || o.v1 - o.v0 < MIN_VOID) continue;
       // All sides alike, as far as the shorter pair allows.
-      const rect: Opening = eight
-        ? {
-            ...o,
-            corner: Math.min(o.u1 - o.u0, o.v1 - o.v0) * (1 - Math.SQRT1_2),
-          }
-        : o;
+      const rect: Opening =
+        eight && n !== square
+          ? {
+              ...o,
+              corner: Math.min(o.u1 - o.u0, o.v1 - o.v0) * (1 - Math.SQRT1_2),
+            }
+          : o;
       voids.push({ floorId: slab.floorId, rect });
       const below = stack[index - 1];
       const mine =
@@ -896,27 +978,7 @@ export function generateInterior(
       if (rect.corner) {
         const line = outlineOf(rect);
         line.forEach((a, i) => rail(a, line[(i + 1) % line.length]!));
-        // The corners are floor: strips that end on the slanting edge.
-        for (const [p, q, r] of cornersOf(rect) as [number, number][][] as [
-          [number, number],
-          [number, number],
-          [number, number],
-        ][])
-          for (let i = 0; i < CORNER_STRIPS; i += 1) {
-            const at = (k: number) =>
-                p[0] + ((q[0] - p[0]) * k) / CORNER_STRIPS,
-              end = r[1] + ((p[1] - r[1]) * (i + 0.5)) / CORNER_STRIPS;
-            slabs.push({
-              rect: {
-                u0: Math.min(at(i), at(i + 1)),
-                u1: Math.max(at(i), at(i + 1)),
-                v0: Math.min(p[1], end),
-                v1: Math.max(p[1], end),
-              },
-              top: slab.base,
-              thickness: SLAB,
-            });
-          }
+        slabs.push(...cornerFloor(rect, slab.base));
         continue;
       }
       const inside = (x: number, low: number, high: number) =>
@@ -925,12 +987,40 @@ export function generateInterior(
         if (inside(u, interior.u0, interior.u1))
           // The stair arrives through a gap in the rail.
           rail(
-            [u, mine && u === rect.u0 ? mine.arrive : rect.v0],
+            [
+              u,
+              mine && !curve?.turned && u === rect.u0 ? mine.arrive : rect.v0,
+            ],
             [u, rect.v1],
           );
       for (const v of [rect.v0, rect.v1])
         if (inside(v, interior.v0, interior.v1))
-          rail([rect.u0, v], [rect.u1, v]);
+          rail(
+            [mine && curve?.turned && v === rect.v1 ? mine.arrive : rect.u0, v],
+            [rect.u1, v],
+          );
+    }
+
+    // A wide corridor is open along its middle to the one below.
+    if (wells?.floor === slab.floorId) {
+      const below = stack[index - 1];
+      if (!below || !doubleLoaded || corridorWidth < wells.width + 2.4)
+        throw new Error(
+          `${building.id}: the openings of floor ${slab.floorId} need a wide corridor with a floor below it`,
+        );
+      const made = corridorWells(
+        wells,
+        (interior.v0 + interior.v1) / 2,
+        below.base,
+        y0,
+      );
+      middle = made.flights;
+      for (const o of made.openings) {
+        voids.push({ floorId: slab.floorId, rect: o.rect });
+        slabs.push(...cornerFloor(o.rect, slab.base));
+      }
+      for (const [a, b] of made.rails)
+        walls.push(wallSeg(a, b, y0, y0 + RAIL_HEIGHT, 0.12));
     }
 
     // Floor slab: whole interior on the lowest floor, minus the shaft above it.
@@ -1718,6 +1808,7 @@ export function generateInterior(
     boards,
     ...(grand ? { grand } : {}),
     ...(curved ? { curve: curved } : {}),
+    ...(middle.length ? { middle } : {}),
     terraces,
     links,
     steps,
@@ -1908,7 +1999,7 @@ export function floorAt(layout: InteriorLayout, y: number): FloorLayout {
 
 /** Whether feet at local (u, v) and height y are on a stair of this building. */
 export const onStairs = (
-  layout: Pick<InteriorLayout, 'shaft' | 'grand' | 'curve' | 'exit'>,
+  layout: Pick<InteriorLayout, 'shaft' | 'grand' | 'curve' | 'exit' | 'middle'>,
   u: number,
   v: number,
   y: number,
@@ -1917,6 +2008,7 @@ export const onStairs = (
     ? onGrandStair(layout.grand, u, v, y)
     : inRect(layout.shaft, u, v) ||
       Boolean(layout.curve && onCurve(layout.curve, u, v, y)) ||
+      Boolean(layout.middle?.some((f) => onMiddleFlight(f, u, v, y))) ||
       // Under the second stairs is nobody, above them they are open.
       Boolean(
         layout.exit &&
@@ -2047,6 +2139,15 @@ export function interiorColliders(layout: InteriorLayout): StaticCollider[] {
     curveSlopes(layout.curve).forEach((s, i) =>
       out.push(
         slopeBox(s, `interior:${layout.buildingId}:curve:${i}`, (u, v) =>
+          toWorld(f, u, v),
+        ),
+      ),
+    );
+  layout.middle
+    ?.flatMap(middleSlopes)
+    .forEach((s, i) =>
+      out.push(
+        slopeBox(s, `interior:${layout.buildingId}:middle:${i}`, (u, v) =>
           toWorld(f, u, v),
         ),
       ),

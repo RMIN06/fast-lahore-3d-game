@@ -1116,6 +1116,60 @@ function carvedLeaf(): THREE.BufferGeometry {
   return all;
 }
 
+/** Yellow wooden leaf with a tall pane that ends in a low arch, a raised panel below. Sized like `door_leaf`. */
+function archedLeaf(): Record<'frame' | 'pane', THREE.BufferGeometry> {
+  const w = 0.69,
+    h = 2.1,
+    t: [number, number] = [-0.02, 0.02],
+    wood = '#94651c',
+    grain = [110, 0, 'grain'] as const;
+  const x0 = 0.11,
+    x1 = w - 0.11,
+    low = 0.92,
+    spring = 1.84,
+    N = 8;
+  const parts = [
+    leafBox([0.003, x0], [0.008, h - 0.006], t, wood, grain),
+    leafBox([x1, w], [0.008, h - 0.006], t, wood, grain),
+    leafBox([x0, x1], [0.008, low], t, wood, grain),
+    // The arch: one small piece of the top rail after the other.
+    ...Array.from({ length: N }, (_, i) => {
+      const a = (2 * (i + 0.5)) / N - 1;
+      return leafBox(
+        [x0 + ((x1 - x0) * i) / N, x0 + ((x1 - x0) * (i + 1)) / N],
+        [spring + 0.1 * Math.sqrt(1 - a * a), h - 0.006],
+        t,
+        wood,
+        grain,
+      );
+    }),
+    ...[-1, 1].flatMap((s) => [
+      leafBox(
+        [x0 + 0.03, x1 - 0.03],
+        [0.2, low - 0.16],
+        s > 0 ? [0.02, 0.03] : [-0.03, -0.02],
+        '#a07024',
+        grain,
+      ),
+      leafBox(
+        [w - 0.07, w - 0.045],
+        [0.94, 1.14],
+        [s * 0.04 - 0.012, s * 0.04 + 0.012],
+        '#3a2a1c',
+        [80, 255, 'brushed'],
+      ),
+    ]),
+  ];
+  const frame = mergeGeometries(parts);
+  parts.forEach((g) => g.dispose());
+  const pane = new THREE.PlaneGeometry(x1 - x0, spring + 0.1 - low).translate(
+    w / 2,
+    (spring + 0.1 + low) / 2,
+    0,
+  );
+  return { frame, pane };
+}
+
 type Span = [number, number];
 /** One bar or handle of a glass leaf, black or brushed steel. */
 function leafPart(
@@ -1309,10 +1363,14 @@ export class DoorField {
       this.group.add(mesh);
       return mesh;
     };
-    for (const look of ['clear', 'frosted'] as const) {
+    for (const look of ['clear', 'frosted', 'arched'] as const) {
       const count = [...glass.values()].filter((l) => l === look).length;
       if (!count) continue;
-      const { frame, pane } = look === 'clear' ? glassLeaf() : frostedLeaf();
+      const { frame, pane } = {
+        clear: () => glassLeaf(),
+        frosted: frostedLeaf,
+        arched: archedLeaf,
+      }[look]();
       const meshes = {
         frame: add(`${look}-frame`, frame, solid, count),
         pane: add(
@@ -1320,10 +1378,10 @@ export class DoorField {
           pane,
           new THREE.MeshStandardMaterial({
             name: `door-${look}`,
-            color: look === 'clear' ? '#0c1112' : '#a3c6b6',
-            roughness: look === 'clear' ? 0.06 : 0.45,
+            color: look === 'frosted' ? '#a3c6b6' : '#0c1112',
+            roughness: look === 'frosted' ? 0.45 : 0.06,
             transparent: true,
-            opacity: look === 'clear' ? 0.3 : 0.94,
+            opacity: look === 'frosted' ? 0.94 : 0.3,
             depthWrite: false,
             side: THREE.DoubleSide,
             envMap: solid.envMap,
@@ -1384,7 +1442,7 @@ export class DoorField {
       { glazed, carved } = this;
     near.count = far.count = 0;
     if (carved) carved.count = 0;
-    for (const g of [glazed.clear, glazed.frosted])
+    for (const g of Object.values(glazed))
       if (g) g.frame.count = g.pane.count = 0;
     for (let i = 0; i < shown.length; i += 1) {
       const d = shown[i]!;
@@ -1425,6 +1483,8 @@ export class DoorField {
       glazed.clear?.pane,
       glazed.frosted?.frame,
       glazed.frosted?.pane,
+      glazed.arched?.frame,
+      glazed.arched?.pane,
     ]) {
       if (!mesh) continue;
       mesh.visible = mesh.count > 0;

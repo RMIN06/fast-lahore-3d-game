@@ -361,9 +361,11 @@ const PICTURE_DETAIL: Record<PictureId, number> = {
   waves: 330,
   leaves: 330,
   arches: 330,
+  sheet: 200,
+  chart: 200,
 };
 
-/** Invented pictures: two plain landscapes and four abstract prints. Nobody and no real place is shown. */
+/** Invented pictures: two plain landscapes, four abstract prints and two notices without readable words. Nobody and no real place is shown. */
 function drawPicture(
   g: CanvasRenderingContext2D,
   show: Exclude<PictureId, 'plaque'>,
@@ -432,6 +434,31 @@ function drawPicture(
       g.arc(x, y - r * 0.4, r, 0, 7);
       g.fill();
     }
+    return;
+  }
+  if (show === 'sheet' || show === 'chart') {
+    const blue = show === 'chart';
+    g.fillStyle = blue ? '#23406f' : '#f4f4ef';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = blue ? '#e9eef5' : '#2f5f93';
+    g.fillRect(w * 0.08, h * 0.05, w * 0.84, h * (blue ? 0.05 : 0.08));
+    g.fillStyle = blue ? '#b9c9de' : '#8a8f94';
+    // Lines of text, too small to be read.
+    for (let i = 0; i < (blue ? 6 : 17); i += 1)
+      g.fillRect(
+        w * 0.1,
+        h * (blue ? 0.14 : 0.18) + i * h * 0.043,
+        w * (0.55 + ((i * 0.37) % 1) * 0.24),
+        2,
+      );
+    if (!blue) return;
+    g.fillStyle = '#e9eef5';
+    g.fillRect(w * 0.1, h * 0.46, w * 0.8, h * 0.44);
+    ['#3c7fb4', '#d98b3f', '#4f8f5c', '#a4482f'].forEach((tone, i) => {
+      const tall = h * (0.12 + ((i * 0.43) % 1) * 0.22);
+      g.fillStyle = tone;
+      g.fillRect(w * (0.17 + i * 0.18), h * 0.87 - tall, w * 0.11, tall);
+    });
     return;
   }
   // Abstract prints on a pale mount.

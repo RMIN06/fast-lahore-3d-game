@@ -492,18 +492,11 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
     );
     h.floorHoles = [
       ...(index > 0 ? [shaft] : []),
-      ...layout.voids
-        .filter((v) => v.floorId === floor.floorId)
-        .map((v) => v.rect),
+      ...openingsIn(layout, floor, h.rect),
     ];
     if (above && layout.grand) galleryWays(layout, above, h);
     else if (above)
-      h.ceilingHoles = [
-        shaft,
-        ...layout.voids
-          .filter((v) => v.floorId === above.floorId)
-          .map((v) => v.rect),
-      ];
+      h.ceilingHoles = [shaft, ...openingsIn(layout, above, h.rect)];
   }
 
   if (floor.corridors && floor.corridors.length > 1)
@@ -529,6 +522,12 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
         {},
       );
   }
+  // Openings in the middle of a wide corridor.
+  for (const c of cells)
+    if (c.kind === 'corridor') {
+      c.floorHoles.push(...openingsIn(layout, floor, c.rect));
+      if (above) c.ceilingHoles.push(...openingsIn(layout, above, c.rect));
+    }
   floor.ways?.forEach((rect, i) =>
     add(`${floor.floorId}:way${i}`, 'corridor', rect, 'core', {}),
   );
@@ -598,6 +597,19 @@ export function planFloor(layout: InteriorLayout, floor: FloorLayout): Cell[] {
   }
   return cells;
 }
+
+/** Railed openings of a floor whose middle lies in `area`. */
+const openingsIn = (layout: InteriorLayout, floor: FloorLayout, area: Rect) =>
+  layout.voids
+    .filter(
+      ({ floorId, rect: r }) =>
+        floorId === floor.floorId &&
+        (r.u0 + r.u1) / 2 > area.u0 &&
+        (r.u0 + r.u1) / 2 < area.u1 &&
+        (r.v0 + r.v1) / 2 > area.v0 &&
+        (r.v0 + r.v1) / 2 < area.v1,
+    )
+    .map((v) => v.rect);
 
 /** The room, hall or corridor at a place of the block's own frame. */
 export const cellAt = (
@@ -731,7 +743,7 @@ export function picturesOn(
   cell: Pick<Cell, 'kind' | 'sides' | 'ceilingHoles'>,
   name: SideName,
 ): WallPicture[] {
-  const { from, to, open, openings } = cell.sides[name];
+  const { from, to, at, open, openings } = cell.sides[name];
   const hang = (show: PictureId, s: number, h: number): WallPicture => {
     const [w, t] = PICTURE_SIZE[show],
       half = w / 2 + PICTURE_FRAME,
@@ -767,7 +779,9 @@ export function picturesOn(
     blocked.push([row.until, Math.max(row.until, to)]);
   // Nothing hangs behind the steps that rise at the end of a corridor.
   if (alongU(name))
-    for (const h of cell.ceilingHoles) blocked.push([h.u0 - 0.1, to]);
+    for (const h of cell.ceilingHoles)
+      // An opening in the middle of a wide corridor is clear of the walls.
+      if (Math.abs(h[name] - at) < 0.5) blocked.push([h.u0 - 0.1, to]);
   const spots = freeSpans(from + 0.2, to - 0.2, blocked).flatMap(([a, b]) => {
     const n = Math.max(0, Math.floor((b - a - wide) / row.every) + 1),
       first = (a + b) / 2 - ((n - 1) * row.every) / 2;

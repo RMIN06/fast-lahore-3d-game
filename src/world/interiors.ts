@@ -69,6 +69,7 @@ export function interiorLayouts(campus: Campus): InteriorLayout[] {
         ROOM_STYLES.curves[id],
         cuts,
         ROOM_STYLES.exitStairs[id],
+        ROOM_STYLES.wells[id],
       );
     };
     const plain = INTERIOR_BLOCKS.map((id) => make(id)),

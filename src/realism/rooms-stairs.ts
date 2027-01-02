@@ -6,6 +6,7 @@ import {
   curveSide,
   curveStep,
 } from '../systems/curved-stair';
+import { closedPart } from '../systems/corridor-wells';
 import { WIDE_STEPS } from '../systems/grand-stair';
 import type { Flight, GrandStair, Rail } from '../systems/grand-stair';
 import { RAIL_HEIGHT } from '../systems/interior';
@@ -15,6 +16,7 @@ import type { RoomLight } from './rooms-light';
 import { lightIndex, wallIndex } from './rooms-materials';
 import { ballOf, barOf, boxOf, finish, PATTERN, tubeOf } from './rooms-mesh';
 import type { Finish, LightSource, V3, V4 } from './rooms-mesh';
+import { cellAt } from './rooms-plan';
 import type { Cell, Side } from './rooms-plan';
 import { ROOM_STYLES } from './rooms-style';
 import { shade } from './rooms-structure';
@@ -27,6 +29,7 @@ import { shade } from './rooms-structure';
  * @example
  * if (cell.kind === 'hall' && b.layout.grand) stairHallOf(b, cell);
  */
+const WHITE_SIDE = finish('#ece8de', 0.08);
 const STONE = finish('#cfc6b4', 0.55, PATTERN.stone),
   TREAD = finish('#dccdb2', 0.6, PATTERN.stone),
   RISER = finish('#c3b396', 0.4, PATTERN.stone),
@@ -107,16 +110,18 @@ export function balustrade(
   );
   barOf(m, at(0, 0.11), at(1, 0.11), 0.06, 0.05, b.wood, light);
   barOf(m, at(0, 0.03), at(1, 0.03), 0.16, 0.06, STONE, light);
+  // Short pieces make a round end: no end posts between them.
   const posts = Math.max(1, Math.round(L / 3.2));
-  for (let i = 0; i <= posts; i += 1) {
+  for (let i = 0; i <= posts && L > 0.8; i += 1) {
     const p = at(i / posts, 0);
     newel(b, p[0], p[2], y, height + 0.02, light);
   }
   const n = Math.round(L / POSTS);
   for (let i = 1; i < n; i += 1) {
     if (
-      Math.abs(((i / n) * posts) % 1) * (L / posts) < 0.1 ||
-      (1 - (((i / n) * posts) % 1)) * (L / posts) < 0.1
+      L > 0.8 &&
+      (Math.abs(((i / n) * posts) % 1) * (L / posts) < 0.1 ||
+        (1 - (((i / n) * posts) % 1)) * (L / posts) < 0.1)
     )
       continue;
     const p = at(i / n, 0.13);
@@ -215,7 +220,10 @@ export function curvedStairOf(b: Builder, light: RoomLight): void {
     m = b.mesh('core', 'trim'),
     half = c.spec.width / 2,
     { tread, risers } = c.spec,
-    rise = (c.y1 - c.y0) / risers;
+    rise = (c.y1 - c.y0) / risers,
+    { marble } = c.spec,
+    plaster = marble ? WHITE_SIDE : PEACH,
+    edge = marble ? WHITE_SIDE : b.wood;
   const at = (s: number, w: number, y: number): V3 => {
     const [u, v] = curveAt(c, s, w);
     return [u, y, v];
@@ -232,7 +240,7 @@ export function curvedStairOf(b: Builder, light: RoomLight): void {
       nose = a - 0.025,
       y = c.y0 + i * rise,
       face = back(a);
-    const strip = (w0: number, w1: number, f: Finish, lift: number) => {
+    const strip = (w0: number, w1: number, lift: number) => {
       plate(
         m,
         [
@@ -242,7 +250,7 @@ export function curvedStairOf(b: Builder, light: RoomLight): void {
           at(z, w0, y + lift),
         ],
         [0, 1, 0],
-        f,
+        marble ? TREAD : BLACK_STONE,
         light,
       );
       plate(
@@ -254,11 +262,11 @@ export function curvedStairOf(b: Builder, light: RoomLight): void {
           at(nose - lift, w0, y + lift),
         ],
         face,
-        f,
+        marble ? RISER : BLACK_STONE,
         light,
       );
     };
-    strip(-half, half, BLACK_STONE, 0);
+    strip(-half, half, 0);
   }
   // Side boards, the walls under the low part and the plaster under the rest.
   const n = Math.round(c.length / (tread / 2)),
@@ -296,8 +304,8 @@ export function curvedStairOf(b: Builder, light: RoomLight): void {
           light,
         );
       const board = (q: number) => Math.max(c.y0, low(q));
-      face(board, top, b.wood);
-      face(curveHeight.bind(undefined, c), top, b.wood, w - s * 0.05, [
+      face(board, top, edge);
+      face(curveHeight.bind(undefined, c), top, edge, w - s * 0.05, [
         -out[0],
         0,
         -out[2],
@@ -311,7 +319,7 @@ export function curvedStairOf(b: Builder, light: RoomLight): void {
           at(a, w - s * 0.05, top(a)),
         ],
         [0, 1, 0],
-        b.wood,
+        edge,
         light,
       );
       // It goes a little up behind the board.
@@ -319,7 +327,7 @@ export function curvedStairOf(b: Builder, light: RoomLight): void {
         face(
           () => c.y0,
           (q) => board(q) + 0.03,
-          PEACH,
+          plaster,
           s * half,
         );
     }
@@ -333,7 +341,7 @@ export function curvedStairOf(b: Builder, light: RoomLight): void {
           at(z, -half - 0.012, low(z)),
         ],
         [0, -1, 0],
-        PEACH,
+        plaster,
         light,
       );
   }
@@ -348,7 +356,7 @@ export function curvedStairOf(b: Builder, light: RoomLight): void {
         at(closed, -half, low(closed) + 0.03),
       ],
       [-to[0], 0, -to[2]],
-      PEACH,
+      plaster,
       light,
     );
   }
@@ -667,6 +675,43 @@ function slopeRail(b: Builder, r: Run, rail: Rail, light: RoomLight): void {
       foot = r.step(x),
       p = r.at(x, across, foot);
     b.baluster(p[0], foot, p[2], r.y(x) + SLOPE_RAIL - 0.03 - foot, light);
+  }
+}
+
+/** Flights in the middle of a wide corridor, drawn with the floor they start from. */
+export function middleStairsOf(b: Builder): void {
+  const white = finish('#e9e4d8', 0.08);
+  for (const f of b.layout.middle ?? []) {
+    if (Math.abs(f.y0 - b.floor.base) > 0.01) continue;
+    const u = (f.from[0] + f.to[0]) / 2,
+      cell = cellAt(b.cells, u, f.from[1])!,
+      light = b.lights.get(cell)!,
+      r = new Run(f),
+      closed = closedPart(f);
+    flightOf(b, r, 0.2, [-1, 1], 1, closed, white, light);
+    // The walled part ends in a wall across.
+    const m = b.mesh('core', 'trim');
+    plate(
+      m,
+      [
+        r.at(closed, -r.half, f.y0),
+        r.at(closed, r.half, f.y0),
+        r.at(closed, r.half, r.y(closed) - 0.2),
+        r.at(closed, -r.half, r.y(closed) - 0.2),
+      ],
+      r.dir(1, 0),
+      white,
+      light,
+    );
+    for (const s of [-1, 1]) {
+      const v = f.from[1] + s * (r.half - 0.05);
+      slopeRail(
+        b,
+        r,
+        { from: [f.from[0], v], to: [f.to[0], v], y0: f.y0, y1: f.y1 },
+        light,
+      );
+    }
   }
 }
 

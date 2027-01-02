@@ -5,7 +5,7 @@ import type { RoomLight } from './rooms-light';
 import { FRIEZE, wallIndex } from './rooms-materials';
 import { barOf, boxOf, finish, PATTERN, tubeOf } from './rooms-mesh';
 import type { Finish, V3, V4 } from './rooms-mesh';
-import { cut, freeSpans } from './rooms-plan';
+import { clipTo, cut, freeSpans } from './rooms-plan';
 import type { Cell } from './rooms-plan';
 import { ROOM_STYLES } from './rooms-style';
 import type { HallLook } from './rooms-style';
@@ -31,6 +31,7 @@ const BLACK = finish('#17181a', 0.55),
   WHITE = finish('#eceae4', 0.08),
   CHAIN = finish('#6b665c', 0.6, PATTERN.metal),
   CHROME = finish('#b4b7ba', 1, PATTERN.metal);
+const GREEN = finish('#22372f', 0.75, PATTERN.stone);
 const LINE = finish('#131417', 0.75),
   STRIP = finish('#7d4531', 0.75, PATTERN.stone),
   LAMP = finish('#ffeccb', 0, PATTERN.glow, 0.9);
@@ -520,6 +521,79 @@ function inlayOf(b: Builder, r: Rect, light: RoomLight): void {
         [0, 0, 0, 0],
         light,
       );
+  }
+}
+
+/** Round an eight-sided opening: black lines straight away from its rail, one line round them, and a chequered field at each corner. */
+export function raysOf(b: Builder): void {
+  const m = b.mesh('core', 'inlay'),
+    hall = b.cells.find((c) => c.kind === 'hall')!,
+    light = b.lights.get(hall)!,
+    y = b.floor.base + 0.0015,
+    wide = 1.25,
+    w = 0.03,
+    tile = 0.25;
+  const plate = (q: Rect, f: Finish) => {
+    const r = clipTo(q, hall.rect);
+    if (r.u1 - r.u0 < 0.01 || r.v1 - r.v0 < 0.01) return;
+    const at = (u: number, v: number): V4 => [u, v, f.gloss, f.pattern];
+    m.quad(
+      [
+        [r.u0, y, r.v0],
+        [r.u1, y, r.v0],
+        [r.u1, y, r.v1],
+        [r.u0, y, r.v1],
+      ],
+      [0, 1, 0],
+      [at(r.u0, r.v0), at(r.u1, r.v0), at(r.u1, r.v1), at(r.u0, r.v1)],
+      [...f.color, 0],
+      light,
+    );
+  };
+  for (const { rect: o } of mine(b, b.layout.voids)) {
+    if (!o.corner || o.round) continue;
+    const out = {
+      u0: o.u0 - wide,
+      u1: o.u1 + wide,
+      v0: o.v0 - wide,
+      v1: o.v1 + wide,
+    };
+    for (const p of cut(out, [
+      { u0: out.u0 + w, u1: out.u1 - w, v0: out.v0 + w, v1: out.v1 - w },
+    ]))
+      plate(p, LINE);
+    const lines = (a: number, z: number) => {
+      const n = Math.max(1, Math.round((z - a) / 0.62));
+      return Array.from({ length: n + 1 }, (_, i) => a + ((z - a) * i) / n);
+    };
+    for (const u of lines(o.u0, o.u1))
+      for (const [v0, v1] of [
+        [out.v0, o.v0 - 0.12],
+        [o.v1 + 0.12, out.v1],
+      ] as const)
+        plate({ u0: u - w / 2, u1: u + w / 2, v0, v1 }, LINE);
+    for (const v of lines(o.v0, o.v1))
+      for (const [u0, u1] of [
+        [out.u0, o.u0 - 0.12],
+        [o.u1 + 0.12, out.u1],
+      ] as const)
+        plate({ u0, u1, v0: v - w / 2, v1: v + w / 2 }, LINE);
+    const k = Math.floor(wide / tile);
+    for (const u of [out.u0, o.u1])
+      for (const v of [out.v0, o.v1])
+        for (let i = 0; i < k * k; i += 1) {
+          const a = i % k,
+            c = Math.floor(i / k);
+          plate(
+            {
+              u0: u + a * tile,
+              u1: u + (a + 1) * tile,
+              v0: v + c * tile,
+              v1: v + (c + 1) * tile,
+            },
+            (a + c) % 2 ? WHITE : GREEN,
+          );
+        }
   }
 }
 

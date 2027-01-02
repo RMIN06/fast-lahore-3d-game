@@ -219,6 +219,8 @@ uniform vec3 uColor, uJoint, uLineColor, uStripColor; uniform vec4 uLines; unifo
 uniform vec4 uFeet[${FEET}];
 // Marble: share of darker tiles, distance of the stepped border, spacing of the diamonds.
 uniform vec3 uMarble, uDark, uTicks;
+// Length of the inlaid rectangles; crossings of the two side lines: spacing, distance from the wall.
+uniform vec3 uRows;
 float outside(vec2 c, vec2 h) { vec2 q = abs(c) - h; return max(q.x, q.y); }
 ${HEAD}
 ${PATTERN_GLSL}
@@ -272,6 +274,11 @@ void main() {
   // A hall behind a glass front: the glass is an edge too. It stands clear metres from the start of the shared space.
   if (front == 0 && clear > 0.0) edge.x = p.x - clear;
   d = min(min(edge.x, edge.y), min(edge.z, edge.w));
+  if (uRows.x > 0.0) {
+    // Closed rectangles one after the other, the same distance apart as from the wall.
+    bool turn = size.y > size.x; float L = turn ? size.y : size.x, s = turn ? p.y : p.x, n = max(1.0, floor(L / uRows.x + 0.5));
+    float k = mod(s, L / n); d = min(turn ? min(edge.x, edge.y) : min(edge.z, edge.w), min(k, L / n - k) + 0.1);
+  }
   if (uLines.y > 0.0) {
     // A width of 0 means no second line or no strip, not a hairline at the wall.
     line = falling(uLines.y * 0.5, uLines.y * 0.5 + fine, abs(d - uLines.x)) + falling(uLines.w * 0.5, uLines.w * 0.5 + fine, abs(d - uLines.z)) * step(0.001, uLines.w);
@@ -301,10 +308,19 @@ void main() {
     line = max(line, falling(0.035, 0.035 + fine, abs(o - 0.4)));
     line = max(line, falling(0.02, 0.02 + fine, abs(c.y)) * step(0.4, o));
   }
+  if (uRows.y > 0.0) {
+    bool turn = size.y > size.x; vec2 c = turn ? p.yx - 0.5 * size.yx : p - 0.5 * size; float L = turn ? size.y : size.x;
+    float n = max(1.0, floor(L / uRows.y)), t = abs(mod(c.x + 0.5 * L, L / n) - 0.5 * L / n), h = 0.5 * (turn ? size.x : size.y) - uRows.z;
+    float o = abs(abs(c.y) - min(h, t)) * (t < h ? 0.7071 : 1.0);
+    line = max(line, falling(0.035, 0.035 + fine, o));
+  }
   if (uTicks.x > 0.0) {
     bool turn = size.y > size.x; vec2 c = turn ? p.yx : p; float across = turn ? size.x : size.y;
     float w = min(c.y, across - c.y), t = abs(mod(c.x, uTicks.x) - 0.5 * uTicks.x);
     line = max(line, falling(0.025, 0.025 + fine, t) * step(uTicks.y, w) * step(w, uTicks.y + uTicks.z));
+    // Every tenth one runs right across.
+    float far10 = abs(mod(c.x, uTicks.x * 10.0) - 0.5 * uTicks.x);
+    line = max(line, falling(0.03, 0.03 + fine, far10));
   }
   col = mix(col, uLineColor, min(line, 1.0) * 0.94);
 
@@ -392,7 +408,7 @@ void main() {
     lampOn *= nHash(floor((p - 0.5 * size - uLampB[lamp].xy) / uLampA[lamp].xy + 0.5) * 0.53 + 2.2) > 0.967 ? 0.35 : 1.0;
   } else {
     float cloud = texture2D(uGrunge, p / 5.3).g - 0.5;
-    if (kind > 2.5) col = vec3(0.6, 0.595, 0.575) * (0.95 + 0.5 * cloud + 0.2 * (texture2D(uGrunge, p / 1.1).r - 0.5)) * (1.0 - 0.18 * falling(0.004, 0.004 + px, abs(fract(p.y / 1.22) - 0.5) * 1.22));
+    if (kind > 2.5 && kind < 3.5) col = vec3(0.6, 0.595, 0.575) * (0.95 + 0.5 * cloud + 0.2 * (texture2D(uGrunge, p / 1.1).r - 0.5)) * (1.0 - 0.18 * falling(0.004, 0.004 + px, abs(fract(p.y / 1.22) - 0.5) * 1.22));
     else col *= 1.0 + 0.07 * cloud;
     lampOn = lampMask(p, size, lamp, 0.004 + px * 0.5);
     // Trim ring and glow round a downlight.
@@ -401,6 +417,14 @@ void main() {
       col = mix(col, vec3(0.62), clamp(ring * 1.6 - lampOn, 0.0, 1.0) * 0.5);
       shade += 0.28 * lampMask(p, size, lamp, 0.26);
     }
+  }
+  if (kind > 3.5 && kind < 4.5) {
+    // Along both long walls: a row of small lamps, then a black groove.
+    bool turn = size.y > size.x; float w = turn ? min(edge.x, edge.y) : min(edge.z, edge.w), s = turn ? p.y : p.x;
+    col *= 1.0 - 0.9 * falling(0.035, 0.035 + px, abs(w - 0.62));
+    float dot2 = length(vec2(mod(s, 1.8) - 0.9, w - 0.34));
+    lampOn = max(lampOn, falling(0.05, 0.05 + px, dot2));
+    shade += 0.25 * falling(0.05, 0.3, dot2);
   }
   vec3 outc = col * lit() * shade;
   outc = mix(outc, uLampC[lamp].rgb * uEmit, clamp(lampOn, 0.0, 1.0));
@@ -696,6 +720,7 @@ export function roomMaterials(aniso: number): RoomMaterials {
         uStar: { value: s.star },
         uMarble: { value: new THREE.Vector3(s.dark, s.steps, s.diamonds) },
         uTicks: { value: new THREE.Vector3(...s.ticks) },
+        uRows: { value: new THREE.Vector3(s.panels, ...s.knots) },
         uDark: colour(s.darkColor),
         uColor: colour(s.color),
         uJoint: colour(s.joint),

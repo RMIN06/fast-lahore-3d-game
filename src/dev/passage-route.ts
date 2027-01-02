@@ -71,7 +71,7 @@ export function passageRoutes(
           points: [
             behind(l, near, 1.2, aside),
             ...corners,
-            behind(far, end, 4, aside),
+            behind(far, end, 2, aside),
           ],
         },
       ];

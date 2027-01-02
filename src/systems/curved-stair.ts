@@ -22,6 +22,10 @@ export interface CurvedStairSpec {
   straight: number;
   /** Free room between the stair and the outer wall. */
   gap: number;
+  /** A quarter turn further: it runs beside the side u0 and arrives at v1, so an entrance in v0 stays free. */
+  turned?: boolean | undefined;
+  /** Pale marble steps and white sides; without it the steps are black. */
+  marble?: boolean | undefined;
 }
 
 export interface CurvedStair {
@@ -35,11 +39,11 @@ export interface CurvedStair {
   length: number;
   /** Length of the arc; the straight part follows it. */
   bend: number;
-  /** Middle of the arc. */
+  /** Middle of the arc, before the quarter turn of `turned`. */
   center: readonly [number, number];
   /** Walled down to the floor up to here; beyond it one can stand below. */
   closed: number;
-  /** The rail of the gallery starts at this v, beside the top step. */
+  /** The rail of the gallery starts at this v (`turned`: u), beside the top step. */
   arrive: number;
   /** Everything it covers on plan. */
   rect: Rect;
@@ -54,7 +58,7 @@ const HEADROOM = 2.1,
 
 /**
  * The stair in the corner u0/v0 of `opening`, a hole in the floor `toFloor` beside the
- * outer wall v0.
+ * outer wall v0; `turned` puts it in the corner u0/v1.
  */
 export function curvedStair(
   spec: CurvedStairSpec,
@@ -66,8 +70,12 @@ export function curvedStair(
   const length = spec.risers * spec.tread,
     bend = length - spec.straight,
     { radius } = spec;
-  const line = opening.v0 + spec.gap + spec.width / 2,
-    center = [opening.u0 + spec.straight, line + radius] as const;
+  // Turned, (u, v) of the opening are (-v, u) of the stair.
+  const [x0, z0] = spec.turned
+    ? [-opening.v1, opening.u0]
+    : [opening.u0, opening.v0];
+  const line = z0 + spec.gap + spec.width / 2,
+    center = [x0 + spec.straight, line + radius] as const;
   const slope = (y1 - y0) / length;
   const stair: CurvedStair = {
     floorId: spec.floor,
@@ -99,10 +107,13 @@ export function curvedStair(
 const turnAt = (c: CurvedStair, s: number) =>
   -Math.PI / 2 + Math.max(0, c.bend - s) / c.spec.radius;
 
+const placed = (c: CurvedStair, x: number, z: number): [number, number] =>
+  c.spec.turned ? [z, -x] : [x, z];
+
 /** Unit direction to the outer side at `s`. */
 export function curveSide(c: CurvedStair, s: number): [number, number] {
   const a = turnAt(c, s);
-  return [Math.cos(a), Math.sin(a)];
+  return placed(c, Math.cos(a), Math.sin(a));
 }
 
 /** Local place (u, v) of a point of the stair. */
@@ -111,9 +122,13 @@ export function curveAt(
   s: number,
   w: number,
 ): [number, number] {
-  const [x, z] = curveSide(c, s),
+  const a = turnAt(c, s),
     r = c.spec.radius + w;
-  return [c.center[0] + x * r - Math.max(0, s - c.bend), c.center[1] + z * r];
+  return placed(
+    c,
+    c.center[0] + Math.cos(a) * r - Math.max(0, s - c.bend),
+    c.center[1] + Math.sin(a) * r,
+  );
 }
 
 /** Walking height over the slope; every step has its middle on it. */
@@ -181,8 +196,9 @@ export function onCurve(
   v: number,
   y: number,
 ): boolean {
-  const du = u - c.center[0],
-    dv = v - c.center[1],
+  const [x, z] = c.spec.turned ? [-v, u] : [u, v];
+  const du = x - c.center[0],
+    dv = z - c.center[1],
     half = c.spec.width / 2;
   let s: number, w: number;
   if (du < 0 && dv < 0) {

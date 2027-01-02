@@ -486,6 +486,7 @@
     },
     {
       "id": "B",
+      "corridorWidth": 7,
       "label": "Civil Dept",
       "aliases": ["B-Block", "Civil"],
       "footprint": [
@@ -818,6 +819,7 @@
     },
     {
       "id": "C",
+      "corridorWidth": 3.6,
       "label": "CS Dept",
       "aliases": ["C-Block", "CS Dept"],
       "footprint": [
@@ -1127,7 +1129,7 @@
               "notes": "Owner, 24 December: seats 130 people on benches; on the left after the first office. Student map: reached by the stairs from the entrance near the badminton court. How the benches stand is a guess.",
               "side": "left",
               "order": 1,
-              "share": 2.75,
+              "share": 3,
               "capacity": 130,
               "seating": "benches"
             },
@@ -1137,7 +1139,7 @@
               "kind": "office",
               "side": "left",
               "order": 0,
-              "share": 0.75,
+              "share": 0.81,
               "confidence": "estimated",
               "source": "owner description 2026-12-24",
               "notes": "Owner: up here a teacher's office comes first on the left, then the Seminar Hall. Named by role only."
@@ -1190,6 +1192,7 @@
     },
     {
       "id": "D",
+      "corridorWidth": 3.6,
       "label": "Electrical & Management Dept",
       "aliases": ["D-Block", "Electrical N Management"],
       "footprint": [
@@ -1367,7 +1370,7 @@
               "kind": "auditorium",
               "side": "back",
               "half": "low",
-              "depth": 10.3,
+              "depth": 9.7,
               "doorAt": 0.5,
               "order": 1,
               "seating": "wooden_chairs",
@@ -1381,7 +1384,7 @@
               "kind": "office",
               "side": "back",
               "half": "high",
-              "depth": 8.4,
+              "depth": 8,
               "order": 2,
               "confidence": "estimated",
               "source": "owner video 2026-12-24",

@@ -15,6 +15,8 @@ export const PICTURE_SIZE = {
   waves: [0.42, 0.6],
   leaves: [0.42, 0.6],
   arches: [0.42, 0.6],
+  sheet: [0.6, 0.85],
+  chart: [0.6, 0.85],
 } as const;
 export type PictureId = keyof typeof PICTURE_SIZE;
 const PICTURE_IDS = Object.keys(PICTURE_SIZE) as [PictureId, ...PictureId[]];
@@ -50,6 +52,10 @@ const floorStyle = z.strictObject({
   diamonds: z.number().min(0).default(0),
   /** Short strips at right angles to both long walls of a corridor: spacing (0 = none), distance from the wall, length. */
   ticks: z.tuple([z.number(), z.number(), z.number()]).default([0, 0, 0]),
+  /** The inlay lines make closed rectangles of this length along a corridor, 0 = they run through. */
+  panels: z.number().min(0).default(0),
+  /** One line along each wall of a corridor that runs to the middle and crosses the other one: from crossing to crossing (0 = none), distance from the wall. */
+  knots: pair.default([0, 0]),
 });
 const wallStyle = z.strictObject({
   /** `flowers` = white tiles over blue-striped ones, with a blue flower border. */
@@ -92,7 +98,8 @@ const windowStyle = z.strictObject({
 const cellFields = z.strictObject({
   floor: z.string(),
   wall: z.string(),
-  ceiling: z.enum(['tiles', 'gypsum', 'coffers', 'slab']),
+  /** `groove` = flat, with a black groove and small lamps along the walls; `beams` = white beams crossing each other. */
+  ceiling: z.enum(['tiles', 'gypsum', 'coffers', 'slab', 'groove', 'beams']),
   height: z.number().positive(),
   light: z.string(),
   /** Window style; default is the block's own. */
@@ -130,6 +137,10 @@ const building = z
     frieze: z.boolean().default(false),
     /** Rails of the flights: turned wood, or round steel posts and bars. */
     stairRail: z.enum(['wood', 'steel']).default('wood'),
+    /** Leaves of the room doors: brown panels, or yellow wood with a tall arched pane. */
+    leaf: z.enum(['wood', 'arched']).default('wood'),
+    /** Between hall and corridor: a wooden frame, a black one with glass leaves folded back, or nothing. */
+    portals: z.enum(['wood', 'glass', 'none']).default('wood'),
   })
   .catchall(partial);
 
@@ -320,6 +331,8 @@ const curve = z
     radius: z.number().positive(),
     straight: z.number().min(0),
     gap: z.number().min(0),
+    turned: z.boolean().optional(),
+    marble: z.boolean().optional(),
   })
   .refine((c) => c.radius > c.width, 'the inner side needs steps too')
   .refine(
@@ -333,6 +346,23 @@ const exitStairs = z.strictObject({
   from: z.string(),
   run: z.number().min(3),
   landing: z.number().min(1),
+});
+/** Railed openings and flights in the middle of a wide corridor; the fields are explained in src/systems/corridor-wells.ts. */
+const wells = z.strictObject({
+  note: z.string(),
+  confidence: z.literal('estimated'),
+  floor: z.string(),
+  width: z.number().min(1.6).max(4),
+  openings: z.array(place),
+  stairs: z.array(
+    z.strictObject({
+      top: z.number(),
+      down: z.union([z.literal(1), z.literal(-1)]),
+      run: z.number().min(3),
+      risers: z.number().int().min(8),
+      end: z.number(),
+    }),
+  ),
 });
 const schema = z.strictObject({
   note: z.string(),
@@ -353,6 +383,7 @@ const schema = z.strictObject({
   terraces: z.record(z.string(), terrace).default({}),
   curves: z.record(z.string(), curve).default({}),
   exitStairs: z.record(z.string(), exitStairs).default({}),
+  wells: z.record(z.string(), wells).default({}),
   floors: z.record(z.string(), floorStyle),
   walls: z.record(z.string(), wallStyle),
   lights: z.record(z.string(), lightStyle),
@@ -373,6 +404,8 @@ export interface BlockStyle {
   door: string;
   frieze: boolean;
   stairRail: 'wood' | 'steel';
+  portals: 'wood' | 'glass' | 'none';
+  leaf: 'wood' | 'arched';
 }
 export type HallLook = z.infer<typeof structure>;
 export type RoomStyles = z.infer<typeof schema>;

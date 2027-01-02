@@ -165,6 +165,8 @@ export const buildingSchema = z.strictObject({
   ),
   /** Point on the facade behind which the entrance hall lies, where that is not the main entrance. */
   hallAt: vec2Schema.optional(),
+  /** Between the walls of its corridors (m); default is `meta.defaults.corridorWidth`. */
+  corridorWidth: number.min(2).max(8).optional(),
   floors: z.array(floorSchema).min(1),
   links: z.array(linkSchema).optional(),
   // Confidence in the floor count itself (A and E upper floors are unknown).

@@ -45,6 +45,7 @@ import {
   clockSpot,
   newel,
   curvedStairOf,
+  middleStairsOf,
   stairHallOf,
   steelRail,
   steelWallRail,
@@ -53,6 +54,7 @@ import {
   balconyOf,
   beamLines,
   hallLook,
+  raysOf,
   rosettesOf,
   structureOf,
   zoneRects,
@@ -358,9 +360,13 @@ export function* buildFloor(
     )
       rosettesOf(b);
     if (ROOM_STYLES.structures[layout.buildingId]?.balcony) balconyOf(b);
+    raysOf(b);
   }
   yield;
   if (b.stairs) stairsOf(b);
+  middleStairsOf(b);
+  for (const v of layout.voids)
+    if (v.floorId === floor.floorId && v.rect.grid) gridOf(b, v.rect);
   yield;
   railingsOf(b);
   yield;
@@ -502,7 +508,14 @@ function ceilingOf(b: Builder, c: Cell): void {
     D = box.v1 - box.v0;
   const light = b.lights.get(c)!,
     m = b.mesh(partOf(c), `ceiling:${c.style.ceilingColor}`);
-  const kind = { tiles: 0, gypsum: 1, coffers: 2, slab: 3 }[c.style.ceiling];
+  const kind = {
+    tiles: 0,
+    gypsum: 1,
+    coffers: 2,
+    slab: 3,
+    groove: 4,
+    beams: 2,
+  }[c.style.ceiling];
   const info: V4 = [0, 0, lightIndex(c.style.light), 0],
     more: V4 = [0, 0, kind, openMask(c)];
   const patch = (r: Rect, y: number) => {
@@ -532,6 +545,7 @@ function ceilingOf(b: Builder, c: Cell): void {
       light,
     ),
   );
+  if (c.style.ceiling === 'beams') crossBeams(b, c, light);
   if (c.style.ceiling !== 'gypsum' || c.y1 - c.y0 < 2.9) return;
   // A lowered band along the walls with hidden light above its edge.
   const trim = b.mesh(partOf(c), 'trim'),
@@ -643,6 +657,34 @@ function ceilingOf(b: Builder, c: Cell): void {
   if (!s.v1.open) lip('u', inner.v1, inner.u0, inner.u1, -1);
   if (!s.u0.open) lip('v', inner.u0, inner.v0, inner.v1, 1);
   if (!s.u1.open) lip('v', inner.u1, inner.v0, inner.v1, -1);
+}
+
+/** White beams across the ceiling in both directions, stopping at the openings. */
+function crossBeams(b: Builder, c: Cell, light: RoomLight): void {
+  const m = b.mesh(partOf(c), 'trim'),
+    { rect: r, y1: y } = c,
+    white = finish(c.style.ceilingColor, 0.05),
+    half = 0.07,
+    drop = 0.3;
+  for (const along of ['u', 'v'] as const) {
+    const [a, z, p, q] =
+        along === 'u' ? [r.v0, r.v1, r.u0, r.u1] : [r.u0, r.u1, r.v0, r.v1],
+      n = Math.max(1, Math.round((z - a) / 1.5));
+    for (let i = 1; i < n; i += 1) {
+      const at = a + ((z - a) * i) / n;
+      const blocked = c.ceilingHoles
+        .map((h) =>
+          along === 'u' ? [h.v0, h.v1, h.u0, h.u1] : [h.u0, h.u1, h.v0, h.v1],
+        )
+        .filter((h) => h[0]! < at + half && h[1]! > at - half)
+        .map((h): [number, number] => [h[2]!, h[3]!]);
+      for (const [s, t] of freeSpans(p, q, blocked))
+        if (along === 'u')
+          boxOf(m, s, t, y - drop, y, at - half, at + half, white, light, 'Y');
+        else
+          boxOf(m, at - half, at + half, y - drop, y, s, t, white, light, 'Y');
+    }
+  }
 }
 
 // ---- Walls, windows, doors ----
@@ -1455,10 +1497,57 @@ function portal(
   }
   // Main openings carry a dark wooden architrave.
   const trim = b.mesh(part, 'trim'),
-    w = 0.09;
+    w = 0.09,
+    { portals } = blockStyle(b.layout.buildingId);
+  // Nothing frames a way as wide as the hall itself.
+  if (portals === 'none' || (portals === 'glass' && o.b - o.a < 2.6)) return;
+  if (portals === 'glass') return glassPortal(b, c, board, o, light);
   board.box(trim, o.a - w, o.a, o.y0, o.y1 + w, 0, 0.02, b.wood, light);
   board.box(trim, o.b, o.b + w, o.y0, o.y1 + w, 0, 0.02, b.wood, light);
   board.box(trim, o.a, o.b, o.y1, o.y1 + w, 0, 0.02, b.wood, light);
+}
+
+/** Black metal frame with a glass light over it; its two leaves stand open against the walls of the corridor. */
+function glassPortal(
+  b: Builder,
+  c: Cell,
+  board: Board,
+  o: Opening,
+  light: LightSource,
+): void {
+  const m = b.mesh(openPart(c, o), 'trim'),
+    w = 0.06,
+    bar = 2.12;
+  for (const s of [o.a, o.b - w])
+    board.box(m, s, s + w, 0, o.y1, -0.05, 0.03, BLACK, light);
+  for (const y of [bar, o.y1 - w])
+    board.box(m, o.a, o.b, y, y + w, -0.05, 0.03, BLACK, light);
+  const mid = (o.a + o.b) / 2;
+  board.box(m, mid - w / 2, mid + w / 2, bar, o.y1, -0.05, 0.03, BLACK, light);
+  if (c.kind !== 'hall') return;
+  glassPane(
+    b,
+    openPart(c, o),
+    board,
+    o.a + w,
+    o.b - w,
+    bar + w,
+    o.y1 - w,
+    -0.01,
+    light,
+    0,
+  );
+  // Leaves: into the corridor, flat along its walls.
+  const leaf = 0.95;
+  for (const s of [o.a + FACE + 0.02, o.b - FACE - 0.06]) {
+    const edge = (d0: number, d1: number, y0: number, y1: number) =>
+      board.box(m, s, s + 0.04, y0, y1, -d1, -d0, BLACK, light);
+    const near = FACE + 0.02,
+      far = near + leaf;
+    edge(near, near + 0.07, 0.02, bar);
+    edge(far - 0.07, far, 0.02, bar);
+    for (const y of [0.02, 0.95, bar - 0.08]) edge(near, far, y, y + 0.08);
+  }
 }
 
 /** Entrance from outside: black frame, fanlight and two glass leaves folded back. */
@@ -2155,6 +2244,39 @@ function holesIn(b: Builder, hall: Cell): void {
         );
     }
   });
+}
+
+/** White bars across an opening, level with the ceiling below it. */
+function gridOf(b: Builder, o: FloorOpening): void {
+  const m = b.mesh('core', 'trim'),
+    cell = cellAt(b.cells, (o.u0 + o.u1) / 2, o.v0 - 0.3),
+    light = b.lights.get(cell ?? b.cells[0]!)!,
+    y = b.floor.base - 0.3,
+    R = o.corner ?? 0,
+    mid = (o.v0 + o.v1) / 2,
+    half = (o.v1 - o.v0) / 2;
+  const n = Math.round((o.u1 - o.u0) / 0.55);
+  for (let i = 1; i < n; i += 1) {
+    const u = o.u0 + ((o.u1 - o.u0) * i) / n,
+      d = Math.max(0, o.u0 + R - u, u - (o.u1 - R)),
+      h = half - R + Math.sqrt(R * R - d * d);
+    boxOf(m, u - 0.025, u + 0.025, y, y + 0.06, mid - h, mid + h, WHITE, light);
+  }
+  for (const k of [-0.5, 0, 0.5]) {
+    const v = mid + k * half,
+      end = R - Math.sqrt(Math.max(0, R * R - (k * half) ** 2));
+    boxOf(
+      m,
+      o.u0 + end,
+      o.u1 - end,
+      y + 0.005,
+      y + 0.055,
+      v - 0.025,
+      v + 0.025,
+      WHITE,
+      light,
+    );
+  }
 }
 
 function stairsOf(b: Builder): void {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { InteriorLayout } from '../systems/interior';
-import { cellStyleOf } from './rooms-style';
+import { blockStyle, cellStyleOf } from './rooms-style';
 
 /**
  * From outside, a hall can only be seen through its open doors. These helpers tell which
@@ -48,8 +48,8 @@ export function seesHall(
   return false;
 }
 
-/** Black frame round clear glass, or one frosted sheet with a long steel handle. */
-export type GlassLook = 'clear' | 'frosted';
+/** Black frame round clear glass, one frosted sheet with a long steel handle, or yellow wood with an arched pane. */
+export type GlassLook = 'clear' | 'frosted' | 'arched';
 
 /** Doors that hang in a glass front (`front` of a hall structure, of a shop or of frosted offices) and the look of their leaves. */
 export const glassDoors = (
@@ -66,6 +66,8 @@ export const glassDoors = (
           (i === 0 && l.screens.some((s) => s.floorId === f.floorId))
         )
           out.set(`door:${r.spaceId}`, 'clear');
+        else if (blockStyle(l.buildingId).leaf === 'arched')
+          out.set(`door:${r.spaceId}`, 'arched');
       });
   return out;
 };

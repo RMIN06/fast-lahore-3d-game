@@ -4,7 +4,8 @@
   "atriums": {
     "F": ["1"],
     "B": ["1/stairs"],
-    "D": ["1/octagon", "2/octagon"]
+    "D": ["1/octagon", "1/front", "2/octagon"],
+    "C": ["1"]
   },
   "swingDoors": {
     "note": "Blocks whose main and side entrances have two glass leaves that open in the middle when somebody comes near (owner, 24 December). art/blocks.py leaves out the fixed leaves of these blocks, so export a block again after changing this list.",
@@ -34,12 +35,7 @@
       "light": "cafe_rows",
       "hallLight": "hall_dots",
       "zones": [],
-      "menu": {
-        "out": 0.85,
-        "height": 2.35,
-        "lamps": 0.3,
-        "length": 10.8
-      },
+      "menu": { "out": 0.85, "height": 2.35, "lamps": 0.3, "length": 10.8 },
       "balcony": true
     }
   },
@@ -113,40 +109,6 @@
         "show": "hills",
         "at": [-3.7],
         "height": 2.9
-      }
-    ],
-    "B": [
-      {
-        "floor": "G",
-        "room": "corridor",
-        "side": "v0",
-        "show": "star",
-        "at": [17.6, 23.0],
-        "height": 1.66
-      },
-      {
-        "floor": "G",
-        "room": "corridor",
-        "side": "v0",
-        "show": "waves",
-        "at": [19.0, 24.4],
-        "height": 1.66
-      },
-      {
-        "floor": "G",
-        "room": "corridor",
-        "side": "v0",
-        "show": "leaves",
-        "at": [20.4, 25.8],
-        "height": 1.66
-      },
-      {
-        "floor": "G",
-        "room": "corridor",
-        "side": "v1",
-        "show": "arches",
-        "at": [17.6, 23.4],
-        "height": 1.66
       }
     ]
   },
@@ -243,11 +205,11 @@
     },
     "C": {
       "note": "Many framed posters on both corridor walls, after the owner's video of 24 December. What they show is invented.",
-      "floors": ["B1", "1", "2"],
+      "floors": ["B1", "G", "1", "2"],
       "room": "corridor",
       "sides": ["v0", "v1"],
-      "shows": ["waves", "star", "arches", "leaves"],
-      "every": 1.1,
+      "shows": ["sheet", "chart", "sheet", "sheet"],
+      "every": 1.25,
       "height": 1.72
     },
     "D": {
@@ -255,10 +217,19 @@
       "floors": ["B1", "1", "2"],
       "room": "corridor",
       "sides": ["v0", "v1"],
-      "shows": ["waves", "star", "arches", "leaves"],
-      "every": 1.1,
+      "shows": ["sheet", "chart", "sheet", "sheet"],
+      "every": 1.25,
       "height": 1.72,
       "until": -9.95
+    },
+    "B": {
+      "note": "Framed notices on both walls of the wide corridors, after the owner's video of 1 January 2027 (112 to 124 s and 276 s). What they show is invented; how many there are is judged by eye.",
+      "floors": ["B1", "G"],
+      "room": "corridor",
+      "sides": ["v0", "v1"],
+      "shows": ["sheet", "sheet", "chart", "sheet"],
+      "every": 1.3,
+      "height": 1.9
     }
   },
   "exitStairs": {
@@ -284,10 +255,7 @@
       "bridge": [3.9, 5.3],
       "front": 1.25,
       "corner": 1.2,
-      "windows": {
-        "landing": "stair_band",
-        "gallery": "stair_fan"
-      }
+      "windows": { "landing": "stair_band", "gallery": "stair_fan" }
     }
   },
   "terraces": {
@@ -330,6 +298,32 @@
       "radius": 2.2,
       "straight": 2.5,
       "gap": 0.12
+    },
+    "C": {
+      "note": "Curved marble stair with turned dark rails from the hall up to the gallery, after the owner's video of 1 January 2027 (454 to 466 s). That it is there and how it looks is sure; its place beside the entrance and all sizes are judged by eye.",
+      "confidence": "estimated",
+      "floor": "G",
+      "width": 1.5,
+      "risers": 21,
+      "tread": 0.31,
+      "radius": 2.2,
+      "straight": 2.5,
+      "gap": 0.12,
+      "turned": true,
+      "marble": true
+    },
+    "D": {
+      "note": "Curved marble stair from the entrance hall up to the gallery, after the owner's video of 1 January 2027 (628 to 632 s and 650 to 662 s). The real hall has one on each side; here the second side stays free for the door and the seats. Place and sizes are judged by eye.",
+      "confidence": "estimated",
+      "floor": "G",
+      "width": 1.3,
+      "risers": 21,
+      "tread": 0.31,
+      "radius": 1.6,
+      "straight": 4,
+      "gap": 0.12,
+      "turned": true,
+      "marble": true
     }
   },
   "floors": {
@@ -494,7 +488,7 @@
       "gloss": 1,
       "lineColor": "#4b4846",
       "dark": 0.09,
-      "darkColor": "#b4936c"
+      "darkColor": "#d3c4a6"
     },
     "cafe_pale": {
       "type": "tile",
@@ -537,18 +531,78 @@
       "gloss": 1,
       "lineColor": "#2b2c2e",
       "dark": 0.09,
-      "darkColor": "#b4936c",
+      "darkColor": "#d3c4a6",
       "lines": [0.5, 0.07, 0, 0],
       "star": 1.35
     },
     "terrazzo_ticks": {
       "type": "terrazzo",
-      "size": 1,
-      "color": "#f3f0ea",
-      "joint": "#8c857a",
-      "gloss": 0.72,
+      "size": 1.2,
+      "color": "#ffffff",
+      "joint": "#a8a298",
+      "gloss": 0.8,
       "lineColor": "#26292a",
-      "ticks": [0.6, 0.12, 0.5]
+      "ticks": [0.72, 0.1, 0.55]
+    },
+    "white_band": {
+      "type": "tile",
+      "size": 0.8,
+      "color": "#f6f3eb",
+      "joint": "#dedad0",
+      "gloss": 1,
+      "lines": [0.55, 0.2, 0, 0],
+      "lineColor": "#1b1d24"
+    },
+    "terrazzo_panels": {
+      "type": "terrazzo",
+      "size": 1.2,
+      "color": "#ffffff",
+      "joint": "#a8a298",
+      "gloss": 0.8,
+      "lineColor": "#26292a",
+      "lines": [0.45, 0.09, 0.95, 0.09],
+      "panels": 7
+    },
+    "terrazzo_band": {
+      "type": "terrazzo",
+      "size": 1.2,
+      "color": "#ffffff",
+      "joint": "#a8a298",
+      "gloss": 0.8,
+      "lineColor": "#26292a",
+      "lines": [0.45, 0.08, 0.95, 0.08]
+    },
+    "terrazzo_knots": {
+      "type": "terrazzo",
+      "size": 1.2,
+      "color": "#f7f5ef",
+      "joint": "#a8a298",
+      "gloss": 0.8,
+      "lineColor": "#26292a",
+      "knots": [6, 0.35]
+    },
+    "marble_knots": {
+      "type": "tile",
+      "size": 0.6,
+      "color": "#e4d9c4",
+      "joint": "#d3c7b0",
+      "gloss": 1,
+      "lineColor": "#4b4846",
+      "dark": 0.02,
+      "darkColor": "#cdb892",
+      "knots": [5.5, 0.3]
+    },
+    "marble_hall": {
+      "type": "tile",
+      "size": 0.6,
+      "color": "#e0d6c4",
+      "joint": "#cfc4ae",
+      "gloss": 1,
+      "lineColor": "#2b2c2e",
+      "dark": 0.05,
+      "darkColor": "#d3c4a6",
+      "lines": [0.5, 0.08, 0, 0],
+      "star": 1.7
     }
   },
   "walls": {
@@ -561,10 +615,10 @@
     },
     "cream_brown_pale": {
       "type": "paint",
-      "upper": "#e6dfcd",
-      "lower": "#7d6152",
+      "upper": "#f3ecd8",
+      "lower": "#957566",
       "dado": 1.05,
-      "skirting": "#d8d0bf"
+      "skirting": "#e9e4d8"
     },
     "cream_grey": {
       "type": "paint",
@@ -652,10 +706,10 @@
     },
     "cream_mauve": {
       "type": "paint",
-      "upper": "#e3dac3",
-      "lower": "#846455",
+      "upper": "#f4edd6",
+      "lower": "#9b7b6b",
       "dado": 1.35,
-      "skirting": "#5b4438"
+      "skirting": "#e6e1d6"
     },
     "wood_panel": {
       "type": "fabric",
@@ -663,6 +717,13 @@
       "lower": "#8a5733",
       "dado": 2.2,
       "skirting": "#4a2817"
+    },
+    "white_dark": {
+      "type": "paint",
+      "upper": "#f0eee8",
+      "lower": "#f0eee8",
+      "dado": 0,
+      "skirting": "#41372f"
     }
   },
   "lights": {
@@ -698,7 +759,7 @@
       "pitch": [2.4, 3],
       "half": [0.3, 0.6],
       "offset": [0.3, 0],
-      "level": 0.8,
+      "level": 0.9,
       "tint": "#fffaf2"
     },
     "downlights": {
@@ -745,15 +806,24 @@
       "level": 0.72,
       "tint": "#fff8ec",
       "round": true
+    },
+    "corridor_bright": {
+      "pitch": [3, 3],
+      "half": [0.3, 0.3],
+      "offset": [0.3, 0],
+      "level": 0.95,
+      "tint": "#fff6ea"
+    },
+    "panels": {
+      "pitch": [3.6, 3.6],
+      "half": [0.3, 0.3],
+      "offset": [0, 0],
+      "level": 0.9,
+      "tint": "#fffaf2"
     }
   },
   "windows": {
-    "none": {
-      "pitch": 3,
-      "width": 0,
-      "sill": 1,
-      "head": 2
-    },
+    "none": { "pitch": 3, "width": 0, "sill": 1, "head": 2 },
     "sliding": {
       "pitch": 2.6,
       "width": 1.7,
@@ -1046,70 +1116,58 @@
         "gallery": 3.5,
         "feature": "none"
       },
-      "corridor": {
-        "wall": "white_cream",
-        "floor": "marble_diamond"
-      },
-      "vestibule": {
-        "wall": "cream_hall",
-        "floor": "marble_plain"
-      }
+      "corridor": { "wall": "white_dark", "floor": "marble_knots" },
+      "vestibule": { "wall": "cream_hall", "floor": "marble_plain" }
     },
     "B": {
       "window": "sliding",
-      "wood": "#54291a",
-      "door": "#b87a2a",
-      "B-B1-CIVILLABS": {
-        "floor": "terrazzo_grey",
-        "wall": "cream_plain"
-      },
-      "B-G-ENGLAB2": {
-        "floor": "pale_line",
-        "wall": "cream_plain"
-      },
-      "corridor@G": {
-        "floor": "pale_line"
-      },
-      "hall@G": {
-        "floor": "pale_line"
-      },
-      "vestibule@G": {
-        "floor": "pale_line"
-      },
+      "wood": "#5d3119",
+      "door": "#8f611c",
+      "B-B1-CIVILLABS": { "floor": "terrazzo_grey", "wall": "cream_plain" },
+      "B-G-ENGLAB2": { "floor": "pale_line", "wall": "cream_plain" },
+      "corridor@G": { "floor": "white_band" },
+      "hall@G": { "floor": "terrazzo_band" },
+      "vestibule@G": { "floor": "white_band" },
       "hall": {
-        "floor": "terrazzo_black",
+        "floor": "terrazzo_band",
         "wall": "cream_mauve",
-        "feature": "none"
+        "feature": "none",
+        "light": "led_pairs"
       },
       "corridor": {
-        "floor": "terrazzo_black",
-        "wall": "cream_mauve"
+        "floor": "terrazzo_panels",
+        "wall": "cream_mauve",
+        "light": "corridor_bright"
       },
-      "vestibule": {
-        "floor": "terrazzo_black",
-        "wall": "cream_mauve"
-      },
-      "common_room": {
-        "wall": "cream_mauve"
-      }
+      "vestibule": { "floor": "terrazzo_band", "wall": "cream_mauve" },
+      "common_room": { "wall": "cream_mauve" },
+      "portals": "none",
+      "corridor@1": { "floor": "white_band" },
+      "corridor@2": { "floor": "white_band" },
+      "leaf": "arched"
     },
     "C": {
       "window": "round_blind",
       "wood": "#5a2b1a",
       "door": "#6b4128",
       "hall": {
-        "floor": "terrazzo_star",
+        "floor": "marble_hall",
         "wall": "cream_brown_pale",
-        "feature": "none"
+        "feature": "none",
+        "ceiling": "gypsum",
+        "light": "panels"
       },
       "corridor": {
-        "floor": "terrazzo_diamond",
-        "wall": "cream_brown_pale"
+        "floor": "terrazzo_ticks",
+        "wall": "cream_brown_pale",
+        "ceiling": "groove",
+        "light": "corridor_row"
       },
-      "vestibule": {
-        "floor": "terrazzo_plain",
-        "wall": "cream_brown_pale"
-      }
+      "vestibule": { "floor": "terrazzo_plain", "wall": "cream_brown_pale" },
+      "portals": "glass",
+      "corridor@B1": { "floor": "terrazzo_knots" },
+      "office": { "front": "frosted" },
+      "leaf": "arched"
     },
     "D": {
       "window": "sliding",
@@ -1121,43 +1179,21 @@
         "front": "wall"
       },
       "hall": {
-        "floor": "terrazzo_star",
+        "floor": "terrazzo_band",
         "wall": "cream_brown_pale",
-        "feature": "none"
+        "feature": "none",
+        "ceiling": "beams",
+        "light": "tubes_bright"
       },
-      "corridor": {
-        "floor": "terrazzo_diamond",
-        "wall": "cream_brown_pale"
-      },
-      "vestibule": {
-        "floor": "terrazzo_plain",
-        "wall": "cream_brown_pale"
-      },
-      "auditorium": {
-        "floor": "terrazzo_plain",
-        "wall": "cream_brown_pale"
-      },
-      "hall@G": {
-        "floor": "marble_entrance",
-        "wall": "cream_plain"
-      },
-      "vestibule@G": {
-        "floor": "marble_plain",
-        "wall": "cream_plain"
-      },
-      "open_seating": {
-        "floor": "marble_plain",
-        "wall": "cream_plain"
-      },
-      "hall@B1": {
-        "wall": "white_plain"
-      },
-      "corridor@B1": {
-        "wall": "white_plain"
-      },
-      "corridor@1": {
-        "floor": "terrazzo_ticks"
-      }
+      "corridor": { "floor": "terrazzo_ticks", "wall": "cream_brown_pale" },
+      "vestibule": { "floor": "terrazzo_plain", "wall": "cream_brown_pale" },
+      "auditorium": { "floor": "terrazzo_plain", "wall": "cream_brown_pale" },
+      "hall@G": { "floor": "marble_entrance", "wall": "cream_plain" },
+      "vestibule@G": { "floor": "marble_plain", "wall": "cream_plain" },
+      "open_seating": { "floor": "marble_plain", "wall": "cream_plain" },
+      "hall@B1": { "wall": "white_plain" },
+      "corridor@B1": { "floor": "terrazzo_knots", "wall": "white_plain" },
+      "portals": "glass"
     },
     "E": {
       "window": "slim_pointed",
@@ -1170,10 +1206,7 @@
         "height": 3.05,
         "feature": "none"
       },
-      "vestibule": {
-        "floor": "pale_diagonal",
-        "wall": "white_plain"
-      }
+      "vestibule": { "floor": "pale_diagonal", "wall": "white_plain" }
     },
     "F": {
       "window": "wide",
@@ -1190,32 +1223,21 @@
         "feature": "none",
         "window": "hall_glass"
       },
-      "office": {
-        "front": "frosted"
-      },
+      "office": { "front": "frosted" },
       "corridor": {
         "floor": "cream_corridor",
         "wall": "cream_brown_pale",
         "light": "corridor_row"
       },
-      "vestibule": {
-        "floor": "cream_inlay",
-        "wall": "cream_brown"
-      },
-      "classroom": {
-        "floor": "cream_room",
-        "wall": "cream_plain"
-      },
+      "vestibule": { "floor": "cream_inlay", "wall": "cream_brown" },
+      "classroom": { "floor": "cream_room", "wall": "cream_plain" },
       "parking": {
         "floor": "concrete_pale",
         "wall": "cream_plain",
         "light": "tubes_bright",
         "ceilingColor": "#e9e6da"
       },
-      "lab": {
-        "floor": "cream_room",
-        "wall": "cream_plain"
-      },
+      "lab": { "floor": "cream_room", "wall": "cream_plain" },
       "washroom": {
         "wall": "flower_tiles",
         "floor": "washroom_pale",
@@ -1244,6 +1266,23 @@
       "space": "C-G-AUDITORIUM",
       "mat": [2, 1.2],
       "color": "#8e1f22"
+    }
+  },
+  "wells": {
+    "B": {
+      "note": "Long railed openings in the middle of the wide ground-floor corridor of the block signed Block A, with a white grid in them and a straight marble flight down to the basement near each end door, after the owner's video of 1 January 2027 (108 to 184 s and 264 to 292 s). Their number, lengths and exact places are judged by eye, never measured.",
+      "confidence": "estimated",
+      "floor": "G",
+      "width": 2.4,
+      "openings": [
+        [20, 31.5],
+        [36.4, 42.2],
+        [46.5, 54]
+      ],
+      "stairs": [
+        { "top": 9.6, "down": 1, "run": 6, "risers": 20, "end": 17.6 },
+        { "top": 64.4, "down": -1, "run": 6, "risers": 20, "end": 56.4 }
+      ]
     }
   }
 }

@@ -730,10 +730,19 @@ function route(
       [across, L.lane - 1.6],
     );
   }
+  /** Along a corridor: in the middle, or beside the openings in it. */
+  const along = (c: Rect, side = -1) => {
+    const mid = (c.v0 + c.v1) / 2;
+    return L.middle && c.v1 - c.v0 > 5
+      ? mid + side * ((c.v1 - c.v0) / 2 - 1.1)
+      : mid;
+  };
   const way = L.floors[ground]!.corridors?.[0];
+  // Past the curved stair first.
+  if (L.curve?.spec.turned && way) pts.push([innerU, along(way)]);
   if (way && (vc.u < L.hall.u0 || vc.u > L.hall.u1)) {
     // From an end of the block along the corridor into the hall.
-    const v = (way.v0 + way.v1) / 2;
+    const v = along(way);
     pts.push(
       [innerU, v],
       [vc.u < L.hall.u0 ? L.hall.u0 + 0.6 : L.hall.u1 - 0.6, v],
@@ -749,6 +758,8 @@ function route(
     // Out from between the two corner rooms first.
     pts.push([innerU < L.hall.u0 ? between.u1 + 1 : between.u0 - 1, v]);
   }
+  // Round the end of the opening in the hall.
+  if (L.middle && way) pts.push([s.u0 - 1, along(way)]);
   const nearLanding: [number, number] = [s.u0 - 1, L.lane];
   const farLanding: [number, number] = [s.u1 + 1, L.lane];
   pts.push(nearLanding);
@@ -766,9 +777,12 @@ function route(
   const corridor = floor.corridors?.find(
     (c) =>
       c.u1 - c.u0 > 3 &&
-      Math.abs(room.door.v + room.doorFacing.v * 1.2 - (c.v0 + c.v1) / 2) < 0.3,
+      room.door.v + room.doorFacing.v * 1.2 > c.v0 - 0.3 &&
+      room.door.v + room.doorFacing.v * 1.2 < c.v1 + 0.3,
   );
-  const corridorV = corridor ? (corridor.v0 + corridor.v1) / 2 : room.door.v;
+  const corridorV = corridor
+    ? along(corridor, room.doorFacing.v > 0 ? -1 : 1)
+    : room.door.v;
   const hallEdge =
     room.rect.u1 <= L.hall.u0 + 0.01 ? L.hall.u0 + 0.6 : L.hall.u1 - 0.6;
   // Round an opening with slanting sides, not straight at one of them.
