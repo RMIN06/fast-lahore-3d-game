@@ -1419,7 +1419,9 @@ function lounge(ctx: Ctx) {
     gamesTable(ctx, 1.5, -3.4, 4);
   } else {
     // Two facing pairs of sofas, game tables at the far end with room to stand behind a stool.
-    const near = depth < 9 ? 2.6 : 3;
+    // Girls' room: the boards of the prayer corner come right behind the far sofas.
+    const girls = /girls/i.test(ctx.room.name);
+    const near = depth >= 9 ? 3 : girls ? 2.1 : 2.6;
     const games = Math.max(depth - 2.2, Math.min(7.15, depth - 1.3));
     range(4).forEach((c) => {
       const w = (c < 2 ? -1 : 1) * Math.min(3.9, width / 4 + 0.5),
@@ -1439,7 +1441,7 @@ function lounge(ctx: Ctx) {
     });
     gamesTable(ctx, games, -(edge - 2), 4);
     gamesTable(ctx, games, 0, 2);
-    if (/girls/i.test(ctx.room.name)) prayerCorner(ctx, depth, edge);
+    if (girls) prayerCorner(ctx, depth, edge);
     else gamesTable(ctx, games, edge - 2, 2);
     put(ctx, 'mirror', depth / 2, -edge, 'right');
     for (const d of [2.4, 4.3, 6.2])
