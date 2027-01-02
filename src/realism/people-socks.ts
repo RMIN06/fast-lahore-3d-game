@@ -25,6 +25,16 @@ export interface Socks {
 /** By person; levels from fine to coarse. */
 export type SockSet = ReadonlyMap<string, readonly Socks[]>;
 
+/** Who was put together out of others (art/people_suit.py, people_maxi.py) has the socks of one of them. */
+const SAME_FEET: Readonly<Record<string, string>> = {
+  student_m6: 'student_m1',
+  student_f5: 'student_f1',
+};
+export const socksFor = (
+  all: SockSet,
+  person: string,
+): readonly Socks[] | undefined => all.get(SAME_FEET[person] ?? person);
+
 interface Gltf {
   meshes: {
     name: string;

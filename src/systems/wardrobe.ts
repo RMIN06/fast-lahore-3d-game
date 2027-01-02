@@ -121,6 +121,8 @@ export const wearSchema = z.object({
   /** Skin between the tones of the list, from the player's own picture. */
   tone: hexColour.optional().catch(undefined),
   hair: hexColour.optional().catch(undefined),
+  /** Fine clothes: a two-piece suit for men, a long maxi for women. */
+  suit: z.boolean().optional().catch(undefined),
 });
 export type Wear = z.infer<typeof wearSchema>;
 /** The skin as it is drawn. */
@@ -183,7 +185,10 @@ export function firstColour(hex: string): (typeof FIRST_COLORS)[number] {
 export const clothsOf = (look: {
   body: 'male' | 'female';
   hair: string;
+  wear?: Wear | undefined;
 }): readonly Cloth[] =>
-  look.body === 'male' && look.hair !== 'covered'
-    ? CLOTHS_FOR.male.filter((c) => c !== 'border')
-    : CLOTHS_FOR[look.body];
+  look.body === 'male' && look.wear?.suit
+    ? ['plain', 'stripes', 'checks']
+    : look.body === 'male' && look.hair !== 'covered'
+      ? CLOTHS_FOR.male.filter((c) => c !== 'border')
+      : CLOTHS_FOR[look.body];

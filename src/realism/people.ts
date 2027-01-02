@@ -53,7 +53,7 @@ import { beside, Soon, soon } from '../systems/soon';
 import { curtainOpen } from '../state/curtain';
 import { ArmReach, TABLE_TOP } from './people-reach';
 import { SEAT, SeatFit } from './people-seat';
-import { parseSocks, withoutShoes } from './people-socks';
+import { parseSocks, socksFor, withoutShoes } from './people-socks';
 import type { Body, SockSet } from './people-socks';
 import { loadFile } from '../world/packed';
 import manifest from './people.json';
@@ -93,10 +93,12 @@ export type PersonId =
   | 'student_m3'
   | 'student_m4'
   | 'student_m5'
+  | 'student_m6'
   | 'student_f1'
   | 'student_f2'
   | 'student_f3'
   | 'student_f4'
+  | 'student_f5'
   | 'teacher'
   | 'guard'
   | 'cafe'
@@ -1046,7 +1048,7 @@ export class PersonRig {
 
   private async fetchSocks(asset: PersonAsset): Promise<void> {
     try {
-      const own = (await loadSocks()).get(asset.person ?? this.person);
+      const own = socksFor(await loadSocks(), asset.person ?? this.person);
       if (!own) return;
       asset.barefoot ??= withoutShoes(asset, own);
       // Meanwhile the prayer may be over, or this person gone.

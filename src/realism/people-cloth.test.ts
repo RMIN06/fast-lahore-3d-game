@@ -10,7 +10,7 @@ import {
   realClips,
 } from './people-fixture';
 import { isWoman } from './people-covered';
-import { parseSocks, withoutShoes } from './people-socks';
+import { parseSocks, socksFor, withoutShoes } from './people-socks';
 
 // Nothing worn or grown underneath may come through the clothes: every person in
 // every kind of movement, in all positions of the prayer and with raised arms,
@@ -79,7 +79,7 @@ describe('clothes stay on', () => {
     const body = open(id);
     const covered = withoutShoes(
       body,
-      parseSocks(personFile('socks'), names).get(id)!,
+      socksFor(parseSocks(personFile('socks'), names), id)!,
     );
     const who = new Mannequin(id, { ...body, ...covered }, clips);
     const inspector = new Inspector(who, 0);

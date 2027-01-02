@@ -28,6 +28,7 @@ import { writeWear } from '../../realism/people-wear';
 import type { Wear } from '../../systems/wardrobe';
 import type { Body } from '../../systems/character';
 import { hash } from '../../systems/npc';
+import { SUITED } from '../../systems/students';
 import { Bib } from './bib';
 import type { BibLook } from './bib';
 import { shadeBodies } from '../../realism/contact-shade';
@@ -394,8 +395,10 @@ class PersonFigure implements Figure {
 }
 
 const students = (body: Body) =>
-  (Object.keys(PEOPLE) as PersonId[]).filter((id) =>
-    id.startsWith(body === 'male' ? 'student_m' : 'student_f'),
+  (Object.keys(PEOPLE) as PersonId[]).filter(
+    (id) =>
+      id !== SUITED[body] &&
+      id.startsWith(body === 'male' ? 'student_m' : 'student_f'),
   );
 
 /** Figures for one game, freed together. */
@@ -417,7 +420,13 @@ export class Players {
     const { avatar, body } = spec;
     let person: PersonId;
     const wanted =
-      avatar && personFor(body, { ...avatar, outfitColor: spec.shirt });
+      avatar &&
+      personFor(body, {
+        ...avatar,
+        outfitColor: spec.shirt,
+        // Nobody plays in a suit or a long dress.
+        wear: { ...avatar.wear, suit: undefined },
+      });
     if (spec.person && spec.person in PEOPLE) person = spec.person;
     else if (wanted && wanted in PEOPLE) person = wanted;
     else {

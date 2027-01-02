@@ -80,7 +80,8 @@ test.each(STUDENTS)('%s keeps both hands above the lap', (id) => {
     }
   // They lie on it and do not float; at the edge of a thigh there is less below.
   expect(near.length).toBeGreaterThan(1);
-  expect(Math.min(...near)).toBeLessThan(0.06);
+  // A wide skirt sinks in between the thighs.
+  expect(Math.min(...near)).toBeLessThan(id === 'student_f5' ? 0.09 : 0.06);
   // The clip of everybody else is left alone.
   expect(clips.clips.SitIdle.rotations).not.toBe(
     asset.seated!.SitIdle.rotations,

@@ -23,9 +23,22 @@ export const STUDENTS: Record<
   },
 };
 
-/** The files of the figure that shows this look. */
-export const figureFiles = ({
+/** In fine clothes: a two-piece suit for him, a long wide maxi for her. */
+export const SUITED: Record<Avatar['body'], PersonId> = {
+  male: 'student_m6',
+  female: 'student_f5',
+};
+
+/** Which of the students shows this look. */
+export const studentOf = ({
   body,
   hair,
-}: Pick<Avatar, 'body' | 'hair'>): string[] =>
-  ['clips', STUDENTS[body][hair]].map((name) => `world/people/${name}.glb`);
+  wear,
+}: Pick<Avatar, 'body' | 'hair' | 'wear'>): PersonId =>
+  wear?.suit ? SUITED[body] : STUDENTS[body][hair];
+
+/** The files of the figure that shows this look. */
+export const figureFiles = (
+  look: Pick<Avatar, 'body' | 'hair' | 'wear'>,
+): string[] =>
+  ['clips', studentOf(look)].map((name) => `world/people/${name}.glb`);

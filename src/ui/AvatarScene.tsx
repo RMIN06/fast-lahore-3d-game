@@ -29,7 +29,7 @@ const FACE = { x: 0.5, y: 0.075, h: 0.27 };
 
 /** Another body needs the turn; colours, prints and glasses are put on at once. */
 const sameBody = (a: Avatar, b: Avatar) =>
-  a.body === b.body && a.hair === b.hair;
+  a.body === b.body && a.hair === b.hair && a.wear?.suit === b.wear?.suit;
 /** Pulled so far across (px) the figure has turned once. */
 const PULL = 420;
 

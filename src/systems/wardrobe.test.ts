@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { figureFiles, studentOf } from './students';
 import { avatarSchema, DEFAULT_AVATAR } from './save';
 import {
   clothsOf,
@@ -27,6 +28,18 @@ describe('colours to choose', () => {
     for (const c of [...OUTFIT_COLORS, ...SCARF_COLORS, '#000000', '#ffffff'])
       expect(toHex(hsvToRgb(rgbToHsv(toRgb(c))))).toBe(c);
   });
+});
+
+test('a suit and a maxi are students of their own, with files of their own', () => {
+  const look = { ...DEFAULT_AVATAR, wear: { suit: true } };
+  expect(studentOf({ ...look, body: 'male' })).toBe('student_m6');
+  expect(studentOf({ ...look, body: 'female' })).toBe('student_f5');
+  expect(figureFiles({ ...look, body: 'female' })[1]).toMatch(/student_f5/);
+  expect(studentOf({ ...look, hair: 'tied', wear: {} })).not.toMatch(/m6|f5/);
+  expect(clothsOf({ ...look, body: 'male' })).not.toContain('polo');
+  // Without the word nothing changes, and a wrong one is no suit.
+  const odd = { ...DEFAULT_AVATAR, wear: { suit: 'yes' } };
+  expect(avatarSchema.parse(odd).wear?.suit).toBeUndefined();
 });
 
 describe('what is kept', () => {

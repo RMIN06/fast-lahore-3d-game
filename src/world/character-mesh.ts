@@ -9,7 +9,7 @@ import {
   personInfo,
   PersonRig,
 } from '../realism/people';
-import { STUDENTS } from '../systems/students';
+import { studentOf, STUDENTS } from '../systems/students';
 import type { Level, LevelHandle, PersonId } from '../realism/people';
 import type { ActName } from '../realism/acts';
 import type { MotionInput } from '../realism/people-motion';
@@ -36,7 +36,7 @@ export interface SharedCharacter {
 
 /** Who shows this look; someone not built (yet) is replaced by another student. */
 export const personFor = (body: Body, look: Look): PersonId => {
-  const wanted = look.person ?? STUDENTS[body][look.hair];
+  const wanted = look.person ?? studentOf({ ...look, body });
   if (isBuilt(wanted)) return wanted;
   return Object.values(STUDENTS[body]).find(isBuilt) ?? wanted;
 };

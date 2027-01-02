@@ -72,11 +72,13 @@ export function AvatarView({
   photo?: RefObject<HTMLCanvasElement>;
 }) {
   const [webgl] = useState(webglAvailable);
-  const { body, hair } = avatar;
+  const { body, hair, wear } = avatar;
+  const suit = wear?.suit;
   // Asked for here, while the program that draws the figure is still on its way.
   useLayoutEffect(
-    () => (webgl ? favour(figureFiles({ body, hair })) : undefined),
-    [webgl, body, hair],
+    () =>
+      webgl ? favour(figureFiles({ body, hair, wear: { suit } })) : undefined,
+    [webgl, body, hair, suit],
   );
   const drawn = <Figure avatar={avatar} />;
   const pulled = useRef(0);

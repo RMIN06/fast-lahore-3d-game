@@ -19,11 +19,12 @@ import { changeBody } from './look-choice';
 // cut and print above, its colours below. The figure shows every choice at once.
 
 /** What a man chooses is a whole person: hair, beard and cut belong together. */
-const MEN: Record<Avatar['hair'], string> = {
+const MEN: Record<(typeof CUTS)[number], string> = {
   short: 'Shirt',
   long: 'Hoodie',
   tied: 'T-shirt',
   covered: 'Kameez',
+  suit: 'Two-piece suit',
 };
 /** Every woman has her head covered: for her the same choice is the scarf. */
 const SCARVES: Record<Avatar['hair'], string> = {
@@ -47,6 +48,8 @@ const PRINT_NAME: Record<ScarfPrint, string> = {
   dots: 'Dots',
   border: 'Border',
 };
+const DRESSES = ['kameez', 'maxi'] as const;
+const DRESS_NAME = { kameez: 'Kameez', maxi: 'Long maxi' } as const;
 type Part = 'cloth' | 'scarf' | 'legs' | 'skin';
 const PARTS: Record<Avatar['body'], readonly (readonly [Part, string])[]> = {
   male: [
@@ -64,6 +67,7 @@ const PARTS: Record<Avatar['body'], readonly (readonly [Part, string])[]> = {
 /** Who has glasses without being asked. */
 const HAS_GLASSES = { male: 'long', female: 'covered' } as const;
 const HAIRS = ['short', 'long', 'tied', 'covered'] as const;
+const CUTS = [...HAIRS, 'suit'] as const;
 
 export function LookPanel({
   avatar,
@@ -80,22 +84,18 @@ export function LookPanel({
   const { wear } = avatar;
   const put = (more: Wear) =>
     onChange({ ...avatar, wear: { ...wear, ...more } });
-  const cut = (names: Record<Avatar['hair'], string>, legend: string) => (
-    <Pills
-      legend={legend}
-      name="hair"
-      options={HAIRS}
-      names={names}
-      value={avatar.hair}
-      onPick={(hair) => {
-        const next = { ...avatar, hair };
-        const fits = !wear?.cloth || clothsOf(next).includes(wear.cloth);
-        onChange(
-          fits ? next : { ...next, wear: { ...wear, cloth: undefined } },
-        );
-      }}
-    />
-  );
+  /** Another cut: a print that it does not come in is taken off. */
+  const cutTo = (more: Pick<Wear, 'suit'> & { hair?: Avatar['hair'] }) => {
+    const next: Avatar = {
+      ...avatar,
+      hair: more.hair ?? avatar.hair,
+      wear: { ...wear, suit: more.suit },
+    };
+    const fits = !wear?.cloth || clothsOf(next).includes(wear.cloth);
+    onChange(
+      fits ? next : { ...next, wear: { ...next.wear, cloth: undefined } },
+    );
+  };
   return (
     <div className="look">
       <h2>Your look</h2>
@@ -134,7 +134,31 @@ export function LookPanel({
       <div className="look__part" role="tabpanel" key={part + avatar.body}>
         {part === 'cloth' && (
           <>
-            {!woman && cut(MEN, 'Cut')}
+            {woman ? (
+              <Pills
+                legend="Cut"
+                name="dress"
+                options={DRESSES}
+                names={DRESS_NAME}
+                value={wear?.suit ? 'maxi' : 'kameez'}
+                onPick={(d) => cutTo({ suit: d === 'maxi' || undefined })}
+              />
+            ) : (
+              <Pills
+                legend="Cut"
+                name="hair"
+                options={CUTS}
+                names={MEN}
+                value={wear?.suit ? 'suit' : avatar.hair}
+                onPick={(c) =>
+                  cutTo(
+                    c === 'suit'
+                      ? { suit: true }
+                      : { hair: c, suit: undefined },
+                  )
+                }
+              />
+            )}
             <Pills
               legend="Print"
               name="cloth"
@@ -154,7 +178,16 @@ export function LookPanel({
         )}
         {part === 'scarf' && (
           <>
-            {cut(SCARVES, 'Scarf')}
+            {!wear?.suit && (
+              <Pills
+                legend="Scarf"
+                name="hair"
+                options={HAIRS}
+                names={SCARVES}
+                value={avatar.hair}
+                onPick={(hair) => cutTo({ hair, suit: undefined })}
+              />
+            )}
             <Pills
               legend="Print"
               name="print"
@@ -183,7 +216,9 @@ export function LookPanel({
             value={wear?.legs}
             onPick={(legs) => put({ legs })}
             auto={[
-              woman || avatar.hair === 'covered' ? 'Like the top' : 'Jeans',
+              woman || wear?.suit || avatar.hair === 'covered'
+                ? 'Like the top'
+                : 'Jeans',
               () => put({ legs: undefined }),
             ]}
           />
@@ -215,7 +250,8 @@ export function LookPanel({
               <input
                 type="checkbox"
                 checked={
-                  wear?.glasses ?? HAS_GLASSES[avatar.body] === avatar.hair
+                  wear?.glasses ??
+                  (!wear?.suit && HAS_GLASSES[avatar.body] === avatar.hair)
                 }
                 onChange={(e) => put({ glasses: e.target.checked })}
               />

@@ -16,6 +16,7 @@ export const COVERED_BODIES: ReadonlySet<string> = new Set([
   'student_f2',
   'student_f3',
   'student_f4',
+  'student_f5',
 ]);
 /** Takes the place of a woman who could not be loaded. */
 export const STAND_BY: PersonId = 'student_f4';

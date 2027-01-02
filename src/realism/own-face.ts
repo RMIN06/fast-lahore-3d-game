@@ -132,6 +132,12 @@ function brimOf({ geometry, ranges }: Body, eyes: number): Vector2 | undefined {
     : undefined;
 }
 
+/** Heads that were taken from another student, and how much lower they sit now (m). */
+const SAME_HEAD: Readonly<Record<string, readonly [PersonId, number]>> = {
+  student_m6: ['student_m1', -0.0331],
+  student_f5: ['student_f1', 0],
+};
+
 export function makeFace(
   person: PersonId,
   { triangles, people }: FacePoints,
@@ -140,8 +146,10 @@ export function makeFace(
   found: Found,
   tone: string,
 ): OwnFace | undefined {
-  const head = people[person];
-  if (!head) return undefined;
+  const [twin, lower] = SAME_HEAD[person] ?? [person, 0];
+  const its = people[twin];
+  if (!its) return undefined;
+  const head = { ...its, eyes: its.eyes + lower };
   const { skull, head: joint } = skullOf(body, head.eyes);
   const form = shapeOf(
     found,
